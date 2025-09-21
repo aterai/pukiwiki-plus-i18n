@@ -31,9 +31,9 @@ function convert_html($lines): string
 // Block elements
 class Element
 {
-    var $parent;
+    var Element $parent;
     var array $elements; // References of childs
-    var $last; // Insert new one at the back of the $last
+    var Element $last; // Insert new one at the back of the $last
 
     function __construct()
     {
@@ -46,7 +46,7 @@ class Element
         $this->parent = &$parent;
     }
 
-    function &add(&$obj)
+    function &add($obj)
     {
         if ($this->canContain($obj)) {
             return $this->insert($obj);
@@ -55,12 +55,13 @@ class Element
         }
     }
 
-    function &insert(&$obj)
+    function &insert($obj)
     {
         $obj->setParent($this);
         $this->elements[] = &$obj;
 
-        return $this->last = &$obj->last;
+        $tmp = $this->last = &$obj->last;
+        return $tmp;
     }
 
     function canContain($obj): bool
@@ -99,43 +100,48 @@ function &Factory_Inline($text): Paragraph|Inline
 {
     // Check the first letter of the line
     if (str_starts_with($text, '~')) {
-        return new Paragraph(' ' . substr($text, 1));
+        $paragraph = new Paragraph(' ' . substr($text, 1));
+        return $paragraph;
     } else {
-        return new Inline($text);
+        $inline = new Inline($text);
+        return $inline;
     }
 }
 
-function &Factory_DList(&$root, $text): Paragraph|DList|Inline
+function &Factory_DList($root, $text): Paragraph|DList|Inline
 {
     $out = explode('|', ltrim($text), 2);
     if (count($out) < 2) {
         return Factory_Inline($text);
     } else {
-        return new DList($out);
+        $DList = new DList($out);
+        return $DList;
     }
 }
 
 // '|'-separated table
-function &Factory_Table(&$root, $text)
+function &Factory_Table($root, $text): Paragraph|Table|Inline
 {
     if (!preg_match('/^\|(.+)\|([hHfFcC]?)$/', $text, $out)) {
         return Factory_Inline($text);
     } else {
-        return new Table($out);
+        $table = new Table($out);
+        return $table;
     }
 }
 
 // Comma-separated table
-function &Factory_YTable(&$root, $text)
+function &Factory_YTable($root, $text): Paragraph|YTable|Inline
 {
     if ($text == ',') {
         return Factory_Inline($text);
     } else {
-        return new YTable(csv_explode(',', substr($text, 1)));
+        $YTable = new YTable(csv_explode(',', substr($text, 1)));
+        return $YTable;
     }
 }
 
-function &Factory_Div(&$root, $text)
+function &Factory_Div($root, $text): Div|Paragraph
 {
     $matches = array();
 
@@ -143,7 +149,8 @@ function &Factory_Div(&$root, $text)
     if (PKWKEXP_DISABLE_MULTILINE_PLUGIN_HACK) {
         // Usual code
         if (preg_match('/^#([^(]+)(?:\((.*)\))?/', $text, $matches) && exist_plugin_convert($matches[1])) {
-            return new Div($matches);
+            $div = new Div($matches);
+            return $div;
         }
     } else {
         // Hack code
@@ -151,21 +158,24 @@ function &Factory_Div(&$root, $text)
             $len = strlen($matches[3]);
             $body = array();
             if ($len == 0) {
-                return new Div($matches); // Seems legacy block plugin
-            } else if (preg_match('/\{{' . $len . '}\s*\r(.*)\r\}{' . $len . '}/', $text, $body)) {
+                $div1 = new Div($matches);
+                return $div1; // Seems legacy block plugin
+            } else if (preg_match('/\{{' . $len . '}\s*\r(.*)\r}{' . $len . '}/', $text, $body)) {
                 $matches[2] .= "\r" . $body[1] . "\r";
-                return new Div($matches); // Seems multiline-enabled block plugin
+                $div2 = new Div($matches);
+                return $div2; // Seems multiline-enabled block plugin
             }
         }
     }
 
-    return new Paragraph($text);
+    $paragraph = new Paragraph($text);
+    return $paragraph;
 }
 
 // Inline elements
 class Inline extends Element
 {
-    function Inline($text)
+    function Inline($text): void
     {
         $this->__construct($text);
     }
@@ -176,7 +186,7 @@ class Inline extends Element
         $this->elements[] = trim(str_starts_with($text, "\n") ? $text : make_link($text));
     }
 
-    function &insert(&$obj)
+    function &insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         return $this;
@@ -261,10 +271,11 @@ class Heading extends Element
         $this->level++; // h2,h3,h4
     }
 
-    function &insert(&$obj)
+    function &insert($obj)
     {
         parent::insert($obj);
-        return $this->last = &$this;
+        $heading = $this->last = &$this;
+        return $heading;
     }
 
     function canContain($obj): bool
@@ -326,7 +337,8 @@ class ListContainer extends Element
         $this->level = min(3, strspn($text, $head));
         $text = ltrim(substr($text, $this->level));
 
-        parent::insert(new ListElement($this->level, $tag2));
+        $o2 = new ListElement($this->level, $tag2);
+        parent::insert($o2);
         if ($text != '')
             $this->last = &$this->last->insert(Factory_Inline($text));
     }
@@ -347,10 +359,12 @@ class ListContainer extends Element
         $this->style = sprintf(pkwk_list_attrs_template(), $this->level, $step);
     }
 
-    function &insert(&$obj)
+    function &insert($obj)
     {
-        if (!is_a($obj, get_class($this)))
-            return $this->last = &$this->last->insert($obj);
+        if (!is_a($obj, get_class($this))) {
+            $var = $this->last = &$this->last->insert($obj);
+            return $var;
+        }
 
         // Break if no elements found (BugTrack/524)
         if (count($obj->elements) == 1 && empty($obj->elements[0]->elements))
@@ -440,7 +454,8 @@ class DList extends ListContainer
     function __construct($out)
     {
         parent::__construct('dl', 'dt', ':', $out[0]);
-        $this->last = &Element::insert(new ListElement($this->level, 'dd'));
+        $o4 = new ListElement($this->level, 'dd');
+        $this->last = &Element::insert($o4);
         if ($out[1] != '')
             $this->last = &$this->last->insert(Factory_Inline($out[1]));
     }
@@ -481,7 +496,7 @@ class BQuote extends Element
         return !is_a($obj, get_class($this)) || $obj->level >= $this->level;
     }
 
-    function &insert(&$obj)
+    function &insert($obj)
     {
         // BugTrack/521, BugTrack/545
         if (is_a($obj, 'inline'))
@@ -636,7 +651,7 @@ class Table extends Element
         return is_a($obj, 'Table') && $obj->col == $this->col;
     }
 
-    function &insert(&$obj)
+    function &insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         $this->types[] = $obj->type;
@@ -777,7 +792,7 @@ class YTable extends Element
         return is_a($obj, 'YTable') && $obj->col == $this->col;
     }
 
-    function &insert(&$obj)
+    function &insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         return $this;
@@ -816,7 +831,7 @@ class Pre extends Element
         return is_a($obj, 'Pre');
     }
 
-    function &insert(&$obj)
+    function &insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         return $this;
@@ -985,7 +1000,8 @@ class Body extends Element
 
             if (preg_match('/^(LEFT|CENTER|RIGHT):(.*)$/', $line, $matches)) {
                 // <div style="text-align:...">
-                $this->last = &$this->last->add(new Align(strtolower($matches[1])));
+                $o5 = new Align(strtolower($matches[1]));
+                $this->last = &$this->last->add($o5);
                 if ($matches[2] == '')
                     continue;
                 $line = $matches[2];
@@ -1001,7 +1017,8 @@ class Body extends Element
 
             // Horizontal Rule
             if (str_starts_with($line, '----')) {
-                $this->insert(new HRule($this, $line));
+                $o9 = new HRule($this, $line);
+                $this->insert($o9);
                 continue;
             }
 
@@ -1025,13 +1042,15 @@ class Body extends Element
 
             // Heading
             if ($head == '*') {
-                $this->insert(new Heading($this, $line));
+                $obj = new Heading($this, $line);
+                $this->insert($obj);
                 continue;
             }
 
             // Pre
             if ($head == ' ' || $head == "\t") {
-                $this->last = &$this->last->add(new Pre($this, $line));
+                $o8 = new Pre($this, $line);
+                $this->last = &$this->last->add($o8);
                 continue;
             }
 
@@ -1048,7 +1067,8 @@ class Body extends Element
             // Other Character
             if (isset($this->classes[$head])) {
                 $classname = $this->classes[$head];
-                $this->last = &$this->last->add(new $classname($this, $line));
+                $o3 = new $classname($this, $line);
+                $this->last = &$this->last->add($o3);
                 continue;
             }
 
@@ -1084,12 +1104,13 @@ class Body extends Element
         $text = trim($text);
 
         // Add 'page contents' link to its heading
-        $this->contents_last = &$this->contents_last->add(new Contents_UList($text, $level, $id));
+        $c3 = new Contents_UList($text, $level, $id);
+        $this->contents_last = &$this->contents_last->add($c3);
         // Add heading
         return array($text . $anchor, $this->count > 1 ? ("\n" . $top) : '', $autoid);
     }
 
-    function &insert(&$obj)
+    function &insert($obj)
     {
         if (is_a($obj, 'Inline'))
             $obj = &$obj->toPara();

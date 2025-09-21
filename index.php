@@ -9,7 +9,7 @@
 
 // Error reporting
 //error_reporting(0); // Nothing
-error_reporting(E_ERROR | E_PARSE); // Avoid E_WARNING, E_NOTICE, etc
+//error_reporting(E_ERROR | E_PARSE); // Avoid E_WARNING, E_NOTICE, etc
 //error_reporting(E_ALL); // Debug purpose
 
 // Special
@@ -28,10 +28,12 @@ error_reporting(E_ERROR | E_PARSE); // Avoid E_WARNING, E_NOTICE, etc
 // (Ended with a slash like '../path/to/pkwk/', or '')
 // define('SITE_HOME',     '../wiki-common/');
 const SITE_HOME = '';
+
 // define('DATA_HOME',     '../../wiki-data/contents/');
 const DATA_HOME = '';
 
-const ROOT_URI = '//ateraimemo.com/';
+const ROOT_URI = '//localhost/www/';
+
 const WWW_HOME = '';
 
 const LIB_DIR = SITE_HOME . 'lib/';

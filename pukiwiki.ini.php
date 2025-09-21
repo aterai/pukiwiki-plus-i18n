@@ -1,4 +1,5 @@
 <?php
+
 // PukiWiki Plus! - Yet another WikiWikiWeb clone
 // $Id: pukiwiki.ini.php,v 1.148.38 2009/12/05 03:32:00 upk Exp $
 // Copyright (C)
@@ -112,44 +113,52 @@ $public_holiday_guest_view = 0;
 // You may hide these directories (from web browsers)
 // by setting DATA_HOME at index.php.
 
-defined('DATA_DIR')       or define('DATA_DIR',      DATA_HOME . 'wiki/'     ); // Latest wiki texts
-defined('DIFF_DIR')       or define('DIFF_DIR',      DATA_HOME . 'diff/'     ); // Latest diffs
-defined('BACKUP_DIR')     or define('BACKUP_DIR',    DATA_HOME . 'backup/'   ); // Backups
-defined('CACHE_DIR')      or define('CACHE_DIR',     DATA_HOME . 'cache/'    ); // Some sort of caches
-defined('UPLOAD_DIR')     or define('UPLOAD_DIR',    DATA_HOME . 'attach/'   ); // Attached files and logs
-defined('COUNTER_DIR')    or define('COUNTER_DIR',   DATA_HOME . 'counter/'  ); // Counter plugin's counts
-defined('TRACKBACK_DIR')  or define('TRACKBACK_DIR', DATA_HOME . 'trackback/'); // TrackBack logs
-defined('REFERER_DIR')    or define('REFERER_DIR',   DATA_HOME . 'trackback/'); // Referer logs
-defined('LOG_DIR')        or define('LOG_DIR',       DATA_HOME . 'log/'      ); // Logging file
-defined('INIT_DIR')       or define('INIT_DIR',      DATA_HOME . 'init/'     ); // Initial value (Contents)
+defined('DATA_DIR') or define('DATA_DIR', DATA_HOME . 'wiki/'); // Latest wiki texts
+defined('DIFF_DIR') or define('DIFF_DIR', DATA_HOME . 'diff/'); // Latest diffs
+defined('BACKUP_DIR') or define('BACKUP_DIR', DATA_HOME . 'backup/'); // Backups
+defined('CACHE_DIR') or define('CACHE_DIR', DATA_HOME . 'cache/'); // Some sort of caches
+defined('UPLOAD_DIR') or define('UPLOAD_DIR', DATA_HOME . 'attach/'); // Attached files and logs
+defined('COUNTER_DIR') or define('COUNTER_DIR', DATA_HOME . 'counter/'); // Counter plugin's counts
+defined('TRACKBACK_DIR') or define('TRACKBACK_DIR', DATA_HOME . 'trackback/'); // TrackBack logs
+defined('REFERER_DIR') or define('REFERER_DIR', DATA_HOME . 'trackback/'); // Referer logs
+defined('LOG_DIR') or define('LOG_DIR', DATA_HOME . 'log/'); // Logging file
+defined('INIT_DIR') or define('INIT_DIR', DATA_HOME . 'init/'); // Initial value (Contents)
 
-defined('PLUGIN_DIR')     or define('PLUGIN_DIR',    SITE_HOME . 'plugin/'   ); // Plugin directory
-defined('LANG_DIR')       or define('LANG_DIR',      SITE_HOME . 'locale/'   ); // Language file
-defined('SITE_INIT_DIR')  or define('SITE_INIT_DIR', SITE_HOME . 'init/'     ); // Initial value (Site)
+defined('PLUGIN_DIR') or define('PLUGIN_DIR', SITE_HOME . 'plugin/'); // Plugin directory
+defined('LANG_DIR') or define('LANG_DIR', SITE_HOME . 'locale/'); // Language file
+defined('SITE_INIT_DIR') or define('SITE_INIT_DIR', SITE_HOME . 'init/'); // Initial value (Site)
 
-defined('EXTEND_DIR')     or define('EXTEND_DIR',    SITE_HOME . 'extend/'   ); // Extend directory
-defined('EXT_PLUGIN_DIR') or define('EXT_PLUGIN_DIR',EXTEND_DIR. 'plugin/'   ); // Extend Plugin directory
-defined('EXT_LANG_DIR')   or define('EXT_LANG_DIR',  EXTEND_DIR. 'locale/'   ); // Extend Language file
-defined('EXT_SKIN_DIR')   or define('EXT_SKIN_DIR',  EXTEND_DIR. 'skin/'     ); // Extend Skin directory
+defined('EXTEND_DIR') or define('EXTEND_DIR', SITE_HOME . 'extend/'); // Extend directory
+defined('EXT_PLUGIN_DIR') or define('EXT_PLUGIN_DIR', EXTEND_DIR . 'plugin/'); // Extend Plugin directory
+defined('EXT_LANG_DIR') or define('EXT_LANG_DIR', EXTEND_DIR . 'locale/'); // Extend Language file
+defined('EXT_SKIN_DIR') or define('EXT_SKIN_DIR', EXTEND_DIR . 'skin/'); // Extend Skin directory
 
 /////////////////////////////////////////////////
 // Directory settings II (ended with '/')
 
 // Skins / Stylesheets
-defined('SKIN_DIR')       or define('SKIN_DIR',  WWW_HOME . 'skin/');	// Skin files (SKIN_DIR/*.skin.php) are needed at
-									// ./DATAHOME/SKIN_DIR from index.php.
-defined('IMAGE_DIR')      or define('IMAGE_DIR', WWW_HOME . 'image/');	// Static image files
+defined('SKIN_DIR') or define('SKIN_DIR', WWW_HOME . 'skin/');
+// Skin files (SKIN_DIR/*.skin.php) are needed at
+// ./DATAHOME/SKIN_DIR from index.php.
+defined('IMAGE_DIR') or define('IMAGE_DIR', WWW_HOME . 'image/');
+
+// Static image files
 
 // for Fancy URL
-defined('SKIN_URI')       or define('SKIN_URI',  ROOT_URI . 'skin/');	// CSSs(*.css) and JavaScripts(*.js) are needed at
-									// ./SKIN_URI from index.php.
-defined('IMAGE_URI')      or define('IMAGE_URI', ROOT_URI . 'image/');	// Keep this directory shown via web browsers like
-									// ./IMAGE_URI from index.php.
+defined('SKIN_URI') or define('SKIN_URI', ROOT_URI . 'skin/');
+// CSSs(*.css) and JavaScripts(*.js) are needed at
+// ./SKIN_URI from index.php.
+defined('IMAGE_URI') or define('IMAGE_URI', ROOT_URI . 'image/');
+// Keep this directory shown via web browsers like
+// ./IMAGE_URI from index.php.
 
 // THEME
 // *.skin.php => SKIN_DIR or SKIN_DIR + THEME_PLUS_NAME or EXT_SKIN_DIR + THEME_PLUS_NAME
-defined('THEME_PLUS_NAME')   or define('THEME_PLUS_NAME',  'theme/');		// SKIN_URI + THEME_PLUS_NAME
-defined('THEME_TDIARY_NAME') or define('THEME_TDIARY_NAME','tdiary-theme/');	// SKIN_URI + THEME_TDIARY_NAME
+defined('THEME_PLUS_NAME') or define('THEME_PLUS_NAME', 'theme/');
+// SKIN_URI + THEME_PLUS_NAME
+defined('THEME_TDIARY_NAME') or define('THEME_TDIARY_NAME', 'tdiary-theme/');
+
+// SKIN_URI + THEME_TDIARY_NAME
 
 /////////////////////////////////////////////////
 // Title of your Wikisite (Name this)
@@ -188,18 +197,19 @@ $modifier = 'aterai';
 $modifierlink = ROOT_URI . 'aterai.html';
 
 // Default page name
-$defaultpage  = 'FrontPage';     // Top / Default page
-$whatsnew     = ':RecentChanges'; // Modified page list
+$defaultpage = 'FrontPage'; // Top / Default page
+$whatsnew = ':RecentChanges'; // Modified page list
 $whatsdeleted = ':RecentDeleted'; // Removeed page list
-$interwiki    = ':InterWikiName'; // Set InterWiki definition here
-$aliaspage    = ':AutoAliasName'; // Set AutoAlias definition here
-$glossarypage = ':Glossary';	 // Set Glossary definition here
-$menubar      = ':MenuBar';       // Menu
-$sidebar      = ':SideBar';       // Side
-$navigation   = ':Navigation';
-$headarea     = ':Header';
-$footarea     = ':Footer';
-$protect      = ':login';        // Protect mode
+$interwiki = ':InterWikiName'; // Set InterWiki definition here
+$aliaspage = ':AutoAliasName'; // Set AutoAlias definition here
+$glossarypage = ':Glossary';
+// Set Glossary definition here
+$menubar = ':MenuBar'; // Menu
+$sidebar = ':SideBar'; // Side
+$navigation = ':Navigation';
+$headarea = ':Header';
+$footarea = ':Footer';
+$protect = ':login'; // Protect mode
 
 /////////////////////////////////////////////////
 // Change default Document Type Definition
@@ -238,54 +248,55 @@ require_once add_homedir('config-log.ini.php');
 /////////////////////////////////////////////////
 // Blocking SPAM
 $use_spam_check = array(
-	'page_view'		=> 0,
-	'page_remote_addr'	=> 0,
-	'page_contents'		=> 0,
-	'page_write_proxy'	=> 0,
-	'trackback'		=> 0,
-	'referer'		=> 0,
+    'page_view' => 0,
+    'page_remote_addr' => 0,
+    'page_contents' => 0,
+    'page_write_proxy' => 0,
+    'trackback' => 0,
+    'referer' => 0,
 );
 
 /////////////////////////////////////////////////
 // Spam URI insertion filtering
+// 1 = On
 
-$spam = 0;	// 1 = On
+$spam = 0;
 
 if ($spam) {
-	$spam = array();
+    $spam = array();
 
-	// Threshold and rules for insertion (default)
-	$spam['method']['_default'] = array(
-		'_comment'    => '_default',
-		'quantity'    => 8,
-		//'non_uniquri'  =>  3,
-		'non_uniqhost' =>  3,
-		'area_anchor' => 0,
-		'area_bbcode' => 0,
-		'uniqhost'    => TRUE,
-		'badhost'     => TRUE,
-		'asap'         => TRUE, // Stop as soon as possible (quick but less-info)
-	);
+    // Threshold and rules for insertion (default)
+    $spam['method']['_default'] = array(
+        '_comment' => '_default',
+        'quantity' => 8,
+        //'non_uniquri'  =>  3,
+        'non_uniqhost' => 3,
+        'area_anchor' => 0,
+        'area_bbcode' => 0,
+        'uniqhost' => true,
+        'badhost' => true,
+        'asap' => true, // Stop as soon as possible (quick but less-info)
+    );
 
-	// For editing
-	// NOTE:
-	// Any thresholds may LOCK your contents by
-	// "posting one URL" many times.
-	// Any rules will lock contents that have NG things already.
-	$spam['method']['edit'] = array(
-		// Supposed_by_you(n) * Edit_form_spec(2) * Margin(1.5)
-		'_comment'    => 'edit',
-		//'quantity'    => 60 * 3,
-		//'non_uniquri'  =>  5 * 3,
-		//'non_uniqhost' => 50 * 3,
-		//'area_anchor' => 30 * 3,
-		//'area_bbcode' => 15 * 3,
-		'uniqhost'    => TRUE,
-		'badhost'     => TRUE,
-		'asap'        => TRUE,
-	);
+    // For editing
+    // NOTE:
+    // Any thresholds may LOCK your contents by
+    // "posting one URL" many times.
+    // Any rules will lock contents that have NG things already.
+    $spam['method']['edit'] = array(
+        // Supposed_by_you(n) * Edit_form_spec(2) * Margin(1.5)
+        '_comment' => 'edit',
+        //'quantity'    => 60 * 3,
+        //'non_uniquri'  =>  5 * 3,
+        //'non_uniqhost' => 50 * 3,
+        //'area_anchor' => 30 * 3,
+        //'area_bbcode' => 15 * 3,
+        'uniqhost' => true,
+        'badhost' => true,
+        'asap' => true,
+    );
 
-	//$spam['exitmode'] = 'dump'; // Dump progress
+    //$spam['exitmode'] = 'dump'; // Dump progress
 }
 
 // SPAM check for Posted Countory(Based on Apache+mod_geoip+GeoIP)
@@ -509,12 +520,14 @@ $proxy_auth_pass = 'password';
 
 // Hosts that proxy server will not be needed
 $no_proxy = array(
-	'localhost',	// localhost
-	'127.0.0.0/8',	// loopback
-//	'10.0.0.0/8'	// private class A
-//	'172.16.0.0/12'	// private class B
-//	'192.168.0.0/16'	// private class C
-//	'no-proxy.com',
+    'localhost',
+    // localhost
+    '127.0.0.0/8',
+    // loopback
+    //	'10.0.0.0/8'	// private class A
+    //	'172.16.0.0/12'	// private class B
+    //	'192.168.0.0/16'	// private class C
+    //	'no-proxy.com',
 );
 
 ////////////////////////////////////////////////
@@ -530,8 +543,8 @@ $notify_diff_only = 1;
 $smtp_server = 'localhost';
 
 // Mail recipient (To:) and sender (From:)
-$notify_to   = 'to@example.com';	// To:
-$notify_from = 'from@example.com';	// From:
+$notify_to = 'to@example.com';
+$notify_from = 'from@example.com';
 
 // Subject: ($page = Page name wll be replaced)
 $notify_subject = '[PukiWiki] $page';
@@ -615,10 +628,11 @@ $open_uri_in_new_window_servername = array(
 );
 // URIの種類によって開く動作を設定。
 // "_blank"で別窓へ表示、falseを指定すると無効
-$open_uri_in_new_window_opis  = '_blank';     // pukiwikiの外で同一サーバー内
-$open_uri_in_new_window_opisi = false;        // pukiwikiの外で同一サーバー内(InterWikiLink)
-$open_uri_in_new_window_opos  = '_blank';     // pukiwikiの外で外部サーバー
-$open_uri_in_new_window_oposi = '_blank';     // pukiwikiの外で外部サーバー(InterWikiLink)
+$open_uri_in_new_window_opis = '_blank'; // pukiwikiの外で同一サーバー内
+$open_uri_in_new_window_opisi = false; // pukiwikiの外で同一サーバー内(InterWikiLink)
+$open_uri_in_new_window_opos = '_blank'; // pukiwikiの外で外部サーバー
+$open_uri_in_new_window_oposi = '_blank'; // pukiwikiの外で外部サーバー(InterWikiLink)
+
 // (注意：あえて拡張しやすいようにしていますが、'_blank'以外は指定しないでください)
 
 // User-Agent settings
