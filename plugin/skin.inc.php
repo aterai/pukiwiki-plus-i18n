@@ -156,7 +156,7 @@ function skin_make_filelist($list = '')
             switch ($skin) {
                 case 'keitai':
                 case 'tdiary':
-                    continue;
+                    break;
                 default:
                     $selected = !empty($theme) && $theme == $skin ? ' selected="selected"' : '';
                     $retval .= '     <option value="' . $skin . '"' . $selected . '>' . $skin . '</option>' . "\n";

@@ -40,7 +40,7 @@ class XHTML2Wiki
     var $protect_data;
 
     //	初期化
-    function XHTML2Wiki()
+    function __construct()
     {
         $this->parent_div = array('');
         $this->div_level = 0;
@@ -52,7 +52,8 @@ class XHTML2Wiki
     // 変換メソッド
     function Convert($source)
     {
-        $this->body = '';
+        // OutputLine() appends with $this->body[], and it is imploded below
+        $this->body = array();
 
         // <br /> が行末にならない場合の対処
         // -文字列~ のような場合の挙動に対応
@@ -70,7 +71,13 @@ class XHTML2Wiki
         $body = implode('', $this->body);
 
         // 構文補正
-        $body = preg_replace("/___GUIPD(\d+)___/e", '$this->protect_data["$1"-1]', $body);
+        $body = preg_replace_callback(
+            "/___GUIPD(\d+)___/",
+            function ($matches) {
+                return $this->protect_data[$matches[1] - 1];
+            },
+            $body,
+        );
         $body = preg_replace("/\n\n\n+/", "\n\n", $body);
 
         return $body;
@@ -460,7 +467,13 @@ class XHTML2Wiki
         if ($this->GetDiv() == 'Heading' || $this->GetDiv() == 'Table') {
             $line = preg_replace("/<br\s\/>/", '&br;', $line);
         } else if ($line_break) {
-            $line = preg_replace("/<br\s\/>(<br\s\/>)?/e", '("$1" ? "~" : "") . "\n"', $line);
+            $line = preg_replace_callback(
+                "/<br\s\/>(<br\s\/>)?/",
+                function ($matches) {
+                    return (empty($matches[1]) ? '' : '~') . "\n";
+                },
+                $line,
+            );
         } else {
             $line = preg_replace("/<br\s\/>/", "~\n", $line);
         }

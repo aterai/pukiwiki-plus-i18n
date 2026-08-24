@@ -529,7 +529,9 @@ function get_keys($str)
 
 class amazon_getinfo
 {
-    function amazon_getinfo($asin, $which)
+    var $items = array();
+
+    function __construct($asin, $which)
     {
         global $body;
         if ($which != 'lite') {
@@ -608,13 +610,16 @@ class amazon_check_asin
 {
     var $asin;
     var $ext;
+    var $is_asin = false;
 
-    function amazon_check_asin($asin_old)
+    function __construct($asin_old)
     {
         $tmpary = array();
         if (preg_match('/^([A-Z0-9]{10}).?([0-9][0-9])?$/', $asin_old, $tmpary) == true) {
             $this->asin = $tmpary[1];
-            $this->ext = $tmpary[2];
+            $this->ext = $tmpary[2] ?? '';
+            // FIXME: $asin_ext is never assigned, so $this->ext always ends up '09'.
+            $asin_ext = '';
             if ($asin_ext == '')
                 $this->ext = '09';
             $this->is_asin = true;
@@ -625,7 +630,9 @@ class amazon_check_asin
 
 class amazon_getimage
 {
-    function amazon_getimage($asin, $ext, $m_s)
+    var $file = '';
+
+    function __construct($asin, $ext, $m_s)
     {
         global $use_proxy;
 

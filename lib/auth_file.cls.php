@@ -13,7 +13,7 @@ class auth_file
     var $auth_users, $file;
     var $exist, $write, $f_name;
 
-    function auth_file($file, $name = 'auth_users')
+    function __construct($file, $name = 'auth_users')
     {
         $this->file = $file;
         $this->write = false;

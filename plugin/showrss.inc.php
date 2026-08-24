@@ -89,7 +89,7 @@ class ShowRSS_html
     var $items = array();
     var $class = '';
 
-    function ShowRSS_html($rss)
+    function __construct($rss)
     {
         foreach ($rss as $date => $items) {
             foreach ($items as $item) {
@@ -174,7 +174,7 @@ function plugin_showrss_get_rss($target, $cachehour)
         // Get the cache not expired
         $filename = CACHE_DIR . encode($target) . '.tmp';
         if (is_readable($filename)) {
-            $buf = join('', file($filename));
+            $buf = join('', pkwk_file($filename));
             $time = filemtime($filename);
         }
     }

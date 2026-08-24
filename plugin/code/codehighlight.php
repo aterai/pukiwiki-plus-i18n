@@ -14,7 +14,7 @@ define('PLUGIN_CODE_HEADER', 'code_');
 
 class CodeHighlight
 {
-    function CodeHighlight()
+    function __construct()
     {
         // common
         define('PLUGIN_CODE_CODE_CANCEL', 0); // 指定を無効化する
@@ -1367,7 +1367,7 @@ function _plugin_code_read_file_data(&$name, $begin = 0, $end = null)
 
     /* Read file data */
     $fdata = '';
-    $filelines = file($fname);
+    $filelines = pkwk_file($fname);
     if ($end === null)
         $end = count($filelines);
 

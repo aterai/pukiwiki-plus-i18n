@@ -43,13 +43,13 @@ function plugin_map_action()
     // Generate a tree
     $nodes = array();
     foreach ($pages as $page) {
-        $nodes[$page] = &new MapNode($page, $reverse);
+        $nodes[$page] = new MapNode($page, $reverse);
     }
 
     // Node not found: Because of filtererd by $non_list
     if (!isset($nodes[$refer])) {
         $vars['refer'] = $refer = $defaultpage;
-        $nodes[$refer] = &new MapNode($page, $reverse);
+        $nodes[$refer] = new MapNode($page, $reverse);
     }
 
     if ($reverse) {
@@ -108,8 +108,10 @@ class MapNode
     var $parent_id = 0;
     var $done;
     var $hide_pattern;
+    var $cache;
+    var $mark;
 
-    function MapNode($page, $reverse = false)
+    function __construct($page, $reverse = false)
     {
         global $non_list, $script;
         static $_hide_pattern, $id = 0;
@@ -187,7 +189,7 @@ class MapNode
 
         foreach ($this->rels as $page) {
             if (!isset($nodes[$page]))
-                $nodes[$page] = &new MapNode($page);
+                $nodes[$page] = new MapNode($page);
             if ($nodes[$page]->parent_id == 0)
                 $nodes[$page]->parent_id = $this->id;
         }

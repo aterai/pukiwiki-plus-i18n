@@ -16,7 +16,7 @@ defined('PLUGIN_OPENID_NO_NICKNAME') or define('PLUGIN_OPENID_NO_NICKNAME', 0); 
 
 class auth_openid_plus extends auth_api
 {
-    function auth_openid_plus()
+    function __construct()
     {
         $this->auth_name = 'openid';
         // nickname,email,fullname,dob,gender,postcode,country,language,timezone
@@ -27,7 +27,7 @@ class auth_openid_plus extends auth_api
 
 class auth_openid_plus_verify extends auth_openid_plus
 {
-    function auth_openid_plus_verify()
+    function __construct()
     {
         $this->auth_name = 'openid_verify';
         // $this->field_name = array('openid.server','openid.delegate','ts','page');

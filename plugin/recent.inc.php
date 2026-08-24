@@ -192,7 +192,7 @@ function plugin_recent_getlist($offset, $recent_lines, $varpage)
     global $date_format;
 
     // N件(行)を取り出す
-    $recent_pages = file(PLUGIN_RECENT_CACHE);
+    $recent_pages = pkwk_file(PLUGIN_RECENT_CACHE);
     $lines = array_splice($recent_pages, $offset, $recent_lines);
 
     $date = $items = '';

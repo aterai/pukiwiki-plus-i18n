@@ -72,7 +72,7 @@ function plugin_diff_view($page): array
                 str_replace('$1', $s_page, $_title_diff_delete) .
                 '</a></li>';
         }
-        $source = join('', file($filename));
+        $source = join('', pkwk_file($filename));
         auth::is_role_page($source);
         $msg = '<pre>' . diff_style_to_css(htmlspecialchars($source)) . '</pre>' . "\n";
     } else if ($is_page) {

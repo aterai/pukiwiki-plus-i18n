@@ -547,7 +547,7 @@ function plugin_dav_maketree0()
     if (!$attach_link)
         return $root;
 
-    $attaches = &new AttachPages('');
+    $attaches = new AttachPages('');
     foreach ($attaches->pages as $key => $val) {
         if (check_non_list($key))
             continue;

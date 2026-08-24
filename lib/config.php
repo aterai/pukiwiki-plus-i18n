@@ -28,6 +28,7 @@ const PKWK_CONFIG_PREFIX = ':config/';
 class Config
 {
     var $name, $page; // Page name
+    var $config_name; // Set by the tracker/csv2newpage plugins
     var array $objs = array();
 
     function Config($name): void

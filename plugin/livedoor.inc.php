@@ -22,7 +22,7 @@ class auth_livedoor extends auth_api
 {
     var $sec_key, $app_key;
 
-    function auth_livedoor()
+    function __construct()
     {
         global $auth_api;
         $this->auth_name = 'livedoor';

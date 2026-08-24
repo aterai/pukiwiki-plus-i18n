@@ -136,7 +136,7 @@ function plugin_attach_convert()
 
     $ret = '';
     if (!$nolist) {
-        $obj = &new AttachPages($page);
+        $obj = new AttachPages($page);
         $ret .= $obj->toString($page, true);
     }
     if (!$noform) {
@@ -221,7 +221,7 @@ function attach_filelist()
 
     $page = isset($vars['page']) ? $vars['page'] : '';
 
-    $obj = &new AttachPages($page, 0);
+    $obj = new AttachPages($page, 0);
 
     if (!isset($obj->pages[$page])) {
         return '';
@@ -367,7 +367,7 @@ function attach_doupload(&$file, $page, $pass = null, $temp = '', $copyright = f
 
     if ($must_compress && is_uploaded_file($file['tmp_name'])) {
         if (PLUGIN_ATTACH_COMPRESS_TYPE == 'TGZ' && exist_plugin('dump')) {
-            $obj = &new AttachFile($page, $file['name'] . '.tgz');
+            $obj = new AttachFile($page, $file['name'] . '.tgz');
             if ($obj->exist)
                 return array('result' => false, 'msg' => $_attach_messages['err_exists']);
 
@@ -380,7 +380,7 @@ function attach_doupload(&$file, $page, $pass = null, $temp = '', $copyright = f
             chmod($obj->filename, PLUGIN_ATTACH_FILE_MODE);
             @unlink($tar->filename);
         } else if (PLUGIN_ATTACH_COMPRESS_TYPE == 'GZ' && extension_loaded('zlib')) {
-            $obj = &new AttachFile($page, $file['name'] . '.gz');
+            $obj = new AttachFile($page, $file['name'] . '.gz');
             if ($obj->exist)
                 return array('result' => false, 'msg' => $_attach_messages['err_exists']);
 
@@ -397,7 +397,7 @@ function attach_doupload(&$file, $page, $pass = null, $temp = '', $copyright = f
             chmod($obj->filename, PLUGIN_ATTACH_FILE_MODE);
             @unlink($file['tmp_name']);
         } else if (PLUGIN_ATTACH_COMPRESS_TYPE == 'ZIP' && class_exists('ZipArchive')) {
-            $obj = &new AttachFile($page, $file['name'] . '.zip');
+            $obj = new AttachFile($page, $file['name'] . '.zip');
             if ($obj->exist)
                 return array('result' => false, 'msg' => $_attach_messages['err_exists']);
             $zip = new ZipArchive();
@@ -412,7 +412,7 @@ function attach_doupload(&$file, $page, $pass = null, $temp = '', $copyright = f
         }
     } else {
         //miko
-        $obj = &new AttachFile($page, $file['name']);
+        $obj = new AttachFile($page, $file['name']);
         if ($obj->exist)
             return array('result' => false, 'msg' => $_attach_messages['err_exists']);
 
@@ -540,7 +540,7 @@ function attach_info($err = '')
 
     check_editable($refer, true, true);
 
-    $obj = &new AttachFile($refer, $file, $age);
+    $obj = new AttachFile($refer, $file, $age);
     return $obj->getstatus() ? $obj->info($err) : array('msg' => $_attach_messages['err_notfound']);
 }
 
@@ -555,7 +555,7 @@ function attach_delete()
     if (is_freeze($refer) || !is_editable($refer))
         return array('msg' => $_attach_messages['err_noparm']);
 
-    $obj = &new AttachFile($refer, $file, $age);
+    $obj = new AttachFile($refer, $file, $age);
     if (!$obj->getstatus())
         return array('msg' => $_attach_messages['err_notfound']);
 
@@ -574,7 +574,7 @@ function attach_freeze($freeze)
     if (is_freeze($refer) || !is_editable($refer)) {
         return array('msg' => $_attach_messages['err_noparm']);
     } else {
-        $obj = &new AttachFile($refer, $file, $age);
+        $obj = new AttachFile($refer, $file, $age);
         return $obj->getstatus() ? $obj->freeze($freeze, $pass) : array('msg' => $_attach_messages['err_notfound']);
     }
 }
@@ -591,7 +591,7 @@ function attach_rename()
     if (is_freeze($refer) || !is_editable($refer)) {
         return array('msg' => $_attach_messages['err_noparm']);
     }
-    $obj = &new AttachFile($refer, $file, $age);
+    $obj = new AttachFile($refer, $file, $age);
     if (!$obj->getstatus())
         return array('msg' => $_attach_messages['err_notfound']);
 
@@ -607,7 +607,7 @@ function attach_open()
         ${$var} = isset($vars[$var]) ? $vars[$var] : '';
     }
 
-    $obj = &new AttachFile($refer, $file, $age);
+    $obj = new AttachFile($refer, $file, $age);
     return $obj->getstatus() ? $obj->open() : array('msg' => $_attach_messages['err_notfound']);
 }
 
@@ -621,7 +621,7 @@ function attach_list()
 
     $refer = isset($vars['refer']) ? $vars['refer'] : '';
 
-    $obj = &new AttachPages($refer);
+    $obj = new AttachPages($refer);
 
     $msg = $_attach_messages[$refer == '' ? 'msg_listall' : 'msg_listpage'];
     $body = $refer == '' || isset($obj->pages[$refer])
@@ -752,7 +752,7 @@ function attach_form($page, $listview = false)
     </form>
     EOD;
     if ($listview) {
-        $obj = &new AttachPages($page);
+        $obj = new AttachPages($page);
         $body = $refer == '' || isset($obj->pages[$page])
             ? $obj->toRender($page, false)
             : $_attach_messages['err_noexist'];
@@ -766,13 +766,15 @@ function attach_form($page, $listview = false)
 class AttachFile
 {
     var $page, $file, $age, $basename, $filename, $logname;
+    var $exist = false;
+    var $type = '';
     var $time = 0;
     var $size = 0;
     var $time_str = '';
     var $size_str = '';
     var $status = array('count' => array(0), 'age' => '', 'pass' => '', 'freeze' => false);
 
-    function AttachFile($page, $file, $age = 0)
+    function __construct($page, $file, $age = 0)
     {
         $this->page = $page;
         $this->file = basepagename($file);
@@ -1124,14 +1126,14 @@ class AttachFiles
     var $page;
     var $files = array();
 
-    function AttachFiles($page)
+    function __construct($page)
     {
         $this->page = $page;
     }
 
     function add($file, $age)
     {
-        $this->files[$file][$age] = &new AttachFile($this->page, $file, $age);
+        $this->files[$file][$age] = new AttachFile($this->page, $file, $age);
     }
 
     // ファイル一覧を取得
@@ -1259,7 +1261,7 @@ class AttachPages
 {
     var $pages = array();
 
-    function AttachPages($page = '', $age = null)
+    function __construct($page = '', $age = null)
     {
         ($dir = opendir(UPLOAD_DIR)) or die('directory ' . UPLOAD_DIR . ' is not exist or not readable.');
 
@@ -1279,7 +1281,7 @@ class AttachPages
             $_file = decode($matches[2]);
             $_age = isset($matches[3]) ? $matches[3] : 0;
             if (!isset($this->pages[$_page])) {
-                $this->pages[$_page] = &new AttachFiles($_page);
+                $this->pages[$_page] = new AttachFiles($_page);
             }
             $this->pages[$_page]->add($_file, $_age);
         }

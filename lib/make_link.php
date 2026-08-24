@@ -31,6 +31,7 @@ class InlineConverter
     var $pattern;
     var $pos;
     var $result;
+    var $page; // Page name being converted
 
     function get_clone($obj)
     {
@@ -926,11 +927,11 @@ class Link_glossary extends Link
     var $auto;
     var $auto_a; // alphabet only
 
-    function Link_glossary($start)
+    function __construct($start)
     {
         global $autoglossary;
 
-        parent::Link($start);
+        parent::__construct($start);
 
         if (!$autoglossary || !file_exists(CACHE_DIR . PKWK_GLOSSARY_REGEX_CACHE)) {
             return;
@@ -972,9 +973,9 @@ class Link_glossary extends Link
 
 class Link_glossary_a extends Link_glossary
 {
-    function Link_glossary_a($start)
+    function __construct($start)
     {
-        parent::Link_glossary($start);
+        parent::__construct($start);
     }
 
     function get_pattern()

@@ -101,7 +101,7 @@ class public_holiday
     var $tbl_SubstituteHoliday_offset = array();
     var $tbl_NationalHoliday = array();
 
-    function public_holiday($y, $m, $d)
+    function __construct($y, $m, $d)
     {
         $this->init($y, $m, $d);
     }
@@ -354,7 +354,7 @@ class public_holiday_jp extends public_holiday
         array(19851227, 99999999, '国民の休日'),
     );
 
-    function public_holiday_jp($y, $m, $d)
+    function __construct($y, $m, $d)
     {
         $this->init($y, $m, $d);
     }
@@ -467,7 +467,7 @@ class public_holiday_us extends public_holiday
         array(5, 1), // Is Saturday a public holiday if it is Friday?
     );
 
-    function public_holiday_us($y, $m, $d)
+    function __construct($y, $m, $d)
     {
         $this->init($y, $m, $d);
         $this->tbl_SpecificDay_State();

@@ -159,17 +159,7 @@ function page_write($page, $postdata, $notimestamp = false)
 
     // Update autoalias.dat (AutoAliasName)
     if ($autoalias && $page == $aliaspage) {
-        $aliases = get_autoaliases();
-        if (empty($aliases)) {
-            // Remove
-            @unlink(CACHE_DIR . PKWK_AUTOALIAS_REGEX_CACHE);
-        } else {
-            // Create or Update
-            autolink_pattern_write(
-                CACHE_DIR . PKWK_AUTOALIAS_REGEX_CACHE,
-                get_autolink_pattern(array_keys($aliases), $autoalias),
-            );
-        }
+        update_autoalias_cache_file();
     }
 
     // Update glossary.dat (AutoGlossary)
@@ -188,6 +178,24 @@ function page_write($page, $postdata, $notimestamp = false)
     }
 
     log_write('update', $page);
+}
+
+// Create, update or remove autoalias.dat (AutoAliasName)
+function update_autoalias_cache_file()
+{
+    global $autoalias;
+
+    $aliases = get_autoaliases();
+    if (empty($aliases)) {
+        // Remove
+        @unlink(CACHE_DIR . PKWK_AUTOALIAS_REGEX_CACHE);
+    } else {
+        // Create or Update
+        autolink_pattern_write(
+            CACHE_DIR . PKWK_AUTOALIAS_REGEX_CACHE,
+            get_autolink_pattern(array_keys($aliases), $autoalias),
+        );
+    }
 }
 
 function get_link_list($diffdata)
@@ -1067,4 +1075,20 @@ function pkwk_touch_file($filename, $time = false, $atime = false)
         die('pkwk_touch_file(): Invalid UID and (not writable for the directory or not a flie): ' .
             htmlspecialchars(basename($filename), ENT_QUOTES, 'UTF-8'));
     }
+}
+
+/**
+ * file() that never returns false.
+ *
+ * file() returns false for a missing, unreadable file or a directory, and
+ * since PHP 8 handing that false to join()/array_splice()/foreach is a
+ * TypeError instead of a warning. Callers get an empty array instead.
+ */
+function pkwk_file($filename)
+{
+    if (!is_file($filename) || !is_readable($filename))
+        return array();
+
+    $lines = @file($filename);
+    return $lines === false ? array() : $lines;
 }

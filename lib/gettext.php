@@ -719,7 +719,7 @@ class read_mo
      * msgunfmt
      * @static
      */
-    function msgunfmt($po)
+    static function msgunfmt($po)
     {
         $rc = '';
         foreach ($po as $msgid => $msgstr) {
@@ -756,7 +756,7 @@ class read_mo
      * Processing in case there is a new-line.
      * @return	string
      */
-    function message_list($hed, $str)
+    static function message_list($hed, $str)
     {
         $x = explode("\n", $str);
         if (count($x) == 1)
@@ -779,7 +779,7 @@ class read_mo
      * @static
      * @return	array
      */
-    function int2category($category)
+    static function int2category($category)
     {
         $cat = array();
         $cat['LC_CTYPE'] = defined('LC_CTYPE') ? LC_CTYPE : -1;

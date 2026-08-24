@@ -39,7 +39,7 @@ class BARCHART
     // specify length of bar in percentage or in pixels
 
     // INITIALIZATION
-    function BARCHART($min_point = 0, $curr_point = 0, $max_point = 0, $init_strbeforebar = '', $init_strafterbar = '')
+    function __construct($min_point = 0, $curr_point = 0, $max_point = 0, $init_strbeforebar = '', $init_strafterbar = '')
     {
         $this->setStrBeforeBar($init_strbeforebar);
         $this->setStrAfterBar($init_strafterbar);

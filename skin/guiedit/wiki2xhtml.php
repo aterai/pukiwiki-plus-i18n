@@ -27,7 +27,7 @@ function guiedit_convert_html($lines)
     if (!is_array($lines))
         $lines = explode("\n", $lines);
 
-    $body = &new BodyEx();
+    $body = new BodyEx();
     $body->parse($lines);
 
     return $body->toString();
@@ -126,7 +126,7 @@ function guiedit_make_line_rules($line)
         }
         // $pattern = array_map(create_function('$a', 'return \'/\' . $a . \'/\';'), array_keys($guiedit_line_rules));
         $pattern = array_map(function ($a) {
-            return '/' . $a . '/;';
+            return '/' . $a . '/';
         }, array_keys($guiedit_line_rules));
         $replace = array_values($guiedit_line_rules);
         unset($guiedit_facemark_rules);
@@ -393,18 +393,18 @@ class ElementEx
     var $elements; // References of childs
     var $last; // Insert new one at the back of the $last
 
-    function ElementEx()
+    function __construct()
     {
         $this->elements = array();
-        $this->last = &$this;
+        $this->last = $this;
     }
 
-    function setParent(&$parent)
+    function setParent($parent)
     {
-        $this->parent = &$parent;
+        $this->parent = $parent;
     }
 
-    function &add(&$obj)
+    function add($obj)
     {
         if ($this->canContain($obj)) {
             return $this->insert($obj);
@@ -413,15 +413,15 @@ class ElementEx
         }
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $obj->setParent($this);
-        $this->elements[] = &$obj;
+        $this->elements[] = $obj;
 
-        return $this->last = &$obj->last;
+        return $this->last = $obj->last;
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return true;
     }
@@ -453,7 +453,7 @@ class ElementEx
 }
 
 // Returns inline-related object
-function &Factory_InlineEx($text)
+function Factory_InlineEx($text)
 {
     // Check the first letter of the line
     if (substr($text, 0, 1) == '~') {
@@ -466,7 +466,7 @@ function &Factory_InlineEx($text)
     return $obj;
 }
 
-function &Factory_DListEx(&$root, $text)
+function Factory_DListEx($root, $text)
 {
     $out = explode('|', ltrim($text), 2);
     if (count($out) < 2) {
@@ -477,7 +477,7 @@ function &Factory_DListEx(&$root, $text)
 }
 
 // '|'-separated table
-function &Factory_TableEx(&$root, $text)
+function Factory_TableEx($root, $text)
 {
     if (!preg_match('/^\|(.+)\|([hHfFcC]?)$/', $text, $out)) {
         return Factory_InlineEx($text);
@@ -489,7 +489,7 @@ function &Factory_TableEx(&$root, $text)
 }
 
 // Comma-separated table
-function &Factory_YTableEx(&$root, $text)
+function Factory_YTableEx($root, $text)
 {
     if ($text == ',') {
         return Factory_InlineEx($text);
@@ -500,7 +500,7 @@ function &Factory_YTableEx(&$root, $text)
     }
 }
 
-function &Factory_DivEx(&$root, $text)
+function Factory_DivEx($root, $text)
 {
     $matches = array();
 
@@ -538,19 +538,19 @@ function &Factory_DivEx(&$root, $text)
 // InlineEx elements
 class InlineEx extends ElementEx
 {
-    function InlineEx($text)
+    function __construct($text)
     {
-        parent::ElementEx();
+        parent::__construct();
         $this->elements[] = trim(substr($text, 0, 1) == "\n" ? $text : guiedit_make_link($text));
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         return $this;
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return is_a($obj, 'InlineEx');
     }
@@ -561,9 +561,9 @@ class InlineEx extends ElementEx
         return join($line_break ? ('<br />' . "\n") : "\n", $this->elements);
     }
 
-    function &toPara($class = '')
+    function toPara($class = '')
     {
-        $obj = &new ParagraphEx('', $class);
+        $obj = new ParagraphEx('', $class);
         $obj->insert($this);
         return $obj;
     }
@@ -574,9 +574,9 @@ class ParagraphEx extends ElementEx
 {
     var $param;
 
-    function ParagraphEx($text, $param = '')
+    function __construct($text, $param = '')
     {
-        parent::ElementEx();
+        parent::__construct();
         $this->param = $param;
         if ($text == '')
             return;
@@ -587,7 +587,7 @@ class ParagraphEx extends ElementEx
         $this->insert(Factory_InlineEx($text));
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return is_a($obj, 'InlineEx');
     }
@@ -607,9 +607,9 @@ class HeadingEx extends ElementEx
     var $id;
     var $msg_top;
 
-    function HeadingEx(&$root, $text)
+    function __construct($root, $text)
     {
-        parent::ElementEx();
+        parent::__construct();
 
         $this->level = min(3, strspn($text, '*'));
 
@@ -623,13 +623,13 @@ class HeadingEx extends ElementEx
         $this->level++; // h2,h3,h4
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         parent::insert($obj);
-        return $this->last = &$this;
+        return $this->last = $this;
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return false;
     }
@@ -644,12 +644,12 @@ class HeadingEx extends ElementEx
 // Horizontal Rule
 class HRuleEx extends ElementEx
 {
-    function HRuleEx(&$root, $text)
+    function __construct($root, $text)
     {
-        parent::ElementEx();
+        parent::__construct();
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return false;
     }
@@ -671,9 +671,9 @@ class ListContainerEx extends ElementEx
     var $margin;
     var $left_margin;
 
-    function ListContainerEx($tag, $tag2, $head, $text)
+    function __construct($tag, $tag2, $head, $text)
     {
-        parent::ElementEx();
+        parent::__construct();
 
         $var_margin = '_' . $tag . '_margin';
         $var_left_margin = '_' . $tag . '_left_margin';
@@ -689,15 +689,15 @@ class ListContainerEx extends ElementEx
 
         parent::insert(new ListElementEx($this->level, $tag2));
         if ($text != '')
-            $this->last = &$this->last->insert(Factory_InlineEx($text));
+            $this->last = $this->last->insert(Factory_InlineEx($text));
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return !is_a($obj, 'ListContainerEx') || $this->tag == $obj->tag && $this->level == $obj->level;
     }
 
-    function setParent(&$parent)
+    function setParent($parent)
     {
         global $_list_pad_str;
 
@@ -714,10 +714,10 @@ class ListContainerEx extends ElementEx
         $this->style = sprintf($_list_pad_str, $this->level, $margin, $margin);
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         if (!is_a($obj, get_class($this)))
-            return $this->last = &$this->last->insert($obj);
+            return $this->last = $this->last->insert($obj);
 
         // Break if no elements found (BugTrack/524)
         if (count($obj->elements) == 1 && empty($obj->elements[0]->elements))
@@ -738,14 +738,17 @@ class ListContainerEx extends ElementEx
 
 class ListElementEx extends ElementEx
 {
-    function ListElementEx($level, $head)
+    var $level;
+    var $head;
+
+    function __construct($level, $head)
     {
-        parent::ElementEx();
+        parent::__construct();
         $this->level = $level;
         $this->head = $head;
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return !is_a($obj, 'ListContainerEx') || $obj->level > $this->level;
     }
@@ -761,9 +764,9 @@ class ListElementEx extends ElementEx
 // - Three
 class UListEx extends ListContainerEx
 {
-    function UListEx(&$root, $text)
+    function __construct($root, $text)
     {
-        parent::ListContainerEx('ul', 'li', '-', $text);
+        parent::__construct('ul', 'li', '-', $text);
     }
 }
 
@@ -772,9 +775,9 @@ class UListEx extends ListContainerEx
 // + Three
 class OListEx extends ListContainerEx
 {
-    function OListEx(&$root, $text)
+    function __construct($root, $text)
     {
-        parent::ListContainerEx('ol', 'li', '+', $text);
+        parent::__construct('ol', 'li', '+', $text);
     }
 }
 
@@ -783,12 +786,12 @@ class OListEx extends ListContainerEx
 // : definition3 | description3
 class DListEx extends ListContainerEx
 {
-    function DListEx($out)
+    function __construct($out)
     {
-        parent::ListContainerEx('dl', 'dt', ':', $out[0]);
-        $this->last = &ElementEx::insert(new ListElementEx($this->level, 'dd'));
+        parent::__construct('dl', 'dt', ':', $out[0]);
+        $this->last = ElementEx::insert(new ListElementEx($this->level, 'dd'));
         if ($out[1] != '')
-            $this->last = &$this->last->insert(Factory_InlineEx($out[1]));
+            $this->last = $this->last->insert(Factory_InlineEx($out[1]));
     }
 }
 
@@ -798,9 +801,9 @@ class BQuoteEx extends ElementEx
 {
     var $level;
 
-    function BQuoteEx(&$root, $text)
+    function __construct($root, $text)
     {
-        parent::ElementEx();
+        parent::__construct();
 
         $head = substr($text, 0, 1);
         $this->level = min(3, strspn($text, $head));
@@ -809,29 +812,29 @@ class BQuoteEx extends ElementEx
         if ($head == '<') { // Blockquote close
             $level = $this->level;
             $this->level = 0;
-            $this->last = &$this->end($root, $level);
+            $this->last = $this->end($root, $level);
             if ($text != '')
-                $this->last = &$this->last->insert(Factory_InlineEx($text));
+                $this->last = $this->last->insert(Factory_InlineEx($text));
         } else {
             $this->insert(Factory_InlineEx($text));
         }
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return !is_a($obj, get_class($this)) || $obj->level >= $this->level;
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         // BugTrack/521, BugTrack/545
         if (is_a($obj, 'InlineEx'))
             return parent::insert($obj->toPara(' class="quotation"'));
 
         if (is_a($obj, 'BQuoteEx') && $obj->level == $this->level && count($obj->elements)) {
-            $obj = &$obj->elements[0];
+            $obj = $obj->elements[0];
             if (is_a($this->last, 'ParagraphEx') && count($obj->elements))
-                $obj = &$obj->elements[0];
+                $obj = $obj->elements[0];
         }
         return parent::insert($obj);
     }
@@ -841,14 +844,14 @@ class BQuoteEx extends ElementEx
         return $this->wrap(parent::toString(), 'blockquote');
     }
 
-    function &end(&$root, $level)
+    function end($root, $level)
     {
-        $parent = &$root->last;
+        $parent = $root->last;
 
         while (is_object($parent)) {
             if (is_a($parent, 'BQuoteEx') && $parent->level == $level)
                 return $parent->parent;
-            $parent = &$parent->parent;
+            $parent = $parent->parent;
         }
         return $this;
     }
@@ -864,9 +867,9 @@ class TableCellEx extends ElementEx
     var $hspace = 0;
     var $fspace = 0;
 
-    function TableCellEx($text, $is_template = false)
+    function __construct($text, $is_template = false)
     {
-        parent::ElementEx();
+        parent::__construct();
         $this->style = $matches = array();
         $this->is_template = $is_template;
 
@@ -906,21 +909,21 @@ class TableCellEx extends ElementEx
 
         if ($text != '' && $text[0] == '#') {
             // Try using DivEx class for this $text
-            $obj = &Factory_DivEx($this, $text);
+            $obj = Factory_DivEx($this, $text);
             if (is_a($obj, 'ParagraphEx'))
-                $obj = &$obj->elements[0];
+                $obj = $obj->elements[0];
         } else {
             if (preg_match("/^(\s+)?.+?(\s+)?$/", $text, $matches)) {
                 $this->hspace = isset($matches[1]) ? strlen($matches[1]) : 0;
                 $this->fspace = isset($matches[2]) ? strlen($matches[2]) : 0;
             }
-            $obj = &Factory_InlineEx($text);
+            $obj = Factory_InlineEx($text);
         }
 
         $this->insert($obj);
     }
 
-    function setStyle(&$style)
+    function setStyle($style)
     {
         foreach ($style as $key => $value)
             if (!isset($this->style[$key]))
@@ -976,9 +979,9 @@ class TableEx extends ElementEx
     var $types;
     var $col; // number of column
 
-    function TableEx($out)
+    function __construct($out)
     {
-        parent::ElementEx();
+        parent::__construct();
 
         $cells = explode('|', $out[1]);
         $this->col = count($cells);
@@ -987,16 +990,16 @@ class TableEx extends ElementEx
         $is_template = $this->type == 'c';
         $row = array();
         foreach ($cells as $cell)
-            $row[] = &new TableCellEx($cell, $is_template);
+            $row[] = new TableCellEx($cell, $is_template);
         $this->elements[] = $row;
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return is_a($obj, 'TableEx') && $obj->col == $this->col;
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         $this->types[] = $obj->type;
@@ -1011,7 +1014,7 @@ class TableEx extends ElementEx
         for ($ncol = 0; $ncol < $this->col; $ncol++) {
             $rowspan = 1;
             foreach (array_reverse(array_keys($this->elements)) as $nrow) {
-                $row = &$this->elements[$nrow];
+                $row = $this->elements[$nrow];
                 if ($row[$ncol]->rowspan == 0) {
                     ++$rowspan;
                     continue;
@@ -1027,7 +1030,7 @@ class TableEx extends ElementEx
         // Set colspan and style
         $stylerow = null;
         foreach (array_keys($this->elements) as $nrow) {
-            $row = &$this->elements[$nrow];
+            $row = $this->elements[$nrow];
             $colspan = 1;
 
             if ($this->types[$nrow] == 'c') {
@@ -1063,7 +1066,7 @@ class TableEx extends ElementEx
                 $string .= $old_type == 'c' ? $part_string : $this->wrap($part_string, $parts[$old_type]);
                 $part_string = '';
             }
-            $row = &$this->elements[$nrow];
+            $row = $this->elements[$nrow];
             $row_string = '';
             foreach (array_keys($row) as $ncol) {
                 $row_string .= $row[$ncol]->toString();
@@ -1084,9 +1087,9 @@ class YTableEx extends ElementEx
 {
     var $col;
 
-    function YTableEx($_value)
+    function __construct($_value)
     {
-        parent::ElementEx();
+        parent::__construct();
 
         $align = $value = $matches = array();
         foreach ($_value as $val) {
@@ -1118,12 +1121,12 @@ class YTableEx extends ElementEx
         $this->elements[] = $str;
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return is_a($obj, 'YTableEx') && $obj->col == $this->col;
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         return $this;
@@ -1144,21 +1147,21 @@ class YTableEx extends ElementEx
 // ' 'Space-beginning sentence
 class PreEx extends ElementEx
 {
-    function PreEx(&$root, $text)
+    function __construct($root, $text)
     {
         global $preformat_ltrim;
-        parent::ElementEx();
+        parent::__construct();
         $this->elements[] = htmlspecialchars(
             !$preformat_ltrim || $text == '' || $text[0] != ' ' ? $text : substr($text, 1),
         );
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return is_a($obj, 'PreEx');
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         return $this;
@@ -1177,13 +1180,13 @@ class DivEx extends ElementEx
     var $name;
     var $param;
 
-    function DivEx($out)
+    function __construct($out)
     {
-        parent::ElementEx();
+        parent::__construct();
         list(, $this->name, $this->param, $this->text) = array_pad($out, 4, '');
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return false;
     }
@@ -1218,13 +1221,13 @@ class AlignEx extends ElementEx
 {
     var $align;
 
-    function AlignEx($align)
+    function __construct($align)
     {
-        parent::ElementEx();
+        parent::__construct();
         $this->align = $align;
     }
 
-    function canContain(&$obj)
+    function canContain($obj)
     {
         return is_a($obj, 'InlineEx');
     }
@@ -1253,14 +1256,14 @@ class BodyEx extends ElementEx
 
     var $comments = array();
 
-    function BodyEx()
+    function __construct()
     {
-        parent::ElementEx();
+        parent::__construct();
     }
 
-    function parse(&$lines)
+    function parse($lines)
     {
-        $this->last = &$this;
+        $this->last = $this;
         $matches = array();
 
         while (!empty($lines)) {
@@ -1274,7 +1277,7 @@ class BodyEx extends ElementEx
 
             if (preg_match('/^(LEFT|CENTER|RIGHT):(.*)$/', $line, $matches)) {
                 // <div style="text-align:...">
-                $this->last = &$this->last->add(new AlignEx(strtolower($matches[1])));
+                $this->last = $this->last->add(new AlignEx(strtolower($matches[1])));
                 if ($matches[2] == '')
                     continue;
                 $line = $matches[2];
@@ -1284,7 +1287,7 @@ class BodyEx extends ElementEx
 
             // Empty
             if ($line == '') {
-                $this->last = &$this;
+                $this->last = $this;
                 continue;
             }
 
@@ -1322,7 +1325,7 @@ class BodyEx extends ElementEx
 
             // PreEx
             if ($head == ' ' || $head == "\t") {
-                $this->last = &$this->last->add(new PreEx($this, $line));
+                $this->last = $this->last->add(new PreEx($this, $line));
                 continue;
             }
 
@@ -1333,26 +1336,26 @@ class BodyEx extends ElementEx
             // Other Character
             if (isset($this->classes[$head])) {
                 $classname = $this->classes[$head];
-                $this->last = &$this->last->add(new $classname($this, $line));
+                $this->last = $this->last->add(new $classname($this, $line));
                 continue;
             }
 
             // Other Character
             if (isset($this->factories[$head])) {
                 $factoryname = 'Factory_' . $this->factories[$head];
-                $this->last = &$this->last->add($factoryname($this, $line));
+                $this->last = $this->last->add($factoryname($this, $line));
                 continue;
             }
 
             // Default
-            $this->last = &$this->last->add(Factory_InlineEx($line));
+            $this->last = $this->last->add(Factory_InlineEx($line));
         }
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         if (is_a($obj, 'InlineEx'))
-            $obj = &$obj->toPara();
+            $obj = $obj->toPara();
         return parent::insert($obj);
     }
 

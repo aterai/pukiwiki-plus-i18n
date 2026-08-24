@@ -84,7 +84,7 @@ class Auth_Yadis_Service
     /**
      * Creates an empty service object.
      */
-    function Auth_Yadis_Service()
+    function __construct()
     {
         $this->element = null;
         $this->parser = null;
@@ -216,17 +216,18 @@ function Auth_Yadis_getXRDExpiration($xrd_element, $default = null)
     } else {
         $expires_string = $expires_element->text;
 
-        // Will raise ValueError if the string is not the expected
-        // format
-        $t = strptime($expires_string, '%Y-%m-%dT%H:%M:%SZ');
+        // Will return false if the string is not the expected format
+        $t = DateTime::createFromFormat(
+            'Y-m-d\TH:i:s\Z',
+            $expires_string,
+            new DateTimeZone('UTC'),
+        );
 
         if ($t === false) {
             return false;
         }
 
-        // [int $hour [, int $minute [, int $second [,
-        //  int $month [, int $day [, int $year ]]]]]]
-        return mktime($t['tm_hour'], $t['tm_min'], $t['tm_sec'], $t['tm_mon'], $t['tm_day'], $t['tm_year']);
+        return $t->getTimestamp();
     }
 }
 
@@ -251,7 +252,7 @@ class Auth_Yadis_XRDS
      * Instantiate a Auth_Yadis_XRDS object.  Requires an XPath
      * instance which has been used to parse a valid XRDS document.
      */
-    function Auth_Yadis_XRDS(&$xmlParser, &$xrdNodes)
+    function __construct(&$xmlParser, &$xrdNodes)
     {
         $this->parser = &$xmlParser;
         $this->xrdNode = $xrdNodes[count($xrdNodes) - 1];
@@ -269,7 +270,7 @@ class Auth_Yadis_XRDS
      * @return mixed $xrds An instance of Auth_Yadis_XRDS or null,
      * depending on the validity of $xml_string
      */
-    function &parseXRDS($xml_string, $extra_ns_map = null)
+    static function &parseXRDS($xml_string, $extra_ns_map = null)
     {
         $_null = null;
 

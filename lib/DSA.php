@@ -41,7 +41,7 @@ class Security_DSA
      * @return boolean   if success
      * @exception Exception   if extension not exists
      */
-    function verify($message, $sig, $sigKeys)
+    static function verify($message, $sig, $sigKeys)
     {
         if (extension_loaded('gmp')) {
             return Security_DSA::_verifyByGmp($message, $sig, $sigKeys);
@@ -55,7 +55,7 @@ class Security_DSA
     /**
      * verify using gmp extendsions
      */
-    function _verifyByGmp($message, $sig, $sigKeys)
+    static function _verifyByGmp($message, $sig, $sigKeys)
     {
         $p = $sigKeys['p'];
         $q = $sigKeys['q'];
@@ -88,7 +88,7 @@ class Security_DSA
     /**
      * binary decode using gmp extension
      */
-    function _bindecGmp($bin)
+    static function _bindecGmp($bin)
     {
         $dec = gmp_init(0);
         for ($i = 0; $i < strlen($bin); $i++) {
@@ -100,7 +100,7 @@ class Security_DSA
     /**
      * verify using bcmath extension
      */
-    function _verifyByBcmath($message, $sig, $sigKeys)
+    static function _verifyByBcmath($message, $sig, $sigKeys)
     {
         $p = $sigKeys['p'];
         $q = $sigKeys['q'];
@@ -138,7 +138,7 @@ class Security_DSA
     /**
      * hex decode using bcmath extension
      */
-    function _hexdecBcmath($hex)
+    static function _hexdecBcmath($hex)
     {
         $dec = '0';
         for ($i = 0; $i < strlen($hex); $i += 4) {
@@ -150,7 +150,7 @@ class Security_DSA
     /**
      * binary decode using bcmath extension
      */
-    function _bindecBcmath($bin)
+    static function _bindecBcmath($bin)
     {
         $dec = '0';
         for ($i = 0; $i < strlen($bin); $i++) {
@@ -162,7 +162,7 @@ class Security_DSA
     /**
      * invert using bcmath extension
      */
-    function _invertBcmath($x, $y)
+    static function _invertBcmath($x, $y)
     {
         while (bccomp($x, 0) < 0) {
             $x = bcadd($x, $y);
@@ -182,7 +182,7 @@ class Security_DSA
     /**
      * exgcd using bcmath extension
      */
-    function _exgcdBcmath($x, $y)
+    static function _exgcdBcmath($x, $y)
     {
         $a0 = 1;
         $a1 = 0;
@@ -207,7 +207,7 @@ class Security_DSA
     /**
      * powmod using bcmath extension
      */
-    function _powmodBcmath($x, $y, $mod)
+    static function _powmodBcmath($x, $y, $mod)
     {
         if (function_exists('bcpowmod')) {
             return bcpowmod($x, $y, $mod);

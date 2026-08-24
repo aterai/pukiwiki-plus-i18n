@@ -139,7 +139,7 @@ function plugin_xbel_convert()
 
 class xbel
 {
-    function get_link_list($page)
+    static function get_link_list($page)
     {
         $links = $tmp = array();
         $data = get_source($page, true, true);
@@ -184,7 +184,7 @@ class xbel
         return $links;
     }
 
-    function is_ignore($link)
+    static function is_ignore($link)
     {
         static $my, $ignore_link;
 
@@ -208,7 +208,7 @@ class xbel
         return false;
     }
 
-    function put_body($links, $page)
+    static function put_body($links, $page)
     {
         $rc = <<<EOD
         <folder folded="no">
@@ -233,7 +233,7 @@ class xbel
         return $rc;
     }
 
-    function get_data_prefix($pref)
+    static function get_data_prefix($pref)
     {
         static $pages;
         if (!isset($pages))
@@ -252,7 +252,7 @@ class xbel
     }
 
     // POSTされたデータを得る
-    function get_data()
+    static function get_data()
     {
         global $vars;
 
@@ -265,7 +265,7 @@ class xbel
             switch ($regs[2]) {
                 case 'c':
                     $rc[] = $vars[$regs[1] . '_n'];
-                    continue;
+                    break;
             }
         }
         return $rc;

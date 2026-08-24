@@ -1261,6 +1261,18 @@ function get_preg_u()
     return $utf8u;
 }
 
+/**
+ * URL-encode a page name for use in a query string.
+ *
+ * Same as rawurlencode() except that '/' is kept as-is, so that hierarchical
+ * page names stay readable in the URI ('?Foo/Bar' rather than '?Foo%2FBar').
+ * get_page_from_query_string() decodes the result with urldecode().
+ */
+function pagename_urlencode($page)
+{
+    return str_replace('%2F', '/', rawurlencode($page));
+}
+
 // Default Page name - URI mapping handler
 class PukiWikiStandardPageURIHandler
 {

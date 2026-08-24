@@ -20,7 +20,7 @@ function plugin_counter_inline()
 
     // BugTrack2/106: Only variables can be passed by reference from PHP 5.0.5
     $args = func_get_args(); // with array_shift()
-    $arg = strtolower(array_shift($args));
+    $arg = strtolower((string) array_shift($args)); // No argument at all == ''
     switch ($arg) {
         case '':
             $arg = 'total'; /*FALLTHROUGH*/
@@ -98,6 +98,11 @@ function plugin_counter_get_count($page)
         $counters[$page][$key] = rtrim(fgets($fp, 256));
         if (feof($fp))
             break;
+    }
+
+    // The counters are empty strings when the file is new or truncated
+    foreach (array('total', 'today', 'yesterday') as $key) {
+        $counters[$page][$key] = (int) $counters[$page][$key];
     }
 
     // Anothoer day?

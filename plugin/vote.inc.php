@@ -10,7 +10,7 @@
 // Vote box plugin
 
 // expired 3days
-define(PLUGIN_VOTE_COOKIE_EXPIRED, 60 * 60 * 24 * 3);
+const PLUGIN_VOTE_COOKIE_EXPIRED = 60 * 60 * 24 * 3;
 
 function plugin_vote_action()
 {

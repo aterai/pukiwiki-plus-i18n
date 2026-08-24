@@ -92,7 +92,9 @@ function set_mbstring($lang): void
     mb_language(get_mb_language($lang));
 
     mb_internal_encoding(SOURCE_ENCODING);
-    ini_set('mbstring.http_input', 'pass');
+    // mbstring.http_input is deprecated since PHP 8.0. Input is never converted
+    // unless mbstring.encoding_translation is On, which is Off by default,
+    // so 'pass' is what we already get.
     mb_http_output('pass');
     mb_detect_order('auto');
 }

@@ -19,7 +19,7 @@ class auth_jugemkey extends auth_api
 {
     var $sec_key, $api_key;
 
-    function auth_jugemkey()
+    function __construct()
     {
         global $auth_api;
         $this->auth_name = 'jugemkey';

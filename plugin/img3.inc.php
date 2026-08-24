@@ -71,12 +71,12 @@ function plugin_img3_inline()
         <style type="text/css">
         img.img3$img_no { vertical-align: $align; }
         </style>
-        <img src="$src" alt="$title" title="$title" ${size[6]} class="img3$img_no" />
+        <img src="$src" alt="$title" title="$title" {$size[6]} class="img3$img_no" />
         EOD;
     }
 
     return <<<EOD
-    <img src="$src" alt="$title" title="$title" ${size[6]} />
+    <img src="$src" alt="$title" title="$title" {$size[6]} />
     EOD;
 }
 

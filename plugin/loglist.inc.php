@@ -85,10 +85,10 @@ function plugin_loglist_convert()
             switch ($i) {
                 case 0:
                     $rc .= get_date('Y-m-d H:i:s', $_field) . ' ' . get_passage($_field);
-                    continue;
+                    break;
                 case 1:
                     $rc .= '[' . $str_view . rawurlencode($_field) . ' ' . $_field . ']';
-                    continue;
+                    break;
                 default:
                     $rc .= $_field;
             }
