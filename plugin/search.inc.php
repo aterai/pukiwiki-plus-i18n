@@ -27,7 +27,13 @@ function plugin_search_init()
     global $session;
 
     // for SESSION Variables
-    if (ini_get('session.auto_start') != 1) {
+    if (function_exists('session_status')) {
+        $session_active = session_status() === PHP_SESSION_ACTIVE;
+    } else {
+        $session_active = session_id() !== '';
+    }
+
+    if (!$session_active) {
         session_name('pukiwiki');
         session_start();
     }

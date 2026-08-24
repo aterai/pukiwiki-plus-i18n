@@ -103,11 +103,12 @@ function do_update_diff($pagestr, $poststr, $original): array
 // <A HREF="http://www.cs.arizona.edu/people/gene/PAPERS/np_diff.ps">
 // "An O(NP) Sequence Comparison Algorithm,"</A>
 // Information Processing Letters 35, 6 (1990), 317-323.
+#[AllowDynamicProperties]
 class line_diff
 {
     var $arr1, $arr2, $m, $n, $pos, $key, $plus, $minus, $equal, $reverse;
 
-    function line_diff($plus = '+', $minus = '-', $equal = ' ')
+    function line_diff($plus = '+', $minus = '-', $equal = ' '): void
     {
         $this->__construct($plus, $minus, $equal);
     }
@@ -125,11 +126,10 @@ class line_diff
         $this->arr1 = $arr1;
         $this->arr2 = $arr2;
         $this->compare();
-        $arr = $this->toArray();
-        return $arr;
+        return $this->toArray();
     }
 
-    function set_str($key, $str1, $str2)
+    function set_str($key, $str1, $str2): void
     {
         $this->key = $key;
         $this->arr1 = array();
@@ -144,7 +144,7 @@ class line_diff
         }
     }
 
-    function str_compare($str1, $str2)
+    function str_compare($str1, $str2): string
     {
         $this->set_str('diff', $str1, $str2);
         $this->compare();

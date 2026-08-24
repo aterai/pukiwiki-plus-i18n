@@ -17,7 +17,7 @@ $language = '';
  * set_language
  *
  */
-function set_language()
+function set_language(): void
 {
     global $language_considering_setting_level;
     global $language;
@@ -80,7 +80,7 @@ function set_language()
  * set_mbstring
  *
  */
-function set_mbstring($lang)
+function set_mbstring($lang): void
 {
     //        	// Internal content encoding = Output content charset (for skin)
     // 	define('CONTENT_CHARSET', get_content_charset($lang) ); // 'UTF-8', 'iso-8859-1', 'EUC-JP' or ...

@@ -32,7 +32,7 @@
 // ------------------------------------------------------------
 
 // データベースから関連ページを得る
-function links_get_related_db($page)
+function links_get_related_db($page): array
 {
     $ref_name = CACHE_DIR . encode($page) . '.ref';
     if (!file_exists($ref_name))
@@ -49,7 +49,7 @@ function links_get_related_db($page)
 }
 
 //ページの関連を更新する
-function links_update($page)
+function links_update($page): void
 {
     // if (PKWK_READONLY) return; // Do nothing
     if (auth::check_role('readonly'))
@@ -144,7 +144,7 @@ function links_update($page)
 }
 
 // Init link cache (Called from link plugin)
-function links_init()
+function links_init(): void
 {
     // if (PKWK_READONLY) return; // Do nothing
     if (auth::check_role('readonly'))

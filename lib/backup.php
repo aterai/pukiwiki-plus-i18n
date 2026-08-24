@@ -94,10 +94,9 @@ function make_backup(string $page, bool $delete = false): void
  * @param String $page ページ名
  * @param Integer $age バックアップの世代番号 省略時は全て
  *
- * @return    String    バックアップ       ($age != 0)
- *            Array     バックアップの配列 ($age == 0)
+ * @return array|string バックアップ($age != 0) | バックアップの配列 ($age == 0)
  */
-function get_backup($page, $age = 0)
+function get_backup(string $page, int $age = 0): array|string
 {
     $lines = _backup_file($page);
     if (!is_array($lines))

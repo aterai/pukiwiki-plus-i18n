@@ -107,7 +107,7 @@ function honeypot_write()
 
     // Logging for SPAM Address
     // NOTE: Not recommended use Rental Server
-    if ((FUNC_SPAMLOG === true || FUNC_BLACKLIST === true) && version_compare(PHP_VERSION, '4.2.0', '>=')) {
+    if ((FUNC_SPAMLOG || FUNC_BLACKLIST === true) && version_compare(PHP_VERSION, '4.2.0', '>=')) {
         error_log(
             $_SERVER['REMOTE_ADDR'] . "\t" . UTIME . "\t" . $_SERVER['HTTP_USER_AGENT'] . "\n",
             3,
@@ -117,7 +117,7 @@ function honeypot_write()
 
     // Logging for SPAM Report
     // NOTE: Not recommended use Rental Server
-    if (FUNC_SPAMLOG === true && version_compare(PHP_VERSION, '4.2.0', '>=')) {
+    if (FUNC_SPAMLOG && version_compare(PHP_VERSION, '4.2.0', '>=')) {
         error_log('----' . date('Y-m-d H:i:s', time()) . "\n", 3, CACHE_DIR . 'honeypot.log');
         error_log(
             '[ADDR]' . $_SERVER['REMOTE_ADDR'] . "\t" . $_SERVER['HTTP_USER_AGENT'] . "\n",

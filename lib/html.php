@@ -285,8 +285,10 @@ function catbody($title, $page, $body)
         $id = 0;
         foreach ($keys as $key => $pattern) {
             $s_key = htmlspecialchars($key, ENT_QUOTES, 'UTF-8');
+            $delimiter = '~';
+            $pattern = str_replace($delimiter, '\\' . $delimiter, $pattern);
             $pattern =
-                '/' .
+                $delimiter .
                 '<textarea[^>]*>.*?</textarea>' .
                 // Ignore textareas
                 '|' .
@@ -300,7 +302,7 @@ function catbody($title, $page, $body)
                 $pattern .
                 ')' .
                 // $matches[1]: Regex for a search word
-                '/sS';
+                $delimiter . 'sS';
             $decorate_Nth_word = function ($matches) use ($id) {
                 return isset($matches[1])
                     ? ('<strong class="word' . $id . '">' . $matches[1] . '</strong>')

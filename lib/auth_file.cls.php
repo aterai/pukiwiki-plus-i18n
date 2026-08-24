@@ -29,7 +29,7 @@ class auth_file
         }
     }
 
-    function write_auth_file()
+    function write_auth_file(): void
     {
         if (!$this->write)
             return;
@@ -57,7 +57,7 @@ class auth_file
         @fclose($fp);
     }
 
-    function set_passwd($user, $passwd, $role = '')
+    function set_passwd($user, $passwd, $role = ''): int
     {
         // 1:追加
         if (empty($this->auth_users[$user])) {
@@ -84,7 +84,7 @@ class auth_file
         return $rc;
     }
 
-    function get_data($user)
+    function get_data($user): array
     {
         if (empty($this->auth_users[$user])) {
             // scheme, salt, role

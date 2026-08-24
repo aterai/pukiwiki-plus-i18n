@@ -28,7 +28,7 @@ const PKWK_CONFIG_PREFIX = ':config/';
 class Config
 {
     var $name, $page; // Page name
-    var $objs = array();
+    var array $objs = array();
 
     function Config($name): void
     {
@@ -62,7 +62,7 @@ class Config
                 $obj->add_line($line);
             } else if ($head == '*') {
                 // Cut fixed-heading anchors
-                $line = preg_replace('/^(\*{1,3}.*)\[#[A-Za-z][\w-]+\](.*)$/', '$1$2', $line);
+                $line = preg_replace('/^(\*{1,3}.*)\[#[A-Za-z][\w-]+](.*)$/', '$1$2', $line);
 
                 if ($level == 1) {
                     $this->objs[$obj->title] = $obj;
@@ -99,14 +99,14 @@ class Config
     }
 
     // Set an array (Override)
-    function put($title, $values)
+    function put($title, $values): void
     {
         $obj = &$this->get_object($title);
         $obj->values = $values;
     }
 
     // Add a line
-    function add($title, $value)
+    function add($title, $value): void
     {
         $obj = &$this->get_object($title);
         $obj->values[] = $value;
@@ -120,12 +120,12 @@ class Config
         return $this->objs[$title];
     }
 
-    function write()
+    function write(): void
     {
         page_write($this->page, $this->toString());
     }
 
-    function toString()
+    function toString(): string
     {
         $retval = '';
         foreach ($this->objs as $title => $obj)
@@ -159,12 +159,12 @@ class ConfigTable
     }
 
     // Addi an  explanation
-    function add_line($line)
+    function add_line($line): void
     {
         $this->after[] = $line;
     }
 
-    function toString()
+    function toString(): string
     {
         return join('', $this->before) . join('', $this->after);
     }
@@ -173,12 +173,12 @@ class ConfigTable
 class ConfigTable_Sequential extends ConfigTable
 {
     // Add a line
-    function add_value($value)
+    function add_value($value): void
     {
         $this->values[] = count($value) == 1 ? $value[0] : $value;
     }
 
-    function toString()
+    function toString(): string
     {
         $retval = join('', $this->before);
         if (is_array($this->values)) {
@@ -194,16 +194,16 @@ class ConfigTable_Sequential extends ConfigTable
 
 class ConfigTable_Direct extends ConfigTable
 {
-    var $_keys = array(); // Used at initialization phase
+    var array $_keys = array(); // Used at initialization phase
 
-    function set_key($line)
+    function set_key($line): void
     {
         $level = strspn($line, '*');
         $this->_keys[$level] = trim(substr($line, $level));
     }
 
     // Add a line
-    function add_value($line)
+    function add_value($line): void
     {
         $level = strspn($line, '-');
         $arr = &$this->values;
@@ -212,7 +212,7 @@ class ConfigTable_Direct extends ConfigTable
         $arr[] = trim(substr($line, $level));
     }
 
-    function toString($values = null, $level = 2)
+    function toString($values = null, $level = 2): string
     {
         $retval = '';
         $root = $values === null;

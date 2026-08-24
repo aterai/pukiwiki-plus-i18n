@@ -11,6 +11,8 @@
 // General functions
 // Plus!NOTE: (policy) not merge official cvs(1.86->1.87)
 
+use JetBrains\PhpStorm\NoReturn;
+
 function is_interwiki($str): false|int
 {
     global $InterWikiName;
@@ -23,7 +25,7 @@ function is_pagename($str): bool
 
     $is_pagename =
         !is_interwiki($str) &&
-        preg_match('/^(?!\/)' . $BracketName . '$(?<!\/$)/', $str) &&
+        preg_match('/^(?!\/)' . $BracketName . '(?<!\/$)/', $str) &&
         !preg_match('#(^|/)\.{1,2}(/|$)#', $str);
 
     if (defined('SOURCE_ENCODING')) {
@@ -146,7 +148,7 @@ function auto_template($page): array|string|null
         $body = get_source($template_page, true, true);
 
         // Remove fixed-heading anchors
-        $body = preg_replace('/^(\*{1,3}.*)\[#[A-Za-z][\w-]+\](.*)$/m', '$1$2', $body);
+        $body = preg_replace('/^(\*{1,3}.*)\[#[A-Za-z][\w-]+](.*)$/m', '$1$2', $body);
 
         // Remove '#freeze'
         $body = preg_replace('/^#freeze\s*$/m', '', $body);
@@ -266,14 +268,14 @@ function do_search($word, $type = 'AND', $non_format = false, $base = ''): array
     unset($pages[$whatsnew]);
 
     // SAFE_MODE の場合は、コンテンツ管理者以上のみ、カテゴリページ(:)も検索可能
-    $role_adm_contents = auth::check_role('safemode') ? auth::check_role('role_adm_contents') : false;
+    $role_adm_contents = auth::check_role('safemode') && auth::check_role('role_adm_contents');
 
     $count = count($pages);
     foreach (array_keys($pages) as $page) {
         $b_match = false;
 
         // Search hidden for page name
-        if (substr($page, 0, 1) == ':' && $role_adm_contents) {
+        if (str_starts_with($page, ':') && $role_adm_contents) {
             unset($pages[$page]);
             --$count;
             continue;
@@ -363,7 +365,7 @@ function do_search($word, $type = 'AND', $non_format = false, $base = ''): array
 function arg_check($str)
 {
     global $vars;
-    return isset($vars['cmd']) && strpos($vars['cmd'], $str) === 0;
+    return isset($vars['cmd']) && str_starts_with($vars['cmd'], $str);
 }
 
 // Encode page-name
@@ -398,7 +400,7 @@ if (!function_exists('hex2bin')) {
 function strip_bracket($str)
 {
     $match = array();
-    if (preg_match('/^\[\[(.*)\]\]$/', $str, $match)) {
+    if (preg_match('/^\[\[(.*)]]$/', $str, $match)) {
         return $match[1];
     } else {
         return $str;
@@ -406,9 +408,9 @@ function strip_bracket($str)
 }
 
 // Create list of pages
-function page_list($pages, $cmd = 'read', $withfilename = false)
+function page_list($pages, $cmd = 'read', $withfilename = false): string
 {
-    global $script, $list_index;
+    global $list_index;
     global $pagereading_enable;
     global $_string;
 
@@ -507,7 +509,7 @@ function page_list($pages, $cmd = 'read', $withfilename = false)
 }
 
 // Show text formatting rules
-function catrule()
+function catrule(): string
 {
     global $rule_page;
 
@@ -519,7 +521,8 @@ function catrule()
 }
 
 // Show (critical) error message
-function die_message($msg)
+#[NoReturn]
+function die_message($msg): void
 {
     global $skin_file;
     $title = $page = 'Runtime error';
@@ -556,13 +559,14 @@ function die_message($msg)
     exit();
 }
 
-function die_msg($msg)
+#[NoReturn]
+function die_msg($msg): void
 {
     die($msg);
 }
 
 // Have the time (as microtime)
-function getmicrotime()
+function getmicrotime(): float
 {
     list($usec, $sec) = explode(' ', microtime());
     return ((float) $sec) + ((float) $usec);
@@ -595,8 +599,7 @@ function get_date($format, $timestamp = null)
 
     //$time = ZONETIME + (($timestamp !== NULL) ? $timestamp : UTIME);
     $time = $timestamp !== null ? $timestamp : UTIME;
-    $str = date($format, $time);
-    return $str;
+    return date($format, $time);
 
     // 	if (ZONETIME == 0) return $str;
     //
@@ -604,7 +607,7 @@ function get_date($format, $timestamp = null)
     // 	return str_replace('+0000', $zonetime, $str);
 }
 
-function get_zonetime_offset($zonetime)
+function get_zonetime_offset($zonetime): string
 {
     $pm = $zonetime < 0 ? '-' : '+';
     $zonetime = abs($zonetime);
@@ -655,7 +658,7 @@ function drop_submit($str)
     return preg_replace('/<input([^>]+)type="(submit|button|image)"/i', '<input$1type="hidden"', $str);
 }
 
-function get_glossary_pattern(&$pages, $min_len = -1)
+function get_glossary_pattern($pages, $min_len = -1)
 {
     global $WikiName, $autoglossary, $nowikiname;
 
@@ -690,7 +693,7 @@ function get_glossary_pattern(&$pages, $min_len = -1)
 }
 
 // Generate AutoLink patterns (thx to hirofummy)
-function get_autolink_pattern(&$pages, $min_len = -1)
+function get_autolink_pattern($pages, $min_len = -1)
 {
     global $WikiName, $autolink, $nowikiname;
 
@@ -815,7 +818,7 @@ function get_autoaliases($word = '')
         return $pairs;
 
     // A string: Seek the pair
-    return isset($pairs[$word]) ? $pairs[$word] : array();
+    return $pairs[$word] ?? array();
 }
 
 // Load/get pairs of AutoBaseAlias
@@ -899,7 +902,7 @@ function get_autoglossaries($word = '')
         return $pairs;
 
     // A string: Seek the pair
-    return isset($pairs[$word]) ? $pairs[$word] : '';
+    return $pairs[$word] ?? '';
 }
 
 // Get absolute-URI of this script
@@ -1161,7 +1164,7 @@ function csv_implode($glue, $pieces): string
     $_glue = $glue != '' ? ('\\' . $glue[0]) : '';
     $arr = array();
     foreach ($pieces as $str) {
-        if (ereg('[' . $_glue . '"' . "\n\r" . ']', $str))
+        if (preg_match('[' . $_glue . '"' . "\n\r" . ']', $str))
             $str = '"' . str_replace('"', '""', $str) . '"';
         $arr[] = $str;
     }
@@ -1169,7 +1172,7 @@ function csv_implode($glue, $pieces): string
 }
 
 // Sugar with default settings
-function htmlsc($string = '', $flags = ENT_COMPAT, $charset = CONTENT_CHARSET)
+function htmlsc($string = '', $flags = ENT_COMPAT, $charset = CONTENT_CHARSET): string
 {
     return htmlspecialchars($string, $flags, $charset);
 
@@ -1235,7 +1238,7 @@ function manage_page_redirect()
         $page = $vars['page'];
     }
     $new_page = get_pagename_on_redirect($page);
-    if ($new_page != false) {
+    if ($new_page) {
         header('Location: ' . get_page_uri($new_page, PKWK_URI_ROOT));
         return true;
     }
@@ -1266,7 +1269,7 @@ class PukiWikiStandardPageURIHandler
         return $query_string;
     }
 
-    function get_page_uri_virtual_query($page)
+    function get_page_uri_virtual_query($page): string
     {
         return '?' . pagename_urlencode($page);
     }
@@ -1277,7 +1280,7 @@ class PukiWikiStandardPageURIHandler
         if ($param1st == '') {
             return null; // default page
         }
-        if (strpos($param1st, '=') !== false) {
+        if (str_contains($param1st, '=')) {
             // Found '/?key=value' (Top page with additional query params)
             return null; // default page
         }
@@ -1312,7 +1315,7 @@ if (!function_exists('is_a')) {
 // array_fill -- Fill an array with values
 // (PHP 4 >= 4.2.0)
 if (!function_exists('array_fill')) {
-    function array_fill($start_index, $num, $value)
+    function array_fill($start_index, $num, $value): array
     {
         $ret = array();
         while ($num-- > 0)
@@ -1342,7 +1345,7 @@ if (!function_exists('md5_file')) {
 // (PHP 4 >= 4.3.0, PHP5)
 if (!function_exists('sha1')) {
     if (extension_loaded('mhash')) {
-        function sha1($str)
+        function sha1($str): string
         {
             return bin2hex(mhash(MHASH_SHA1, $str));
         }

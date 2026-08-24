@@ -9,7 +9,7 @@
 // License: GPL v2 or (at your option) any later version
 //
 // File related functions
-// Plus!NOTE:(policy)not merge official cvs(1.77->1.78) See Question/181
+// Plus!NOTE: (policy) not merge official cvs(1.77->1.78) See Question/181
 
 // RecentChanges
 define('PKWK_MAXSHOW_ALLOWANCE', 10);
