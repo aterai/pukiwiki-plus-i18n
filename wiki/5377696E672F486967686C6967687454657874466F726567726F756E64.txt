@@ -2,42 +2,72 @@
 category: swing
 folder: HighlightTextForeground
 title: JTextPaneで検索結果のハイライト表示と文字色変更を同時に行う
+title-en: Highlight search results and change their text color at the same time in a JTextPane
 tags: [JTextPane, StyledDocument, Style, Highlighter, Matcher, Pattern]
 author: aterai
 pubdate: 2014-11-10T00:02:14+09:00
 description: Highlighter.HighlightPainterを使用したハイライト表示では文字色が変更不可なので、JTextPaneにStyleを設定してこれを同時に適用します。
+summary-ja: Highlighter.HighlightPainterを使用したハイライト表示では文字色が変更不可なので、JTextPaneにStyleを設定してこれを同時に適用します。
+summary-en: Since highlighting with a Highlighter.HighlightPainter cannot change the text color, sets a Style on a JTextPane to apply both at the same time.
 image: https://lh6.googleusercontent.com/-fNEZKm4idgc/VF96YuCU_UI/AAAAAAAANpM/7YVQ1GL5sjw/s800/HighlightTextForeground.png
 ---
 * Summary [#summary]
 `Highlighter.HighlightPainter`を使用したハイライト表示では文字色が変更不可なので、`JTextPane`に`Style`を設定してこれを同時に適用します。
 
+#en{{
+Since highlighting with a `Highlighter.HighlightPainter` cannot change the text color, sets a `Style` on a `JTextPane` to apply both at the same time.
+}}
+
 #download(https://lh6.googleusercontent.com/-fNEZKm4idgc/VF96YuCU_UI/AAAAAAAANpM/7YVQ1GL5sjw/s800/HighlightTextForeground.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+public static final String CURRENT_STYLE = "highlight-text-foreground";
+// ...
 StyledDocument doc = textPane.getStyledDocument();
 Style def = doc.getStyle(StyleContext.DEFAULT_STYLE);
-Style htf = doc.addStyle("highlight-text-foreground", def);
-StyleConstants.setForeground(htf, new Color(0xFF_DD_FF));
+Style current = doc.addStyle(DocUtils.CURRENT_STYLE, def);
+StyleConstants.setForeground(current, new Color(0xFF_DD_FF));
 // ...
 
-//clear the previous highlight:
-Highlighter highlighter = textPane.getHighlighter();
-for (Highlighter.Highlight h: highlighter.getHighlights()) {
-  doc.setCharacterAttributes(
-      h.getStartOffset(), h.getEndOffset() - h.getStartOffset(), def, true);
+public static void clearHighlights(JTextPane editor) {
+  StyledDocument doc = editor.getStyledDocument();
+  Style def = doc.getStyle(StyleContext.DEFAULT_STYLE);
+  Highlighter highlighter = editor.getHighlighter();
+  for (Highlighter.Highlight h : highlighter.getHighlights()) {
+    // Restore the default text color
+    int start = h.getStartOffset();
+    doc.setCharacterAttributes(start, h.getEndOffset() - start, def, true);
+  }
+  highlighter.removeAllHighlights();
 }
-highlighter.removeAllHighlights();
-// ...
 
-//match highlighting:
-Highlighter.Highlight hh = highlighter.getHighlights()[current];
-highlighter.removeHighlight(hh);
-highlighter.addHighlight(
-    hh.getStartOffset(), hh.getEndOffset(), currentPainter);
-doc.setCharacterAttributes(
-    hh.getStartOffset(), hh.getEndOffset() - hh.getStartOffset(), s, true);
-scrollToCenter(textPane, hh.getStartOffset());
+public static int highlightCurrentMatch(JTextPane editor, Pattern pattern, int index) {
+  Highlighter highlighter = highlightAllMatches(editor, pattern);
+  Highlighter.Highlight[] highlights = highlighter.getHighlights();
+  int hits = highlights.length;
+  int current = -1;
+  if (hits > 0) {
+    // Wrap around in both directions (the previous button decrements the index)
+    current = Math.floorMod(index, hits);
+    Highlighter.Highlight hh = highlights[current];
+    highlighter.removeHighlight(hh);
+    int start = hh.getStartOffset();
+    int end = hh.getEndOffset();
+    StyledDocument doc = editor.getStyledDocument();
+    try {
+      highlighter.addHighlight(start, end, CURRENT_PAINTER);
+      // HighlightPainter cannot change the text color, so apply a Style as well
+      doc.setCharacterAttributes(start, end - start, doc.getStyle(CURRENT_STYLE), true);
+      scrollToCenter(editor, start);
+    } catch (BadLocationException ex) {
+      // should never happen
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+      wrap.initCause(ex);
+      throw wrap;
+    }
+  }
+  return current;
 }}
 
 * Description [#description]
@@ -45,7 +75,17 @@ scrollToCenter(textPane, hh.getStartOffset());
 
 - `StyledDocument`にスタイル名`highlight-text-foreground`で文字色のみデフォルトから変更した`Style`を追加
 - 検索結果のハイライト(背景)と同時に`StyledDocument#getStyle("highlight-text-foreground")`で取得した`Style`を`StyledDocument#setCharacterAttributes(...)`で上書き追加
--- 現在の対象になっている検索結果以外は`StyledDocument#getStyle("highlight-text-foreground")`の`Style`で文字色を元に元に戻す
+-- 現在の対象になっている検索結果以外は`StyledDocument#getStyle(StyleContext.DEFAULT_STYLE)`の`Style`で文字色を元に戻す
+-- 検索欄が空、または正規表現が不正な場合も、前回の検索結果のハイライトを削除して文字色を元に戻す
+
+#en{{
+In the example above, the code used in [[JTextAreaでハイライト付き検索を行う>Swing/HighlightSearch]] is changed as follows to highlight search results and change their text color at the same time.
+
+- Adds a `Style` named `highlight-text-foreground` to the `StyledDocument`, with only the text color changed from the default
+- Along with highlighting the search result (background), applies the `Style` obtained with `StyledDocument#getStyle("highlight-text-foreground")` over the text using `StyledDocument#setCharacterAttributes(...)`
+    - For search results other than the current one, restores the text color with the `Style` obtained with `StyledDocument#getStyle(StyleContext.DEFAULT_STYLE)`
+    - When the search field is empty or the regular expression is invalid, the highlights of the previous search are also removed and the text color is restored
+}}
 
 * Reference [#reference]
 - [[JTextAreaでハイライト付き検索を行う>Swing/HighlightSearch]]

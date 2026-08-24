@@ -2,44 +2,49 @@
 category: swing
 folder: ExpandAllNodes
 title: JTreeのノードを展開・折り畳み
+title-en: Expanding and collapsing JTree nodes
 tags: [JTree, TreeNode, TreePath]
 author: aterai
 pubdate: 2007-05-07T17:11:21+09:00
 description: JTreeのすべてのノードに対して、展開、折り畳みを行います。
+summary-ja: JTreeのすべてのノードに対して、展開、折り畳みを行います。
+summary-en: Expand and collapse all nodes in JTree.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMS3T9nvI/AAAAAAAAAY8/ooi4QMbp6fA/s800/ExpandAllNodes.png
 ---
 * Summary [#summary]
 `JTree`のすべてのノードに対して、展開、折り畳みを行います。
 
+#en{{
+Expand and collapse all nodes in `JTree`.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMS3T9nvI/AAAAAAAAAY8/ooi4QMbp6fA/s800/ExpandAllNodes.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private void expandAll(JTree tree) {
-  int row = 0;
-  while (row < tree.getRowCount()) {
+public static void expandAll(JTree tree) {
+  // getRowCount() increases as rows are expanded, so it must be re-evaluated on every iteration
+  for (int row = 0; row < tree.getRowCount(); row++) {
     tree.expandRow(row);
-    row++;
   }
 }
 
-private void collapseAll(JTree tree) {
-  int row = tree.getRowCount() - 1;
-  while (row >= 0) {
+public static void collapseAll(JTree tree) {
+  // Collapse from the bottom so that the indices of the remaining rows are not shifted
+  for (int row = tree.getRowCount() - 1; row >= 0; row--) {
     tree.collapseRow(row);
-    row--;
   }
 }
 
-private void visitAll(JTree tree, TreePath parent, boolean expand) {
+public static void visitAll(JTree tree, TreePath parent, boolean expand) {
   TreeNode node = (TreeNode) parent.getLastPathComponent();
-  // children(node).forEach(n -> visitAll(tree, parent.pathByAddingChild(n), expand));
-  if (!node.isLeaf()) {
-    // Java 9: Enumeration<TreeNode> e = node.children();
-    Enumeration<?> e = node.children();
-    while (e.hasMoreElements()) {
-      visitAll(tree, parent.pathByAddingChild(e.nextElement()), expand);
-    }
+  // A leaf node can be neither expanded nor collapsed, so stop the recursion here
+  if (node.isLeaf()) {
+    return;
+  }
+  // Index-based access avoids the raw Enumeration cast needed for Java 8 compatibility
+  for (int i = 0; i < node.getChildCount(); i++) {
+    visitAll(tree, parent.pathByAddingChild(node.getChildAt(i)), expand);
   }
   if (expand) {
     tree.expandPath(parent);
@@ -47,29 +52,38 @@ private void visitAll(JTree tree, TreePath parent, boolean expand) {
     tree.collapsePath(parent);
   }
 }
-
-// private static Stream<TreeNode> children(TreeNode node) {
-//   // Java 9:
-//   // return Collections.list(node.children()).stream();
-//   // Java 8:
-//   return Collections.list((Enumeration<?>) node.children())
-//     .stream().filter(TreeNode.class::isInstance).map(TreeNode.class::cast);
-// }
 }}
 
 * Description [#description]
-- `expandAll(A)`
--- `JTree`をリストとみなして`expandAll`では先頭から順番に`JTree#expandRow(int)`メソッドを実行
--- ループは全展開された時の`JTree`の行数だけ繰り返す
-- `collapseAll(A)`
--- 末尾から順番に`JTree#collapseRow(int)`メソッドを実行し、表示されているすべてのノードを折り畳む
+- `expand A`: `expandAll(tree)`
+-- `JTree`をリストとみなして先頭行から順番に`JTree#expandRow(int)`メソッドを実行
+-- 行を展開すると`JTree#getRowCount()`が増加するので、ループ条件で毎回行数を取得し直し、すべてのノードが展開されるまで繰り返す
+- `collapse A`: `collapseAll(tree)`
+-- 末尾行から順番に`JTree#collapseRow(int)`メソッドを実行し、表示されているすべてのノードを折り畳む
+-- 末尾から処理するため、折り畳みによって未処理の行のインデックスがずれることはない
 -- 子ノードは展開されているが親ノードが折り畳まれている場合、その非表示となっている子ノードに対しては折り畳みを実行しない
-- `expandAll(B)`
--- `visitAll(tree, new TreePath(root), true);`
+- `expand B`: `visitAll(tree, new TreePath(root), true)`
 -- 再帰的に`TreePath`を辿って展開(`JTree#expandPath(TreePath)`メソッド)を実行
-- `collapseAll(B)`
--- `visitAll(tree, new TreePath(root), false);`
--- 再帰的に`TreePath`を辿って折り畳み(`JTree#collapsePath(TreePath)`メソッド)を実行
+-- 葉ノードは展開、折り畳みの対象外なので再帰を打ち切る
+- `collapse B`: `visitAll(tree, new TreePath(root), false)`
+-- 再帰的に`TreePath`を辿って子ノードから順に折り畳み(`JTree#collapsePath(TreePath)`メソッド)を実行
+-- 非表示の子ノードもすべて折り畳まれるので、再展開時に以前の展開状態は復元されない
+
+#en{{
+- `expand A`: `expandAll(tree)`
+    - Treats the `JTree` as a list and calls `JTree#expandRow(int)` on each row from the top
+    - Since expanding a row increases `JTree#getRowCount()`, the row count is re-evaluated in the loop condition every time, and the loop repeats until all nodes are expanded
+- `collapse A`: `collapseAll(tree)`
+    - Calls `JTree#collapseRow(int)` on each row from the bottom to collapse all visible nodes
+    - Because rows are processed from the bottom, collapsing a row does not shift the indices of the rows that remain to be processed
+    - If a child node is expanded but its parent node is collapsed, the hidden child node is not collapsed
+- `expand B`: `visitAll(tree, new TreePath(root), true)`
+    - Recursively traverses the `TreePath` and expands each node with `JTree#expandPath(TreePath)`
+    - Leaf nodes can be neither expanded nor collapsed, so the recursion stops there
+- `collapse B`: `visitAll(tree, new TreePath(root), false)`
+    - Recursively traverses the `TreePath` and collapses each node, starting from the children, with `JTree#collapsePath(TreePath)`
+    - Hidden child nodes are also collapsed, so their previous expansion state is not restored when they are expanded again
+}}
 
 * Reference [#reference]
 - [https://www.rgagnon.com/javadetails/java-0210.html Expand or collapse a JTree - Real's Java How-to]

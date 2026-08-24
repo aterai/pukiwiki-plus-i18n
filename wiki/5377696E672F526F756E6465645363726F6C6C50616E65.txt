@@ -2,33 +2,41 @@
 category: swing
 folder: RoundedScrollPane
 title: JScrollPaneの角を丸める
+title-en: Round the corners of the JScrollPane
 tags: [JScrollPane, Border, JComboBox]
 author: aterai
 pubdate: 2020-05-18T15:10:30+09:00
 description: JScrollPaneに角丸表示をおこなうためのBorderを設定します。
+summary-ja: JScrollPaneに角丸表示をおこなうためのBorderを設定します。
+summary-en: This sets a border for the JScrollPane to enable rounded corners.
 image: https://drive.google.com/uc?id=1po7Hxu9X7xIcMO6Vs6YOZkzbZmMqyrN3
 ---
 * Summary [#summary]
 `JScrollPane`に角丸表示をおこなうための`Border`を設定します。
 
+#en{{
+This sets a border for the `JScrollPane` to enable rounded corners.
+}}
+
 #download(https://drive.google.com/uc?id=1po7Hxu9X7xIcMO6Vs6YOZkzbZmMqyrN3)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JScrollPane scroll = new JScrollPane(tree) {
+JScrollPane scroll = new JScrollPane(view) {
   @Override public void updateUI() {
     super.updateUI();
     getVerticalScrollBar().setUI(new WithoutArrowButtonScrollBarUI());
     getHorizontalScrollBar().setUI(new WithoutArrowButtonScrollBarUI());
   }
 };
-scroll.setBackground(tree.getBackground());
+scroll.setBackground(view.getBackground());
 scroll.setBorder(new RoundedCornerBorder());
 }}
 
 * Description [#description]
 - `JScrollPane`
 -- `JScrollPane`に`RoundedCornerBorder`を設定して角を丸める
+--- 角丸の外側は親コンポーネントの背景色で塗りつぶす
 -- `JScrollPane`の背景色を内部に配置したコンポーネントの背景色と同じ色に変更
 -- `JScrollBar`の角を丸めて矢印ボタンを非表示化
 -- 参考: [[JTextFieldの角を丸める>Swing/RoundedTextField]]
@@ -36,20 +44,59 @@ scroll.setBorder(new RoundedCornerBorder());
 -- ドロップダウンリストに使用される`JScrollPane`ではなく`JPopupMenu`に`BottomRoundedCornerBorder`を設定
 --- 直接`JScrollPane`に`BottomRoundedCornerBorder`を設定しても無効？
 -- `BasicComboPopup#createScroller()`をオーバーライドし`JScrollBar`の角を丸めて矢印ボタンを非表示化
+--- 水平スクロールバーは`HORIZONTAL_SCROLLBAR_NEVER`で非表示にする(`setHorizontalScrollBar(null)`で削除すると`updateUI()`の再実行時に`NullPointerException`が発生する)
 -- [[JComboBoxの角を丸める>Swing/RoundedComboBox]]
 -- [[JComboBoxのドロップダウンリストで使用するJScrollBarを変更する>Swing/ComboBoxScrollBar]]
 
+#en{{
+- `JScrollPane`
+    - Set `RoundedCornerBorder` to the `JScrollPane` to round its corners
+        - The area outside the rounded corners is filled with the background color of the parent component
+    - Change the background color of the `JScrollPane` to the same color as the background of the component placed inside it
+    - Round the corners of the `JScrollBar` and hide its arrow buttons
+    - Reference: [[JTextFieldの角を丸める>Swing/RoundedTextField]]
+- `JComboBox`
+    - Set `BottomRoundedCornerBorder` to the `JPopupMenu` instead of the `JScrollPane` used for the drop-down list
+        - Setting `BottomRoundedCornerBorder` directly to the `JScrollPane` seems to have no effect?
+    - Override `BasicComboPopup#createScroller()` to round the corners of the `JScrollBar` and hide its arrow buttons
+        - The horizontal scroll bar is hidden with `HORIZONTAL_SCROLLBAR_NEVER` (removing it with `setHorizontalScrollBar(null)` causes a `NullPointerException` when `updateUI()` is called again)
+    - [[JComboBoxの角を丸める>Swing/RoundedComboBox]]
+    - [[JComboBoxのドロップダウンリストで使用するJScrollBarを変更する>Swing/ComboBoxScrollBar]]
+}}
+
 #code{{
-JComboBox<String> combo = new JComboBox<String>(makeModel()) {
+class RoundedComboBox<E> extends JComboBox<E> {
+  public static final String KEY = "ComboBox.border";
   private transient MouseListener handler;
   private transient PopupMenuListener listener;
+
+  protected RoundedComboBox(ComboBoxModel<E> model) {
+    super(model);
+  }
+
   @Override public void updateUI() {
     removeMouseListener(handler);
     removePopupMenuListener(listener);
     UIManager.put(KEY, new TopRoundedCornerBorder());
     super.updateUI();
     setUI(new BasicComboBoxUI() {
-      // Swing/ComboBoxScrollBar.html に移動
+      @Override protected JButton createArrowButton() {
+        Color bgc = UIManager.getColor("ComboBox.background");
+        Color fgc = UIManager.getColor("ComboBox.foreground");
+        JButton b = new JButton(new ArrowIcon(bgc, fgc));
+        b.setContentAreaFilled(false);
+        b.setFocusPainted(false);
+        b.setBorder(BorderFactory.createEmptyBorder());
+        return b;
+      }
+
+      @Override protected ComboPopup createPopup() {
+        return new BasicComboPopup(comboBox) {
+          @Override protected JScrollPane createScroller() {
+            return new SimpleScrollPane(list);
+          }
+        };
+      }
     });
     handler = new ComboRolloverHandler();
     addMouseListener(handler);
@@ -59,11 +106,26 @@ JComboBox<String> combo = new JComboBox<String>(makeModel()) {
     if (o instanceof JComponent) {
       JComponent c = (JComponent) o;
       c.setBorder(new BottomRoundedCornerBorder());
-      c.setForeground(FOREGROUND);
-      c.setBackground(BACKGROUND);
+      c.setForeground(UIManager.getColor("ComboBox.foreground"));
+      c.setBackground(UIManager.getColor("ComboBox.background"));
     }
   }
-};
+}
+
+class SimpleScrollPane extends JScrollPane {
+  protected SimpleScrollPane(Component view) {
+    super(view, VERTICAL_SCROLLBAR_AS_NEEDED, HORIZONTAL_SCROLLBAR_NEVER);
+  }
+
+  @Override public void updateUI() {
+    super.updateUI();
+    // Do not set the horizontal scroll bar to null here:
+    // a second updateUI() call (e.g. Look and Feel change) would throw a NullPointerException.
+    // HORIZONTAL_SCROLLBAR_NEVER is enough to hide it.
+    getVerticalScrollBar().setUI(new WithoutArrowButtonScrollBarUI());
+    getHorizontalScrollBar().setUI(new WithoutArrowButtonScrollBarUI());
+  }
+}
 }}
 
 * Reference [#reference]

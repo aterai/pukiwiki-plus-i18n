@@ -2,14 +2,21 @@
 category: swing
 folder: SpinnerEditorBorderPainted
 title: JSpinner内で使用するEditorの縁を描画する
+title-en: Paint the border of the editor used inside a JSpinner
 tags: [JSpinner, JTextField, Border, UIManager]
 author: aterai
 pubdate: 2025-09-15T09:40:54+09:00
 description: JSpinnerの内部で使用するEditorコンポーネントのBorderを描画するかを切り替えます。
+summary-ja: JSpinnerの内部で使用するEditorコンポーネントのBorderを描画するかを切り替えます。
+summary-en: Toggles whether the Border of the Editor component used inside a JSpinner is painted.
 image: https://drive.google.com/uc?id=1EPRPY8C3TNOo13_7tay_P0Rzhp5xxsc9
 ---
 * Summary [#summary]
 `JSpinner`の内部で使用する`Editor`コンポーネントの`Border`を描画するかを切り替えます。
+
+#en{{
+Toggles whether the `Border` of the `Editor` component used inside a `JSpinner` is painted.
+}}
 
 #download(https://drive.google.com/uc?id=1EPRPY8C3TNOo13_7tay_P0Rzhp5xxsc9)
 
@@ -20,20 +27,19 @@ String key = "Spinner.editorBorderPainted";
 JCheckBox check = new JCheckBox(key) {
   @Override public void updateUI() {
     super.updateUI();
-    UIDefaults def = UIManager.getLookAndFeelDefaults();
-    boolean b = def.getBoolean(key);
-    Object o = def.get(key);
-    String lnf = UIManager.getLookAndFeel().getClass().getName();
-    String name = lnf.substring(lnf.lastIndexOf('.') + 1);
-    info.append(String.format("%s: %s=%s%n", name, key, o == null ? null : b));
-    setSelected(b);
-    UIManager.put(key, b);
+    // UIManager.put(...) is kept across LookAndFeel changes,
+    // so reset the value to the default of the current LookAndFeel
+    Object value = UIManager.getLookAndFeelDefaults().get(key);
+    boolean painted = Boolean.TRUE.equals(value);
+    String name = UIManager.getLookAndFeel().getClass().getSimpleName();
+    info.append(String.format("%s: %s=%s%n", name, key, value));
+    setSelected(painted);
+    UIManager.put(key, painted);
     SwingUtilities.updateComponentTreeUI(spinner);
   }
 };
 check.addActionListener(e -> {
-  JCheckBox src = (JCheckBox) e.getSource();
-  UIManager.put(key, src.isSelected());
+  UIManager.put(key, check.isSelected());
   SwingUtilities.updateComponentTreeUI(spinner);
 });
 }}
@@ -48,6 +54,20 @@ check.addActionListener(e -> {
 -- `JSpinner`の内部で使用する`Editor`コンポーネントの`Border`を表示
 -- 一度この`Border`を表示状態にしてから、`SynthLookAndFeel`を継承する`NimbusLookAndFeel`などに切り替えると`JSpinner`自体の高さが不正になる → 原因調査中
 --- `NimbusLookAndFeel`では`Editor`コンポーネントにフォーカス移動で`SynthBorder`の描画を変更する必要があるので、`Border`に`null`が設定されるとこれを回避しようとしてサイズがおかしくなる？
+- `UIManager.put(...)`で設定した値は`LookAndFeel`を変更しても保持されるため、このサンプルでは`JCheckBox#updateUI()`をオーバーライドして`UIManager.getLookAndFeelDefaults()`から取得した変更後の`LookAndFeel`のデフォルト値で上書きし、`SwingUtilities.updateComponentTreeUI(spinner)`で`JSpinner`を更新している
+
+#en{{
+- `UIManager.put("Spinner.editorBorderPainted", false)`
+    - Hides the `Border` of the `Editor` component used inside the `JSpinner`
+        - `null` is set as the `Border` of the `JTextField` that can be obtained from the `DefaultEditor` returned by `JSpinner#getEditor()` with methods such as `DefaultEditor#getTextField()`
+    - Default in `MetalLookAndFeel`, `WindowsLookAndFeel`, and others
+    - In `SynthLookAndFeel` and `NimbusLookAndFeel`, `Spinner.editorBorderPainted` is not set, `UIManager.getLookAndFeelDefaults()#get("Spinner.editorBorderPainted")` returns `null`, and changing it seems to have no effect?
+- `UIManager.put("Spinner.editorBorderPainted", true)`
+    - Shows the `Border` of the `Editor` component used inside the `JSpinner`
+    - If this `Border` is once made visible and then the `LookAndFeel` is switched to one that extends `SynthLookAndFeel`, such as `NimbusLookAndFeel`, the height of the `JSpinner` itself becomes incorrect -> under investigation
+        - In `NimbusLookAndFeel`, the painting of the `SynthBorder` must change when the focus moves to the `Editor` component, so setting the `Border` to `null` may break the size when trying to work around this?
+- A value set with `UIManager.put(...)` is kept even after the `LookAndFeel` is changed, so this example overrides `JCheckBox#updateUI()` to overwrite it with the default value of the new `LookAndFeel` obtained from `UIManager.getLookAndFeelDefaults()`, and then updates the `JSpinner` with `SwingUtilities.updateComponentTreeUI(spinner)`
+}}
 
 * Reference [#reference]
 - [[JSpinnerを編集不可にした場合の内余白>Swing/InactiveSpinnerInsets]]

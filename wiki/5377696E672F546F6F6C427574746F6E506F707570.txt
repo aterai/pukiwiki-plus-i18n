@@ -2,10 +2,13 @@
 category: swing
 folder: ToolButtonPopup
 title: JToggleButtonからポップアップメニューを開く
+title-en: Open a popup menu from a JToggleButton
 tags: [JToggleButton, JPopupMenu, JToolBar, Icon]
 author: aterai
 pubdate: 2006-07-10T10:10:27+09:00
 description: クリックするとポップアップメニューを表示するJToggleButtonを作成し、これをツールバーに追加します。
+summary-ja: クリックするとポップアップメニューを表示するJToggleButtonを作成し、これをツールバーに追加します。
+summary-en: Creates a JToggleButton that displays a popup menu when clicked and adds it to a toolbar.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTVg5xIBaI/AAAAAAAAAnw/ds2ybXI2lUE/s800/ToolButtonPopup.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/12/adding-jpopupmenu-to-jtoolbar-button.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 クリックするとポップアップメニューを表示する`JToggleButton`を作成し、これをツールバーに追加します。
+
+#en{{
+Creates a `JToggleButton` that displays a popup menu when clicked and adds it to a toolbar.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTVg5xIBaI/AAAAAAAAAnw/ds2ybXI2lUE/s800/ToolButtonPopup.png)
 
@@ -59,13 +66,15 @@ class MenuToggleButton extends JToggleButton {
     Action action = new AbstractAction(text) {
       @Override public void actionPerformed(ActionEvent e) {
         Component b = (Component) e.getSource();
-        Optional.ofNullable(getPopupMenu()).ifPresent(p -> p.show(b, 0, b.getHeight()));
+        Optional.ofNullable(getPopupMenu())
+            .ifPresent(p -> p.show(b, 0, b.getHeight()));
       }
     };
     action.putValue(Action.SMALL_ICON, icon);
     setAction(action);
     setFocusable(false);
-    setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4 + ARROW_ICON.getIconWidth()));
+    setBorder(BorderFactory.createEmptyBorder(
+        4, 4, 4, 4 + ARROW_ICON.getIconWidth()));
   }
 
   public JPopupMenu getPopupMenu() {
@@ -94,7 +103,8 @@ class MenuToggleButton extends JToggleButton {
     Dimension dim = getSize();
     Insets ins = getInsets();
     int x = dim.width - ins.right;
-    int y = ins.top + (dim.height - ins.top - ins.bottom - ARROW_ICON.getIconHeight()) / 2;
+    int iconHeight = ARROW_ICON.getIconHeight();
+    int y = ins.top + (dim.height - ins.top - ins.bottom - iconHeight) / 2;
     ARROW_ICON.paintIcon(this, g, x, y);
   }
 }
@@ -104,6 +114,12 @@ class MenuToggleButton extends JToggleButton {
 - `JToggleButton`の右側に余白を設定してそこに下向きの矢印アイコンを描画
 - `JToggleButton`に`ActionListener`を追加しクリックすると`JPopupMenu#show(...)`メソッドで`JPopupMenu`を表示
 -- `JPopupMenu`の表示位置はクリック位置ではなく`JToggleButton`の下辺になるよう調整
+
+#en{{
+- Sets a margin on the right side of the `JToggleButton` and draws a downward arrow icon there
+- Adds an `ActionListener` to the `JToggleButton` that displays a `JPopupMenu` with the `JPopupMenu#show(...)` method on a click
+    - The `JPopupMenu` is displayed at the bottom edge of the `JToggleButton`, not at the clicked position
+}}
 
 * Reference [#reference]
 - [https://xp-style-icons.en.softonic.com/ XP Style Icons - Download]

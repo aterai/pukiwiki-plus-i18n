@@ -2,14 +2,21 @@
 category: swing
 folder: SortIconLayoutHeaderRenderer
 title: JTableHeaderのソートアイコンをヘッダセルの左上に表示する
+title-en: Display the JTableHeader sort icon in the upper-left corner of the header cell
 tags: [JTable, JTableHeader, TableCellRenderer, TableRowSorter]
 author: aterai
 pubdate: 2022-09-19T14:21:23+09:00
 description: JTableHeaderの任意の列のソートアイコンをtableタグを使用してヘッダセルの左上に表示するよう設定します。
+summary-ja: JTableHeaderの任意の列のソートアイコンをtableタグを使用してヘッダセルの左上に表示するよう設定します。
+summary-en: Display the sort icon of any column of a JTableHeader in the upper-left corner of the header cell using the table tag.
 image: https://drive.google.com/uc?id=1f31_xhhURzzecQrFMY_jHDhCwvXngzFa
 ---
 * Summary [#summary]
 `JTableHeader`の任意の列のソートアイコンを`table`タグを使用してヘッダセルの左上に表示するよう設定します。
+
+#en{{
+Display the sort icon of any column of a `JTableHeader` in the upper-left corner of the header cell using the `table` tag.
+}}
 
 #download(https://drive.google.com/uc?id=1f31_xhhURzzecQrFMY_jHDhCwvXngzFa)
 
@@ -110,6 +117,14 @@ class SortIconLayoutHeaderRenderer implements TableCellRenderer {
 -- `TableCellRenderer#getTableCellRendererComponent(...)`内で上記の一時的なソートアイコンの置換を実行しないと指定した列以外のソートアイコンも非表示になる
 -- `DefaultTableCellHeaderRenderer`を継承する`WindowsTableHeaderUI.XPDefaultRenderer`は`paint(...)`をオーバーライドしてヘッダセルを描画しているので`LayoutManager`を設定したり`JLayer`でアイコンを上書きするとフォーカス背景色などが描画されなくなる
 - `html`タグで`Icon`を直接指定する方法がないので一旦ソートアイコンを`ImageIO.write(...)`で一時ファイルに書き出し、`File.toURI()`で`URI`に変換してから`<img src='file:/C:/Users/.../AppData/Local/Temp/icon1056940121138232542.png'>`のようなタグを生成して使用している
+
+#en{{
+- The header renderer of column `index` is wrapped with `JTable#getColumnModel().getColumn(index)#setHeaderRenderer(...)`, and the `table` tag is used in the header text so that the sort icon is displayed to the left of the first line of text
+- The original sort icon is hidden by setting an empty icon with `UIManager.put("Table.ascendingSortIcon", emptyIcon)` and similar just before getting the header rendering component with `JTable#getTableHeader()#getDefaultRenderer()#getTableCellRendererComponent(...)`, and is restored to the default sort icon of the `LookAndFeel` afterward with `UIManager.put("Table.ascendingSortIcon", UIManager.getLookAndFeelDefaults().getIcon("Table.ascendingSortIcon"))`
+    - Unless this temporary replacement of the sort icons is performed in `TableCellRenderer#getTableCellRendererComponent(...)`, the sort icons of columns other than the specified one are also hidden
+    - `WindowsTableHeaderUI.XPDefaultRenderer`, which extends `DefaultTableCellHeaderRenderer`, overrides `paint(...)` to paint the header cell, so setting a `LayoutManager` or painting the icon over it with a `JLayer` prevents the focus background color and others from being painted
+- There is no way to specify an `Icon` directly in an `html` tag, so the sort icon is first written to a temporary file with `ImageIO.write(...)` and converted to a `URI` with `File.toURI()`, and then a tag such as `<img src='file:/C:/Users/.../AppData/Local/Temp/icon1056940121138232542.png'>` is generated and used
+}}
 
 * Reference [#reference]
 - [[JTableのソートアイコンを変更>Swing/TableSortIcon]]

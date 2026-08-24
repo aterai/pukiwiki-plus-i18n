@@ -2,14 +2,21 @@
 category: swing
 folder: TitledBorderHorizontalInsetOfText
 title: TitledBorderにタイトル文字列までの内余白を設定する
+title-en: Set the horizontal inset of the title text in a TitledBorder
 tags: [TitledBorder, Border, JLabel]
 author: aterai
 pubdate: 2017-04-03T15:46:05+09:00
 description: 左寄せのTitledBorderで、ボーダーの左端からタイトル文字列までの内余白を設定するテストを行います。
+summary-ja: 左寄せのTitledBorderで、ボーダーの左端からタイトル文字列までの内余白を設定するテストを行います。
+summary-en: Tests ways to set the inset from the left edge of the border to the title text in a left-justified TitledBorder.
 image: https://drive.google.com/uc?id=17kiVkxVACOFeT1HK8R68epgwBPGtzRYMJQ
 ---
 * Summary [#summary]
 左寄せの`TitledBorder`で、ボーダーの左端からタイトル文字列までの内余白を設定するテストを行います。
+
+#en{{
+Tests ways to set the inset from the left edge of the border to the title text in a left-justified `TitledBorder`.
+}}
 
 #download(https://drive.google.com/uc?id=17kiVkxVACOFeT1HK8R68epgwBPGtzRYMJQ)
 
@@ -38,9 +45,27 @@ protected static final int TEXT_INSET_H = 10; // 5px;
 -- タイトル文字列までの`10px`の内余白にボーダーが描画され、タイトルに使用する`JLabel`に設定した`EmptyBorder`分の`5px`は空白になり合計`15px`の内余白が生成される
 - `TitledBorder2: copied from TitledBorder`
 -- 内余白の設定が外部から変更できないので`TitledBorder`を全てコピーして`TEXT_SPACING`と`TEXT_INSET_H`の値だけ変更
--- `TEXT_INSET_H`を`2px`から`10px`に変更したためボーダーからタイトル文字列までの間に`10px`の内余白が生成される
+-- `TEXT_INSET_H`を`5px`から`10px`に変更したためボーダーからタイトル文字列までの間に`10px`の内余白が生成される
 -- `TEXT_SPACING`を`2px`から`5px`に変更したため上記の内余白から`5px`分ボーダーが描画されない空白が生成される
 --- ボーダーと中身のコンポーネントとの余白もこの値の増減に連動してしまう？
+
+#en{{
+- `override TitledBorder#paintBorder(...)`
+    - Overrides `TitledBorder#paintBorder(...)` to shift the border's drawing position `10px` to the right
+    - The inset before the title text does not change, and the content component does not move, so it overlaps the border
+- `override TitledBorder#getBorderInsets(...)`
+    - Overrides `TitledBorder#getBorderInsets(...)` to increase the left inset of the border by `10px`
+    - The inset before the title text does not change, but the content component moves `10px` to the right
+- `ComponentTitledBorder + EmptyBorder`
+    - Uses a `ComponentTitledBorder`, which draws a `JLabel` instead of a string as the title, and shifts the drawing start position of the `JLabel` `10px` to the right
+        - Reference: [[BorderにJComponentを配置>Swing/ComponentTitledBorder]]
+    - The border is drawn in the `10px` inset before the title text, and the `5px` of the `EmptyBorder` set on the `JLabel` used as the title is left blank, giving a total inset of `15px`
+- `TitledBorder2: copied from TitledBorder`
+    - The inset settings cannot be changed from outside, so the whole `TitledBorder` class is copied and only the values of `TEXT_SPACING` and `TEXT_INSET_H` are changed
+    - Changing `TEXT_INSET_H` from `5px` to `10px` creates a `10px` inset between the border and the title text
+    - Changing `TEXT_SPACING` from `2px` to `5px` leaves `5px` of the above inset blank, with no border drawn
+        - The margin between the border and the content component also seems to change along with this value
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/border/TitledBorder.html TitledBorder (Java Platform SE 8)]

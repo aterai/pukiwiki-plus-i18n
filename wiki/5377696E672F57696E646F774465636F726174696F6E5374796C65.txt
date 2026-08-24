@@ -2,44 +2,65 @@
 category: swing
 folder: WindowDecorationStyle
 title: JRootPaneにリサイズのための装飾を設定する
+title-en: Set decorations for resizing on a JRootPane
 tags: [JFrame, JRootPane, JLayeredPane, JInternalFrame, MetalLookAndFeel]
 author: aterai
 pubdate: 2013-06-17T02:37:17+09:00
-description: JFrame自体の装飾を削除し、JRootPaneにリサイズのためのウィンドウ装飾(透明)を設定します。
+description: JFrame自体の装飾を削除し、JRootPaneにリサイズのための透明なウィンドウ装飾を設定します。
+summary-ja: JFrame自体の装飾を削除し、JRootPaneにリサイズのための透明なウィンドウ装飾を設定します。
+summary-en: Removes the decorations of a JFrame itself and sets transparent window decorations for resizing on its JRootPane.
 image: https://lh3.googleusercontent.com/-6jloCHHvTmw/Ub30100G84I/AAAAAAAABuM/AHxMNa5jyB0/s800/WindowDecorationStyle.png
 ---
 * Summary [#summary]
-`JFrame`自体の装飾を削除し、`JRootPane`にリサイズのためのウィンドウ装飾(透明)を設定します。
+`JFrame`自体の装飾を削除し、`JRootPane`にリサイズのための透明なウィンドウ装飾を設定します。
+
+#en{{
+Removes the decorations of a `JFrame` itself and sets transparent window decorations for resizing on its `JRootPane`.
+}}
 
 #download(https://lh3.googleusercontent.com/-6jloCHHvTmw/Ub30100G84I/AAAAAAAABuM/AHxMNa5jyB0/s800/WindowDecorationStyle.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JFrame frame = new JFrame();
+final JFrame frame = new JFrame();
 try {
   UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-} catch (Exception e) {
-  e.printStackTrace();
+} catch (UnsupportedLookAndFeelException ignored) {
+  Toolkit.getDefaultToolkit().beep();
+} catch (ClassNotFoundException | InstantiationException | IllegalAccessException ex) {
+  Logger.getGlobal().severe(ex::getMessage);
+  Toolkit.getDefaultToolkit().beep();
+  // return;
 }
-// XXX: JFrame frame = new JFrame();
+// The frame must be created before changing the LookAndFeel to keep the MetalRootPaneUI
 frame.setUndecorated(true);
 
 JRootPane root = frame.getRootPane();
 root.setWindowDecorationStyle(JRootPane.PLAIN_DIALOG);
 JLayeredPane layeredPane = root.getLayeredPane();
-Component c = layeredPane.getComponent(1);
-if (c instanceof JComponent) {
-  JComponent orgTitlePane = (JComponent) c;
-  orgTitlePane.setVisible(false);
-  // layeredPane.remove(orgTitlePane);
+// Hide the title pane that MetalRootPaneUI adds to the same layer as the content pane
+for (Component c : layeredPane.getComponentsInLayer(JLayeredPane.FRAME_CONTENT_LAYER)) {
+  if (!Objects.equals(c, root.getContentPane())) {
+    c.setVisible(false);
+  }
 }
 
-JPanel p = new JPanel(new BorderLayout());
-p.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
-p.setBackground(new Color(1f, 1f, 1f, .01f));
+frame.setMinimumSize(new Dimension(300, 120));
+frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+frame.getContentPane().add(new MainPanel());
+GraphicsConfiguration gc = frame.getGraphicsConfiguration();
+if (gc != null && gc.isTranslucencyCapable()) {
+  frame.setBackground(new Color(0x0, true)); // Java 1.7.0
+}
 
-p.add(internalFrame);
-frame.getContentPane().add(p);
+// MainPanel
+@Override public void updateUI() {
+  super.updateUI();
+  // Translucent resize area for mouse cursor >>>
+  setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
+  setBackground(new Color(1f, 1f, 1f, .01f));
+  // <<<
+}
 }}
 
 * Description [#description]
@@ -51,17 +72,43 @@ frame.getContentPane().add(p);
 - `JRootPane`に装飾を追加、変更
 -- `JRootPane#setWindowDecorationStyle(JRootPane.PLAIN_DIALOG);`で装飾を追加し、リサイズのための`MouseMotionListener`などを利用
 --- [[JFrameのタイトルバーなどの装飾を独自のものにカスタマイズする>Swing/CustomDecoratedFrame]]は、このリサイズのための`MouseMotionListener`も独自に追加している
--- `JLayeredPane`からタイトルバーを削除
---- 上辺でリサイズできない
+-- `MetalRootPaneUI`が`JLayeredPane`の`JLayeredPane.FRAME_CONTENT_LAYER`に追加したタイトルバーを`setVisible(false)`で非表示に変更
+--- 非表示のタイトルバーの高さ分の領域は`ContentPane`の上に残るため、上辺でリサイズできない
 -- マウスでリサイズ可能な領域を作成するために、`ContentPane`にほぼ透明な`Border`をもつ`JPanel`を追加
 
+#en{{
+- Removes the decorations of the `JFrame`
+    - `JFrame#setUndecorated(true);`
+- Adds a `JInternalFrame` to the `ContentPane`
+    - [[JInternalFrameをJFrameとして表示する>Swing/InternalFrameTitleBar]]
+    - Makes the background color of the `JFrame` transparent with `JFrame#setBackground(new Color(0x0, true));`
+- Adds decorations to the `JRootPane` and changes them
+    - Adds decorations with `JRootPane#setWindowDecorationStyle(JRootPane.PLAIN_DIALOG);` to use its `MouseMotionListener` and so on for resizing
+        - [[JFrameのタイトルバーなどの装飾を独自のものにカスタマイズする>Swing/CustomDecoratedFrame]] also adds its own `MouseMotionListener` for this resizing
+    - Hides the title bar that `MetalRootPaneUI` adds to the `JLayeredPane.FRAME_CONTENT_LAYER` of the `JLayeredPane` with `setVisible(false)`
+        - The window cannot be resized from the top edge because an area as high as the hidden title bar remains above the `ContentPane`
+    - Adds a `JPanel` with an almost transparent `Border` to the `ContentPane` to create an area that can be resized with the mouse
+}}
+
 ----
-- `MetalLookAndFeel`のみ`LookAndFeel#getSupportsWindowDecorations()`は`true`を返す
--- `LookAndFeel`を変更する場合は、`ContentPane`以下から更新することで`JRootPane#setWindowDecorationStyle(JRootPane.PLAIN_DIALOG);`が無効にならないようにする必要がある
+- 標準の`LookAndFeel`では`MetalLookAndFeel`のみ`LookAndFeel#getSupportsWindowDecorations()`が`true`を返す
+-- `MetalLookAndFeel`が適用されている状態で`JFrame`を作成してから、`LookAndFeel`を変更する必要がある
+-- `LookAndFeel`を変更する場合は、`JRootPane`は更新せず、`ContentPane`以下から更新することで`JRootPane#setWindowDecorationStyle(JRootPane.PLAIN_DIALOG);`が無効にならないようにする必要がある
+
+#en{{
+- Among the standard `LookAndFeel`s, only `MetalLookAndFeel` returns `true` from `LookAndFeel#getSupportsWindowDecorations()`
+    - The `JFrame` must be created while `MetalLookAndFeel` is applied, before changing the `LookAndFeel`
+    - When changing the `LookAndFeel`, only the `ContentPane` and its descendants, not the `JRootPane`, must be updated so that `JRootPane#setWindowDecorationStyle(JRootPane.PLAIN_DIALOG);` is not invalidated
+}}
+
 #code{{
-for (Window window: Window.getWindows()) {
-  if (window instanceof RootPaneContainer) {
-    SwingUtilities.updateComponentTreeUI(((RootPaneContainer) window).getContentPane());
+private static void updateLookAndFeel() {
+  for (Window window : Window.getWindows()) {
+    // Do not update the JRootPane itself, otherwise its resizable decorations are lost
+    if (window instanceof RootPaneContainer) {
+      Container contentPane = ((RootPaneContainer) window).getContentPane();
+      SwingUtilities.updateComponentTreeUI(contentPane);
+    }
   }
 }
 }}

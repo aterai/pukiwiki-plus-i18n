@@ -1,0 +1,67 @@
+---
+category: swing
+folder: CalendarWithWeekNumbers
+title: JListで週番号を表示するカレンダーを作成する
+title-en: Create a calendar that displays week numbers using JList
+tags: [JList, JScrollPane, Calendar]
+author: aterai
+pubdate: 2025-10-27T03:22:24+09:00
+description: JListを使用して週番号を表示し、JScrollPaneの行ヘッダーとして配置します。
+summary-ja: JListを使用して週番号を表示し、JScrollPaneの行ヘッダーとして配置します。
+summary-en: Use a JList to display week numbers and place it as the row header of a JScrollPane.
+image: https://drive.google.com/uc?id=1o2DCkEDSE31CKsH78xnXfssxqKn4jEfm
+---
+* Summary [#summary]
+`JList`を使用して週番号を表示し、`JScrollPane`の行ヘッダーとして配置します。
+
+#en{{
+Use a `JList` to display week numbers and place it as the row header of a `JScrollPane`.
+}}
+
+#download(https://drive.google.com/uc?id=1o2DCkEDSE31CKsH78xnXfssxqKn4jEfm)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class WeekNumberListModel extends AbstractListModel<Integer> {
+  private final WeekFields weekFields = WeekFields.of(Locale.getDefault());
+  private final LocalDate firstDayOfMonth;
+
+  protected WeekNumberListModel(LocalDate date) {
+    super();
+    firstDayOfMonth = YearMonth.from(date).atDay(1);
+  }
+
+  @Override public int getSize() {
+    return CalendarViewListModel.ROW_COUNT;
+  }
+
+  @Override public Integer getElementAt(int index) {
+    return firstDayOfMonth.plusWeeks(index).get(weekFields.weekOfWeekBasedYear());
+  }
+}
+}}
+
+* Description [#description]
+- セルの高さを月カレンダー本体と同じに設定した`JList`を週番号表示用に作成
+-- 週番号表示用`JList`のセル背景色は週ヘッダーのセル背景色と同じになるよう設定
+- `AbstractListModel<Integer>#getElementAt(int index)`をオーバーライドして週番号を返す`ListModel`を作成
+-- `index`行目の週番号(暦週の基準年の何週目か)は月の初日に`index`週を足して取得した`LocalDate`から[https://docs.oracle.com/javase/jp/8/docs/api/java/time/temporal/WeekFields.html#weekOfWeekBasedYear-- WeekFields.of(Locale).weekOfWeekBasedYear()]で取得
+- `JScrollPane#setRowHeaderView(...)`で週番号表示用`JList`を月カレンダーの左の行ヘッダーに配置
+-- 表示する月の切り替えが発生すると月カレンダーの`ListModel<LocalDate>`更新と同様に週番号表示用`JList`の`ListModel<Integer>`も入れ替えて更新する
+
+#en{{
+- Create a `JList` for displaying week numbers with the same cell height as the monthly calendar body
+    - The cell background color of the week number `JList` is set to match the cell background color of the day-of-week header
+- Create a `ListModel` that returns week numbers by overriding `AbstractListModel<Integer>#getElementAt(int index)`
+    - The week number of the `index`-th row (the week of the week-based-year) is obtained with [https://docs.oracle.com/javase/8/docs/api/java/time/temporal/WeekFields.html#weekOfWeekBasedYear-- WeekFields.of(Locale).weekOfWeekBasedYear()] from the `LocalDate` obtained by adding `index` weeks to the first day of the month
+- Place the week number `JList` in the row header to the left of the monthly calendar using `JScrollPane#setRowHeaderView(...)`
+    - When the displayed month is changed, the `ListModel<Integer>` of the week number `JList` is also replaced and updated, in the same way as the `ListModel<LocalDate>` of the monthly calendar
+}}
+
+* Reference [#reference]
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/time/temporal/WeekFields.html#weekOfWeekBasedYear-- WeekFields#weekOfWeekBasedYear() (Java Platform SE 8)]
+- [[JListで月のカーソルキー移動や、週を跨いだ日付の範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]
+
+* Comment [#comment]
+#comment
+#comment

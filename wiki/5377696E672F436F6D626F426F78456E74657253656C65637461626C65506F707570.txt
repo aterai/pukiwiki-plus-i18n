@@ -2,14 +2,21 @@
 category: swing
 folder: ComboBoxEnterSelectablePopup
 title: JComboBoxのポップアップメニューでEnterキーが入力された場合のActionListenerの動作をテストする
+title-en: Test the ActionListener behavior when the Enter key is pressed in a JComboBox popup menu
 tags: [JComboBox, ActionListener, UIManager]
 author: aterai
 pubdate: 2017-07-10T15:41:36+09:00
 description: 編集可能なJComboBoxのポップアップメニューでEnterキーが入力された場合のActionListenerの動作をテストします。
+summary-ja: 編集可能なJComboBoxのポップアップメニューでEnterキーが入力された場合のActionListenerの動作をテストします。
+summary-en: Tests the behavior of an ActionListener when the Enter key is pressed in the popup menu of an editable JComboBox.
 image: https://drive.google.com/uc?id=1IRqx7XfCe8R_uKdyEiatC5Ro-ucy_GPnZw
 ---
 * Summary [#summary]
 編集可能な`JComboBox`のポップアップメニューでKBD{Enter}キーが入力された場合の`ActionListener`の動作をテストします。
+
+#en{{
+Tests the behavior of an `ActionListener` when the KBD{Enter} key is pressed in the popup menu of an editable `JComboBox`.
+}}
 
 #download(https://drive.google.com/uc?id=1IRqx7XfCe8R_uKdyEiatC5Ro-ucy_GPnZw)
 
@@ -33,6 +40,24 @@ UIManager.put("ComboBox.isEnterSelectablePopup", Boolean.TRUE);
 -- 編集可能な`JComboBox`のポップアップメニューを開き、マウスカーソルでハイライトを移動してKBD{Enter}キーを入力するとハイライトされているアイテムが選択されてポップアップメニューは非表示になる
 --- このアクションイベントで`JComboBox#getSelectedItem()`を実行するとリストアイテムの値が取得される
 -- 詳細は`javax/swing/plaf/basic/BasicComboBoxUI.java`を参照
+
+#en{{
+- `ComboBox.isEnterSelectablePopup: false(default)`
+    - When editing is finished by pressing the KBD{Enter} key or moving the focus while the popup menu is closed, `2` action events are fired
+        - Calling `JComboBox#getSelectedItem()` in these action events returns the editor value
+    - When the KBD{Enter} key is pressed while the popup menu is open, `1` action event is fired
+        - This is the same behavior as a non-editable `JComboBox`
+        - Calling `JComboBox#getSelectedItem()` in this action event returns the list item value
+    - When the popup menu of an editable `JComboBox` is opened, the highlight is moved with the mouse cursor, and the KBD{Enter} key is pressed, the popup menu is hidden but the selection does not change
+- `ComboBox.isEnterSelectablePopup: true`
+    - When editing is finished by pressing the KBD{Enter} key or moving the focus while the popup menu is closed, `2` action events are fired
+        - Calling `JComboBox#getSelectedItem()` in these action events returns the editor value
+    - When the KBD{Enter} key is pressed while the popup menu is open, `2` action events are fired
+    - When the popup menu of an editable `JComboBox` is opened, the highlight is moved with the mouse cursor, and the KBD{Enter} key is pressed, the highlighted item is selected and the popup menu is hidden
+        - Calling `JComboBox#getSelectedItem()` in these action events returns the list item value
+    - See `javax/swing/plaf/basic/BasicComboBoxUI.java` for details
+}}
+
 #code{{
 // Forces the selection of the list item
 boolean isEnterSelectablePopup = UIManager.getBoolean("ComboBox.isEnterSelectablePopup");
@@ -52,9 +77,17 @@ comboBox.setPopupVisible(false);
 
 - `JComboBox#addItemListener(...)`で追加した`ItemListener`にはこの設定は影響しない
 - `UIManager.getBoolean("ComboBox.noActionOnKeyNavigation") == true`の場合、この設定は無視され`ComboBox.isEnterSelectablePopup: true`と同じ動作になる
--- [[JComboBoxのドロップダウンリストでカーソルキーナビゲーションを無効にする>ComboBoxNoActionOnKeyNavigation]]
+-- [[JComboBoxのドロップダウンリストでカーソルキーナビゲーションを無効にする>Swing/ComboBoxNoActionOnKeyNavigation]]
 -- ポップアップメニューが開いている状態で、KBD{Enter}キーを入力するとアクションイベントが`2`回発生する
 - `ComboBox.isEnterSelectablePopup`の設定はKBD{Enter}キーが入力されると毎回`UIManager.getBoolean("ComboBox.isEnterSelectablePopup")`で取得されるので、切替は`PopupMenuListener#popupMenuWillBecomeVisible(...)`メソッドをオーバーライドして実行
+
+#en{{
+- This setting does not affect an `ItemListener` added with `JComboBox#addItemListener(...)`
+- When `UIManager.getBoolean("ComboBox.noActionOnKeyNavigation") == true`, this setting is ignored and the behavior is the same as `ComboBox.isEnterSelectablePopup: true`
+    - [[JComboBoxのドロップダウンリストでカーソルキーナビゲーションを無効にする>Swing/ComboBoxNoActionOnKeyNavigation]]
+    - When the KBD{Enter} key is pressed while the popup menu is open, `2` action events are fired
+- The `ComboBox.isEnterSelectablePopup` setting is read with `UIManager.getBoolean("ComboBox.isEnterSelectablePopup")` each time the KBD{Enter} key is pressed, so it is switched by overriding the `PopupMenuListener#popupMenuWillBecomeVisible(...)` method
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JComboBox.html#addActionListener-java.awt.event.ActionListener- JComboBox#addActionListener(ActionListener) (Java Platform SE 8)]

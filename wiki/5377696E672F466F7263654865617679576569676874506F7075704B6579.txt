@@ -2,14 +2,21 @@
 category: swing
 folder: ForceHeavyWeightPopupKey
 title: JToolTipをGlassPane上のコンポーネントで表示する
+title-en: Display the JToolTip of a component on a GlassPane
 tags: [JToolTip, GlassPane, ToolTipManager, PopupFactory]
 author: aterai
 pubdate: 2009-05-11T16:10:58+09:00
 description: JToolTipをGlassPane上のコンポーネントに追加した場合でも、手前に表示されるように設定します。
+summary-ja: JToolTipをGlassPane上のコンポーネントに追加した場合でも、手前に表示されるように設定します。
+summary-en: Displays a JToolTip in front even when it is added to a component on a GlassPane.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTNMeZI4ZI/AAAAAAAAAaY/8XHy9j6jQw0/s800/ForceHeavyWeightPopupKey.png
 ---
 * Summary [#summary]
 `JToolTip`を`GlassPane`上のコンポーネントに追加した場合でも、手前に表示されるように設定します。主に[https://community.oracle.com/thread/1357949 Swing - ComboBox scroll and selected/highlight on glasspane]を参考にしています。
+
+#en{{
+Displays a `JToolTip` in front even when it is added to a component on a `GlassPane`. Mainly based on [https://community.oracle.com/thread/1357949 Swing - ComboBox scroll and selected/highlight on glasspane].
+}}
 
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTNMeZI4ZI/AAAAAAAAAaY/8XHy9j6jQw0/s800/ForceHeavyWeightPopupKey.png)
 
@@ -41,8 +48,23 @@ try {
 -- `ToolTipManager.sharedInstance().setLightWeightPopupEnabled(false);`を設定しないと前面に表示されない環境がある？
 
 ----
-- `JDK 1.7.0`から`javax.swing.PopupFactory.forceHeavyWeightPopupKey`が無くなってしまったので、以下のように
-`javax.swing.ClientPropertyKey.PopupFactory_FORCE_HEAVYWEIGHT_POPUP`を使用する必要がある
+- `JDK 1.7.0`から`javax.swing.PopupFactory.forceHeavyWeightPopupKey`が無くなってしまったので、以下のように`javax.swing.ClientPropertyKey.PopupFactory_FORCE_HEAVYWEIGHT_POPUP`を使用する必要がある
+
+#en{{
+In the example above, clicking the button displays a `GlassPane` with two labels.
+
+- `111...` (left)
+    - The `JToolTip` is displayed under the `GlassPane`
+    - It is displayed correctly if the `JToolTip` extends outside the parent frame
+    - %%`ToolTipManager.sharedInstance().setLightWeightPopupEnabled(false);` seems to have no effect%%
+- `222...` (right)
+    - The `JToolTip` is always displayed as a heavyweight component so that it appears correctly
+    - Gets `forceHeavyWeightPopupKey` of the `PopupFactory` class by reflection and sets it with the `JComponent#putClientProperty` method
+    - Borrows the method of correctly displaying the popup of a `JComboBox` on a `GlassPane` from [https://community.oracle.com/thread/1357949 Swing - ComboBox scroll and selected/highlight on glasspane]
+    - In some environments, it does not seem to be displayed in front unless `ToolTipManager.sharedInstance().setLightWeightPopupEnabled(false);` is set
+
+- `javax.swing.PopupFactory.forceHeavyWeightPopupKey` was removed in `JDK 1.7.0`, so `javax.swing.ClientPropertyKey.PopupFactory_FORCE_HEAVYWEIGHT_POPUP` must be used as follows
+}}
 
 #code{{
 Class clazz = Class.forName("javax.swing.ClientPropertyKey");
@@ -54,6 +76,11 @@ combo.putClientProperty(field.get(null), Boolean.TRUE);
 ----
 - `Java 9`以降では以下のようなコードで`Popup`を常に`HeavyWeight`で開くことが可能になった
 -- [https://bugs.openjdk.org/browse/JDK-8147521 JDK-8147521 macosx Internal API Usage: setPopupType used to force creation of heavyweight popup - Java Bug System]
+
+#en{{
+- In `Java 9` and later, `Popup`s can always be opened as `HeavyWeight` with the following code
+    - [https://bugs.openjdk.org/browse/JDK-8147521 JDK-8147521 macosx Internal API Usage: setPopupType used to force creation of heavyweight popup - Java Bug System]
+}}
 
 #code{{
 PopupFactory.setSharedInstance(new PopupFactory() {

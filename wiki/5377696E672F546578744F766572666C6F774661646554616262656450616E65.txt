@@ -2,10 +2,13 @@
 category: swing
 folder: TextOverflowFadeTabbedPane
 title: JTabbedPaneのタブ文字列のあふれをフェードアウト効果に変更する
+title-en: Change the tab title overflow effect in JTabbedPane to a fade-out effect
 tags: [JTabbedPane, JLabel]
 author: aterai
 pubdate: 2018-12-24T18:32:17+09:00
 description: JTabbedPaneのタブ文字列があふれる場合、…記号で省略するのではなく、端付近の文字をフェードアウト効果で透明化します。
+summary-ja: JTabbedPaneのタブ文字列があふれる場合、…記号で省略するのではなく、端付近の文字をフェードアウト効果で透明化します。
+summary-en: When a JTabbedPane tab title overflows, the characters near the edge are made transparent with a fade-out effect instead of being truncated with the … symbol.
 image: https://drive.google.com/uc?id=1HfDHTs2CpOVyU6avrOnjFGJrLoyN6veqSg
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/12/fade-out-jtabbedpane-tab-title-on.html
@@ -14,15 +17,24 @@ hreflang:
 * Summary [#summary]
 `JTabbedPane`のタブ文字列があふれる場合、`…`記号で省略するのではなく、端付近の文字をフェードアウト効果で透明化します。
 
+#en{{
+When a `JTabbedPane` tab title overflows, the characters near the edge are made transparent with a fade-out effect instead of being truncated with the `…` symbol.
+}}
+
 #download(https://drive.google.com/uc?id=1HfDHTs2CpOVyU6avrOnjFGJrLoyN6veqSg)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class TextOverflowFadeTabbedPane extends ClippedTitleTabbedPane {
+  protected TextOverflowFadeTabbedPane() {
+    super();
+  }
+
   @Override public void insertTab(
-        String title, Icon icon, Component component, String tip, int index) {
-    super.insertTab(
-        title, icon, component, Objects.toString(tip, title), index);
+      String title, Icon icon, Component component, String tip, int index) {
+    // The super class already falls back to the title when the tip is null
+    super.insertTab(title, icon, component, tip, index);
+    // TextOverflowFadeLabel only paints the text, so the icon is shown by a separate JLabel
     JPanel p = new JPanel(new BorderLayout(2, 0));
     p.setOpaque(false);
     p.add(new JLabel(icon), BorderLayout.WEST);
@@ -38,6 +50,16 @@ class TextOverflowFadeTabbedPane extends ClippedTitleTabbedPane {
 - 下: `JTabbedPane`のタブタイトル文字列を表示する`JLabel`をフェードアウト効果であふれを表現する`TextOverflowFadeLabel`に変更
 -- `TextOverflowFadeLabel`は[[JLabelで文字列のあふれをフェードアウト効果に変更する>Swing/TextOverflowFadeLabel]]を参照
 -- `TextOverflowFadeLabel`は`Icon`表示などに未対応のため`JTabbedPane#setTabComponentAt(...)`で設定するタブタイトル用のコンポーネントには`Icon`のみ表示する`JLabel`と文字列のみ表示する`TextOverflowFadeLabel`の`2`種類のコンポーネントを`JPanel`に配置して代用
+-- `TextLayout`は空文字列から生成できないため、タブタイトルが空の場合はデフォルトの描画を実行
+
+#en{{
+- Top: Display the tab title strings using the default `JLabel`
+    - Use [[JTabbedPaneのタブを等幅にしてタイトルをクリップ>Swing/ClippedTitleTab]] to make all tabs the same width, and overflowing text is replaced with the default `JLabel` ellipsis `…`
+- Bottom: Replace the `JLabel` that displays the `JTabbedPane` tab title with `TextOverflowFadeLabel`, which represents the overflow with a fade-out effect
+    - For `TextOverflowFadeLabel`, see [[JLabelで文字列のあふれをフェードアウト効果に変更する>Swing/TextOverflowFadeLabel]]
+    - Since `TextOverflowFadeLabel` does not support displaying an `Icon`, the tab title component set with `JTabbedPane#setTabComponentAt(...)` is substituted by a `JPanel` containing two components: a `JLabel` that shows only the `Icon` and a `TextOverflowFadeLabel` that shows only the text
+    - Since a `TextLayout` cannot be created from an empty string, the default painting is performed when the tab title is empty
+}}
 
 * Reference [#reference]
 - [[JLabelで文字列のあふれをフェードアウト効果に変更する>Swing/TextOverflowFadeLabel]]

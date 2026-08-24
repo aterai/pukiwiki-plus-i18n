@@ -1,0 +1,126 @@
+---
+category: swing
+folder: ExpandableSplitButton
+title: JButtonにJLayerを設定して展開・折り畳み可能な分割ボタンを作成する
+title-en: Create a split button that can be expanded and collapsed by setting a JLayer on a JButton
+tags: [JButton, JPopupMenu, JLayer, Animation]
+author: aterai
+pubdate: 2026-06-15T00:28:27+09:00
+description: JButtonに展開・折り畳みアニメーションの開始・終了やクリック領域毎のアクション振り分けを行うJLayerを設定して分割ボタンを作成します。
+summary-ja: JButtonに展開・折り畳みアニメーションの開始・終了やクリック領域毎のアクション振り分けを行うJLayerを設定して分割ボタンを作成します。
+summary-en: Create a split button by setting a JLayer on a JButton that controls the start and end of the expand/collapse animation and assigns actions to each clicked area.
+image: https://drive.google.com/uc?id=1-54tq39RBov7GCo3uDzx7P72LQEqlS4E
+---
+* Summary [#summary]
+`JButton`に展開・折り畳みアニメーションの開始・終了やクリック領域毎のアクション振り分けを行う`JLayer`を設定して分割ボタンを作成します。
+
+#en{{
+Create a split button by setting a `JLayer` on a `JButton` that controls the start and end of the expand/collapse animation and assigns actions to each clicked area.
+}}
+
+#download(https://drive.google.com/uc?id=1-54tq39RBov7GCo3uDzx7P72LQEqlS4E)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class SplitButtonLayerUI extends LayerUI<ExpandableSplitButton> {
+  @Override public void installUI(JComponent c) {
+    super.installUI(c);
+    ((JLayer<?>) c).setLayerEventMask(
+        AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+  }
+
+  @Override public void uninstallUI(JComponent c) {
+    ((JLayer<?>) c).setLayerEventMask(0);
+    super.uninstallUI(c);
+  }
+
+  @Override protected void processMouseEvent(
+      MouseEvent e, JLayer<? extends ExpandableSplitButton> layer) {
+    ExpandableSplitButton button = layer.getView();
+    switch (e.getID()) {
+      case MouseEvent.MOUSE_ENTERED:
+        button.getAnim().expand();
+        button.setForeground(new Color(
+            UIManager.getColor("List.selectionForeground").getRGB()));
+        break;
+
+      case MouseEvent.MOUSE_EXITED:
+        button.setMouseOnArrow(false);
+        if (!button.isPopupOpen()) {
+          button.getAnim().collapse();
+        }
+        button.setForeground(UIManager.getColor("List.foreground"));
+        break;
+
+      case MouseEvent.MOUSE_PRESSED:
+      case MouseEvent.MOUSE_CLICKED:
+      case MouseEvent.MOUSE_RELEASED:
+        if (SwingUtilities.isRightMouseButton(e)) {
+          // Right click is consumed to suppress automatic display of JPopupMenu
+          e.consume();
+        } else {
+          // Left click: Popup for arrow area, Action for title area
+          if (button.isOnArrowArea(e.getPoint())) {
+            button.showPopup();
+            e.consume();
+          }
+        }
+        // Clicking on the title area does not consume
+        //   → JButton executes the Action
+        break;
+
+      default:
+        break;
+    }
+  }
+
+  @Override protected void processMouseMotionEvent(
+      MouseEvent e, JLayer<? extends ExpandableSplitButton> layer) {
+    if (e.getID() == MouseEvent.MOUSE_MOVED) {
+      ExpandableSplitButton btn = layer.getView();
+      boolean onArrow = btn.isOnArrowArea(e.getPoint());
+      if (onArrow != btn.isMouseOnArrow()) {
+        btn.setMouseOnArrow(onArrow);
+        btn.repaint();
+      }
+    }
+  }
+}
+}}
+
+* Description [#description]
+`JLayer`(`LayerUI`)を使用することで、`JButton`本体に直接リスナーを追加することなく、マウスイベントを傍受してクリック領域に応じたアクションの振り分けやアニメーションのトリガーを制御しています。これにより、`ExpandableSplitButton`側は自身のレイアウト(幅の展開・折り畳み)とコンポーネント自体の描画処理のみ担当しています。
+
+- `ExpandableSplitButton`:
+-- マウスカーソルがボタン領域上に入ったとき(`JButton#getModel()#isRollover()==true`になる)、`JButton#getPreferredSize()`の幅を徐々に変更(拡張)する`Timer`アニメーションを起動
+-- 拡張された領域にポップアップ表示用の矢印アイコンを描画し、マウスがその矢印領域内にあるかどうかでアイコンのハイライト色を変更
+-- ポップアップメニューが閉じられたとき、またはマウスがコンポーネント外に出たときに折り畳みアニメーション(幅を元に戻す)を実行
+- `SplitButtonLayerUI`:
+-- `ExpandableSplitButton`をラップする`JLayer`に設定し、ボタンに対するすべてのマウスイベント(クリック、移動、出入り)を取得して処理を振り分ける
+--- マウス移動時(`MOUSE_MOVED`)に座標をチェックし、カーソルが矢印領域内にあるかを判定
+--- 通常のラベル・アイコン領域(タイトル領域)の左クリック時は、イベントを消費(`consume()`)せずに透過させることで、`JButton#setAction(...)`で設定された本来のアクションを実行する
+--- 拡張された矢印アイコン領域の左クリック時は、イベントを消費(`consume()`)した上で、`JButton#setComponentPopupMenu(...)`で設定された`JPopupMenu`を表示
+--- 右クリック時は自動でポップアップメニューが表示されるのを抑制するため、イベントをすべて消費する
+
+#en{{
+By using `JLayer` (`LayerUI`), mouse events can be intercepted to control action assignment based on the clicked area and trigger animations without adding complex listeners directly to the `JButton` itself. This allows `ExpandableSplitButton` to focus solely on its own layout (expanding/collapsing the width) and the rendering process of the component.
+
+- `ExpandableSplitButton`:
+    - When the mouse cursor enters the button area (`JButton#getModel()#isRollover()==true`), it starts a `Timer` animation that gradually modifies (expands) the width returned by `JButton#getPreferredSize()`.
+    - It paints an arrow icon for displaying the popup within the expanded area and changes the icon's highlight color depending on whether the mouse is inside that arrow area.
+    - It executes a collapse animation (restoring the width) when the popup menu is closed or when the mouse exits the component.
+- `SplitButtonLayerUI`:
+    - Set on the `JLayer` wrapping the `ExpandableSplitButton`, it captures all mouse events (clicks, motion, entry/exit) target at the button and dispatches the appropriate processing.
+        - Checks the coordinates during mouse motion (`MOUSE_MOVED`) to determine if the cursor is within the arrow area.
+        - On a left-click in the normal label/icon area (title area), it lets the event pass through without consuming it (`consume()`), allowing the `JButton` to execute its native action configured via `JButton#setAction(...)`.
+        - On a left-click in the expanded arrow icon area, it consumes the event and displays the `JPopupMenu` configured via `JButton#setComponentPopupMenu(...)`.
+        - On a right-click, it consumes the event completely to suppress the automatic display of the popup menu.
+}}
+
+* Reference [#reference]
+- [[JToggleButtonからポップアップメニューを開く>Swing/ToolButtonPopup]]
+- [[JPopupMenuをボタンの長押しで表示>Swing/PressAndHoldButton]]
+
+* Comment [#comment]
+#comment
+#comment

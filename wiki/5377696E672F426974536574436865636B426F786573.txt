@@ -2,14 +2,21 @@
 category: swing
 folder: BitSetCheckBoxes
 title: JCheckBoxの選択状態をBitSetで管理する
+title-en: Manage the selection states of JCheckBoxes with a BitSet
 tags: [JCheckBox, BitSet, UndoManager, UndoableEditSupport]
 author: aterai
 pubdate: 2018-03-26T16:22:10+09:00
 description: 複数のJCheckBoxの選択状態をBitSetを使用して管理します。
+summary-ja: 複数のJCheckBoxの選択状態をBitSetを使用して管理します。
+summary-en: Manage the selection state of each of multiple JCheckBox components using a BitSet.
 image: https://drive.google.com/uc?id=1u_RLXjvLSINB0mb0ar_COqlBq5jbVhPByg
 ---
 * Summary [#summary]
 複数の`JCheckBox`の選択状態を`BitSet`を使用して管理します。
+
+#en{{
+Manage the selection state of each of multiple `JCheckBox` components using a `BitSet`.
+}}
 
 #download(https://drive.google.com/uc?id=1u_RLXjvLSINB0mb0ar_COqlBq5jbVhPByg)
 
@@ -46,10 +53,21 @@ IntStream.range(0, BIT_LENGTH).forEach(i -> {
 -- `bitSet.toLongArray()[0]`に`0`から`63`ビットのすべてにフラグが立った`long`値`lv`が入っている場合、符号ビットにもフラグが立った状態なので`Long.toString(lv, 2)`は`-1L`になる
 --- 符号なし整数として扱うよう`Long.toUnsignedString(lv, 2)`を使用する必要がある
 
+#en{{
+- Manages the selection states of the `JCheckBox` components with a `BitSet`
+- `Undo` and `Redo` with an `UndoManager` work in the same way as in [[JCheckBoxの選択状態をBigIntegerで記憶し、UndoManagerを使用して元に戻したりやり直したりする>Swing/UndoRedoCheckBoxes]]
+- When a `JCheckBox` is clicked and its value changes, the bits in the `BitSet` are displayed in a `JLabel` in base `2`
+    - `BitSet#toLongArray()` is used, so care is needed when the number of digits in base `2` exceeds that of `Long.MAX_VALUE`
+    - In the `long` array returned by `BitSet#toLongArray()`, bits `0` to `63`, if present, are at index `0`, bits `64` to `127`, if present, are at index `1`, and so on
+        - Reference: [https://stackoverflow.com/questions/37170363/bitset-tostring-and-valueof-are-difficult-to-understand java - BitSet toString() and valueOf() are difficult to understand - Stack Overflow]
+    - When all bits in the `BitSet` are clear, `bitSet.toLongArray().length` is `0`, and `bitSet.toLongArray()[0]` throws an `ArrayIndexOutOfBoundsException`
+    - When `bitSet.toLongArray()[0]` contains a `long` value `lv` in which all bits from `0` to `63` are set, the sign bit is also set, so `Long.toString(lv, 2)` results in `-1L`
+        - `Long.toUnsignedString(lv, 2)` must be used so that the value is treated as an unsigned integer
+}}
+
 #code{{
-// 0 から 63 ビットのすべてにフラグがある場合、bitSet.toLongArray()[0] には、
-// -1L: (イメージ的？には大きすぎるが 0b1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111)
-// が入っている
+// When all bits from 0 to 63 are set, bitSet.toLongArray()[0] contains
+// -1L: (conceptually 0b1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111, although that looks too large)
 private static String print(BitSet bitSet) {
   StringBuilder buf = new StringBuilder();
   for (long lv: bitSet.toLongArray()) {

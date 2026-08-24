@@ -2,10 +2,13 @@
 category: swing
 folder: SemicircleGauge
 title: JProgressBarの形状をドーナツ状の半円に変更してスピードメーターを作成する
+title-en: Create a speedometer by changing the shape of the JProgressBar to a donut-shaped semicircle
 tags: [JProgressBar, SwingWorker, LinearGradientPaint]
 author: aterai
 pubdate: 2019-12-30T00:46:24+09:00
 description: JProgressBarの形状をドーナツ状の半円に変更して、その値に応じてゲージの色を変更するスピードメーターを作成します。
+summary-ja: JProgressBarの形状をドーナツ状の半円に変更して、その値に応じてゲージの色を変更するスピードメーターを作成します。
+summary-en: Create a speedometer by changing the shape of the JProgressBar to a donut-shaped semicircle and changing the gauge color according to its value.
 image: https://drive.google.com/uc?id=1MSxJ37yRyZGWHdJFNWAWMYXdEfyZyixR
 hreflang:
     href: https://java-swing-tips.blogspot.com/2019/12/create-speedometer-by-changing-shape-of.html
@@ -14,17 +17,21 @@ hreflang:
 * Summary [#summary]
 `JProgressBar`の形状をドーナツ状の半円に変更して、その値に応じてゲージの色を変更するスピードメーターを作成します。
 
+#en{{
+Create a speedometer by changing the shape of the `JProgressBar` to a donut-shaped semicircle and changing the gauge color according to its value.
+}}
+
 #download(https://drive.google.com/uc?id=1MSxJ37yRyZGWHdJFNWAWMYXdEfyZyixR)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class SolidGaugeUI extends BasicProgressBarUI {
-  private final int[] pallet;
+  private final int[] palette;
   private final double extent;
 
   protected SolidGaugeUI(int range, double extent) {
     super();
-    this.pallet = makeGradientPallet(range);
+    this.palette = createGradientPalette(range);
     this.extent = extent;
   }
 
@@ -37,57 +44,72 @@ class SolidGaugeUI extends BasicProgressBarUI {
     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
     // double extent = -150d;
-    double start = 90d + extent * .5;
-    double degree = extent * progressBar.getPercentComplete();
-    double or = Math.min(rect.width, rect.height);
+    double outerRadius = Math.min(rect.width, rect.height);
+    double innerRadius = outerRadius * .6;
     double cx = rect.getCenterX();
     double cy = rect.getMaxY();
-    double sz = or * 2d;
-    double ir = or * .6;
-    Shape inner = new Arc2D.Double(cx - ir, cy - ir, ir * 2d, ir * 2d, start, -extent, Arc2D.PIE);
-    Shape outer = new Arc2D.Double(cx - or, cy - or, sz, sz, start, -extent, Arc2D.PIE);
-    Shape sector = new Arc2D.Double(cx - or, cy - or, sz, sz, start, -degree, Arc2D.PIE);
-
-    Area foreground = new Area(sector);
-    Area background = new Area(outer);
-    Area hole = new Area(inner);
-
-    foreground.subtract(hole);
+    // Arc2D angles are counterclockwise from 3 o'clock,
+    // so the gauge starts at the upper left and sweeps clockwise (negative extent)
+    double start = 90d + extent * .5;
+    double percent = progressBar.getPercentComplete();
+    double degree = extent * percent;
+    Area background = createArc(cx, cy, outerRadius, start, -extent);
+    Area foreground = createArc(cx, cy, outerRadius, start, -degree);
+    Area hole = createArc(cx, cy, innerRadius, start, -extent);
     background.subtract(hole);
+    foreground.subtract(hole);
 
     // Draw the track
     g2.setPaint(new Color(0xDD_DD_DD));
     g2.fill(background);
 
     // Draw the circular sector
-    g2.setPaint(getColorFromPallet(pallet, progressBar.getPercentComplete()));
+    g2.setPaint(getColorFromPalette(palette, percent));
     g2.fill(foreground);
 
     // Draw minimum, maximum
-    Font font = progressBar.getFont();
-    float fsz = font.getSize2D();
-    float min = (float) (cx - or - fsz);
-    float max = (float) (cx + or + 4d);
     g2.setPaint(progressBar.getForeground());
-    g2.drawString(Objects.toString(progressBar.getMinimum()), min, (float) cy);
-    g2.drawString(Objects.toString(progressBar.getMaximum()), max, (float) cy);
+    drawMinMaxString(g2, cx, cy, outerRadius);
 
     // Deal with possible text painting
     if (progressBar.isStringPainted()) {
-      float h = (float) cy - fsz;
-      String str = String.format("%d", progressBar.getValue());
-      float vx = (float) cx - g2.getFontMetrics().stringWidth(str) * .5f;
-      g2.drawString(str, vx, h);
-      float ksz = fsz * 2f / 3f;
-      g2.setFont(font.deriveFont(ksz));
-      String kmh = "㎞/h";
-      float tx = (float) cx - g2.getFontMetrics().stringWidth(kmh) * .5f;
-      g2.drawString(kmh, tx, h + ksz);
+      drawProgressString(g2, (float) cx, (float) cy);
     }
     g2.dispose();
   }
 
-  private static int[] makeGradientPallet(int range) {
+  private static Area createArc(double cx, double cy, double r, double start, double extent) {
+    double d = r * 2d;
+    return new Area(new Arc2D.Double(cx - r, cy - r, d, d, start, extent, Arc2D.PIE));
+  }
+
+  private void drawMinMaxString(Graphics2D g2, double cx, double cy, double r) {
+    String min = Objects.toString(progressBar.getMinimum());
+    String max = Objects.toString(progressBar.getMaximum());
+    double gap = 4d;
+    // Right-align the minimum label to the left end of the gauge
+    double minX = cx - r - gap - g2.getFontMetrics().stringWidth(min);
+    double maxX = cx + r + gap;
+    g2.drawString(min, (float) minX, (float) cy);
+    g2.drawString(max, (float) maxX, (float) cy);
+  }
+
+  private void drawProgressString(Graphics2D g2, float x, float y) {
+    Font font = progressBar.getFont();
+    float fontSize = font.getSize2D();
+    float baseline = y - fontSize;
+    String value = Integer.toString(progressBar.getValue());
+    float valueX = x - g2.getFontMetrics().stringWidth(value) * .5f;
+    g2.drawString(value, valueX, baseline);
+    // Draw the unit on the next line in a font 2/3 the size of the value
+    float unitSize = fontSize * 2f / 3f;
+    g2.setFont(font.deriveFont(unitSize));
+    String unit = "㎞/h";
+    float unitX = x - g2.getFontMetrics().stringWidth(unit) * .5f;
+    g2.drawString(unit, unitX, baseline + unitSize);
+  }
+
+  private static int[] createGradientPalette(int range) {
     BufferedImage image = new BufferedImage(range, 1, BufferedImage.TYPE_INT_RGB);
     Graphics2D g2 = image.createGraphics();
     Point2D start = new Point2D.Float();
@@ -97,28 +119,19 @@ class SolidGaugeUI extends BasicProgressBarUI {
     g2.setPaint(new LinearGradientPaint(start, end, dist, colors));
     g2.fillRect(0, 0, range, 1);
     g2.dispose();
-
-    int width = image.getWidth(null);
-    int[] pallet = new int[width];
-    PixelGrabber pg = new PixelGrabber(image, 0, 0, width, 1, pallet, 0, width);
-    try {
-      pg.grabPixels();
-    } catch (InterruptedException ex) {
-      ex.printStackTrace();
-      Toolkit.getDefaultToolkit().beep();
-      Thread.currentThread().interrupt();
-    }
-    return pallet;
+    // BufferedImage#getRGB(...) reads the pixels directly,
+    // so PixelGrabber and its InterruptedException handling are unnecessary
+    return image.getRGB(0, 0, range, 1, null, 0, range);
   }
 
-  private static Color getColorFromPallet(int[] pallet, double pos) {
+  private static Color getColorFromPalette(int[] palette, double pos) {
     if (pos < 0d || pos > 1d) {
       throw new IllegalArgumentException("Parameter outside of expected range");
     }
-    int i = (int) (pallet.length * pos);
-    int max = pallet.length - 1;
-    int index = Math.min(Math.max(i, 0), max);
-    return new Color(pallet[index] & 0x00_FF_FF_FF);
+    // pos == 1d gives palette.length, so clamp it to the last index
+    int index = Math.min((int) (palette.length * pos), palette.length - 1);
+    // Color(int) ignores the alpha bits of the TYPE_INT_RGB pixel
+    return new Color(palette[index]);
   }
 
   // @Override protected Color getSelectionBackground() {
@@ -130,17 +143,36 @@ class SolidGaugeUI extends BasicProgressBarUI {
 * Description [#description]
 上記のサンプルでは、`JProgressBar`の形状を半円に変更し、その値に応じてゲージの色を変化させるスピードメーター風のコンポーネントを作成しています。
 
-- ドーナツ状の半円は`Arc2D.PIE`を使用
--- `start`(弧の始角)は反時計回りに`180°`を設定し`extent`(弧の角)は時計周りなので`0°`からマイナス`180°`まで
+- ドーナツ状の半円は`Arc2D.PIE`で作成した外側の扇形から内側の扇形を`Area#subtract(...)`で除去して作成
+-- `start`(弧の始角)は`3`時方向から反時計回りに`90° + extent / 2`を設定し、弧の角は時計回りに描画するためマイナスの`extent`を指定
+-- 上の`JProgressBar`は`extent`に`180°`を指定した半円、下の`JProgressBar`は`160°`を指定した扇形のゲージになる
 -- 参考: [[JProgressBarの進捗状況を円形で表示する>Swing/ProgressCircle]]
 - 現在値の表示は`JProgressBar`の`setString(...)`メソッドで設定可能な進捗文字列が`html`タグなどに対応していないので使用せず、独自に`BasicProgressBarUI#paint(...)`メソッド中で値と単位(文字サイズを値の`2/3`に縮小)を`2`行に分けて描画
-- 最小値、最大値の描画も`BasicProgressBarUI#paint(...)`メソッド中で描画
-- 値に応じた色の変更は`LinearGradientPaint`から生成したパレットから取得
+- 最小値、最大値も`BasicProgressBarUI#paint(...)`メソッド中でゲージの左右両端に描画
+-- 最小値は文字列幅を`FontMetrics#stringWidth(...)`で取得し、ゲージの左端に右揃えで配置
+- 値に応じた色の変更は`LinearGradientPaint`で塗りつぶした`BufferedImage`から`BufferedImage#getRGB(...)`で取得したパレットを使用
+-- 参考: [[JProgressBarにUIを設定してインジケータの色を変更>Swing/GradientPaletteProgressBar]]
 -- 参考: [[JSliderのスタイルを変更する>Swing/GradientTrackSlider]]
+
+#en{{
+In the above example, the shape of the `JProgressBar` is changed to a semicircle to create a speedometer-like component that changes the gauge color according to its value.
+
+- The donut-shaped semicircle is created by removing the inner sector from the outer sector, both created with `Arc2D.PIE`, using `Area#subtract(...)`
+    - The `start` angle of the arc is set to `90° + extent / 2` counterclockwise from the 3 o'clock direction, and a negative `extent` is specified to draw the arc clockwise
+    - The upper `JProgressBar` uses an `extent` of `180°` for a semicircular gauge, and the lower `JProgressBar` uses `160°` for a fan-shaped gauge
+    - Reference: [[Displaying JProgressBar progress in a circular format>Swing/ProgressCircle]]
+- The progress string that can be set with the `JProgressBar#setString(...)` method does not support `html` tags, so it is not used; instead, the value and the unit (with the font size reduced to `2/3` of the value) are drawn on `2` lines in the `BasicProgressBarUI#paint(...)` method
+- The minimum and maximum values are also drawn at both ends of the gauge in the `BasicProgressBarUI#paint(...)` method
+    - The width of the minimum value string is obtained with `FontMetrics#stringWidth(...)`, and the string is right-aligned to the left end of the gauge
+- The color corresponding to the value is taken from a palette obtained with `BufferedImage#getRGB(...)` from a `BufferedImage` filled with a `LinearGradientPaint`
+    - Reference: [[Set UI in JProgressBar and change the indicator color>Swing/GradientPaletteProgressBar]]
+    - Reference: [[Change the style of JSlider>Swing/GradientTrackSlider]]
+}}
 
 * Reference [#reference]
 - [[JProgressBarの進捗状況を円形で表示する>Swing/ProgressCircle]]
 - [[JSliderのスタイルを変更する>Swing/GradientTrackSlider]]
+- [[JProgressBarにUIを設定してインジケータの色を変更>Swing/GradientPaletteProgressBar]]
 
 * Comment [#comment]
 #comment

@@ -2,48 +2,52 @@
 category: swing
 folder: InternalFrameDropTarget
 title: JInternalFrame間でのドラッグ＆ドロップによるJTableの行入れ替え
+title-en: Swapping rows in a JTable by drag and drop between JInternalFrames
 tags: [JInternalFrame, JDesktopPane, JTable, DragAndDrop]
 author: aterai
 pubdate: 2014-05-19T00:37:47+09:00
 description: JInternalFrame間でJTableの行をドラッグ＆ドロップを使って入れ替えます。
+summary-ja: JInternalFrame間でJTableの行をドラッグ＆ドロップを使って入れ替えます。
+summary-en: Swap rows in a JTable between JInternalFrames using drag and drop.
 image: https://lh5.googleusercontent.com/-UP_I_iTgtpc/U3jPL_jhwuI/AAAAAAAACFg/olJ1Sf-P_lU/s800/InternalFrameDropTarget.png
 ---
 * Summary [#summary]
 `JInternalFrame`間で`JTable`の行をドラッグ＆ドロップを使って入れ替えます。
 
+#en{{
+Swap rows in a `JTable` between `JInternalFrame`s using drag and drop.
+}}
+
 #download(https://lh5.googleusercontent.com/-UP_I_iTgtpc/U3jPL_jhwuI/AAAAAAAACFg/olJ1Sf-P_lU/s800/InternalFrameDropTarget.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private boolean isDroppableTableIntersection(TransferSupport info) {
+private static boolean canDropTable(TransferSupport info) {
   Component c = info.getComponent();
-  if (!(c instanceof JTable)) {
-    return false;
-  }
-  JTable target = (JTable) c;
-  if (!target.equals(source)) {
-    JDesktopPane dp = null;
-    Container cn = SwingUtilities.getAncestorOfClass(JDesktopPane.class, target);
-    if (cn instanceof  JDesktopPane) {
-      dp = (JDesktopPane) cn;
-    }
+  Container p = SwingUtilities.getAncestorOfClass(JDesktopPane.class, c);
+  return c instanceof JTable && p instanceof JDesktopPane
+      && isVisibleAtDropPoint(info, (JDesktopPane) p, c);
+}
 
-    JInternalFrame sf = getInternalFrame(source);
-    JInternalFrame tf = getInternalFrame(target);
-    if (sf == null || tf == null || dp.getIndexOf(tf) < dp.getIndexOf(sf)) {
-      return false;
-    }
+// Even if the drop point is inside the target JTable, it may be hidden behind
+// another JInternalFrame (e.g. the front frame that contains the drag source).
+// Accept the drop only if the topmost JInternalFrame at that point owns the target.
+private static boolean isVisibleAtDropPoint(
+    TransferSupport info, JDesktopPane dp, Component target) {
+  Point pt = SwingUtilities.convertPoint(target, info.getDropLocation().getDropPoint(), dp);
+  Component deepest = SwingUtilities.getDeepestComponentAt(dp, pt.x, pt.y);
+  JInternalFrame frame = getInternalFrame(target);
+  return frame != null && Objects.equals(getInternalFrame(deepest), frame);
+}
 
-    Point pt = SwingUtilities.convertPoint(
-        target, info.getDropLocation().getDropPoint(), dp);
-    Rectangle rect = sf.getBounds().intersection(tf.getBounds());
-    if (rect.contains(pt)) {
-      return false;
-    }
-    // tf.moveToFront();
-    // tf.getParent().repaint();
-  }
-  return true;
+@Override public boolean canImport(TransferSupport info) {
+  boolean isSupported = info.isDataFlavorSupported(FLAVOR) && canDropTable(info);
+  boolean canDrop = info.isDrop() && isSupported;
+  getRootGlassPane(info.getComponent()).ifPresent(p -> {
+    Cursor cursor = canDrop ? DragSource.DefaultMoveDrop : DragSource.DefaultMoveNoDrop;
+    p.setCursor(cursor);
+  });
+  return canDrop;
 }
 }}
 
@@ -51,8 +55,28 @@ private boolean isDroppableTableIntersection(TransferSupport info) {
 上記のサンプルでは、異なる`JInternalFrame`に配置した`JTable`の行をドラッグ＆ドロップで入れ替え可能にしています。
 
 - 使用する`TransferHandler`は[[JTableの行を別のJTableにドラッグして移動>Swing/DragRowsAnotherTable]]のものとほぼ同等
-- 前面の`JInternalFrame`内にある`JTable`からドラッグを開始した場合その`JTableHeader`や`JInternalFrame`のタイトルバー上でも背面にある`JInternalFrame`に反応してドロップ可能になってしまう
-- `TransferHandler#canImport(...)`をオーバーライドしてドラッグ元とドロップ先の`JInternalFrame`の重なる共通領域では背面にドロップ出来ないように変更
+- 前面の`JInternalFrame`内にある`JTable`からドラッグを開始した場合、そのまま`JTableHeader`や`JInternalFrame`のタイトルバー上にマウスカーソルを移動しても、その下に隠れている背面の`JInternalFrame`の`JTable`が反応してドロップ可能になってしまう
+- `TransferHandler#canImport(...)`をオーバーライドし、ドロップ位置に`SwingUtilities.getDeepestComponentAt(...)`で最前面に表示されているコンポーネントを取得して、それがドロップ先`JTable`と同じ`JInternalFrame`に属していない場合はドロップ不可に変更
+-- ドラッグ元とドロップ先の`JInternalFrame`の重なり順やその共通領域を個別に計算する必要がなく、`3`個以上の`JInternalFrame`が重なっている場合でも他の`JInternalFrame`の下に隠れている領域へのドロップを禁止可能
+- ドラッグ中は`JDesktopPane`の親`JRootPane`(`JInternalFrame`自身の`JRootPane`ではない)の`GlassPane`を表示し、ドロップの可否に応じてマウスカーソルを変更
+- 注: `Windows`環境で選択済みの行をすばやく少しだけドラッグしてすぐにマウスボタンを離すと、ボタンを離した後でネイティブのドラッグ処理が開始され、カーソルがドロップ禁止アイコンのまま固まったような状態になる場合がある
+-- 特に起動直後の最初のドラッグはその開始処理に時間がかかるため発生しやすい
+-- この状態は`KBD{Esc}`キーかマウスの移動で解除されるが、クリックで解除するとその位置にドロップされて行が移動してしまう
+-- `TransferHandler`を変更していないデフォルトの`JTable`でも同様に発生する`Swing`の`DnD`の制限で、ボタンを離した時点ではまだそのイベントが`Java`側に届いていないため、`TransferHandler`側で回避するのは困難
+
+#en{{
+In the above example, rows of `JTable`s placed in different `JInternalFrame`s can be swapped using drag and drop.
+
+- The `TransferHandler` used is almost the same as the one in [[JTableの行を別のJTableにドラッグして移動>Swing/DragRowsAnotherTable]]
+- When a drag starts from a `JTable` in the front `JInternalFrame` and the mouse cursor moves over its `JTableHeader` or the title bar of that `JInternalFrame`, the `JTable` of the back `JInternalFrame` hidden beneath it responds and accepts the drop
+- Override `TransferHandler#canImport(...)` to get the topmost visible component at the drop point using `SwingUtilities.getDeepestComponentAt(...)`, and reject the drop if it does not belong to the same `JInternalFrame` as the target `JTable`
+    - There is no need to calculate the stacking order of the source and target `JInternalFrame`s or their intersection area, and drops onto areas hidden behind other `JInternalFrame`s are rejected even when three or more `JInternalFrame`s overlap
+- While dragging, the `GlassPane` of the `JRootPane` that contains the `JDesktopPane` (not the `JRootPane` of the `JInternalFrame` itself) is shown, and the mouse cursor changes depending on whether the drop is allowed
+- Note: On `Windows`, if you quickly drag a selected row a short distance and release the mouse button at once, the native drag session may start after the button has been released, and the cursor may seem frozen as the no-drop icon
+    - This happens more often on the first drag after startup, because the drag takes longer to start
+    - Pressing the KBD{Esc} key or moving the mouse ends this state, but clicking ends it by dropping the rows at the clicked point
+    - This is a limitation of `Swing` DnD that also occurs in a default `JTable` without a custom `TransferHandler`; the release event has not yet reached `Java` when the button is released, so it is hard to work around in the `TransferHandler`
+}}
 
 * Reference [#reference]
 - [[JTableの行を別のJTableにドラッグして移動>Swing/DragRowsAnotherTable]]

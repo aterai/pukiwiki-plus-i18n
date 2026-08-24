@@ -2,10 +2,13 @@
 category: swing
 folder: ResetRowFilter
 title: JTableのRowFilterを一旦解除してソート
+title-en: Temporarily remove the RowFilter of a JTable before sorting
 tags: [JTable, RowFilter, TableRowSorter]
 author: aterai
 pubdate: 2008-11-03T16:35:24+09:00
 description: JTableのRowFilterを一旦解除してソートし、再びフィルタを設定することで表示される行を更新します。
+summary-ja: JTableのRowFilterを一旦解除してソートし、再びフィルタを設定することで表示される行を更新します。
+summary-en: Updates the displayed rows by temporarily removing the RowFilter of a JTable, sorting the table, and then setting the filter again.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTRuQZLwOI/AAAAAAAAAho/ovjovr-5nuI/s800/ResetRowFilter.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2009/03/reset-rowfilter-before-sorting.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTable`の`RowFilter`を一旦解除してソートし、再びフィルタを設定することで表示される行を更新します。
+
+#en{{
+Updates the displayed rows by temporarily removing the `RowFilter` of a `JTable`, sorting the table, and then setting the filter again.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTRuQZLwOI/AAAAAAAAAho/ovjovr-5nuI/s800/ResetRowFilter.png)
 
@@ -51,6 +58,18 @@ sorter.setSortKeys(Arrays.asList(new RowSorter.SortKey(1, SortOrder.DESCENDING))
 
 ----
 - 以下のように`toggleSortOrder`メソッドをオーバーライドし、すべての行が変更されている可能性があることをリスナーに通知してから再度ソートを実行する方法もある
+
+#en{{
+In the example above, checking ☑ `viewRowIndex<5` applies a filter that displays only the `5` rows from view row `0` to `4`, regardless of the sort state.
+
+- `Custom Sorting` unchecked
+    - If `AA-ee` is displayed by the ☑ `viewRowIndex<5` filter, changing the sort order of the `String` column from ascending to descending results in `ee-AA`
+- `Custom Sorting` checked
+    - If `AA-ee` is displayed by the ☑ `viewRowIndex<5` filter, changing the sort order of the `String` column from ascending to descending results in `OO-KK`
+        - The `toggleSortOrder` method is overridden to first call `TableRowSorter#setRowFilter(null)` to remove the `RowFilter`, change the sort order from ascending to descending (`OO-KK-AA`), and then set the `RowFilter` again to display `OO-KK`
+
+- Another way is to override the `toggleSortOrder` method as follows to notify listeners that all rows may have changed and then sort again
+}}
 
 #code{{
 TableRowSorter<TableModel> sorter = new TableRowSorter<TableModel>(model) {

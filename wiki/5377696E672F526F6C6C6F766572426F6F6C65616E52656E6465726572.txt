@@ -2,10 +2,13 @@
 category: swing
 folder: RolloverBooleanRenderer
 title: JCheckBoxのセルをロールオーバーする
+title-en: Add a rollover effect to JCheckBox cells
 tags: [JTable, JCheckBox, MouseListener, TableCellRenderer]
 author: aterai
 pubdate: 2010-06-21T15:14:48+09:00
 description: JTableのセルにJCheckBoxを使用したときでも、マウスカーソルでロールオーバーするように設定します。
+summary-ja: JTableのセルにJCheckBoxを使用したときでも、マウスカーソルでロールオーバーするように設定します。
+summary-en: Displays a rollover effect under the mouse cursor even when a JCheckBox is used in the cells of a JTable.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTSCUU481I/AAAAAAAAAiI/LzyeHFbwP40/s800/RolloverBooleanRenderer.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2010/07/create-jcheckbox-rollover-effect-in.html
@@ -14,43 +17,98 @@ hreflang:
 * Summary [#summary]
 `JTable`のセルに`JCheckBox`を使用したときでも、マウスカーソルでロールオーバーするように設定します。
 
+#en{{
+Displays a rollover effect under the mouse cursor even when a `JCheckBox` is used in the cells of a `JTable`.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTSCUU481I/AAAAAAAAAiI/LzyeHFbwP40/s800/RolloverBooleanRenderer.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class RolloverBooleanRenderer extends JCheckBox implements TableCellRenderer, UIResource {
-  private static final Border noFocusBorder = new EmptyBorder(1, 1, 1, 1);
-  private final HighlightListener highlighter;
-  public RolloverBooleanRenderer(HighlightListener highlighter) {
-    super();
-    this.highlighter = highlighter;
-    setHorizontalAlignment(SwingConstants.CENTER);
-    setBorderPainted(true);
-    setRolloverEnabled(true);
-    setOpaque(true);
+class RolloverTable extends JTable {
+  private transient HighlightListener highlighter;
+
+  protected RolloverTable(TableModel model) {
+    super(model);
   }
 
-  @Override public Component getTableCellRendererComponent(JTable table, Object value,
-        boolean isSelected, boolean hasFocus, int row, int column) {
-    if (highlighter.isHighlightableCell(row, column)) {
-      getModel().setRollover(true);
-    } else {
-      getModel().setRollover(false);
+  @Override public void updateUI() {
+    // Remove the previous listener, since updateUI() is called on every LookAndFeel change
+    removeMouseListener(highlighter);
+    removeMouseMotionListener(highlighter);
+    setDefaultRenderer(Object.class, null);
+    setDefaultRenderer(Number.class, null);
+    setDefaultRenderer(Boolean.class, null);
+    super.updateUI();
+    highlighter = new HighlightListener();
+    addMouseListener(highlighter);
+    addMouseMotionListener(highlighter);
+    setDefaultRenderer(Object.class, new RolloverDefaultTableCellRenderer(highlighter));
+    setDefaultRenderer(Number.class, new RolloverNumberRenderer(highlighter));
+    setDefaultRenderer(Boolean.class, new RolloverBooleanRenderer(highlighter));
+  }
+
+  @Override public Component prepareEditor(TableCellEditor editor, int row, int column) {
+    Component c = super.prepareEditor(editor, row, column);
+    if (c instanceof JCheckBox) {
+      c.setBackground(getSelectionBackground());
     }
+    return c;
+  }
+}
+
+class HighlightListener extends MouseAdapter {
+  private int viewRowIndex = -1;
+  private int viewColumnIndex = -1;
+
+  @Override public void mouseExited(MouseEvent e) {
+    updateHighlightedCell((JTable) e.getComponent(), -1, -1);
+  }
+
+  @Override public void mouseMoved(MouseEvent e) {
+    JTable table = (JTable) e.getComponent();
+    Point pt = e.getPoint();
+    updateHighlightedCell(table, table.rowAtPoint(pt), table.columnAtPoint(pt));
+  }
+
+  // @see https://github.com/sjas/swingset3/blob/master/trunk/SwingSet3/src/com/sun/swingset3/demos/table/HyperlinkCellRenderer.java
+  private void updateHighlightedCell(JTable table, int row, int column) {
+    if (viewRowIndex != row || viewColumnIndex != column) {
+      // JTable#getCellRect(...) returns an empty rectangle if the row or column is -1,
+      // so nothing is repainted for a position outside the cells
+      table.repaint(table.getCellRect(viewRowIndex, viewColumnIndex, false));
+      viewRowIndex = row;
+      viewColumnIndex = column;
+      table.repaint(table.getCellRect(viewRowIndex, viewColumnIndex, false));
+    }
+  }
+
+  public boolean isHighlightedCell(int row, int column) {
+    return viewRowIndex == row && viewColumnIndex == column;
+  }
+}
+
+class RolloverBooleanRenderer implements TableCellRenderer, UIResource {
+  private final HighlightListener highlighter;
+  private final JCheckBox check = new CellCheckBox();
+
+  protected RolloverBooleanRenderer(HighlightListener highlighter) {
+    this.highlighter = highlighter;
+    // The JCheckBox constructor resets the alignment set in updateUI() to LEADING
+    check.setHorizontalAlignment(SwingConstants.CENTER);
+  }
+
+  @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+    check.getModel().setRollover(highlighter.isHighlightedCell(row, column));
     if (isSelected) {
-      setForeground(table.getSelectionForeground());
-      super.setBackground(table.getSelectionBackground());
+      check.setForeground(table.getSelectionForeground());
+      check.setBackground(table.getSelectionBackground());
     } else {
-      setForeground(table.getForeground());
-      setBackground(table.getBackground());
+      check.setForeground(table.getForeground());
+      check.setBackground(table.getBackground());
     }
-    setSelected((value != null && ((Boolean) value).booleanValue()));
-    if (hasFocus) {
-      setBorder(UIManager.getBorder("Table.focusCellHighlightBorder"));
-    } else {
-      setBorder(noFocusBorder);
-    }
-    return this;
+    check.setSelected(Objects.equals(value, true));
+    return check;
   }
 }
 }}
@@ -59,9 +117,22 @@ class RolloverBooleanRenderer extends JCheckBox implements TableCellRenderer, UI
 - 上:
 -- デフォルト
 - 下:
--- `JTable#setDefaultRenderer`メソッドで`Object`、`Number`、`Boolean`クラスそれぞれにマウスカーソルに反応するセルレンダラーを設定
+-- `JTable#setDefaultRenderer(...)`メソッドで`Object`、`Number`、`Boolean`クラスそれぞれにマウスカーソルに反応するセルレンダラーを設定
 -- これらのセルレンダラーはデフォルトの`JTable$BooleanRenderer`クラスなどを参考に作成
--- `JCheckBox`のロールオーバー表示は`JCheckBox#getModel()#setRollover(boolean)`メソッドを使用
+-- `JTable`に追加した`MouseListener`と`MouseMotionListener`でマウスカーソル下のセルを記録し、そのセルが変化したときだけ変化前後のセルを再描画
+-- `JCheckBox`のロールオーバー表示は`ButtonModel#setRollover(boolean)`メソッドを使用
+-- `JTable#updateUI()`は`LookAndFeel`を変更するたびに呼び出されるので、リスナーが重複して追加されないよう、以前のリスナーを削除してから新しいリスナーを追加
+
+#en{{
+- Top:
+    - Default
+- Bottom:
+    - Uses the `JTable#setDefaultRenderer(...)` method to set cell renderers that respond to the mouse cursor for the `Object`, `Number`, and `Boolean` classes
+    - These cell renderers are based on the default `JTable$BooleanRenderer` class and others
+    - The `MouseListener` and `MouseMotionListener` added to the `JTable` keep track of the cell under the mouse cursor, and only when that cell changes are the previous and current cells repainted
+    - The rollover effect of the `JCheckBox` is displayed with the `ButtonModel#setRollover(boolean)` method
+    - Since `JTable#updateUI()` is called every time the `LookAndFeel` is changed, the previous listeners are removed before new ones are added, so that listeners do not accumulate
+}}
 
 * Reference [#reference]
 - [[JTableが使用するBooleanCellEditorの背景色を変更>Swing/BooleanCellEditor]]

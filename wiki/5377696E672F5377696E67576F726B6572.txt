@@ -2,119 +2,124 @@
 category: swing
 folder: SwingWorker
 title: SwingWorkerを使った処理の中断と進捗状況表示
+title-en: Cancel a task and display its progress using SwingWorker
 tags: [SwingWorker, JProgressBar, JTextArea, Animation]
 author: aterai
 pubdate: 2006-06-10T11:46:45+09:00
 description: JDK 6で新しくなったSwingWorkerを使って、処理の中断や進捗状況の表示更新などを行います。
+summary-ja: JDK 6で新しくなったSwingWorkerを使って、処理の中断や進捗状況の表示更新などを行います。
+summary-en: Use the SwingWorker class introduced in JDK 6 to cancel a running task and update the progress display.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTT8xXI-cI/AAAAAAAAAlQ/ueJc6P4EJVg/s800/SwingWorker.png
 ---
 * Summary [#summary]
 `JDK 6`で新しくなった`SwingWorker`を使って、処理の中断や進捗状況の表示更新などを行います。
 
+#en{{
+Use the `SwingWorker` class introduced in `JDK 6` to cancel a running task and update the progress display.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTT8xXI-cI/AAAAAAAAAlQ/ueJc6P4EJVg/s800/SwingWorker.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class Task extends SwingWorker<String, String> {
-  @Override public String doInBackground() {
-    System.out.println("doInBackground() is EDT?: " + EventQueue.isDispatchThread());
-    try {
-      Thread.sleep(1000);
-    } catch (InterruptedException ie) {
-      return "Interrupted";
-    }
+class BackgroundTask extends SwingWorker<String, String> {
+  private final Random random = new Random();
+
+  @Override protected String doInBackground() throws InterruptedException {
+    // System.out.println("doInBackground() is EDT?: " + EventQueue.isDispatchThread());
+    Thread.sleep(2000);
     int current = 0;
+    int total = 0;
     int lengthOfTask = 120; // list.size();
     publish("Length Of Task: " + lengthOfTask);
     publish("\n------------------------------\n");
-
     while (current < lengthOfTask && !isCancelled()) {
-      try {
-        Thread.sleep(50); // doSomething(file = list(current));
-      } catch (InterruptedException ie) {
-        return "Interrupted";
-      }
-      setProgress(100 * current / lengthOfTask);
-      publish(".");
       current++;
+      // Increment first so that the progress reaches 100 on the last step
+      total += doSomething(100 * current / lengthOfTask);
     }
-    publish("\n");
-    return "Done";
+    return String.format("Done(%dms)", total);
+  }
+
+  protected int doSomething(int progress) throws InterruptedException {
+    int delay = random.nextInt(100) + 1;
+    Thread.sleep(delay);
+    setProgress(progress);
+    publish(".");
+    return delay;
+  }
+
+  protected String getDoneMessage() {
+    String msg;
+    try {
+      msg = isCancelled() ? "Cancelled" : get();
+    } catch (InterruptedException ex) {
+      msg = "Interrupted";
+      Thread.currentThread().interrupt();
+    } catch (ExecutionException ex) {
+      msg = "Error: " + ex.getMessage();
+    }
+    return msg;
   }
 }
 
-class RunAction extends AbstractAction {
-  public RunAction() {
-    super("run");
+class ProgressListener implements PropertyChangeListener {
+  private final JProgressBar progressBar;
+
+  protected ProgressListener(JProgressBar progressBar) {
+    this.progressBar = progressBar;
+    this.progressBar.setValue(0);
   }
 
-  @Override public void actionPerformed(ActionEvent evt) {
-    System.out.println("actionPerformed() is EDT?: " + EventQueue.isDispatchThread());
-    final JProgressBar bar = new JProgressBar();
+  @Override public void propertyChange(PropertyChangeEvent e) {
+    boolean isProgress = "progress".equals(e.getPropertyName());
+    if (!progressBar.isDisplayable() && e.getSource() instanceof SwingWorker) {
+      // System.out.println("progress: DISPOSE_ON_CLOSE");
+      ((SwingWorker<?, ?>) e.getSource()).cancel(true);
+    } else if (isProgress) {
+      progressBar.setIndeterminate(false);
+      progressBar.setValue((Integer) e.getNewValue());
+    }
+  }
+}
+
+// MainPanel.java
+    cancelButton.addActionListener(e ->
+        Optional.ofNullable(worker).filter(w -> !w.isDone()).ifPresent(w -> w.cancel(true)));
+
+  private final class AnimationTask extends BackgroundTask {
+    @Override protected void process(List<String> chunks) {
+      // System.out.println("process() is EDT?: " + EventQueue.isDispatchThread());
+      if (isDisplayable()) {
+        if (!isCancelled()) {
+          chunks.forEach(MainPanel.this::appendText);
+        }
+      } else {
+        // System.out.println("process: DISPOSE_ON_CLOSE");
+        cancel(true);
+      }
+    }
+
+    @Override protected void done() {
+      // System.out.println("done() is EDT?: " + EventQueue.isDispatchThread());
+      if (isDisplayable()) {
+        updateComponentDone();
+        appendText(String.format("%n%s%n", getDoneMessage()));
+      }
+    }
+  }
+
+  public void executeWorker() {
+    // System.out.println("actionPerformed() is EDT?: " + EventQueue.isDispatchThread());
     runButton.setEnabled(false);
-    canButton.setEnabled(true);
-    anil.startAnimation();
-    statusPanel.removeAll();
-    statusPanel.add(bar);
-    statusPanel.revalidate();
-    bar.setIndeterminate(true);
-
-    worker = new Task() {
-      @Override protected void process(List<String> chunks) {
-        System.out.println("process() is EDT?: " + EventQueue.isDispatchThread());
-        if (!isDisplayable()) {
-          System.out.println("process: DISPOSE_ON_CLOSE");
-          cancel(true);
-          return;
-        }
-        for (String message : chunks) {
-          appendText(message);
-        }
-      }
-
-      @Override public void done() {
-        System.out.println("done() is EDT?: " + EventQueue.isDispatchThread());
-        if (!isDisplayable()) {
-          System.out.println("done: DISPOSE_ON_CLOSE");
-          cancel(true);
-          return;
-        }
-        anil.stopAnimation();
-        runButton.setEnabled(true);
-        canButton.setEnabled(false);
-        statusPanel.remove(bar);
-        statusPanel.revalidate();
-        String text = null;
-        if (isCancelled()) {
-          text = "Cancelled";
-        } else {
-          try {
-            text = get();
-          } catch (InterruptedException | ExecutionException ex) {
-            ex.printStackTrace();
-            text = "Exception";
-          }
-        }
-        appendText(text);
-      }
-    };
-    worker.addPropertyChangeListener(new ProgressListener(bar));
+    cancelButton.setEnabled(true);
+    loadingLabel.startAnimation();
+    statusPanel.setVisible(true);
+    progressBar.setIndeterminate(true);
+    worker = new AnimationTask();
+    worker.addPropertyChangeListener(new ProgressListener(progressBar));
     worker.execute();
   }
-}
-
-class CancelAction extends AbstractAction {
-  public CancelAction() {
-    super("cancel");
-  }
-
-  @Override public void actionPerformed(ActionEvent evt) {
-    if (worker != null && !worker.isDone()) {
-      worker.cancel(true);
-    }
-    worker = null;
-  }
-}
 }}
 
 * Description [#description]
@@ -122,7 +127,20 @@ class CancelAction extends AbstractAction {
 - `SwingWorker#execute()`メソッドで処理が開始され、`SwingWorker#doInBackground()`メソッドがバックグラウンドのワーカースレッドで実行される
 - `EDT`で実行する必要のある処理(上記の例では処理中に`JTextArea`へのメッセージの書き出し)は`SwingWorker#process()`メソッドをオーバーライドして`SwingWorker#publish()`メソッドで呼び出したり、`SwingWorker#firePropertyChange()`を使用する
 - プログレスバーの処理には`SwingWorker#setProgress(int)`が予め用意されているので、`SwingWorker#addPropertyChangeListener(ProgressListener)`を設定するだけで使用可能
+-- このサンプルでは`progress`プロパティの最初の変更通知で`JProgressBar`を不確定モードから通常モードに切り替えている
 - `SwingWorker#setProgress(int)`で設定できるのは`0`から`100`で固定
+-- このサンプルではカウンタを先に増加させてから進捗率を計算し、最後のステップで`100`に到達するよう設定している
+
+#en{{
+- Some method names have changed from the pre-`JDK 6` `SwingWorker.java`, but the basic usage remains the same
+- The task is started with the `SwingWorker#execute()` method, and the `SwingWorker#doInBackground()` method runs on a background worker thread
+- Work that must run on the `EDT` (in this example, writing messages to the `JTextArea` during processing) is done by overriding the `SwingWorker#process()` method and calling the `SwingWorker#publish()` method, or by using `SwingWorker#firePropertyChange()`
+- `SwingWorker#setProgress(int)` is provided for progress bar handling, so it can be used simply by adding a `ProgressListener` with `SwingWorker#addPropertyChangeListener(...)`
+    - In this example, the first change notification of the `progress` property switches the `JProgressBar` from indeterminate mode to normal mode
+- The value accepted by `SwingWorker#setProgress(int)` is fixed to the range `0` to `100`
+    - In this example, the counter is incremented before the progress is calculated, so the progress reaches `100` on the last step
+}}
+
 #code{{
 protected final void setProgress(int progress) {
   if (progress < 0 || progress > 100) {
@@ -130,21 +148,50 @@ protected final void setProgress(int progress) {
   }
   // ...
 }}
+
 - 実行中の処理のキャンセルは`SwingWorker#cancel(boolean)`メソッドで実行する
 -- キャンセルされたかどうかは`SwingWorker#isCancelled()`メソッドで判定可能
+-- `cancel(true)`でワーカースレッドに割り込みが発生し、`Thread.sleep(...)`で待機中の場合は`InterruptedException`がスローされて`doInBackground()`が終了する
+-- キャンセルされた`SwingWorker`の`get()`は`CancellationException`をスローするので、`done()`メソッド内では先に`isCancelled()`をチェックしている
+- `cancel`ボタンは処理の実行中のみ有効になるよう設定
+
+#en{{
+- A running task is cancelled with the `SwingWorker#cancel(boolean)` method
+    - Whether the task has been cancelled can be checked with the `SwingWorker#isCancelled()` method
+    - `cancel(true)` interrupts the worker thread, so if it is waiting in `Thread.sleep(...)`, an `InterruptedException` is thrown and `doInBackground()` exits
+    - Since `get()` on a cancelled `SwingWorker` throws a `CancellationException`, `isCancelled()` is checked first in the `done()` method
+- The `cancel` button is enabled only while a task is running
+}}
 
 ----
-- 現在のスレッドがイベントディスパッチスレッド(以下`EDT`)かどうかを調べる`EventQueue.isDispatchThread()`をこのサンプルで使用してテスト
+- 現在のスレッドがイベントディスパッチスレッド(以下`EDT`)かどうかを調べる`EventQueue.isDispatchThread()`をこのサンプルで使用してテスト(ソースコード中のコメントアウトされた`System.out.println(...)`を有効にすると確認可能)
 + `actionPerformed() is EDT?`: `true`
 -- 現在のスレッド(このサンプルでは`EDT`)でボタンを選択不可にしたり、`SwingWorker#execute()`を実行している
 + `doInBackground() is EDT?`: `false`
 -- ワーカースレッド(バックグラウンド)で重い処理を行い、`EDT`をブロックして停止状態にならないようにする
 + `process() is EDT?`: `true`
 + `done() is EDT?`: `true`
--- `Swing`関連のすべての作業(例えば`JProgressBar`の進捗表示更新)は`EDT`で行う必要があるので、`process()`か`done()`メソッド内で実行する
+-- `Swing`関連のすべての作業(例えば`JTextArea`へのテキスト追加やボタンの状態更新)は`EDT`で行う必要があるので、`process()`か`done()`メソッド内で実行する
+-- `PropertyChangeListener`への`progress`プロパティの変更通知も`EDT`で実行されるので、`JProgressBar`の進捗表示はそのまま更新可能
+
+#en{{
+- This example uses `EventQueue.isDispatchThread()`, which checks whether the current thread is the Event Dispatch Thread (`EDT`), for testing (it can be confirmed by enabling the commented-out `System.out.println(...)` calls in the source code)
+- `actionPerformed() is EDT?`: `true`
+    - The current thread (the `EDT` in this example) disables the button and calls `SwingWorker#execute()`
+- `doInBackground() is EDT?`: `false`
+    - Heavy work is done on the worker (background) thread so that the `EDT` is not blocked and the GUI does not freeze
+- `process() is EDT?`: `true`
+- `done() is EDT?`: `true`
+    - All `Swing`-related work (for example, appending text to the `JTextArea` or updating the button states) must be done on the `EDT`, so it is performed in the `process()` or `done()` method
+    - Change notifications of the `progress` property to a `PropertyChangeListener` are also delivered on the `EDT`, so the `JProgressBar` can be updated directly
+}}
 
 ----
 - `SwingWorker#process()`メソッド内などで`JPanel#isDisplayable()`を呼び、アプリケーション(`frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);`が設定されている)が終了している場合は、タスクを中断することで`SwingWorker`が生き残るのを防止
+
+#en{{
+- `JPanel#isDisplayable()` is called in the `SwingWorker#process()` method and elsewhere, and if the application (with `frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);` set) has been closed, the task is cancelled to prevent the `SwingWorker` from surviving
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingWorker.html SwingWorker (Java Platform SE 8)]

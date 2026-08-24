@@ -2,10 +2,13 @@
 category: swing
 folder: RoundedSelectionListCalendar
 title: JListで作成したカレンダーのセル選択領域を角丸で描画する
+title-en: Draw rounded corners on the cell selection area of a calendar created with JList
 tags: [JList, Path2D, Graphics, Calendar]
 author: aterai
 pubdate: 2024-04-15T05:49:23+09:00
 description: JListで作成したカレンダーでセルを複数選択した領域のすべての角を丸めて描画します。
+summary-ja: JListで作成したカレンダーでセルを複数選択した領域のすべての角を丸めて描画します。
+summary-en: Round and draw all corners of the area of multiple selected cells in a calendar created with JList.
 image: https://drive.google.com/uc?id=1Mmv2sjRe4isN64Nwl_0FyI9ZRedoCJMX
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/04/rounding-corners-of-rectilinear-polygon.html
@@ -14,20 +17,26 @@ hreflang:
 * Summary [#summary]
 `JList`で作成したカレンダーでセルを複数選択した領域のすべての角を丸めて描画します。
 
+#en{{
+Round and draw all corners of the area of multiple selected cells in a calendar created with `JList`.
+}}
+
 #download(https://drive.google.com/uc?id=1Mmv2sjRe4isN64Nwl_0FyI9ZRedoCJMX)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-/**
-  Rounding the corners of a Rectilinear Polygon.
-*/
+// Rounding the corners of a Rectilinear Polygon.
 public static Path2D convertRoundedPath(List<Point2D> list, double arc) {
   double kappa = 4d * (Math.sqrt(2d) - 1d) / 3d; // = 0.55228...;
   double akv = arc - arc * kappa;
   int sz = list.size();
   Point2D pt0 = list.get(0);
+  Point2D last = list.get(sz - 1);
+  // start where the rounded corner of pt0 begins on the edge coming from the last point
+  double sdx = Math.signum(pt0.getX() - last.getX());
+  double sdy = Math.signum(pt0.getY() - last.getY());
   Path2D path = new Path2D.Double();
-  path.moveTo(pt0.getX() + arc, pt0.getY());
+  path.moveTo(pt0.getX() - sdx * arc, pt0.getY() - sdy * arc);
   for (int i = 0; i < sz; i++) {
     Point2D prv = list.get((i - 1 + sz) % sz);
     Point2D cur = list.get(i);
@@ -48,54 +57,77 @@ public static Path2D convertRoundedPath(List<Point2D> list, double arc) {
 }}
 
 * Description [#description]
-- [[JListで月のカーソルキー移動や、週を跨いた日付を範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]の`JList`を使用
+- [[JListで月のカーソルキー移動や、週を跨いだ日付の範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]の`JList`を使用
 - セルの選択状態、フォーカス状態に関係なく背景色を描画しないセルレンダラーを設定し、代わりに`JList#paintComponent(...)`をオーバーライドしてセルの選択状態を描画
 - `ListSelectionModel.SINGLE_INTERVAL_SELECTION`で`1`つの連続区間のみを選択可能に設定
 -- `JList#getCellBounds(...)`で選択セル領域を取得し、`Area#add(new Area(Rectangle))`でひとつ、またはふたつの`Area`にまとめる
 --- セルが水平方向の次に垂直方向の順で並ぶ「ニュースペーパー・スタイル」レイアウトなのでセル選択の連続区間は`1`つでもセル選択領域は`2`つの`Area`になる場合がある
 -- まとめられた選択領域の各`Area`は直角多角形(任意の内角が`90°`または`270°`で辺が直角に交わる)になるので、これらの角(`Point2D`)をすべて`Path2D.curveTo(...)`で丸めた`Path2D`に変換
+- 選択範囲が変化すると選択状態が変化していないセルの角の丸めも変化する場合があるため、`ListSelectionListener`で`JList`全体を再描画
+-- `JList#updateUI()`内で追加すると`LookAndFeel`変更のたびにリスナーが重複して追加されるので、コンストラクタで追加する
+
+#en{{
+- Use the `JList` from [[Create a calendar using JList that allows moving between months with the cursor keys and selecting a date range that spans across weeks>Swing/CalendarViewList]]
+- Set a cell renderer that does not paint the background regardless of the cell selection or focus state, and instead override `JList#paintComponent(...)` to paint the cell selection state
+- Use `ListSelectionModel.SINGLE_INTERVAL_SELECTION` so that only `1` contiguous interval can be selected
+    - Get the selected cell areas with `JList#getCellBounds(...)` and merge them into one or two `Area`s with `Area#add(new Area(Rectangle))`
+        - Since the cells use the "newspaper style" layout, in which they flow horizontally first and then vertically, the selected cell area may consist of `2` `Area`s even if there is only `1` contiguous selection interval
+    - Each `Area` of the merged selection is a rectilinear polygon (every interior angle is `90°` or `270°` and the edges meet at right angles), so all of its corners (`Point2D`) are rounded with `Path2D.curveTo(...)` and converted into a `Path2D`
+- When the selection range changes, the rounded corners of cells whose selection state has not changed may also change, so the entire `JList` is repainted in a `ListSelectionListener`
+    - Adding the listener in `JList#updateUI()` would add a duplicate listener on every `LookAndFeel` change, so it is added in the constructor
+}}
 
 #code{{
-public final JList<LocalDate> monthList = new JList<LocalDate>() {
+class MonthList extends JList<LocalDate> {
+  private static final Color SELECTED_COLOR = new Color(0xC8_00_78_D7, true);
+  private final LocalDate realLocalDate = LocalDate.now(ZoneId.systemDefault());
+  private LocalDate currentLocalDate;
+
+  protected MonthList() {
+    super();
+    // The rounded corners of the unchanged cells may also change, so repaint the whole list.
+    // Added here, not in updateUI(), so that it is not added again on every LookAndFeel change.
+    super.addListSelectionListener(e -> repaint());
+  }
+
   @Override public void updateUI() {
     setCellRenderer(null);
     super.updateUI();
     setLayoutOrientation(HORIZONTAL_WRAP);
-    setVisibleRowCount(CalendarViewListModel.ROW_COUNT);
-    setFixedCellWidth(size.width);
-    setFixedCellHeight(size.height);
+    setVisibleRowCount(CalendarViewListModel.ROW_COUNT); // ensure 6 rows in the list
+    setFixedCellWidth(WeekHeaderList.CELL_SIZE.width);
+    setFixedCellHeight(WeekHeaderList.CELL_SIZE.height);
     setCellRenderer(new CalendarListRenderer());
     setOpaque(false);
-    getSelectionModel().setSelectionMode(
-        ListSelectionModel.SINGLE_INTERVAL_SELECTION);
-    addListSelectionListener(e -> repaint());
+    getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
+    // getSelectionModel().setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
   }
 
   @Override protected void paintComponent(Graphics g) {
     int[] indices = getSelectedIndices();
-    if (indices != null && indices.length > 0) {
+    if (indices.length > 0) {
       Graphics2D g2 = (Graphics2D) g.create();
-      g2.setRenderingHint(
-          RenderingHints.KEY_ANTIALIASING,
-          RenderingHints.VALUE_ANTIALIAS_ON);
+      g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
       g2.setPaint(SELECTED_COLOR);
       Area area = new Area();
       Arrays.stream(indices)
           .mapToObj(i -> getCellBounds(i, i))
           .forEach(r -> area.add(new Area(r)));
-      for (Area a : GeomUtils.singularization(area)) {
-        List<Point2D> lst = GeomUtils.convertAreaToListOfPoint2D(a);
-        g2.fill(GeomUtils.convertRoundedPath(lst, 4d));
+      for (Area a : GeomUtils.splitIntoSingleLoopAreas(area)) {
+        List<Point2D> points = GeomUtils.convertAreaToListOfPoint2D(a);
+        g2.fill(GeomUtils.convertRoundedPath(points, 4d));
       }
       g2.dispose();
     }
     super.paintComponent(g);
   }
-};
+
+  // ...
+}
 }}
 
 * Reference [#reference]
-- [[JListで月のカーソルキー移動や、週を跨いた日付を範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]
+- [[JListで月のカーソルキー移動や、週を跨いだ日付の範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]
 - [[JTreeの選択領域描画をラウンド矩形に変更する>Swing/RoundedSelectionTree]]
 -- セルを垂直方向に`1`列に並べたレイアウト(デフォルト、`JList.VERTICAL`)の`JList`でセル選択領域の角を丸める場合は、リンク先の`JTree`の方法がそのまま利用可能
 

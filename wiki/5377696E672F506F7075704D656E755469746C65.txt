@@ -2,14 +2,21 @@
 category: swing
 folder: PopupMenuTitle
 title: JPopupMenuのラベルをタイトルとして表示する
+title-en: Display the label of a JPopupMenu as its title
 tags: [JPopupMenu, LookAndFeel, MotifLookAndFeel, TitledBorder]
 author: aterai
 pubdate: 2025-07-28T14:17:38+09:00
 description: JPopupMenuのラベルをTitledBorderを使用してタイトル表示するよう設定します。
+summary-ja: JPopupMenuのラベルをTitledBorderを使用してタイトル表示するよう設定します。
+summary-en: Displays the label of a JPopupMenu as its title using a TitledBorder.
 image: https://drive.google.com/uc?id=1GgN8x16yD3hLWcKJIHvMmzoSQYn1tDww
 ---
 * Summary [#summary]
 `JPopupMenu`のラベルを`TitledBorder`を使用してタイトル表示するよう設定します。
+
+#en{{
+Displays the label of a `JPopupMenu` as its title using a `TitledBorder`.
+}}
 
 #download(https://drive.google.com/uc?id=1GgN8x16yD3hLWcKJIHvMmzoSQYn1tDww)
 
@@ -17,11 +24,11 @@ image: https://drive.google.com/uc?id=1GgN8x16yD3hLWcKJIHvMmzoSQYn1tDww
 #code(link){{
 JPopupMenu popup1 = new JPopupMenu("JPopupMenu#setLabel(...)") {
   @Override public void updateUI() {
-    setBorder(null);
+    setBorder(null); // Let the LookAndFeel install its default border
     super.updateUI();
     Border border = getBorder();
     String title = getLabel();
-    if (!isCompoundMotifBorderBorder(border) && title != null) {
+    if (title != null && !hasMotifBorder(border)) {
       Color color = UIManager.getColor("Separator.foreground");
       Border underline = BorderFactory.createMatteBorder(1, 0, 0, 0, color);
       Border labelBorder = BorderFactory.createTitledBorder(
@@ -36,15 +43,18 @@ JPopupMenu popup1 = new JPopupMenu("JPopupMenu#setLabel(...)") {
   }
 };
 
-private static boolean isCompoundMotifBorderBorder(Border border) {
-  boolean b0 = border instanceof CompoundBorder;
-  boolean b1 = b0 && isMotifBorder(((CompoundBorder) border).getInsideBorder());
-  boolean b2 = b0 && isMotifBorder(((CompoundBorder) border).getOutsideBorder());
-  return b1 || b2;
+// MotifLookAndFeel already paints the JPopupMenu label with its own border
+private static boolean hasMotifBorder(Border border) {
+  boolean motif = isMotifBorder(border);
+  if (border instanceof CompoundBorder) {
+    CompoundBorder b = (CompoundBorder) border;
+    motif = isMotifBorder(b.getOutsideBorder()) || isMotifBorder(b.getInsideBorder());
+  }
+  return motif;
 }
 
 private static boolean isMotifBorder(Border border) {
-  return border.getClass().getName().contains("MotifBorders");
+  return border != null && border.getClass().getName().contains("MotifBorders");
 }
 }}
 
@@ -55,7 +65,17 @@ private static boolean isMotifBorder(Border border) {
 - 右:
 -- `MotifLookAndFeel`以外でも`JPopupMenu#setLabel(title)`で設定されたタイトルを表示するよう`TitledBorder`や`MatteBorder`、`JPopupMenu`の`LookAndFeel`デフォルト`Border`を`CompoundBorder`で組み合わせてタイトル表示する`Border`を作成
 -- `MotifLookAndFeel`の場合はタイトル表示が重複しないよう上記の`Border`は設定しないが、`LookAndFeel`が`JPopupMenu`に設定したタイトルを表示するかどうかをチェックする方法が存在しない？
---- このため、このサンプルでは`CompoundBorder`の`InsideBorder`、`OutsideBorder`のどちらかのクラス名に`MotifBorders`が含まれているかどうかで判断している
+--- このため、このサンプルでは`LookAndFeel`デフォルトの`Border`が`CompoundBorder`の場合はその`InsideBorder`、`OutsideBorder`のどちらか、それ以外の場合は`Border`自体のクラス名に`MotifBorders`が含まれているかどうかで判断している
+
+#en{{
+- Left:
+    - In `MotifLookAndFeel`, the title set with `JPopupMenu#setLabel(title)` is displayed by default as a `Border` using `MotifBorders$MotifPopupMenuBorder`
+    - In other `LookAndFeel`s, setting a title with `JPopupMenu#setLabel(title)` has no effect on the display
+- Right:
+    - To display the title set with `JPopupMenu#setLabel(title)` in `LookAndFeel`s other than `MotifLookAndFeel`, create a title `Border` by combining a `TitledBorder`, a `MatteBorder`, and the `LookAndFeel` default `Border` of the `JPopupMenu` with a `CompoundBorder`
+    - In `MotifLookAndFeel`, the above `Border` is not set to avoid displaying the title twice, but there seems to be no way to check whether the `LookAndFeel` displays the title set on the `JPopupMenu`
+        - Therefore, this example decides this by checking whether the class name of the `LookAndFeel` default `Border` contains `MotifBorders`, or, if it is a `CompoundBorder`, whether the class name of either its `InsideBorder` or its `OutsideBorder` does
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8//docs/api/javax/swing/JPopupMenu.html#setLabel-java.lang.String- JPopupMenu#setLabel(String)]

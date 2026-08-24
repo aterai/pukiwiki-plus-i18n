@@ -1,15 +1,22 @@
 ---
 category: swing
 folder: ClassLoader
-title: ClassLoaderでリソース(URL)を取得
+title: ClassLoaderでリソースのURLを取得
+title-en: Get the URL of a resource with a ClassLoader
 tags: [ClassLoader, Resource, URL]
 author: aterai
 pubdate: 2006-05-22T09:59:23+09:00
-description: クラスパスからのエントリ(相対パス風)を使って、ClassLoaderからURLを取得します。
+description: クラスパスからの相対パスを使用してClassLoaderからURLを取得します。
+summary-ja: クラスパスからの相対パスを使用してClassLoaderからURLを取得します。
+summary-en: Gets a URL from a ClassLoader by using a path relative to the class path.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTI-UTFN-I/AAAAAAAAATo/6sdQoVO0Kc4/s800/ClassLoader.png
 ---
 * Summary [#summary]
-クラスパスからのエントリ(相対パス風)を使って、`ClassLoader`から`URL`を取得します。
+クラスパスからの相対パスを使用して`ClassLoader`から`URL`を取得します。
+
+#en{{
+Gets a `URL` from a `ClassLoader` by using a path relative to the class path.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTI-UTFN-I/AAAAAAAAATo/6sdQoVO0Kc4/s800/ClassLoader.png)
 
@@ -23,7 +30,7 @@ JLabel path = new JLabel(url.toString());
 }}
 
 * Description [#description]
-`ClassLoader`を使用して、位置に依存しない方法でリソース(`URL`)を取得します。
+`ClassLoader`を使用して、位置に依存しない方法でリソースの`URL`を取得します。
 
 - 例えば`new ImageIcon(String filename)`のようにファイルパスを文字列で指定した場合、このファイルパスが位置(カレントディレクトリ)に依存しているため、実行時に別のディレクトリから起動したり、`jar`ファイルにまとめたりするとファイルが参照できなくなる
 
@@ -33,6 +40,20 @@ JLabel path = new JLabel(url.toString());
  java -classpath ".\target\classes" example.MainPanel
 
 `ClassLoader#getResource`メソッドを使用する場合は、以下のようにクラスパスからのエントリを使用します。このエントリは、相対パス風で頭に`/`は付けず、`/`区切りで記述します。
+
+#en{{
+The `URL` of a resource is obtained with a `ClassLoader` in a location-independent way.
+
+- If a file path is specified as a string, as in `new ImageIcon(String filename)`, it depends on the location (current directory), so the file can no longer be found when, for example, the program is launched from another directory or packaged in a `jar` file
+
+The following considers how to get the `URL` of the image file at `.\target\classes\example\test.png` by using an entry on the class path (which looks like a relative path).
+
+In the batch file attached to the example above, the class path is set as follows.
+
+- `java -classpath ".\target\classes" example.MainPanel`
+
+When the `ClassLoader#getResource` method is used, an entry on the class path is specified as follows. This entry looks like a relative path, is delimited by `/`, and has no leading `/`.
+}}
 
 #code{{
 getClass().getClassLoader().getResource("example/test.png");
@@ -48,6 +69,15 @@ getClass().getClassLoader().getResource("example/test.png");
 -- 例えば、`com.example.Test`クラスなら、`com/example/`
 -- このサンプルでは`example.MainPanel`クラスなので、`example/`が補完されて、`example/test.png`になる
 
+#en{{
+The `Class#getResource` method can also be used instead of a `ClassLoader`. In this case, the entry name is converted in the method as follows.
+
+- Relative path style (without a leading `/`)
+    - The `modified_package_name`, in which `.` is replaced with `/`, is prepended to the name
+    - For example, it is `com/example/` for the `com.example.Test` class
+    - In this example, the class is `example.MainPanel`, so `example/` is prepended and the name becomes `example/test.png`
+}}
+
 #code{{
 getClass().getResource("test.png"); //or MainPanel.class.getResource("test.png");
 // getClass().getClassLoader().getResource("example/test.png");と同じ
@@ -55,6 +85,11 @@ getClass().getResource("test.png"); //or MainPanel.class.getResource("test.png")
 
 - 絶対パス風(頭に`/`が付く)の場合
 -- `modified_package_name`は補完せず、頭の`/`は削除される
+
+#en{{
+- Absolute path style (with a leading `/`)
+    - The `modified_package_name` is not prepended, and the leading `/` is removed
+}}
 
 #code{{
 getClass().getResource("/test.png");
@@ -70,6 +105,14 @@ getClass().getResource("/test.png");
 - `c:\temp\example\test.png`という画像ファイルを別途用意する
 - 展開したフォルダにある`run.bat`のクラスパスを以下のように変更(`c:\temp`を最初に追加)
 
+#en{{
+If there are multiple resources with the same name on the class path, the first one found is used.
+
+- Download `src.zip` and extract it to a suitable location
+- Prepare a separate image file at `c:\temp\example\test.png`
+- Change the class path in `run.bat` in the extracted folder as follows (add `c:\temp` at the beginning)
+}}
+
 #code{{
 set MAIN_CLASS=example.MainPanel
 rem set CLASSPATH=.\target\classes
@@ -79,6 +122,12 @@ set CLASSPATH=c:\temp;.\target\classes
 - `ant`などでコンパイルして、修正した`run.bat`で実行
 
 この場合、`src.zip`に元々入っていた`適当な場所/test.png`ではなく、`file:/C:/temp/example/test.png`という`URL`が`getResource`で取得できます。
+
+#en{{
+- Compile with `ant` or the like and run the modified `run.bat`
+
+In this case, `getResource` returns the `URL` `file:/C:/temp/example/test.png`, not that of `<extracted location>/test.png` originally included in `src.zip`.
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/technotes/guides/lang/resources.html 位置に依存しない方法でのリソースへのアクセス]

@@ -2,14 +2,21 @@
 category: swing
 folder: KeepSplitRatioSplitPane
 title: JSplitPaneの分割割合を維持する
+title-en: Keep the split ratio of a JSplitPane
 tags: [JSplitPane, JPanel]
 author: aterai
 pubdate: 2024-12-30T17:25:16+09:00
 description: JSplitPaneのサイズが変更されてもその分割割合を維持するよう設定します。
+summary-ja: JSplitPaneのサイズが変更されてもその分割割合を維持するよう設定します。
+summary-en: Keeps the split ratio of a JSplitPane even when its size changes.
 image: https://drive.google.com/uc?id=1ZYkS0KjkqWHvUzF1ERFkalqoOdVZVH6R
 ---
 * Summary [#summary]
 `JSplitPane`のサイズが変更されてもその分割割合を維持するよう設定します。
+
+#en{{
+Keeps the split ratio of a `JSplitPane` even when its size changes.
+}}
 
 #download(https://drive.google.com/uc?id=1ZYkS0KjkqWHvUzF1ERFkalqoOdVZVH6R)
 
@@ -24,25 +31,37 @@ class SplitPaneWrapper extends JPanel {
     add(splitPane);
   }
 
+  @Override public void doLayout() {
+    int oldSize = getOrientedSize(splitPane);
+    if (!splitPane.isShowing() || oldSize <= 0) {
+      // The split ratio cannot be computed yet (avoid division by zero)
+      super.doLayout();
+      return;
+    }
+    int location = splitPane.getDividerLocation();
+    // Round the ratio to two decimal places so that rounding errors
+    // do not accumulate over repeated resizing
+    double ratio = BigDecimal.valueOf(location / (double) oldSize)
+        .setScale(2, RoundingMode.HALF_UP)
+        .doubleValue();
+    super.doLayout();
+    EventQueue.invokeLater(() -> {
+      int newSize = getOrientedSize(splitPane);
+      // Do not move the divider if the JSplitPane has not been resized
+      if (newSize != oldSize) {
+        splitPane.setDividerLocation((int) Math.round(newSize * ratio));
+      }
+    });
+  }
+
+  @Override public final Component add(Component comp) {
+    return super.add(comp);
+  }
+
   private static int getOrientedSize(JSplitPane sp) {
     return sp.getOrientation() == JSplitPane.VERTICAL_SPLIT
         ? sp.getHeight() - sp.getDividerSize()
         : sp.getWidth() - sp.getDividerSize();
-  }
-
-  @Override public void doLayout() {
-    int size = getOrientedSize(splitPane);
-    int loc = splitPane.getDividerLocation();
-    BigDecimal ratio = BigDecimal.valueOf(loc / (double) size)
-        .setScale(2, RoundingMode.HALF_UP);
-    super.doLayout();
-    if (splitPane.isShowing()) {
-      EventQueue.invokeLater(() -> {
-        int sz = getOrientedSize(splitPane);
-        int iv = (int) (.5 + sz * ratio.doubleValue());
-        splitPane.setDividerLocation(iv);
-      });
-    }
   }
 }
 }}
@@ -54,10 +73,27 @@ class SplitPaneWrapper extends JPanel {
 - `SplitPaneWrapper(Keep ratio)`
 -- `JSplitPane`を`JPanel`でラップし、その`JPanel#doLayout()`をオーバーライドして`JSplitPane`の分割割合を補正
 --- `BasicSplitPaneUI.BasicHorizontalLayoutManager#distributeSpace(int space, boolean keepHidden)`はオーバーライドしづらいので[[JSplitPaneのDividerの位置を最大化後に変更する>Swing/DividerSplitRatio]]と同様に`JPanel`をラップして対応
---- `super.doLayout()`で再レイアウトする前の`JSplitPane`分割割合を保存
+--- `super.doLayout()`で再レイアウトする前の`JSplitPane`分割割合を小数点以下2桁に丸めて保存
+--- `JSplitPane`が非表示、またはサイズが`0`以下の場合は分割割合を計算せずに`super.doLayout()`のみ実行
 --- `super.doLayout()`実行後に`JSplitPane`の新規サイズと保存していた分割割合からディバイダーの位置を計算
 --- `JSplitPane#setDividerLocation(...)`を実行してリサイズ前の分割割合を復元
+--- `JSplitPane`のサイズが変化していない場合はディバイダーを移動しない
 -- この方法でも誤差は発生するので完全に分割割合を維持することはできない
+
+#en{{
+- `Default(ResizeWeight:0.5)`
+    - Set `JSplitPane#setResizeWeight(.5)` on a default `JSplitPane` so that extra space is distributed equally to the left and right
+    - Repeatedly resizing the `JSplitPane` (in this example, resizing the parent `JFrame`) always accumulates the remainder and rounding errors on the left component, so the split ratio may drift far from the one based on the preferred sizes of the child components
+- `SplitPaneWrapper(Keep ratio)`
+    - Wrap the `JSplitPane` in a `JPanel` and override `JPanel#doLayout()` to correct the split ratio of the `JSplitPane`
+        - `BasicSplitPaneUI.BasicHorizontalLayoutManager#distributeSpace(int space, boolean keepHidden)` is difficult to override, so the `JSplitPane` is wrapped in a `JPanel` as in [[JSplitPaneのDividerの位置を最大化後に変更する>Swing/DividerSplitRatio]]
+        - Save the split ratio of the `JSplitPane`, rounded to two decimal places, before it is laid out again by `super.doLayout()`
+        - If the `JSplitPane` is not showing or its size is `0` or less, only call `super.doLayout()` without calculating the split ratio
+        - After calling `super.doLayout()`, calculate the divider location from the new size of the `JSplitPane` and the saved split ratio
+        - Call `JSplitPane#setDividerLocation(...)` to restore the split ratio before resizing
+        - The divider is not moved if the size of the `JSplitPane` has not changed
+    - Rounding errors still occur with this method, so the split ratio cannot be kept perfectly
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/36067690/how-do-you-get-jsplitpane-to-keep-the-same-proportional-location-if-the-user-has java - How do you get JSplitPane to keep the same proportional location if the user has moved the location of the divider - Stack Overflow]

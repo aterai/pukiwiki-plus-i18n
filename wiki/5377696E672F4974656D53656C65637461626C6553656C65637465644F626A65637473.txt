@@ -2,20 +2,27 @@
 category: swing
 folder: ItemSelectableSelectedObjects
 title: ItemListenerからItemSelectableを実装するコンポーネントを取得する
+title-en: Get the component implementing ItemSelectable from an ItemListener
 tags: [ItemListener, JComboBox, JCheckBox, JRadioButton]
 author: aterai
 pubdate: 2024-07-29T02:16:27+09:00
 description: ItemListenerからこれを設定したItemSelectableを実装する元コンポーネントや、選択アイテムなどを取得するテストを実行します。
+summary-ja: ItemListenerからこれを設定したItemSelectableを実装する元コンポーネントや、選択アイテムなどを取得するテストを実行します。
+summary-en: Tests getting the source component implementing ItemSelectable on which the ItemListener is set, the selected items, and other information from the ItemListener.
 image: https://drive.google.com/uc?id=1NfhtYz1TlJhjNGAZQovpF0t31QE61POZ
 ---
 * Summary [#summary]
 `ItemListener`からこれを設定した`ItemSelectable`を実装する元コンポーネントや、選択アイテムなどを取得するテストを実行します。
 
+#en{{
+Tests getting the source component implementing `ItemSelectable` on which the `ItemListener` is set, the selected items, and other information from the `ItemListener`.
+}}
+
 #download(https://drive.google.com/uc?id=1NfhtYz1TlJhjNGAZQovpF0t31QE61POZ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-ItemListener listener = e -> {
+private void appendInfo(ItemEvent e) {
   Object item = e.getItem();
   ItemSelectable selectable = e.getItemSelectable();
   Object[] objects = selectable.getSelectedObjects();
@@ -24,9 +31,11 @@ ItemListener listener = e -> {
     log.append("ItemSelectable: " + selectable.getClass().getName() + "\n");
   }
   log.append("SelectedObjects:");
+  // AbstractButton#getSelectedObjects() returns null if the button is not selected
   if (objects != null) {
     Arrays.stream(objects).forEach(o -> {
       String str = Objects.toString(o);
+      // GroupCheckBox returns the buttons themselves instead of their labels
       if (o instanceof AbstractButton) {
         str = ((AbstractButton) o).getText();
       }
@@ -34,31 +43,52 @@ ItemListener listener = e -> {
     });
   }
   log.append("\n----\n");
-};
+}
 }}
 
 * Description [#description]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/ItemEvent.html#getItem-- ItemEvent#getItem()]
 -- 選択状態が変化したアイテムを返す
 -- `JRadioButton`や`JCheckBox`、`JToggleButton`などの`AbstractButton`ではイベント発生元のコンポーネント自体(`ItemEvent#getItemSelectable()`と同じ)が返される
--- `JComboBox`では`ComboBoxModel#getSelectedItem()`で取得可能なアイテムが返される
-- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/ItemEvent.html#getItemSelectable-- ItemEvent (Java Platform SE 8 )]
+-- `JComboBox`では`ItemEvent.SELECTED`の場合は新たに選択されたアイテム(`ComboBoxModel#getSelectedItem()`で取得可能)、`ItemEvent.DESELECTED`の場合は選択が解除されたアイテムが返される
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/ItemEvent.html#getItemSelectable-- ItemEvent#getItemSelectable()]
 -- イベント発生元の`ItemSelectable`コンポーネントオブジェクトを返す
 -- `EventObject#getSource()`で取得可能なオブジェクトと同一
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/ItemSelectable.html#getSelectedObjects-- ItemSelectable#getSelectedObjects()]
--- 選択されたアイテム、またはアイテムが選択されていない場合は`null`を返す
--- `ItemSelectable`を実装するコンポーネントで複数選択可能なのは`java.awt.List`のみ？なので、それ以外のコンポーネントでは`ItemEvent#getItem()`で取得可能なアイテムひとつのオブジェクト配列が返される
+-- 選択されたアイテムの配列、またはアイテムが選択されていない場合は`null`を返す
+--- `JComboBox`はアイテムが選択されていない場合`null`ではなく空配列を返す
+-- `ItemSelectable`を実装するコンポーネントで複数選択可能なのは`java.awt.List`のみなので、それ以外のコンポーネントでは要素数が最大`1`のオブジェクト配列が返される
+--- `JRadioButton`や`JCheckBox`などの`AbstractButton`ではコンポーネント自体ではなくボタンのテキスト、`JComboBox`では選択中のアイテムが配列の要素になる
 --- `javax.swing.JList`は`ItemSelectable`を実装せず、`ItemListener`は利用不可
 -- `ButtonGroup`に追加した`JRadioButton`でも選択可能なボタンはひとつのみなので複数選択アイテムが返されることはない
 -- 上記のサンプルでは同一の親`JPanel`に配置された`JCheckBox`を検索して選択状態のボタン配列を返すよう`JCheckBox#getSelectedObjects()`をオーバーライド
--- [[JComboBoxのアイテムとして表示したJCheckBoxを複数選択する>Swing/CheckedComboBox]]を利用して`JComboBox`を複数選択可能に変更し、選択アイテムをオブジェクト配列として返すよう`JCheckBox#getSelectedObjects()`をオーバーライド
---- アイテムが選択されていない場合は`null`ではなく空配列を返すよう変更
+-- [[JComboBoxのアイテムとして表示したJCheckBoxを複数選択する>Swing/CheckedComboBox]]を利用して`JComboBox`を複数選択可能に変更し、選択アイテムをオブジェクト配列として返すよう`JComboBox#getSelectedObjects()`をオーバーライド
+--- チェックされたアイテムがない場合は`JComboBox`のデフォルトと同様に空配列を返す
+
+#en{{
+- [https://docs.oracle.com/javase/8/docs/api/java/awt/event/ItemEvent.html#getItem-- ItemEvent#getItem()]
+    - Returns the item whose selection state changed
+    - For an `AbstractButton` such as `JRadioButton`, `JCheckBox`, or `JToggleButton`, the event source component itself (the same as `ItemEvent#getItemSelectable()`) is returned
+    - For a `JComboBox`, the newly selected item (obtainable with `ComboBoxModel#getSelectedItem()`) is returned for `ItemEvent.SELECTED`, and the item that was deselected is returned for `ItemEvent.DESELECTED`
+- [https://docs.oracle.com/javase/8/docs/api/java/awt/event/ItemEvent.html#getItemSelectable-- ItemEvent#getItemSelectable()]
+    - Returns the `ItemSelectable` component object that originated the event
+    - Same as the object obtainable with `EventObject#getSource()`
+- [https://docs.oracle.com/javase/8/docs/api/java/awt/ItemSelectable.html#getSelectedObjects-- ItemSelectable#getSelectedObjects()]
+    - Returns an array of the selected items, or `null` if no items are selected
+        - `JComboBox` returns an empty array instead of `null` when no item is selected
+    - Among components implementing `ItemSelectable`, only `java.awt.List` supports multiple selection, so other components return an object array with at most one element
+        - The element is the button text, not the component itself, for an `AbstractButton` such as `JRadioButton` or `JCheckBox`, and the currently selected item for a `JComboBox`
+        - `javax.swing.JList` does not implement `ItemSelectable`, so `ItemListener` cannot be used with it
+    - `JRadioButton`s added to a `ButtonGroup` never return multiple selected items either, because only one button in the group can be selected
+    - In the example above, `JCheckBox#getSelectedObjects()` is overridden to search for the `JCheckBox`es placed in the same parent `JPanel` and return an array of the selected buttons
+    - [[JComboBoxのアイテムとして表示したJCheckBoxを複数選択する>Swing/CheckedComboBox]] is used to make the `JComboBox` support multiple selection, and `JComboBox#getSelectedObjects()` is overridden to return the selected items as an object array
+        - It returns an empty array when no items are checked, like the default `JComboBox`
+}}
 
 #code{{
 @Override public Object[] getSelectedObjects() {
-  ListModel<E> model = getModel();
-  return IntStream.range(0, model.getSize())
-      .mapToObj(model::getElementAt)
+  return IntStream.range(0, getItemCount())
+      .mapToObj(this::getItemAt)
       .filter(CheckItem::isSelected)
       .toArray();
 }

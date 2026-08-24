@@ -2,10 +2,13 @@
 category: swing
 folder: PinCodeInputField
 title: JPasswordFieldでPINコード入力欄を作成する
+title-en: Create a PIN code input field using JPasswordField
 tags: [JPasswordField, DocumentFilter, JLayer]
 author: aterai
 pubdate: 2023-03-06T04:07:02+09:00
 description: JPasswordFieldを使用して数字4桁のPINコード入力欄を作成します。
+summary-ja: JPasswordFieldを使用して数字4桁のPINコード入力欄を作成します。
+summary-en: Use JPasswordField to create a 4-digit PIN code input field.
 image: https://drive.google.com/uc?id=1RCDFeR52kFEbUARNAfQjvMDjCLrm3UiH
 hreflang:
     href: https://java-swing-tips.blogspot.com/2023/12/create-4-digit-numeric-pin-code-input.html
@@ -14,6 +17,10 @@ hreflang:
 * Summary [#summary]
 `JPasswordField`を使用して数字`4`桁の`PIN`コード入力欄を作成します。
 
+#en{{
+Creates a 4-digit numeric PIN code input field using `JPasswordField`.
+}}
+
 #download(https://drive.google.com/uc?id=1RCDFeR52kFEbUARNAfQjvMDjCLrm3UiH)
 
 * Source Code Examples [#sourcecode]
@@ -21,19 +28,26 @@ hreflang:
 class PinCodeDocumentFilter extends DocumentFilter {
   public static final int MAX = 4;
 
+  @Override public void insertString(
+      DocumentFilter.FilterBypass fb, int offset,
+      String text, AttributeSet attrs) throws BadLocationException {
+    replace(fb, offset, 0, text, attrs);
+  }
+
   @Override public void replace(
       DocumentFilter.FilterBypass fb, int offset,
       int length, String text, AttributeSet attrs) throws BadLocationException {
-    String str = fb.getDocument().getText(
-      0, fb.getDocument().getLength()) + text;
-    if (str.length() <= MAX && str.matches("\\d+")) {
+    Document doc = fb.getDocument();
+    StringBuilder sb = new StringBuilder(doc.getText(0, doc.getLength()));
+    sb.replace(offset, offset + length, text == null ? "" : text);
+    if (sb.length() <= MAX && sb.toString().matches("\\d*")) {
       super.replace(fb, offset, length, text, attrs);
     }
   }
 }
 
-class PasswordView2 extends PasswordView {
-  public PasswordView2(Element elem) {
+class RevealLastCharPasswordView extends PasswordView {
+  protected RevealLastCharPasswordView(Element elem) {
     super(elem);
   }
 
@@ -54,45 +68,54 @@ class PasswordView2 extends PasswordView {
       } else {
         g.setColor(f.getDisabledTextColor());
       }
-      Graphics2D g2 = (Graphics2D) g;
       char echoChar = f.getEchoChar();
       int n = p1 - p0;
       for (int i = 0; i < n; i++) {
         j = i == n - 1
-            ? drawLastChar(g2, j, y, i)
+            ? drawLastChar(g, j, y, p0 + i)
             : drawEchoCharacter(g, j, y, echoChar);
       }
     }
     return j;
   }
 
-  private int drawLastChar(Graphics g, int x, int y, int p1)
+  private int drawLastChar(Graphics g, int x, int y, int pos)
         throws BadLocationException {
     Graphics2D g2 = (Graphics2D) g;
     Font font = g2.getFont();
-    float fs = font.getSize2D();
     double w = font.getStringBounds("0", g2.getFontRenderContext()).getWidth();
-    int sz = (int) ((fs - w) / 2d);
-    Document doc = getDocument();
-    Segment s = new Segment(); // SegmentCache.getSharedSegment();
-    doc.getText(p1, 1, s);
-    // int ret = Utilities.drawTabbedText(s, x, y, g, this, p1);
-    // SegmentCache.releaseSharedSegment(s);
-    return Utilities.drawTabbedText(s, x + sz, y, g, this, p1);
+    int sz = (int) ((font.getSize2D() - w) / 2d);
+    Segment s = new Segment();
+    getDocument().getText(pos, 1, s);
+    return Utilities.drawTabbedText(s, x + sz, y, g, this, pos);
   }
 }
 }}
 
 * Description [#description]
 - `PinCodeDocumentFilter`を`JPasswordField`に設定して`4`桁の`0-9`数字のみ入力可能になるよう制限
--- `JPasswordField#setColumns(4)`で表示桁を`4`桁に設定する`4`文字目のエコー文字が見切れてしまう？
+-- `replace(...)`と`insertString(...)`で挿入位置と置換範囲を反映した入力後の文字列を作成して検証するため、文字列の途中への入力や選択範囲の置換も正しく判定される
+-- `JPasswordField#setColumns(4)`で表示桁を`4`桁に設定すると`4`文字目のエコー文字が見切れてしまう？
 - `PlaceholderLayerUI`を`JPasswordField`に設定して入力欄が空の場合はヒント文字列を表示する
 -- [[ComboBoxEditorにJLayerを設定してプレースホルダ文字列を表示する>Swing/ComboEditorPlaceholder]]
 - `DocumentListener`を`JPasswordField`の`Document`に設定して`4`桁の数字が入力されたら`JOptionPane`の表示と入力文字列のリセットを実行
 -- `JPasswordField#setText("")`でのリセットは`EventQueue.invokeLater(...)`などで後で実行しないと`IllegalStateException`が発生する場合がある？
-- `DefaultCaret#isSelectionVisible()`が常に`false`を返すようオーバライドした`Caret`を`JPasswordField`に設定して文字列選択を非表示化
+- `DefaultCaret#isSelectionVisible()`が常に`false`を返すようオーバーライドした`Caret`を`JPasswordField`に設定して文字列選択を非表示化
 -- [[JTextFieldが編集不可状態でもCaretが点滅するよう設定する>Swing/NonEditableTextFieldCaret]]
-- `BasicPasswordFieldUI#create(Element)`をオーバーライドして末尾の数字のみマスクせずに可視化する`PasswordView2`を返すよう設定
+- `BasicPasswordFieldUI#create(Element)`をオーバーライドして末尾の数字のみマスクせずに可視化する`RevealLastCharPasswordView`を返すよう設定
+
+#en{{
+- `PinCodeDocumentFilter` is set on the `JPasswordField` to restrict input to at most four `0-9` digits.
+    - `JPasswordField#setColumns(4)` seems to clip the fourth echo character, so the field is created with six columns.
+    - Both `replace(...)` and `insertString(...)` build the resulting text by applying the insert offset and the replaced range, so typing in the middle of the text or replacing a selection is validated correctly.
+- `PlaceholderLayerUI` is set on the `JPasswordField` through a `JLayer` to display a hint string when the field is empty.
+    - [[ComboBoxEditorにJLayerを設定してプレースホルダ文字列を表示する>Swing/ComboEditorPlaceholder]]
+- A `DocumentListener` is added to the `Document` of the `JPasswordField`; when four digits are entered, it shows a `JOptionPane` and clears the input.
+    - Resetting with `JPasswordField#setText("")` may throw an `IllegalStateException` unless it is deferred with `EventQueue.invokeLater(...)`, so the reset is run later.
+- A `Caret` whose `DefaultCaret#isSelectionVisible()` always returns `false` is set on the `JPasswordField` to hide the text selection.
+    - [[JTextFieldが編集不可状態でもCaretが点滅するよう設定する>Swing/NonEditableTextFieldCaret]]
+- `BasicPasswordFieldUI#create(Element)` is overridden to return `RevealLastCharPasswordView`, which leaves only the last digit unmasked.
+}}
 
 #code{{
 JPasswordField password = new JPasswordField(6) {
@@ -100,7 +123,7 @@ JPasswordField password = new JPasswordField(6) {
     super.updateUI();
     setUI(new BasicPasswordFieldUI() {
       @Override public View create(Element elem) {
-        return new PasswordView2(elem);
+        return new RevealLastCharPasswordView(elem);
       }
     });
   }

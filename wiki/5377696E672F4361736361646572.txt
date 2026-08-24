@@ -1,0 +1,179 @@
+---
+category: swing
+folder: Cascader
+title: JComboBoxのドロップダウンリストを複数列のカスケード選択に置き換える
+title-en: Replacing the dropdown list of a JComboBox with multi-column cascading selection
+tags: [JComboBox, JList, JPopupMenu, TreeModel, TreePath, ListModel]
+author: aterai
+pubdate: 2026-11-16T00:02:56+09:00
+description: JComboBoxのドロップダウンリストをTreeModelの階層ごとに列を追加するJListに置き換えて、住所や商品分類などの多段階の項目を順に絞り込んで選択するカスケード選択コンポーネントを作成します。
+summary-ja: JComboBoxのドロップダウンリストをTreeModelの階層ごとに列を追加するJListに置き換えて、住所や商品分類などの多段階の項目を順に絞り込んで選択するカスケード選択コンポーネントを作成します。
+summary-en: Replaces the dropdown list of a JComboBox with JList columns added for each level of a TreeModel, creating a cascading selection component that narrows down multi-level items such as addresses or product categories step by step.
+image: https://drive.google.com/uc?id=1uM10-o8UdPigW77GwWgDEk-lixkpo021
+---
+* Summary [#summary]
+`JComboBox`のドロップダウンリストを`TreeModel`の階層ごとに列を追加する`JList`に置き換えて、住所や商品分類などの多段階の項目を順に絞り込んで選択するカスケード選択コンポーネントを作成します。
+
+#en{{
+Replaces the dropdown list of a `JComboBox` with `JList` columns added for each level of a `TreeModel`, creating a cascading selection component that narrows down multi-level items such as addresses or product categories step by step.
+}}
+
+#download(https://drive.google.com/uc?id=1uM10-o8UdPigW77GwWgDEk-lixkpo021)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+  private JPopupMenu getPopup() {
+    // BasicComboBoxUI returns its ComboPopup (a JPopupMenu) as child 0
+    Accessible a = getUI().getAccessibleChild(this, 0);
+    return a instanceof JPopupMenu ? (JPopupMenu) a : null;
+  }
+
+  // Called by BasicComboPopup#show() before the popup location is computed
+  private void installColumnPanel() {
+    JPopupMenu popup = getPopup();
+    // The popup is recreated by updateUI(), so check it every time
+    if (popup != null && !popup.isAncestorOf(columnPanel)) {
+      popup.removeAll(); // remove the JScrollPane of the default JList
+      popup.add(columnPanel);
+    }
+    columnPanel.removeAll();
+    columns.clear();
+    setActiveColumn(0);
+    addColumn(treeModel.getRoot());
+    // Restore the columns from the selected path
+    Object selected = getModel().getSelectedItem();
+    if (selected instanceof TreePath) {
+      Object[] nodes = ((TreePath) selected).getPath();
+      for (int i = 1; i < nodes.length && i - 1 < columns.size(); i++) {
+        JList<Object> list = columns.get(i - 1);
+        int idx = treeModel.getIndexOfChild(nodes[i - 1], nodes[i]);
+        if (idx < 0) {
+          break; // the rest of the path no longer exists in the TreeModel
+        }
+        // The ListSelectionListener appends the next column
+        list.setSelectedIndex(idx);
+        list.ensureIndexIsVisible(idx);
+        setActiveColumn(i - 1);
+      }
+    }
+  }
+
+  private void addColumn(Object parent) {
+    JList<Object> list = new JList<>(new ChildListModel(treeModel, parent));
+    list.setFocusable(false); // keep the focus on the JComboBox
+    list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    list.setVisibleRowCount(getMaximumRowCount());
+    list.setFixedCellHeight(getHeight());
+    list.setCellRenderer(new CascadeCellRenderer(
+        treeModel, l -> columns.indexOf(l) == activeColumn));
+    list.addListSelectionListener(this::selectionChanged);
+    list.addMouseListener(mouseHandler);
+    list.addMouseMotionListener(mouseHandler);
+    JScrollPane scroll = new JScrollPane(list);
+    scroll.setBorder(BorderFactory.createMatteBorder(
+        0, columns.isEmpty() ? 0 : 1, 0, 0, Color.LIGHT_GRAY));
+    scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+    columns.add(list);
+    columnPanel.add(scroll);
+  }
+
+  private void selectionChanged(ListSelectionEvent e) {
+    int idx = columns.indexOf(e.getSource());
+    if (!e.getValueIsAdjusting() && idx >= 0) {
+      updateColumns(idx);
+    }
+  }
+
+  private void updateColumns(int idx) {
+    // Remove the columns to the right of the changed column
+    for (int i = columns.size() - 1; i > idx; i--) {
+      columns.remove(i);
+      columnPanel.remove(i);
+    }
+    Object value = columns.get(idx).getSelectedValue();
+    if (value != null && !treeModel.isLeaf(value)) {
+      addColumn(value);
+    }
+    columnPanel.revalidate();
+    columnPanel.repaint();
+    JPopupMenu popup = getPopup();
+    if (popup != null && popup.isVisible()) {
+      popup.pack(); // resize the popup to the new number of columns
+    }
+  }
+
+  private void commit(int columnIndex) {
+    List<Object> nodes = new ArrayList<>();
+    nodes.add(treeModel.getRoot());
+    for (int i = 0; i <= columnIndex; i++) {
+      nodes.add(columns.get(i).getSelectedValue());
+    }
+    setPopupVisible(false);
+    setSelectedPath(new TreePath(nodes.toArray()));
+  }
+}}
+
+* Description [#description]
+- `JComboBox<TreePath>`を継承する`CascaderComboBox`を作成し、`BasicComboPopup`(`JPopupMenu`)内のデフォルト`JList`を、階層ごとの`JList`を横に並べた`JPanel`に置き換え
+-- `ComboBoxModel`は要素をもたず、選択された葉ノードまでの`TreePath`のみを保持する
+--- 非編集状態の`JComboBox`では`JComboBox#setSelectedItem(...)`がモデルに存在しない項目を無視するので、`ComboBoxModel#setSelectedItem(...)`で直接設定
+--- `JComboBox`のセルレンダラーは`TreePath`を`Japan / Tokyo / Shinjuku`のような区切り文字列で表示
+-- ポップアップは`ComboBoxUI#getAccessibleChild(combo, 0)`で取得するので、`ComboBoxUI`を置き換える必要がなく、`WindowsLookAndFeel`、`MetalLookAndFeel`、`NimbusLookAndFeel`などの外観をそのまま利用可能
+--- `BasicComboPopup#show()`はポップアップの位置を計算する前に`PopupMenuListener#popupMenuWillBecomeVisible(...)`を呼び出すので、ここでポップアップの中身を入れ替えて列を再構築
+--- `LookAndFeel`の変更でポップアップは作り直されるので、`JPopupMenu#isAncestorOf(...)`で毎回確認して入れ替え
+--- ポップアップ表示時には選択中の`TreePath`の各ノードを各列で選択し直し、前回の選択状態を復元
+--- 選択中の`TreePath`のノードが`TreeModel`に存在しなくなっている場合は、`TreeModel#getIndexOfChild(...)`が`-1`を返すので、その列で復元を打ち切る
+- 各列の`JList`は`TreeModel#getChild(...)`、`TreeModel#getChildCount(...)`で子ノードを取得する`ListModel`を使用
+-- 列は親ノードが選択されたときに初めて作成されるので、大規模なデータセットでも全ノードを一度に展開する必要がない
+-- `TreeModel`を実装すれば、データベースなどから子ノードを遅延読み込みするモデルにも対応可能
+-- 各セルの高さは`JList#setFixedCellHeight(...)`で`JComboBox`本体の高さと同じになるよう設定
+- `JList`の選択が変更されたら、その列より右の列を削除し、選択ノードが葉でなければその子ノードを表示する列を追加
+-- 列の数が変化したら`JPopupMenu#pack()`でポップアップのサイズを更新
+-- 葉ノードがクリックされたら、各列の選択ノードから`TreePath`を作成して`JComboBox`の選択項目に設定し、ポップアップを閉じる
+--- KBD{Ctrl}キーを押しながら選択中の葉ノードをクリックすると選択が解除されるので、マウスリリース時にそのセルが選択されている場合のみ確定
+-- 上の例ではクリックで次の列を展開するコンボボックスと、マウスカーソルを乗せるだけで次の列を展開するコンボボックスを作成
+--- マウスカーソルで展開する場合は、選択済みのセル上にカーソルを移動してもその列を操作対象の列に切り替える
+- キー操作は`JComboBox`の`ActionMap`の`selectNext`、`selectPrevious`、`enterPressed`などを置き換えて実装
+-- ポップアップ内の`JList`はフォーカスを取得しないよう`setFocusable(false)`を設定し、フォーカスは常に`JComboBox`に残す
+-- KBD{↑}、KBD{↓}キーで現在の列の選択を移動、KBD{→}キーで子ノードの列に移動、KBD{←}キーで親ノードの列に戻る、KBD{Enter}キーで葉ノードを確定
+-- ポップアップが非表示の場合はKBD{↑}、KBD{↓}キーでポップアップを開き、KBD{Enter}キーは`LookAndFeel`のデフォルトアクションに委譲
+-- 操作対象ではない列の選択ノードは選択背景色を薄くした色で描画して、現在操作中の列と選択中のパスを区別
+--- `NimbusLookAndFeel`では`JLabel`や`JPanel`に設定した`ColorUIResource`の背景色が無視されるので、`JLabel`を透明にし、`JPanel`に`ColorUIResource`ではない`Color`を設定して背景を描画
+
+#en{{
+- Create `CascaderComboBox`, which extends `JComboBox<TreePath>`, and replace the default `JList` in its `BasicComboPopup` (`JPopupMenu`) with a `JPanel` that arranges a `JList` for each level side by side
+    - The `ComboBoxModel` has no elements and holds only the `TreePath` to the selected leaf node
+        - Since `JComboBox#setSelectedItem(...)` of a non-editable `JComboBox` ignores items that are not in the model, the path is set directly with `ComboBoxModel#setSelectedItem(...)`
+        - The cell renderer of the `JComboBox` displays the `TreePath` as a delimited string such as `Japan / Tokyo / Shinjuku`
+    - The popup is obtained with `ComboBoxUI#getAccessibleChild(combo, 0)`, so there is no need to replace the `ComboBoxUI` and the appearance of `WindowsLookAndFeel`, `MetalLookAndFeel`, `NimbusLookAndFeel`, and so on can be used as is
+        - `BasicComboPopup#show()` calls `PopupMenuListener#popupMenuWillBecomeVisible(...)` before it computes the popup location, so the popup content is replaced and the columns are rebuilt there
+        - The popup is recreated when the `LookAndFeel` changes, so it is checked with `JPopupMenu#isAncestorOf(...)` and replaced every time
+        - When the popup is shown, each node of the selected `TreePath` is selected again in its column to restore the previous selection
+        - If a node of the selected `TreePath` no longer exists in the `TreeModel`, `TreeModel#getIndexOfChild(...)` returns `-1`, so the restoration stops at that column
+- The `JList` of each column uses a `ListModel` that obtains the child nodes with `TreeModel#getChild(...)` and `TreeModel#getChildCount(...)`
+    - A column is created only when its parent node is selected, so there is no need to expand all the nodes at once even for a large dataset
+    - By implementing a `TreeModel`, a model that lazily loads child nodes from a database or other source is also supported
+    - The height of each cell is set with `JList#setFixedCellHeight(...)` to be the same as the height of the `JComboBox` itself
+- When the selection of a `JList` changes, the columns to the right of it are removed, and if the selected node is not a leaf, a column that displays its child nodes is added
+    - When the number of columns changes, the popup size is updated with `JPopupMenu#pack()`
+    - When a leaf node is clicked, a `TreePath` is created from the selected node of each column and set as the selected item of the `JComboBox`, and the popup is closed
+        - Clicking the selected leaf node while holding down the `Ctrl` key deselects it, so the selection is committed only when the cell is selected at the time the mouse is released
+    - The example above creates a combo box that expands the next column on click and a combo box that expands the next column just by hovering the mouse cursor over an item
+        - When expanding on hover, moving the cursor over an already selected cell also makes its column the active column
+- Keyboard operations are implemented by replacing actions such as `selectNext`, `selectPrevious`, and `enterPressed` in the `ActionMap` of the `JComboBox`
+    - The `JList` in the popup is set with `setFocusable(false)` so that it does not get the focus, and the focus always stays on the `JComboBox`
+    - The <kbd>Up</kbd> and <kbd>Down</kbd> keys move the selection in the current column, the <kbd>Right</kbd> key moves to the column of the child nodes, the <kbd>Left</kbd> key returns to the column of the parent node, and the <kbd>Enter</kbd> key commits a leaf node
+    - When the popup is hidden, the <kbd>Up</kbd> and <kbd>Down</kbd> keys open the popup, and the <kbd>Enter</kbd> key is delegated to the default action of the `LookAndFeel`
+    - The selected nodes of the columns other than the active one are painted with a lighter selection background color to distinguish the active column from the selected path
+        - Since `NimbusLookAndFeel` ignores a `ColorUIResource` background set on a `JLabel` or `JPanel`, the `JLabel` is made transparent and a `Color` that is not a `ColorUIResource` is set on the `JPanel` to paint the background
+}}
+
+* Reference [#reference]
+- [https://ant.design/components/cascader Cascader - Ant Design]
+- [[JComboBoxのドロップダウンリストとしてJTableを使用する>Swing/DropdownTableComboBox]]
+- [[JComboBoxのItemをTree状に表示する>Swing/TreeComboBox]]
+- [[JComboBoxのPopupMenuを右側に表示する>Swing/RightPopupMenuComboBox]]
+
+* Comment [#comment]
+#comment
+#comment

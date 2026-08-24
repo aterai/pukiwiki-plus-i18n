@@ -1,0 +1,145 @@
+---
+category: swing
+folder: PasswordStrengthMeter
+title: JPasswordFieldに入力したパスワードの強度を4段階のメーターで表示する
+title-en: Display the strength of the password entered in a JPasswordField with a 4-level meter
+tags: [JPasswordField, DocumentListener, JLabel, GridLayout, Graphics]
+author: aterai
+pubdate: 2026-12-14T00:06:01+09:00
+description: JPasswordFieldに入力したパスワードの強度を長さと文字種から推定し、繰り返しや連続した文字列を減点して、Weak、Fair、Good、Strongの4セグメントのメーターで表示します。
+summary-ja: JPasswordFieldに入力したパスワードの強度を長さと文字種から推定し、繰り返しや連続した文字列を減点して、Weak、Fair、Good、Strongの4セグメントのメーターで表示します。
+summary-en: Estimate the strength of the password entered in a JPasswordField from its length and character classes, penalize repeated and sequential characters, and display it with a 4-segment meter labeled Weak, Fair, Good, and Strong.
+image: https://drive.google.com/uc?id=1e-Av5-bzpJqCaXAXYz6UETK2apKlo3aJ
+---
+* Summary [#summary]
+`JPasswordField`に入力したパスワードの強度を長さと文字種から推定し、繰り返しや連続した文字列を減点して、`Weak`、`Fair`、`Good`、`Strong`の`4`セグメントのメーターで表示します。
+
+#en{{
+Estimate the strength of the password entered in a `JPasswordField` from its length and character classes, penalize repeated and sequential characters, and display it with a `4`-segment meter labeled `Weak`, `Fair`, `Good`, and `Strong`.
+}}
+
+#download(https://drive.google.com/uc?id=1e-Av5-bzpJqCaXAXYz6UETK2apKlo3aJ)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+private static double effectiveLength(int[] cps) {
+  boolean[] inWord = markBlocklistWords(cps);
+  double total = 0d;
+  int prevDelta = 0;
+  for (int i = 0; i < cps.length; i++) {
+    int cp = cps[i];
+    double weight = 1d;
+    int delta = 0;
+    if (i > 0) {
+      int prev = cps[i - 1];
+      boolean sameKind = isSequenceKind(prev, cp);
+      delta = sameKind ? cp - prev : 0;
+      if (inWord[i]) {
+        // The rest of a blocklisted word, only its first character counts
+        weight = PENALTY;
+      } else if (cp == prev) {
+        // A repeated character: aa, 11
+        weight = PENALTY;
+      } else if (Math.abs(delta) == 1 && delta == prevDelta) {
+        // The third or later character of a sequence: abc, 321
+        weight = PENALTY;
+      }
+    }
+    prevDelta = delta;
+    total += weight;
+  }
+  return total;
+}
+
+// ...
+passwordField.getDocument().addDocumentListener(new DocumentListener() {
+  @Override public void insertUpdate(DocumentEvent e) {
+    updateStrength();
+  }
+
+  @Override public void removeUpdate(DocumentEvent e) {
+    updateStrength();
+  }
+
+  @Override public void changedUpdate(DocumentEvent e) {
+    // not needed: a plain document does not fire attribute changes
+  }
+});
+// ...
+private void updateStrength() {
+  char[] password = passwordField.getPassword();
+  try {
+    PasswordScore score = PasswordScorer.evaluate(password);
+    meter.setStrength(score.getStrength());
+    info.setText(password.length == 0 ? " " : score.toString());
+  } finally {
+    // Clear the copy of the password as soon as it has been evaluated
+    Arrays.fill(password, '\0');
+  }
+}
+}}
+
+* Description [#description]
+- `JPasswordField`に`DocumentListener`を追加し、文字の入力、削除のたびにパスワードの強度を再評価
+-- `JPasswordField#getPassword()`で取得した`char[]`は`String`に変換せずに評価し、評価後すぐに`Arrays.fill(...)`で消去する
+-- `Show password`チェックボックスで`JPasswordField#setEchoChar((char) 0)`を設定してパスワードを表示、元のエコー文字に戻して非表示に切り替え
+- 強度は`有効長 * log2(文字種のプールサイズ)`で簡易的なエントロピー(ビット数)を推定して決定
+-- プールサイズは含まれる文字種のサイズの合計で、英小文字`26`、英大文字`26`、数字`10`、空白を含む`ASCII`記号`33`、非`ASCII`文字`100`(概算)
+-- 有効長は各文字の重みの合計で、通常の文字は`1.0`、直前の文字から推測しやすい以下の文字は`0.2`として数える
+--- 直前と同じ文字の繰り返し(`aa`、`11`)
+--- 直前との差が`±1`で前回の差とも等しい連続した文字列の`3`文字目以降(`abc`、`321`)、比較は英字同士、数字同士のみで大文字小文字は区別しない
+--- ブロックリストの単語(`password`、`qwerty`など)の`2`文字目以降、大文字小文字は区別せず、単語の前後に文字が追加されていても検出する
+-- `8`文字未満、または`40bits`未満は`Weak`、`60bits`未満は`Fair`、`80bits`未満は`Good`、それ以上は`Strong`、空文字列はすべて消灯
+- メーター`StrengthMeter`は`GridLayout`で`4`つの`Segment`を並べて作成
+-- `Segment`は`JLabel`を継承し、上余白に角丸のバーを描画してその下に`Weak`などのラベルを表示する
+-- 点灯したセグメントはそれぞれ赤、黄、青、緑で、消灯したセグメントは灰色で描画する
+-- 現在のレベルのラベルは太字、それ以外は`Label.disabledForeground`の色で表示し、`LookAndFeel`が変更されても`updateUI()`でこの状態を再設定する
+-- `AccessibleContext`の説明に現在の強度を設定してスクリーンリーダーなどから取得可能にしている
+- 以下のような入力例で強度が変化する
+-- `aaaaaaaa`: `11.3bits`で`Weak`
+-- `abcd1234`: `24.8bits`で`Weak`
+-- `Password123!`: `36.8bits`で`Weak`
+-- `P@ssw0rd!`: `53.9bits`で`Fair`
+-- `Tr0ub4dor&3`: `72.3bits`で`Good`
+-- `correct horse battery staple`: `155.3bits`で`Strong`
+- この推定は簡易的なもので、`P@ssw0rd`のような記号への置換やブロックリスト以外のキーボード配列、辞書単語などは検出しない
+-- 実際のアプリケーションでは`NIST SP 800-63B`に従って漏洩済みパスワードのリストなどと照合し、強度推定には`zxcvbn`などのより現実的な推測回数の見積もりを使用する方がよい
+
+#en{{
+- Add a `DocumentListener` to the `JPasswordField` to re-evaluate the strength of the password each time a character is inserted or removed
+    - The `char[]` obtained with `JPasswordField#getPassword()` is evaluated without converting it into a `String`, and is cleared with `Arrays.fill(...)` right after the evaluation
+    - The `Show password` check box sets `JPasswordField#setEchoChar((char) 0)` to show the password, and restores the original echo character to hide it
+- The strength is decided by estimating a simplified entropy (in bits) with `effective length * log2(pool size of the character classes)`
+    - The pool size is the sum of the sizes of the character classes included: `26` for lowercase letters, `26` for uppercase letters, `10` for digits, `33` for `ASCII` symbols including the space, and `100` (a rough estimate) for non-`ASCII` characters
+    - The effective length is the sum of the weights of the characters, a normal character counts as `1.0` and the following characters that are easy to guess from the previous ones count as `0.2`
+        - A character that repeats the previous one (`aa`, `11`)
+        - The third or later character of a sequence whose difference from the previous character is `±1` and equal to the previous difference (`abc`, `321`), only letters with letters or digits with digits are compared, ignoring case
+        - The second or later character of a word in the blocklist (`password`, `qwerty`, etc.), ignoring case, also detected when characters are added before or after the word
+    - Less than `8` characters or less than `40` bits is `Weak`, less than `60` bits is `Fair`, less than `80` bits is `Good`, otherwise `Strong`, and all segments are turned off for an empty string
+- The meter `StrengthMeter` is created by arranging `4` `Segment`s with a `GridLayout`
+    - `Segment` extends `JLabel`, paints a rounded bar in its top margin, and displays a label such as `Weak` below it
+    - The lit segments are painted red, yellow, blue, and green respectively, and the unlit segments are painted gray
+    - The label of the current level is bold and the others use the `Label.disabledForeground` color, and this state is applied again in `updateUI()` when the `LookAndFeel` changes
+    - The current strength is set as the description of the `AccessibleContext` so that it can be obtained by a screen reader, etc.
+- The strength changes with inputs such as the following
+    - `aaaaaaaa`: `11.3` bits, `Weak`
+    - `abcd1234`: `24.8` bits, `Weak`
+    - `Password123!`: `36.8` bits, `Weak`
+    - `P@ssw0rd!`: `53.9` bits, `Fair`
+    - `Tr0ub4dor&3`: `72.3` bits, `Good`
+    - `correct horse battery staple`: `155.3` bits, `Strong`
+- This estimate is a simplified one and does not detect substitutions with symbols such as `P@ssw0rd`, keyboard patterns not in the blocklist, dictionary words, etc.
+    - A real application should check the password against a list of compromised passwords, etc. according to `NIST SP 800-63B`, and use a more realistic estimate of the number of guesses such as `zxcvbn` for the strength
+}}
+
+* Reference [#reference]
+- [https://pages.nist.gov/800-63-4/sp800-63b.html NIST Special Publication 800-63B Digital Identity Guidelines: Authentication and Authenticator Management]
+- [https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html Authentication - OWASP Cheat Sheet Series]
+- [https://github.com/dropbox/zxcvbn dropbox/zxcvbn: Low-Budget Password Strength Estimation]
+- [https://www.usenix.org/conference/usenixsecurity16/technical-sessions/presentation/wheeler zxcvbn: Low-Budget Password Strength Estimation | USENIX]
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/JPasswordField.html JPasswordField (Java Platform SE 8)]
+- [[JPasswordFieldでパスワードを可視化する>Swing/ShowHidePasswordField]]
+
+* Comment [#comment]
+#comment
+#comment

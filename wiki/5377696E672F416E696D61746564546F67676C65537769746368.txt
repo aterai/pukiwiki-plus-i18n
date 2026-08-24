@@ -1,0 +1,127 @@
+---
+category: swing
+folder: AnimatedToggleSwitch
+title: JSliderでオン・オフの切り替えをアニメーション表示するスイッチボタンを作成する
+title-en: Create a switch button using JSlider that animates the on/off toggle
+tags: [JSlider, Timer, Animation]
+author: aterai
+pubdate: 2026-08-17T00:00:37+09:00
+description: JSliderのつまみをドラッグやクリックすると、オン・オフの切り替えをアニメーション付きで表示するスイッチボタンを作成します。
+summary-ja: JSliderのつまみをドラッグやクリックすると、オン・オフの切り替えをアニメーション付きで表示するスイッチボタンを作成します。
+summary-en: Create a switch button that animates the on/off toggle when the JSlider thumb is dragged or clicked.
+image: https://drive.google.com/uc?id=1ffVODJIl2L7b3xnQ3f7FR53t3xmMze20
+---
+* Summary [#summary]
+`JSlider`のつまみをドラッグやクリックすると、オン・オフの切り替えをアニメーション付きで表示するスイッチボタンを作成します。
+
+#en{{
+Create a switch button that animates the on/off toggle when the `JSlider` thumb is dragged or clicked.
+}}
+
+#download(https://drive.google.com/uc?id=1ffVODJIl2L7b3xnQ3f7FR53t3xmMze20)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+// Slides the painted thumb position towards its target with an ease-out curve
+class ThumbAnimator {
+  private static final int DELAY = 10;
+  private static final int DURATION = 120;
+
+  private final JComponent view;
+  private final Timer timer;
+  // The thumb position being painted, which lags behind the model position
+  private double posX = Double.NaN;
+  private double fromX;
+  private double toX;
+  private long startTime;
+
+  protected ThumbAnimator(JComponent view) {
+    this.view = view;
+    this.timer = new Timer(DELAY, e -> update());
+  }
+
+  public double getX() {
+    return posX;
+  }
+
+  public boolean isInitialized() {
+    return !Double.isNaN(posX);
+  }
+
+  // The position the thumb is heading for, or the current one if it is not moving
+  public double getTargetX() {
+    return timer.isRunning() ? toX : posX;
+  }
+
+  // Move to the target immediately, cancelling any animation in progress
+  public void jumpTo(double target) {
+    timer.stop();
+    posX = target;
+  }
+
+  public void startTo(double target) {
+    if (Double.compare(getTargetX(), target) != 0) {
+      fromX = posX;
+      toX = target;
+      startTime = System.currentTimeMillis();
+      timer.restart();
+    }
+  }
+
+  public void stop() {
+    timer.stop();
+  }
+
+  private void update() {
+    long elapsed = System.currentTimeMillis() - startTime;
+    if (elapsed < DURATION) {
+      posX = fromX + (toX - fromX) * easeOutCubic(elapsed / (double) DURATION);
+    } else {
+      posX = toX;
+      timer.stop();
+    }
+    view.repaint();
+  }
+
+  private static double easeOutCubic(double t) {
+    double u = 1d - t;
+    return 1d - u * u * u;
+  }
+}
+}}
+
+* Description [#description]
+- `BasicSliderUI`を継承する`SliderToggleSwitchUI`
+-- `JSlider`を使用して、そのつまみをドラッグやクリックするとオン・オフの状態切り替えが可能なスイッチボタンを作成する方法は[[JSliderでオン・オフ切り替え可能なスイッチボタンを作成する>Swing/ToggleSwitch]]と同様
+-- ただし、そちらの`Painter`差し替え+`JLayer`でクリック取得する方法は`NimbusLookAndFeel`専用になるので、こちらのサンプルでは`BasicSliderUI`を継承する実装に変更している
+-- トラックやつまみの色は`ToggleSwitchSlider.onColor`などのキーで`UIManager`に設定し、`LookAndFeel`を変更しても配色が維持されるよう指定
+-- `BasicStroke`はシェイプの輪郭を中心に描画されるため、トラックの`RoundRectangle2D`を線幅の半分だけ内側に縮小しないと、コンポーネントの端に`1px`程度の塗り残しが発生する
+-- `On/Off`ラベルも`✓/空文字`に変更
+- クリックやキー操作による値の変更にイージング付きアニメーションを追加
+-- モデルの値とは別に、つまみの描画位置だけを`ThumbAnimator`が保持し、`Timer`でイージングしながら目標位置へ遅れて移動
+-- つまみのドラッグ中はマウスに追従させるためアニメーションを実行せず、ドラッグを終了した時点で確定位置まで滑らかに移動
+-- トラック色は`offColor`と`onColor`をつまみの位置に応じて線形補間
+-- `On/Off`ラベルはつまみの位置に応じたアルファ値でクロスフェード
+
+#en{{
+- `SliderToggleSwitchUI` that extends `BasicSliderUI`
+    - The way to use `JSlider` to create a switch button that can be toggled on and off by dragging or clicking its thumb is the same as [Create an on/off switch button using JSlider](ToggleSwitch.html)
+    - However, since that sample replaces the `Painter`s and captures clicks with `JLayer`, it only works with `NimbusLookAndFeel`, so this sample changes the implementation to extend `BasicSliderUI` instead
+    - The track and thumb colors are set in `UIManager` with keys such as `ToggleSwitchSlider.onColor`, so that the color scheme is kept even after the `LookAndFeel` is changed
+    - A `BasicStroke` is centered on the shape outline, so unless the track's `RoundRectangle2D` is shrunk inward by half of the line width, about `1px` at the edge of the component is left unpainted
+    - The `On/Off` labels are also changed to `✓` and an empty string
+- An easing animation is added to a value change caused by a click or a key stroke
+    - Apart from the model value, `ThumbAnimator` holds only the painted thumb position and moves it towards the target position with a delay, easing it with a `Timer`
+    - While the thumb is being dragged, no animation is performed so that it follows the mouse pointer, and when the drag ends it slides smoothly to the final position
+    - The track color is linearly interpolated between `offColor` and `onColor` according to the thumb position
+    - The `On/Off` labels cross-fade with an alpha value based on the thumb position
+}}
+
+* Reference [#reference]
+- [[JSliderでオン・オフ切り替え可能なスイッチボタンを作成する>Swing/ToggleSwitch]]
+- [[Crossfadeで画像の切り替え>Swing/Crossfade]]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicSliderUI.html BasicSliderUI (Java Platform SE 8)]
+
+* Comment [#comment]
+#comment
+#comment

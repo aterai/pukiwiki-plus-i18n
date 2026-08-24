@@ -2,10 +2,13 @@
 category: swing
 folder: VerticalColumnTableHeader
 title: JTableHeaderの列タイトル文字列を回転して垂直表示する
+title-en: Rotate the column title strings in the JTableHeader to display them vertically
 tags: [JTable, JTableHeader, TableColumn, AffineTransform, Icon, NimbusLookAndFeel]
 author: aterai
 pubdate: 2022-10-10T16:26:15+09:00
 description: JTableHeaderの列タイトル文字列を反時計回りに90度回転して垂直表示します。
+summary-ja: JTableHeaderの列タイトル文字列を反時計回りに90度回転して垂直表示します。
+summary-en: Rotates the column title text in the JTableHeader 90 degrees counterclockwise to display it vertically.
 image: https://drive.google.com/uc?id=1-KX81FoU4eiaGBTgO_1Qig3ZUfn_lb3P
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/11/rotate-jtableheader-column-title-string.html
@@ -14,42 +17,63 @@ hreflang:
 * Summary [#summary]
 `JTableHeader`の列タイトル文字列を反時計回りに`90`度回転して垂直表示します。
 
+#en{{
+Rotates the column title text in the `JTableHeader` 90 degrees counterclockwise to display it vertically.
+}}
+
 #download(https://drive.google.com/uc?id=1-KX81FoU4eiaGBTgO_1Qig3ZUfn_lb3P)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class VerticalTableHeaderRenderer implements TableCellRenderer {
-  private static final String ASCENDING = "Table.ascendingSortIcon";
-  private static final String DESCENDING = "Table.descendingSortIcon";
+  private static final String ASCENDING_KEY = "Table.ascendingSortIcon";
+  private static final String DESCENDING_KEY = "Table.descendingSortIcon";
+  // A non-Icon value makes UIManager#getIcon(...) and DefaultLookup return null,
+  // so the default header renderer neither shows nor paints its own sort icon
+  private static final Object NO_SORT_ICON = "";
   private final Icon ascendingIcon;
   private final Icon descendingIcon;
-  private final EmptyIcon emptyIcon = new EmptyIcon();
+  private final Icon emptyIcon;
   private final JPanel intermediate = new JPanel();
   private final JLabel label = new JLabel("", null, SwingConstants.LEADING);
 
   protected VerticalTableHeaderRenderer() {
-    ascendingIcon = UIManager.getLookAndFeelDefaults().getIcon(ASCENDING);
-    descendingIcon = UIManager.getLookAndFeelDefaults().getIcon(DESCENDING);
-    emptyIcon.width = ascendingIcon.getIconWidth();
-    emptyIcon.height = ascendingIcon.getIconHeight();
+    UIDefaults def = UIManager.getLookAndFeelDefaults();
+    Icon ascending = def.getIcon(ASCENDING_KEY);
+    Icon descending = def.getIcon(DESCENDING_KEY);
+    // The whole header label is rotated 90 degrees counterclockwise later,
+    // so rotate the sort icons 90 degrees clockwise in advance to keep them
+    // pointing up and down. The rotated icons are created only once here.
+    ascendingIcon = new RotateIcon(ascending, 90);
+    descendingIcon = new RotateIcon(descending, 90);
+    // Reserve the same space for the unsorted columns
+    emptyIcon = new EmptyIcon(ascendingIcon.getIconWidth(), ascendingIcon.getIconHeight());
+    label.setHorizontalTextPosition(SwingConstants.LEFT);
+    label.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));
   }
 
   @Override public Component getTableCellRendererComponent(
       JTable table, Object value, boolean isSelected, boolean hasFocus,
       int row, int column) {
-    UIManager.put(ASCENDING, emptyIcon);
-    UIManager.put(DESCENDING, emptyIcon);
     TableCellRenderer r = table.getTableHeader().getDefaultRenderer();
-    Component c = r.getTableCellRendererComponent(
-      table, value, isSelected, hasFocus, row, column);
-    UIManager.put(ASCENDING, ascendingIcon);
-    UIManager.put(DESCENDING, descendingIcon);
+    Component c;
+    UIManager.put(ASCENDING_KEY, NO_SORT_ICON);
+    UIManager.put(DESCENDING_KEY, NO_SORT_ICON);
+    try {
+      c = r.getTableCellRendererComponent(
+          table, value, isSelected, hasFocus, row, column);
+    } finally {
+      // Putting null removes the temporary values from the developer defaults,
+      // so the LookAndFeel defaults are used again
+      UIManager.put(ASCENDING_KEY, null);
+      UIManager.put(DESCENDING_KEY, null);
+    }
     if (c instanceof JLabel) {
       JLabel l = (JLabel) c;
       l.setHorizontalAlignment(SwingConstants.CENTER);
-      SortOrder sortOrder = getColumnSortOrder(table, column);
+      int modelIndex = table.convertColumnIndexToModel(column);
       Icon sortIcon;
-      switch (sortOrder) {
+      switch (getColumnSortOrder(table, modelIndex)) {
         case ASCENDING:
           sortIcon = ascendingIcon;
           break;
@@ -61,39 +85,35 @@ class VerticalTableHeaderRenderer implements TableCellRenderer {
           break;
       }
       label.setText(l.getText());
-      label.setIcon(new RotateIcon(sortIcon, 90));
-      label.setHorizontalTextPosition(SwingConstants.LEFT);
-      label.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));
+      label.setIcon(sortIcon);
       // l.setIcon(new RotateIcon(new ComponentIcon(label), -90));
-      l.setIcon(makeVerticalHeaderIcon(label));
+      l.setIcon(createVerticalHeaderIcon(label));
       l.setText(null);
     }
     return c;
   }
 
+  // https://github.com/aterai/java-swing-tips/blob/master/SortIconLayoutHeaderRenderer/src/java/example/MainPanel.java
   public static SortOrder getColumnSortOrder(JTable table, int column) {
-    SortOrder rv = SortOrder.UNSORTED;
-    if (table != null && table.getRowSorter() != null) {
-      List<? extends RowSorter.SortKey> sortKeys =
-        table.getRowSorter().getSortKeys();
-      int mi = table.convertColumnIndexToModel(column);
-      if (!sortKeys.isEmpty() && sortKeys.get(0).getColumn() == mi) {
-        rv = sortKeys.get(0).getSortOrder();
-      }
-    }
-    return rv;
+    return Optional.ofNullable(table.getRowSorter())
+        .map(RowSorter::getSortKeys)
+        .flatMap(keys -> keys.stream().findFirst())
+        .filter(key -> key.getColumn() == column)
+        .map(RowSorter.SortKey::getSortOrder)
+        .orElse(SortOrder.UNSORTED);
   }
 
-  private Icon makeVerticalHeaderIcon(Component label) {
-    Dimension d = label.getPreferredSize();
+  // https://github.com/aterai/java-swing-tips/blob/master/RotatedVerticalTextTabs/src/java/example/MainPanel.java
+  private Icon createVerticalHeaderIcon(Component c) {
+    Dimension d = c.getPreferredSize();
     int w = d.height;
     int h = d.width;
     BufferedImage bi = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-    Graphics2D g2 = (Graphics2D) bi.getGraphics();
+    Graphics2D g2 = bi.createGraphics();
     AffineTransform at = AffineTransform.getTranslateInstance(0, h);
     at.quadrantRotate(-1);
     g2.setTransform(at);
-    SwingUtilities.paintComponent(g2, label, intermediate, 0, 0, h, w);
+    SwingUtilities.paintComponent(g2, c, intermediate, 0, 0, h, w);
     g2.dispose();
     return new ImageIcon(bi);
   }
@@ -104,13 +124,27 @@ class VerticalTableHeaderRenderer implements TableCellRenderer {
 - `JTable#getColumnModel()#getColumn(idx)`ですべての列に垂直表示用の`TableCellRenderer`を設定
 - `JTable#getTableHeader()#setDefaultRenderer(...)`で全体のヘッダレンダラーを変更可能だが、`LookAndFeel`の描画を上記の垂直表示用`TableCellRenderer`で使用するため変更しない
 - ヘッダレンダラーを垂直表示用にまとめて反時計回りに`90`度回転するとソートアイコンが左右矢印になるので、事前に時計回りに`90`度回転しておく必要がある
+-- 回転したソートアイコンはヘッダレンダラーのコンストラクタで一度だけ作成して使い回す
+- デフォルトのヘッダレンダラーが描画するソートアイコンは不要なので、`UIManager.put("Table.ascendingSortIcon", "")`のように`Icon`以外の値を一時的に設定して非表示にし、`finally`節で`UIManager.put(..., null)`として`LookAndFeel`のデフォルト値に戻す
+-- `NimbusLookAndFeel`などの`TableHeader.rightAlignSortArrow`が`true`の`LookAndFeel`では、デフォルトのヘッダレンダラーはソートアイコンが`null`でない場合、`JLabel#setIcon(...)`で設定したアイコンを空アイコンに置き換えて描画する
+-- このためソートアイコンを空の`Icon`に置き換える方法では、ソート中の列タイトル文字列アイコンが表示されない
 - 列タイトル文字列は[[JTabbedPaneのタブタイトル文字列を回転して縦組表示する>Swing/RotatedVerticalTextTabs]]と同様に回転した`Icon`に変換して`JLabel#setIcon(...)`で設定し、元の文字列は`JLabel#setText(null)`で非表示に変更
--- `NimbusLookAndFeel`で回転した列タイトル文字列アイコンが表示されないバグがある？
+
+#en{{
+- Sets a `TableCellRenderer` for vertical display on all columns with `JTable#getColumnModel()#getColumn(idx)`.
+- The renderer for the entire header can be changed with `JTable#getTableHeader()#setDefaultRenderer(...)`, but it is left unchanged because the vertical display `TableCellRenderer` above uses it to keep the `LookAndFeel` rendering.
+- Rotating the whole header renderer 90 degrees counterclockwise for vertical display turns the sort icons into left and right arrows, so they must be rotated 90 degrees clockwise in advance.
+    - The rotated sort icons are created only once in the header renderer constructor and reused.
+- The sort icon painted by the default header renderer is not needed, so it is hidden by temporarily setting a non-`Icon` value, such as `UIManager.put("Table.ascendingSortIcon", "")`, and then restored to the `LookAndFeel` default with `UIManager.put(..., null)` in the `finally` block.
+    - In a `LookAndFeel` where `TableHeader.rightAlignSortArrow` is `true`, such as `NimbusLookAndFeel`, the default header renderer replaces the icon set with `JLabel#setIcon(...)` with an empty icon when painting if the sort icon is not `null`.
+    - Therefore, replacing the sort icon with an empty `Icon` would hide the title icon of the sorted column.
+- As in [[Rotate the tab title text in JTabbedPane and display it vertically>Swing/RotatedVerticalTextTabs]], the column title text is converted into a rotated `Icon` and set with `JLabel#setIcon(...)`, and the original text is hidden with `JLabel#setText(null)`.
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブタイトル文字列を回転して縦組表示する>Swing/RotatedVerticalTextTabs]]
 - [[Iconを回転する>Swing/RotatedIcon]]
-- [[TitledBorderのタイトルを縦(左側)に表示する>Swing/VerticalTitledBorder]]
+- [[TitledBorderのタイトルを縦表示する>Swing/VerticalTitledBorder]]
 - [[JTableHeaderのソートアイコンをヘッダセルの左上に表示する>Swing/SortIconLayoutHeaderRenderer]]
 
 * Comment [#comment]

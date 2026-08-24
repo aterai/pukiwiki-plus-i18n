@@ -2,14 +2,21 @@
 category: swing
 folder: ComboBoxFocusBorder
 title: JComboBoxのFocusBorderの対象を内部のアイテムではなくJComboBox自体に変更する
+title-en: Apply the FocusBorder to the JComboBox itself instead of its internal item
 tags: [JComboBox, Focus, Border, WindowsLookAndFeel]
 author: aterai
 pubdate: 2018-06-04T15:29:53+09:00
 description: WindowsLookAndFeelでJComboBoxの内部アイテムに適用される点線のFocusBorderを非表示にし、代替としてJComboBox自体に実線のFocusBorderを表示します。
+summary-ja: WindowsLookAndFeelでJComboBoxの内部アイテムに適用される点線のFocusBorderを非表示にし、代替としてJComboBox自体に実線のFocusBorderを表示します。
+summary-en: Hide the dotted FocusBorder applied to the internal item of a JComboBox in WindowsLookAndFeel, and display a solid FocusBorder on the JComboBox itself instead.
 image: https://drive.google.com/uc?id=1c5v18Ay9IHqlvUQYoK72CBW4ln2OS5QXxQ
 ---
 * Summary [#summary]
 `WindowsLookAndFeel`で`JComboBox`の内部アイテムに適用される点線の`FocusBorder`を非表示にし、代替として`JComboBox`自体に実線の`FocusBorder`を表示します。
+
+#en{{
+Hide the dotted `FocusBorder` applied to the internal item of a `JComboBox` in `WindowsLookAndFeel`, and display a solid `FocusBorder` on the `JComboBox` itself instead.
+}}
 
 #download(https://drive.google.com/uc?id=1c5v18Ay9IHqlvUQYoK72CBW4ln2OS5QXxQ)
 
@@ -59,7 +66,7 @@ JComboBox<String> combo3 = new JComboBox<String>(model) {
 - `setFocusable(false)`
 -- `JComboBox#setFocusable(false)`で点線は非表示になるがフォーカスが当たらなくなる
 - `setRenderer(...)`
--- `DefaultListCellRenderer#getListCellRendererComponent(...)`メソッドをオーバーライドし、インデックスが`0`以下(`JComboBox`本体での内部アイテムの描画)の場合は空の`Border`を使用することで点線を非表示に設定
+-- `DefaultListCellRenderer#getListCellRendererComponent(...)`メソッドをオーバーライドし、インデックスが`0`未満(`JComboBox`本体での内部アイテムの描画)の場合は空の`Border`を使用することで点線を非表示に設定
 -- `WindowsLookAndFeel`以外では、内部アイテムに`FocusBorder`は付かないのでこのセルレンダラーは適用しない
 -- フォーカスが当たっているかどうかが判別しづらくなる
 - `paintBorder(...)`
@@ -68,6 +75,24 @@ JComboBox<String> combo3 = new JComboBox<String>(model) {
 
 ----
 - `WindowsLookAndFeel`でも`UIManager.put("ComboBox.border", ...)`で`JComboBox`本体の`Border`を変更することは可能だが、内部アイテムに適用される`Border`を変更する方法は現状では存在しない？
+
+#en{{
+- `default`
+    - In the default `WindowsLookAndFeel`, when a non-editable `JComboBox` has the focus, a dotted `FocusBorder` is displayed on the internal item (inside the cell renderer)
+    - It looks a little cluttered, perhaps because the dotted line is too close to the text
+        - Reference: [[JTreeのノードの文字列に余白を追加>Swing/TreeCellMargin]]
+- `setFocusable(false)`
+    - `JComboBox#setFocusable(false)` hides the dotted line, but the component can no longer receive the focus
+- `setRenderer(...)`
+    - Overrides the `DefaultListCellRenderer#getListCellRendererComponent(...)` method and hides the dotted line by using an empty `Border` when the index is less than `0` (when the internal item is painted in the `JComboBox` itself)
+    - This cell renderer is not applied outside `WindowsLookAndFeel`, because no `FocusBorder` is added to the internal item there
+    - It becomes difficult to tell whether the component has the focus
+- `paintBorder(...)`
+    - Applies the same cell renderer as above, which hides the dotted line even when the component has the focus
+    - Overrides `JComboBox#paintBorder(...)` to paint a separate `FocusBorder` on the `JComboBox` itself
+
+- Even in `WindowsLookAndFeel`, the `Border` of the `JComboBox` itself can be changed with `UIManager.put("ComboBox.border", ...)`, but there currently seems to be no way to change the `Border` applied to the internal item
+}}
 
 #code{{
 UIManager.put("ComboBox.border", new LineBorder(Color.GRAY.brighter()) {

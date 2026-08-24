@@ -2,14 +2,21 @@
 category: swing
 folder: ScreenCapture
 title: Robotを使用してスクリーンショットを取得する
+title-en: Capture a screenshot using Robot
 tags: [Robot, JFrame, BufferedImage, ConvolveOp]
 author: aterai
 pubdate: 2021-12-13T00:03:40+09:00
 description: Robotでスクリーンショット画像を取得し、背景画像として描画することでJFrameを半透明に見せかけます。
+summary-ja: Robotでスクリーンショット画像を取得し、背景画像として描画することでJFrameを半透明に見せかけます。
+summary-en: Capture a screenshot with Robot and paint it as the background image to make a JFrame look translucent.
 image: https://drive.google.com/uc?id=1e9aL18WI4SjJp5iHgshLy4Kx0XGw0nMD
 ---
 * Summary [#summary]
-`Robot`をでスクリーンショット画像を取得し、背景画像として描画することで`JFrame`を半透明に見せかけます。
+`Robot`でスクリーンショット画像を取得し、背景画像として描画することで`JFrame`を半透明に見せかけます。
+
+#en{{
+Capture a screenshot with `Robot` and paint it as the background image to make a `JFrame` look translucent.
+}}
 
 #download(https://drive.google.com/uc?id=1e9aL18WI4SjJp5iHgshLy4Kx0XGw0nMD)
 
@@ -58,6 +65,20 @@ public void updateBackground() {
 - `JFrame`に`ComponentListener`を追加して移動やリサイズで背景画像を再描画
 - `JFrame`に`WindowListener`を追加してアイコン化が解除されるとスクリーン画像を更新
 - たとえば別ウィンドウにフォーカス移動してその位置を変更したりマウスホイールなどでバックグラウンドのウィンドウを更新してもスクリーン画像は更新していないので`JFrame`に描画している背景画像とずれが発生する
+
+#en{{
+The example above captures a screenshot of the desktop with the `Robot#createScreenCapture(...)` method and paints it as the background of a `JPanel` so that the `JFrame` looks translucent.
+
+- A blur effect is applied with `ConvolveOp` to the image captured with `Robot#createScreenCapture(...)`
+- A `Rectangle` with the same width and height as the `JPanel` is created with its top-left corner at the position obtained with `JPanel#getLocationOnScreen()`
+- To handle cases such as the `JFrame` being placed outside the screen, the intersection of this rectangle and the screen bounds is obtained with `SwingUtilities.computeIntersection(...)`
+- The image of the intersection is obtained from the screen image with `getSubimage(...)`
+- The image of the intersection is painted on the `JPanel` as its background
+    - Note that when, for example, the left edge of the `JFrame` is beyond the left edge of the screen (the position obtained with `JPanel#getLocationOnScreen()` is negative), the image of the intersection is narrower than the `JPanel`
+- A `ComponentListener` is added to the `JFrame` to repaint the background image when it is moved or resized
+- A `WindowListener` is added to the `JFrame` to update the screen image when it is deiconified
+- The screen image is not updated when, for example, the focus moves to another window and that window is moved, or a background window is updated with the mouse wheel, so it may become out of sync with the background image painted on the `JFrame`
+}}
 
 * Reference [#reference]
 - [[JFrameを半透明化>Swing/WindowOpacity]]

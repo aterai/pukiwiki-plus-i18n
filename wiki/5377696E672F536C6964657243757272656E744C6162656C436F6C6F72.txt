@@ -2,10 +2,13 @@
 category: swing
 folder: SliderCurrentLabelColor
 title: JSliderの現在値に対応するラベルの文字色を変更する
+title-en: Change the text color of the label for the current value of a JSlider
 tags: [JSlider, JLabel, ChangeListener, BoundedRangeModel]
 author: aterai
 pubdate: 2014-12-15T00:11:41+09:00
 description: JSliderの大目盛りなどに設定した値ラベルが現在値を表すノブにもっとも近い場合、その色を変更します。
+summary-ja: JSliderの大目盛りなどに設定した値ラベルが現在値を表すノブにもっとも近い場合、その色を変更します。
+summary-en: Changes the color of the value label, such as one set at a major tick of a JSlider, that is closest to the knob representing the current value.
 image: https://lh3.googleusercontent.com/-QQwUIqqviTE/VI2lBcawp1I/AAAAAAAANtA/VWJPpQJoyyo/s800/SliderCurrentLabelColor.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2016/06/change-color-of-label-represents.html
@@ -14,31 +17,44 @@ hreflang:
 * Summary [#summary]
 `JSlider`の大目盛りなどに設定した値ラベルが現在値を表すノブにもっとも近い場合、その色を変更します。
 
+#en{{
+Changes the color of the value label, such as one set at a major tick of a `JSlider`, that is closest to the knob representing the current value.
+}}
+
 #download(https://lh3.googleusercontent.com/-QQwUIqqviTE/VI2lBcawp1I/AAAAAAAANtA/VWJPpQJoyyo/s800/SliderCurrentLabelColor.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-slider.getModel().addChangeListener(new ChangeListener() {
-  private int prev = -1;
-  private void resetForeground(Object o, Color c) {
-    if (o instanceof Component) {
-      ((Component) o).setForeground(c);
-    }
+class SliderLabelChangeListener implements ChangeListener {
+  private final JSlider slider;
+  private Component prevLabel;
+  private Color prevColor;
+
+  protected SliderLabelChangeListener(JSlider slider) {
+    this.slider = slider;
   }
 
   @Override public void stateChanged(ChangeEvent e) {
     BoundedRangeModel m = (BoundedRangeModel) e.getSource();
-    int i = m.getValue();
-    if ((slider.getMajorTickSpacing() == 0 ||
-         i % slider.getMajorTickSpacing() == 0) && i != prev) {
-      Dictionary dictionary = slider.getLabelTable();
-      resetForeground(dictionary.get(i), Color.RED);
-      resetForeground(dictionary.get(prev), Color.BLACK);
+    Object labelTable = slider.getLabelTable();
+    // Only switch the highlight when the knob reaches a value that has a label,
+    // so the last passed label stays highlighted between labels.
+    // This also works with any minimum value and any custom label table.
+    Object label = labelTable instanceof Map ? ((Map<?, ?>) labelTable).get(m.getValue()) : null;
+    if (label instanceof Component && !Objects.equals(label, prevLabel)) {
+      if (prevLabel != null) {
+        // Restore the original label color: JSlider#getForeground() cannot be used
+        // because it can be the same as the background color (e.g. WindowsLookAndFeel)
+        prevLabel.setForeground(prevColor);
+      }
+      Component c = (Component) label;
+      prevColor = c.getForeground();
+      c.setForeground(Color.RED);
       slider.repaint();
-      prev = i;
+      prevLabel = c;
     }
   }
-});
+}
 }}
 
 * Description [#description]
@@ -47,10 +63,32 @@ slider.getModel().addChangeListener(new ChangeListener() {
 - 上: デフォルト
 - 中: `setMajorTickSpacing(10)`
 -- 現在値をハイライトするための`ChangeListener`を追加
--- 現在値が大目盛りになったら(`model.getValue() % slider.getMajorTickSpacing() == 0`)に対応する`JLabel`を`JSlider#getLabelTable()`から取得して文字色を変更
+-- 現在値に対応する`JLabel`が`JSlider#getLabelTable()`に存在する(現在値が大目盛りになった)場合、その文字色を赤に変更
+-- 赤に変更する前に`JLabel`の元の文字色を保存し、直前にハイライトしていた`JLabel`の文字色はその色に戻す
+--- `WindowsLookAndFeel`などでは`JSlider#getForeground()`が背景色と同じ色になる場合があるので、この色に戻すと値ラベルが見えなくなる
+-- 値ラベルの存在しない値ではハイライトを変更しないので、最後に通過した値ラベルがハイライトされたままになる
 - 下: `setMajorTickSpacing(0)`
+-- `JSlider#getLabelTable()`から取得した各`JLabel`の文字列を`A`〜`E`に変更し、`JSlider#setLabelTable(...)`で再設定
 -- 現在値をハイライトするための`ChangeListener`を追加
--- `slider.getMajorTickSpacing()`が`0`なので現在値に対応する`JLabel`を`JSlider#getLabelTable()`から取得してその文字色を変更
+-- すべての値に対応する`JLabel`が存在するので、常に現在値に対応する`JLabel`の文字色を変更
+-- 初期値に対応する`JLabel`をハイライトするため、作成した`ChangeListener`の`stateChanged(...)`メソッドを直接実行
+
+#en{{
+In the example above, a `ChangeListener` is added to the `BoundedRangeModel` of the `JSlider` to highlight the text of the value label closest to the knob.
+
+- Top: Default
+- Center: `setMajorTickSpacing(10)`
+    - Adds a `ChangeListener` that highlights the current value
+    - If `JSlider#getLabelTable()` contains a `JLabel` for the current value (the current value is on a major tick), changes its text color to red
+    - Saves the original text color of the `JLabel` before changing it to red, and restores the previously highlighted `JLabel` to that color
+        - In some Look and Feels such as `WindowsLookAndFeel`, `JSlider#getForeground()` can be the same as the background color, so restoring this color would make the value label invisible
+    - The highlight is not changed at values without a value label, so the last passed value label stays highlighted
+- Bottom: `setMajorTickSpacing(0)`
+    - Changes the text of each `JLabel` obtained from `JSlider#getLabelTable()` to `A` through `E` and resets it with `JSlider#setLabelTable(...)`
+    - Adds a `ChangeListener` that highlights the current value
+    - Since every value has a corresponding `JLabel`, the text color of the `JLabel` for the current value is always changed
+    - Calls the `stateChanged(...)` method of the created `ChangeListener` directly to highlight the `JLabel` for the initial value
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JSlider.html#getLabelTable-- JSlider#getLabelTable() (Java Platform SE 8)]

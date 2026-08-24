@@ -2,14 +2,21 @@
 category: swing
 folder: ComboPopupWidth
 title: JComboBoxのドロップダウンリスト幅を指定値以上に保つ
+title-en: Keep the JComboBox dropdown list width at or above a specified value
 tags: [JComboBox, PopupMenuListener]
 author: aterai
 pubdate: 2007-09-10T08:19:10+09:00
 description: JComboBoxのドロップダウンリストが表示されたとき、本体の幅が狭くても一定の幅以下にはならないように設定します。
+summary-ja: JComboBoxのドロップダウンリストが表示されたとき、本体の幅が狭くても一定の幅以下にはならないように設定します。
+summary-en: Ensure that the JComboBox dropdown list does not become narrower than a specified width when it is displayed, even if the combo box itself is narrow.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTJ8wQD77I/AAAAAAAAAVM/Ade6cu49JUQ/s800/ComboPopupWidth.png
 ---
 * Summary [#summary]
 `JComboBox`のドロップダウンリストが表示されたとき、本体の幅が狭くても一定の幅以下にはならないように設定します。
+
+#en{{
+Ensure that the `JComboBox` dropdown list does not become narrower than a specified width when it is displayed, even if the combo box itself is narrow.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTJ8wQD77I/AAAAAAAAAVM/Ade6cu49JUQ/s800/ComboPopupWidth.png)
 
@@ -17,21 +24,23 @@ image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTJ8wQD77I/AAAAAAAAAVM/Ad
 #code(link){{
 class WidePopupMenuListener implements PopupMenuListener {
   private static final int POPUP_MIN_WIDTH = 300;
-  private boolean adjusting;
 
   @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
     JComboBox<?> combo = (JComboBox<?>) e.getSource();
     Dimension size = combo.getSize();
-    if (size.width >= POPUP_MIN_WIDTH) {
-      return;
-    }
-    if (!adjusting) {
-      adjusting = true;
+    if (size.width < POPUP_MIN_WIDTH) {
+      // Temporarily widen the combo box so that BasicComboPopup#getPopupLocation()
+      // sizes the popup from the widened bounds. The nested showPopup() fires this
+      // listener again, but the width check above prevents infinite recursion.
       combo.setSize(POPUP_MIN_WIDTH, size.height);
       combo.showPopup();
+      // // Java 8
+      // combo.setSize(size);
+      // Java 21: the outer BasicComboPopup#show() still calls getPopupLocation()
+      // after this listener returns, so restoring the size synchronously would
+      // shrink the already visible popup back to the combo box width.
+      EventQueue.invokeLater(() -> combo.setSize(size));
     }
-    combo.setSize(size);
-    adjusting = false;
   }
 
   @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
@@ -52,6 +61,16 @@ class WidePopupMenuListener implements PopupMenuListener {
 - `JComboBox#showPopup`でポップアップメニューを表示
 -- ポップアップメニューの幅も、指定値まで拡大している
 - `JComboBox`本体のサイズを保存していた元の値に戻す
+
+#en{{
+In the above sample, a listener implementing `PopupMenuListener` is added to the bottom two `JComboBox`es. Before the popup menu opens, this listener compares the width of the `JComboBox` itself with the specified value, and if it is smaller, displays the popup using the following steps, which differ from the normal procedure.
+
+- Get and save the current size of the `JComboBox`
+- Widen the `JComboBox` to the specified width
+- Show the popup menu with `JComboBox#showPopup()`
+    - The popup menu is also widened to the specified width
+- Restore the `JComboBox` to the saved original size
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1368300 Swing - How to widen the drop-down list in a JComboBox]

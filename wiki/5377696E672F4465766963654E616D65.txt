@@ -2,14 +2,21 @@
 category: swing
 folder: DeviceName
 title: Device Nameのチェック
+title-en: Check for a Device Name
 tags: [File, JFileChooser, Fixed]
 author: aterai
 pubdate: 2003-09-08
-description: ファイルチューザーなどで入力されたファイル名が、デバイスファイル名(con、prn、nul、auxなど)でないかチェックします。
+description: ファイルチューザーなどで入力された文字列がcon、prn、nul、auxなどのデバイスファイル名を含まない正常なファイル名かをチェックします。
+summary-ja: ファイルチューザーなどで入力された文字列がcon、prn、nul、auxなどのデバイスファイル名を含まない正常なファイル名かをチェックします。
+summary-en: Checks whether a string entered in a file chooser or the like is a valid file name that does not contain a device file name such as con, prn, nul, or aux.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTKz2LmiiI/AAAAAAAAAWk/HOTsKRHPAVo/s800/DeviceName.png
 ---
 * Summary [#summary]
-ファイルチューザーなどで入力されたファイル名が、デバイスファイル名(`con`、`prn`、`nul`、`aux`など)でないかチェックします。
+ファイルチューザーなどで入力された文字列が`con`、`prn`、`nul`、`aux`などのデバイスファイル名を含まない正常なファイル名かをチェックします。
+
+#en{{
+Checks whether a string entered in a file chooser or the like is a valid file name that does not contain a device file name such as `con`, `prn`, `nul`, or `aux`.
+}}
 
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTKz2LmiiI/AAAAAAAAAWk/HOTsKRHPAVo/s800/DeviceName.png)
 
@@ -35,6 +42,15 @@ private boolean isCanonicalPath(File file) {
 -- [https://bugs.openjdk.org/browse/JDK-6176051 File.isFile() は Windows プラットフォームで "con" に "false" を返すべき]
 - [https://docs.oracle.com/javase/jp/8/docs/technotes/guides/io/enhancements.html#jdk6 JDK 6リリースでの拡張機能 - Java I/O の拡張機能]
 -- 引用:「`CON`、`NUL`、`AUX`、`LPT`などの予約されたデバイス名には必ず`false`を返すように、`File.isFile()`の`Windows`実装が変更されました。 以前の戻り値は`true`で、それが`Unix`で使用するデバイスの動作と整合していないことから、対象ユーザーはこれをバグとみなしていました。」
+
+#en{{
+- In a `Java 1.4 + Windows` environment, attempting to read or write an invalid file path (for example, one that contains a `Device Name`, such as `c:\con.txt`) throws an `Exception`
+- Whether a file path is valid can be checked by whether the `File#getCanonicalPath()` method returns `null`
+- Update: Fixed as follows in `1.5.0_08`
+    - [https://bugs.openjdk.org/browse/JDK-6176051 File.isFile() should return "false" for "con" on the Windows platform]
+- [https://docs.oracle.com/javase/jp/8/docs/technotes/guides/io/enhancements.html#jdk6 Enhancements in JDK 6 - Java I/O Enhancements (in Japanese)]
+    - According to this page, the `Windows` implementation of `File.isFile()` was changed to always return `false` for reserved device names such as `CON`, `NUL`, `AUX`, and `LPT`. It previously returned `true`, which users regarded as a bug because it was inconsistent with the behavior of devices on `Unix`.
+}}
 
 * Reference [#reference]
 - [http://www.ipa.go.jp/security/awareness/vendor/programming/b08_01_main.html Windowsパス名の落とし穴]

@@ -2,69 +2,86 @@
 category: swing
 folder: ChangeScrollBarWidthOnHover
 title: JScrollBar上にマウスカーソルが入ったらその幅を拡張する
+title-en: Expand the width of a JScrollBar when the mouse cursor enters it
 tags: [JScrollBar, JScrollPane, JLayer, LayoutManager, Animation]
 author: aterai
 pubdate: 2019-09-02T18:04:32+09:00
 description: JScrollBar上へのマウスカーソルの出入りをJLayerで取得してその幅を拡大・縮小します。
+summary-ja: JScrollBar上へのマウスカーソルの出入りをJLayerで取得してその幅を拡大・縮小します。
+summary-en: Use a JLayer to detect the mouse cursor entering and leaving a JScrollBar, and expand or shrink its width accordingly.
 image: https://drive.google.com/uc?id=1BAF8wRV7pfhmJTBiE9_cun0SbMVR2XFQ
 ---
 * Summary [#summary]
 `JScrollBar`上へのマウスカーソルの出入りを`JLayer`で取得してその幅を拡大・縮小します。
 
+#en{{
+Use a `JLayer` to detect the mouse cursor entering and leaving a `JScrollBar`, and expand or shrink its width accordingly.
+}}
+
 #download(https://drive.google.com/uc?id=1BAF8wRV7pfhmJTBiE9_cun0SbMVR2XFQ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JScrollPane scroll = new JScrollPane(makeList());
-scroll.setHorizontalScrollBarPolicy(
-    ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+private final JPanel scrollBarPanel = new JPanel();
+private final Timer animator = new Timer(10, e -> scrollBarPanel.revalidate());
+private boolean willExpand;
 
-JPanel controls = new JPanel();
-Timer animator = new Timer(10, e -> controls.revalidate());
-controls.setLayout(new BorderLayout(0, 0) {
+private MainPanel() {
+  super(new GridLayout(1, 2));
+  add(createAnimatedScrollBarScrollPane());
+  JScrollPane scroll = createTranslucentScrollBar(createList());
+  add(new JLayer<>(scroll, new StaticScrollBarHoverLayerUI()));
+  setPreferredSize(new Dimension(320, 240));
+}
+
+private Component createAnimatedScrollBarScrollPane() {
+  JScrollPane scroll = new JScrollPane(createList());
+  scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+
+  scrollBarPanel.setLayout(new ScrollBarLayout());
+  scrollBarPanel.add(scroll.getVerticalScrollBar());
+
+  JPanel wrap = new JPanel(new BorderLayout());
+  wrap.add(scrollBarPanel, BorderLayout.EAST);
+  wrap.add(scroll);
+  return new JLayer<>(wrap, new AnimatedScrollBarLayerUI());
+}
+
+private void startAnimation(boolean expand, int initialDelay) {
+  willExpand = expand;
+  animator.setInitialDelay(initialDelay);
+  // restart() also cancels a pending animation in the opposite direction
+  animator.restart();
+}
+
+private final class ScrollBarLayout extends BorderLayout {
+  private static final int MIN_WIDTH = 6;
   private int controlsWidth = MIN_WIDTH;
 
   @Override public Dimension preferredLayoutSize(Container target) {
     Dimension ps = super.preferredLayoutSize(target);
-    int controlsPreferredWidth = ps.width;
     if (animator.isRunning()) {
-      if (willExpand) {
-        if (controls.getWidth() < controlsPreferredWidth) {
-          controlsWidth += 1;
-        }
-      } else {
-        if (controls.getWidth() > MIN_WIDTH) {
-          controlsWidth -= 1;
-        }
-      }
-      if (controlsWidth <= MIN_WIDTH) {
-        controlsWidth = MIN_WIDTH;
-        animator.stop();
-      } else if (controlsWidth >= controlsPreferredWidth) {
-        controlsWidth = controlsPreferredWidth;
+      int targetWidth = willExpand ? ps.width : MIN_WIDTH;
+      // move one pixel toward the target width, and stop once it is reached
+      controlsWidth += Integer.signum(targetWidth - controlsWidth);
+      if (controlsWidth == targetWidth) {
         animator.stop();
       }
     }
     ps.width = controlsWidth;
     return ps;
   }
-});
-controls.add(scroll.getVerticalScrollBar());
+}
 
-JPanel p = new JPanel(new BorderLayout());
-p.add(controls, BorderLayout.EAST);
-p.add(scroll);
-
-JPanel pp = new JPanel(new GridLayout(1, 2));
-pp.add(new JLayer<>(p, new LayerUI<JPanel>() {
-  private boolean isDragging;
+private final class AnimatedScrollBarLayerUI extends LayerUI<JPanel> {
+  private static final int COLLAPSE_DELAY = 500;
+  private boolean dragging;
 
   @Override public void installUI(JComponent c) {
     super.installUI(c);
     if (c instanceof JLayer) {
       ((JLayer<?>) c).setLayerEventMask(
-         AWTEvent.MOUSE_EVENT_MASK
-         | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+          AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
     }
   }
 
@@ -75,52 +92,52 @@ pp.add(new JLayer<>(p, new LayerUI<JPanel>() {
     super.uninstallUI(c);
   }
 
-  @Override protected void processMouseMotionEvent(
-      MouseEvent e, JLayer<? extends JPanel> l) {
-    int id = e.getID();
-    Component c = e.getComponent();
-    if (c instanceof JScrollBar && id == MouseEvent.MOUSE_DRAGGED) {
-      isDragging = true;
+  @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends JPanel> l) {
+    if (e.getID() == MouseEvent.MOUSE_DRAGGED && getScrollBar(e.getComponent()) != null) {
+      dragging = true;
     }
   }
 
-  @Override protected void processMouseEvent(
-      MouseEvent e, JLayer<? extends JPanel> l) {
-    if (e.getComponent() instanceof JScrollBar) {
+  @Override protected void processMouseEvent(MouseEvent e, JLayer<? extends JPanel> l) {
+    Component c = e.getComponent();
+    // The arrow buttons are also treated as a part of the JScrollBar
+    JScrollBar bar = getScrollBar(c);
+    if (bar != null) {
       switch (e.getID()) {
-      case MouseEvent.MOUSE_ENTERED:
-        if (!animator.isRunning() && !isDragging) {
-          willExpand = true;
-          animator.setInitialDelay(0);
-          animator.start();
-        }
-        break;
-      case MouseEvent.MOUSE_EXITED:
-        if (!animator.isRunning() && !isDragging) {
-          willExpand = false;
-          animator.setInitialDelay(500);
-          animator.start();
-        }
-        break;
-      case MouseEvent.MOUSE_RELEASED:
-        isDragging = false;
-        if (!animator.isRunning()
-            && !e.getComponent().getBounds().contains(e.getPoint())) {
-          willExpand = false;
-          animator.setInitialDelay(500);
-          animator.start();
-        }
-        break;
-      default:
-        break;
+        case MouseEvent.MOUSE_ENTERED:
+          if (!dragging) {
+            startAnimation(true, 0);
+          }
+          break;
+        case MouseEvent.MOUSE_EXITED:
+          if (!dragging) {
+            startAnimation(false, COLLAPSE_DELAY);
+          }
+          break;
+        case MouseEvent.MOUSE_RELEASED:
+          mouseReleased(bar, SwingUtilities.convertPoint(c, e.getPoint(), bar));
+          break;
+        default:
+          break;
       }
       l.getView().repaint();
     }
   }
-}));
-pp.add(new JLayer<>(
-    makeTranslucentScrollBar(makeList()),
-    new ScrollBarOnHoverLayerUI()));
+
+  private void mouseReleased(JScrollBar bar, Point pt) {
+    // Keep the expanded width while the mouse cursor is still inside the JScrollBar
+    if (dragging && !bar.contains(pt)) {
+      startAnimation(false, COLLAPSE_DELAY);
+    }
+    dragging = false;
+  }
+
+  private JScrollBar getScrollBar(Component c) {
+    return c instanceof JScrollBar
+        ? (JScrollBar) c
+        : (JScrollBar) SwingUtilities.getAncestorOfClass(JScrollBar.class, c);
+  }
+}
 }}
 
 * Description [#description]
@@ -132,12 +149,37 @@ pp.add(new JLayer<>(
 --- `MouseEvent.MOUSE_ENTERED`と`MouseEvent.MOUSE_EXITED`で出入りを検知して`Timer`を起動する
 --- ただしマウスドラッグ中でも`MouseEvent.MOUSE_ENTERED`と`MouseEvent.MOUSE_EXITED`イベントが発生する場合があるので`MouseEvent.MOUSE_DRAGGED`中は`Timer`を起動しない
 --- `MouseEvent.MOUSE_RELEASED`イベントが発生したとき縦`JScrollBar`内にマウスカーソルがある場合は`Timer`を起動しない(幅を拡大した状態を維持する)
+--- 縦`JScrollBar`の矢印ボタンへの出入りも`SwingUtilities.getAncestorOfClass(...)`で縦`JScrollBar`への出入りとして扱う
 -- 縦`JScrollBar`の幅を縮小する場合`500`ミリ秒ウェイトを入れてすぐに`Timer`を起動しないよう設定
+-- 拡大と縮小で一つの`Timer`を共用し、`Timer#restart()`で逆方向の待機中アニメーションをキャンセルする
+--- 縮小のウェイト中にマウスカーソルが再び縦`JScrollBar`に入った場合、縮小せずに拡大した状態を維持する
 - 右:
 -- 縦`JScrollBar`の矢印ボタンを非表示に設定
 --- [[JScrollBarのArrowButtonを非表示にする>Swing/ArrowButtonlessScrollBar]]
 -- マウスカーソルの出入りで縦`JScrollBar`の色と幅を変更
 --- [[JScrollBarをJTable上に重ねて表示するJScrollPaneを作成する>Swing/OverlappedScrollBar]]
+--- マウスカーソルが縦`JScrollBar`から出て`2000`ミリ秒後に幅を縮小し、その間に再び入った場合は縮小をキャンセルする
+
+#en{{
+- Left:
+    - Places the `JScrollPane` and the vertical `JScrollBar` separately in a `JPanel`
+    - Sets a layout manager on the `JPanel` that expands and shrinks the width of the vertical `JScrollBar` using a `Timer`
+        - [[LayoutManagerを使ってパネルの展開アニメーションを行う>Swing/LayoutAnimation]]
+    - Wraps the `JPanel` in a `JLayer` to detect, for example, the mouse cursor entering and leaving the vertical `JScrollBar`
+        - Detects entering and leaving with `MouseEvent.MOUSE_ENTERED` and `MouseEvent.MOUSE_EXITED` and starts the `Timer`
+        - However, `MouseEvent.MOUSE_ENTERED` and `MouseEvent.MOUSE_EXITED` events may also occur while the mouse is being dragged, so the `Timer` is not started during `MouseEvent.MOUSE_DRAGGED`
+        - If the mouse cursor is inside the vertical `JScrollBar` when a `MouseEvent.MOUSE_RELEASED` event occurs, the `Timer` is not started (the expanded width is kept)
+        - Entering and leaving the arrow buttons of the vertical `JScrollBar` is also treated as entering and leaving the vertical `JScrollBar` by using `SwingUtilities.getAncestorOfClass(...)`
+    - When shrinking the width of the vertical `JScrollBar`, a delay of `500` milliseconds is set so that the `Timer` does not start immediately
+    - A single `Timer` is shared for expanding and shrinking, and `Timer#restart()` cancels a pending animation in the opposite direction
+        - If the mouse cursor enters the vertical `JScrollBar` again during the shrink delay, the width stays expanded instead of shrinking
+- Right:
+    - Hides the arrow buttons of the vertical `JScrollBar`
+        - [[JScrollBarのArrowButtonを非表示にする>Swing/ArrowButtonlessScrollBar]]
+    - Changes the color and width of the vertical `JScrollBar` when the mouse cursor enters or leaves it
+        - [[JScrollBarをJTable上に重ねて表示するJScrollPaneを作成する>Swing/OverlappedScrollBar]]
+        - Shrinks the width `2000` milliseconds after the mouse cursor leaves the vertical `JScrollBar`, and cancels the shrink if the cursor enters it again in the meantime
+}}
 
 * Reference [#reference]
 - [[JScrollPane上にマウスカーソルが存在する場合のみJScrollBarを表示する>Swing/ScrollBarOnHover]]

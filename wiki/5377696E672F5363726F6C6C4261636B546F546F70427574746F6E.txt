@@ -2,10 +2,13 @@
 category: swing
 folder: ScrollBackToTopButton
 title: JScrollPaneに先頭領域までのスクロールバックを実行するJButtonを追加する
+title-en: Add a JButton to the JScrollPane that performs a scrollback to the top area
 tags: [JScrollPane, JViewport, JLayer, JButton, Timer]
 author: aterai
 pubdate: 2021-07-12T00:25:15+09:00
 description: JScrollPaneにJButtonを描画するJLayerを設定し、ここでクリックイベントを取得したら先頭領域までのスクロールバックを実行します。
+summary-ja: JScrollPaneにJButtonを描画するJLayerを設定し、ここでクリックイベントを取得したら先頭領域までのスクロールバックを実行します。
+summary-en: A JLayer is set on the JScrollPane to draw a JButton, and when a click event is captured here, a scrollback to the top area is performed.
 image: https://drive.google.com/uc?id=1SQP-yapYstaY4KpdrUqkyhpcA00ZUVpM
 hreflang:
     href: https://java-swing-tips.blogspot.com/2021/08/add-jbutton-to-bottom-right-inside.html
@@ -14,14 +17,19 @@ hreflang:
 * Summary [#summary]
 `JScrollPane`に`JButton`を描画する`JLayer`を設定し、ここでクリックイベントを取得したら先頭領域までのスクロールバックを実行します。
 
+#en{{
+A `JLayer` is set on the `JScrollPane` to draw a `JButton`, and when a click event is captured here, a scrollback to the top area is performed.
+}}
+
 #download(https://drive.google.com/uc?id=1SQP-yapYstaY4KpdrUqkyhpcA00ZUVpM)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class ScrollBackToTopLayerUI extends LayerUI<JScrollPane> {
+class ScrollBackToTopLayerUI<V extends JScrollPane> extends LayerUI<V> {
   private static final int GAP = 5;
+  // Dummy parent used only as the owner for SwingUtilities#paintComponent
   private final Container rubberStamp = new JPanel();
-  private final Point mousePt = new Point();
+  private final Point mousePoint = new Point();
   private final JButton button = new JButton(new ScrollBackToTopIcon()) {
     @Override public void updateUI() {
       super.updateUI();
@@ -33,6 +41,12 @@ class ScrollBackToTopLayerUI extends LayerUI<JScrollPane> {
     }
   };
   private final Rectangle buttonRect = new Rectangle(button.getPreferredSize());
+  private Timer animator;
+
+  @Override public void updateUI(JLayer<? extends V> l) {
+    super.updateUI(l);
+    SwingUtilities.updateComponentTreeUI(button);
+  }
 
   private void updateButtonRect(JScrollPane scroll) {
     JViewport viewport = scroll.getViewport();
@@ -46,8 +60,8 @@ class ScrollBackToTopLayerUI extends LayerUI<JScrollPane> {
     if (c instanceof JLayer) {
       JScrollPane scroll = (JScrollPane) ((JLayer<?>) c).getView();
       updateButtonRect(scroll);
-      if (scroll.getViewport().getViewRect().y > 0) {
-        button.getModel().setRollover(buttonRect.contains(mousePt));
+      if (isButtonVisible(scroll)) {
+        button.getModel().setRollover(buttonRect.contains(mousePoint));
         SwingUtilities.paintComponent(g, button, rubberStamp, buttonRect);
       }
     }
@@ -56,7 +70,9 @@ class ScrollBackToTopLayerUI extends LayerUI<JScrollPane> {
   @Override public void installUI(JComponent c) {
     super.installUI(c);
     if (c instanceof JLayer) {
-      ((JLayer<?>) c).setLayerEventMask(AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+      JLayer<?> l = (JLayer<?>) c;
+      l.getGlassPane().setCursor(Cursor.getDefaultCursor());
+      l.setLayerEventMask(AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
     }
   }
 
@@ -67,39 +83,54 @@ class ScrollBackToTopLayerUI extends LayerUI<JScrollPane> {
     super.uninstallUI(c);
   }
 
-  @Override protected void processMouseEvent(MouseEvent e, JLayer<? extends JScrollPane> l) {
-    JScrollPane scroll = l.getView();
-    Rectangle r = scroll.getViewport().getViewRect();
-    Point p = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), scroll);
-    mousePt.setLocation(p);
-    int id = e.getID();
-    if (id == MouseEvent.MOUSE_CLICKED) {
-      if (buttonRect.contains(mousePt)) {
+  @Override protected void processMouseEvent(MouseEvent e, JLayer<? extends V> l) {
+    updateMousePoint(e, l);
+    // The button is only painted (and clickable) while the top area is scrolled out
+    if (isButtonVisible(l.getView()) && buttonRect.contains(mousePoint)) {
+      int id = e.getID();
+      if (id == MouseEvent.MOUSE_CLICKED) {
         scrollBackToTop(l.getView());
+        e.consume();
+      } else if (id == MouseEvent.MOUSE_PRESSED) {
+        // Prevent the child component (e.g. JTable cell selection) from handling the press
+        e.consume();
       }
-    } else if (id == MouseEvent.MOUSE_PRESSED && r.y > 0 && buttonRect.contains(mousePt)) {
-      e.consume();
     }
   }
 
-  @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends JScrollPane> l) {
-    Point p = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), l.getView());
-    mousePt.setLocation(p);
+  @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends V> l) {
+    updateMousePoint(e, l);
+  }
+
+  private void updateMousePoint(MouseEvent e, JLayer<? extends V> l) {
+    JScrollPane scroll = l.getView();
+    Point pt = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), scroll);
+    mousePoint.setLocation(pt);
+    // Show the glass pane (default cursor) only while hovering over the visible button
+    l.getGlassPane().setVisible(isButtonVisible(scroll) && buttonRect.contains(mousePoint));
     l.repaint(buttonRect);
   }
 
+  private static boolean isButtonVisible(JScrollPane scroll) {
+    return scroll.getViewport().getViewRect().y > 0;
+  }
+
   private void scrollBackToTop(JScrollPane scroll) {
-    JComponent c = (JComponent) scroll.getViewport().getView();
-    Rectangle current = scroll.getViewport().getViewRect();
-    new Timer(20, e -> {
-      Timer animator = (Timer) e.getSource();
-      if (0 < current.y && animator.isRunning()) {
-        current.y -= Math.max(1, current.y / 2);
-        c.scrollRectToVisible(current);
+    if (animator != null && animator.isRunning()) {
+      return;
+    }
+    JComponent view = (JComponent) scroll.getViewport().getView();
+    Rectangle target = scroll.getViewport().getViewRect();
+    animator = new Timer(20, e -> {
+      if (target.y > 0) {
+        // Halve the remaining distance on each tick for an ease-out effect
+        target.y -= Math.max(1, target.y / 2);
+        view.scrollRectToVisible(target);
       } else {
-        animator.stop();
+        ((Timer) e.getSource()).stop();
       }
-    }).start();
+    });
+    animator.start();
   }
 }
 }}
@@ -110,10 +141,28 @@ class ScrollBackToTopLayerUI extends LayerUI<JScrollPane> {
 --- すでに先頭領域が表示中(`JViewport#getViewRect()`で取得される領域の`y`座標が`0`)の場合は`JButton`を描画しない
 -- 上記の右下隅領域内にマウスカーソルが存在する場合は`JButton#getModel()#setRollover(true)`で`JButton`をロールオーバー状態に変更
 - `ScrollBackToTopLayerUI#processMouseEvent(...)`
--- SwingUtilities.convertPoint(...)メソッドでマウスイベントを`JScrollPane`基準に変換
--- 変換したマウスイベントが`JButton`の描画領域内(`JViewport`の右下隅領域)のクリックイベントの場合、`JComponent#scrollRectToVisible(...)`を繰り返し実行する`Timer`を起動して先頭領域までスクロールバック
--- `JButton`が非表示(すでに先頭領域が表示中)かつ、変換したマウスイベントが`JButton`の描画領域内のプレスイベントの場合、子コンポーネントにイベントが伝達しないように`MouseEvent#consume()`で消費
+-- `SwingUtilities.convertPoint(...)`メソッドでマウスイベントの座標を`JScrollPane`基準に変換
+-- `JButton`が表示中(先頭領域が非表示)かつ、変換したマウスイベントが`JButton`の描画領域内(`JViewport`の右下隅領域)のクリックイベントの場合、`JComponent#scrollRectToVisible(...)`を繰り返し実行する`Timer`を起動して先頭領域までスクロールバック
+--- スクロールバック中に再度クリックされても`Timer`は重複して起動しない
+-- `JButton`が表示中かつ、変換したマウスイベントが`JButton`の描画領域内のプレスイベントの場合、子コンポーネントにイベントが伝達しないように`MouseEvent#consume()`で消費
 --- ここでプレスイベントを消費しないと、`JButton`のプレスだけではなくたとえば`JScrollPane`内の`JTable`のセル選択状態まで変化してしまう
+- `ScrollBackToTopLayerUI#processMouseMotionEvent(...)`
+-- `JButton`が表示中かつマウスカーソルがその描画領域内にある場合のみ、デフォルトカーソルを設定した`JLayer`のGlassPaneを表示してカーソル形状を矢印に変更
+
+#en{{
+- `ScrollBackToTopLayerUI#paint(...)`
+    - Draws a `JButton` with a translucent icon in the bottom-right corner of the child `JViewport`, relative to the `JScrollPane`, using `SwingUtilities.paintComponent(...)`
+        - The `JButton` is not drawn if the top area is already visible (the `y` coordinate of the rectangle returned by `JViewport#getViewRect()` is `0`)
+    - If the mouse cursor is within the bottom-right corner area above, the `JButton` is switched to its rollover state via `JButton#getModel()#setRollover(true)`
+- `ScrollBackToTopLayerUI#processMouseEvent(...)`
+    - Converts the mouse event coordinates to the `JScrollPane` coordinate system with `SwingUtilities.convertPoint(...)`
+    - If the `JButton` is visible (the top area is not visible) and the converted mouse event is a click within the `JButton`'s drawing area (the bottom-right corner of the `JViewport`), a `Timer` that repeatedly calls `JComponent#scrollRectToVisible(...)` is started to scroll back to the top area
+        - Clicking again during the scrollback does not start another `Timer`
+    - If the `JButton` is visible and the converted mouse event is a press within the `JButton`'s drawing area, the event is consumed with `MouseEvent#consume()` so that it is not propagated to child components
+        - Without consuming the press event here, not only would the `JButton` be pressed, but for example the cell selection state of a `JTable` inside the `JScrollPane` would also change
+- `ScrollBackToTopLayerUI#processMouseMotionEvent(...)`
+    - Only while the `JButton` is visible and the mouse cursor is within its drawing area, the glass pane of the `JLayer`, which has the default cursor set, is shown so that the cursor changes to an arrow
+}}
 
 * Reference [#reference]
 - [[JScrollBarが最後までスクロールしたことを確認する>Swing/DetectScrollToBottom]]

@@ -2,10 +2,13 @@
 category: swing
 folder: SyntaxHighlightingEditorPane
 title: JEditorPaneにソースコードをシンタックスハイライトして表示する
+title-en: Display source code with syntax highlighting in JEditorPane
 tags: [JEditorPane, HTMLEditorKit, StyleSheet]
 author: aterai
 pubdate: 2018-07-30T03:56:00+09:00
 description: JEditorPaneのHTMLEditorKitにStyleSheetを設定して、ソースコードをシンタックスハイライト表示します。
+summary-ja: JEditorPaneのHTMLEditorKitにStyleSheetを設定して、ソースコードをシンタックスハイライト表示します。
+summary-en: Configures a StyleSheet in the HTMLEditorKit of a JEditorPane to display source code with syntax highlighting.
 image: https://drive.google.com/uc?id=1b_texG1scFcKnOIcUNUHQPdquKal_Fu6OQ
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/07/syntax-highlighting-source-code-in.html
@@ -14,45 +17,142 @@ hreflang:
 * Summary [#summary]
 `JEditorPane`の`HTMLEditorKit`に`StyleSheet`を設定して、ソースコードをシンタックスハイライト表示します。
 
+#en{{
+Configures a `StyleSheet` in the `HTMLEditorKit` of a `JEditorPane` to display source code with syntax highlighting.
+}}
+
 #download(https://drive.google.com/uc?id=1b_texG1scFcKnOIcUNUHQPdquKal_Fu6OQ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private void loadFile(String path) {
-  try (Stream<String> lines = Files.lines(
-      Paths.get(path), StandardCharsets.UTF_8)) {
-    String txt = lines.map(s -> s.replace("&", "&amp;")
-                                 .replace("<", "&lt;")
-                                 .replace(">", "&gt;"))
-      .collect(Collectors.joining("\n"));
-    editor.setText("<pre>" + prettify(engine, txt) + "\n</pre>");
+private static void loadFile(Path path, JEditorPane editor) {
+  try {
+    // Files.readAllLines(...) throws a MalformedInputException (an IOException)
+    // for a non UTF-8 file, while Files.lines(...) throws an UncheckedIOException
+    // lazily from the stream, which is not caught by catch (IOException ex).
+    String txt = String.join("\n", Files.readAllLines(path, StandardCharsets.UTF_8));
+    editor.setText("<pre>" + JavaSyntaxHighlighter.highlight(txt) + "\n</pre>");
   } catch (IOException ex) {
-    ex.printStackTrace();
+    editor.setText(ex.getMessage());
   }
 }
 
-private static String prettify(ScriptEngine engine, String src) {
-  try {
-    Object w = engine.get("window");
-    return (String) ((Invocable) engine).invokeMethod(
-        w, "prettyPrintOne", src);
-  } catch (ScriptException | NoSuchMethodException ex) {
-    ex.printStackTrace();
-    return "";
+private static StyleSheet createStyleSheet() {
+  StyleSheet styleSheet = new StyleSheet();
+  styleSheet.addRule(".str{color:#008800}");
+  styleSheet.addRule(".kwd{color:#000088}");
+  styleSheet.addRule(".com{color:#880000}");
+  styleSheet.addRule(".typ{color:#660066}");
+  styleSheet.addRule(".lit{color:#006666}");
+  styleSheet.addRule(".pun{color:#666600}");
+  styleSheet.addRule(".pln{color:#000000}");
+  styleSheet.addRule(".tag{color:#000088}");
+  styleSheet.addRule(".atn{color:#660066}");
+  styleSheet.addRule(".atv{color:#008800}");
+  styleSheet.addRule(".dec{color:#660066}");
+  return styleSheet;
+}
+
+// JavaSyntaxHighlighter.java
+// Checked in this order (highest priority first).
+// All groups inside each regex must be non-capturing, because the index of
+// the capturing group in the combined pattern identifies the matched rule.
+private static final List<TokenRule> TOKEN_RULES = List.of(
+    new TokenRule("/\\*[\\s\\S]*?\\*/", TokenType.COMMENT_BLOCK),
+    new TokenRule("//[^\r\n]*", TokenType.COMMENT_LINE),
+    new TokenRule("\"(?:\\\\.|[^\"\\\\\r\n])*\"", TokenType.STRING),
+    new TokenRule("'(?:\\\\.|[^'\\\\\r\n])+'", TokenType.CHAR),
+    // The floating point alternatives must precede the integer one,
+    // otherwise "3.14" is split into "3", "." and "14".
+    new TokenRule("0[xX][0-9a-fA-F_]+[lL]?"
+        + "|\\d[\\d_]*\\.[\\d_]*(?:[eE][+-]?\\d+)?[fFdD]?"
+        + "|\\.\\d[\\d_]*(?:[eE][+-]?\\d+)?[fFdD]?"
+        + "|\\d[\\d_]*(?:[eE][+-]?\\d+)?[fFdDlL]?", TokenType.NUMBER),
+    new TokenRule("@[a-zA-Z_$][a-zA-Z0-9_$]*", TokenType.ANNOTATION),
+    // Keywords and type names are classified later by classifyIdentifier()
+    new TokenRule("[a-zA-Z_$][a-zA-Z0-9_$]*", TokenType.IDENTIFIER),
+    new TokenRule("[{};,()\\[\\].<>]", TokenType.PUNCTUATION),
+    new TokenRule("\\s+", TokenType.WHITESPACE),
+    // Single character fallback, so that the combined pattern always matches
+    new TokenRule("[\\s\\S]", TokenType.PLAIN));
+
+private static final Pattern TOKEN_PATTERN = Pattern.compile(TOKEN_RULES.stream()
+    .map(rule -> "(" + rule.regex() + ")")
+    .collect(Collectors.joining("|")));
+
+private static List<Token> tokenize(String source) {
+  List<Token> tokens = new ArrayList<>();
+  Matcher matcher = TOKEN_PATTERN.matcher(source);
+  // The fallback rule matches any character, so each find() starts
+  // exactly at the end of the previous token.
+  while (matcher.find()) {
+    String value = matcher.group();
+    TokenType type = getMatchedType(matcher);
+    if (type == TokenType.IDENTIFIER) {
+      type = classifyIdentifier(value);
+    }
+    tokens.add(new Token(type, value, matcher.start(), matcher.end()));
   }
+  return tokens;
+}
+
+private static TokenType getMatchedType(Matcher matcher) {
+  int index = 0;
+  while (matcher.start(index + 1) < 0) {
+    index++;
+  }
+  return TOKEN_RULES.get(index).type();
+}
+
+private static TokenType classifyIdentifier(String value) {
+  TokenType type;
+  if (KEYWORDS.contains(value)) {
+    type = TokenType.KEYWORD;
+  } else if (Character.isUpperCase(value.charAt(0))) {
+    type = TokenType.TYPE;
+  } else {
+    type = TokenType.PLAIN;
+  }
+  return type;
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`ScriptEngine`で`google-prettify.js`を実行し、`Open`ボタンで選択したソースコードをハイライト済みの`HTML`テキストに変換して`JEditorPane`で表示しています。
+上記のサンプルでは、`Open`ボタンで選択した`Java`ソースコードを正規表現で字句解析してトークンごとに`<span class="kwd">`などで囲んだ`HTML`テキストに変換し、`HTMLEditorKit`に`StyleSheet`を設定した`JEditorPane`で表示しています。
 
-- `ScriptEngine`で`HTML`テキストに変換する前にソースコード中の`&`、`<`、`>`を文字実体参照に変換する必要がある
+- 以前は`ScriptEngine`(`Nashorn`)で`google-prettify.js`の`prettyPrintOne`を実行して変換していたが、`Nashorn`は`JDK 15`で削除されたため、正規表現による簡易的なトークナイザに置き換えている
+-- `CSS`のクラス名(`kwd`、`str`、`com`、`typ`、`lit`、`pun`、`pln`)は`prettify.css`と同じものを使用
+- ブロックコメント、行コメント、文字列、文字、数値、アノテーション、識別子、区切り文字、空白の各正規表現をキャプチャグループで囲み、`|`で連結したひとつの`Pattern`を作成
+-- 先に記述した正規表現ほど優先してマッチするので、`/*`を`/`より、浮動小数点数を整数より前に記述する
+-- 最後にどの文字にもマッチする`[\s\S]`を置いているので、`Matcher#find()`は常に直前のトークンの終了位置からマッチする
+-- `Matcher#start(int)`が`-1`以外になるグループのインデックスから、マッチしたトークンの種類を取得
+-- 各正規表現内のグループはグループ番号がずれないよう、すべて非キャプチャグループ`(?:...)`で記述する必要がある
+- 識別子はキーワードの`Set`に含まれていればキーワード、先頭が大文字なら型名として分類
+- ソースコード中の`&`、`<`、`>`、`"`は`HTML`テキストに変換する際に文字実体参照に変換する必要がある
+- ファイルは`Files.readAllLines(...)`で読み込み、改行を`\n`に統一
+-- `Files.lines(...)`は`UTF-8`以外のファイルを読み込むと`Stream`の処理中に`UncheckedIOException`をスローするため、`catch (IOException ex)`では捕捉できない
 - `HTMLEditorKit`の`CSS`で色は`3`桁表記(`color:#RGB`) には対応していないため`6`桁表記(`color:#RRGGBB`)に変換して使用
 -- [https://github.com/google/code-prettify/blob/master/src/prettify.css code-prettify/prettify.css at master ・ google/code-prettify]
 -- 参考: [[JEditorPaneのHTMLEditorKitにCSSを適用>Swing/StyleSheet]]
-- [https://github.com/google/code-prettify/blob/0b3341b3e9105ddaecf93cc632284f8db7994faf/src/prettify.js First pass at a way to dodge newline issues in IE.]の修正以降の`prettify.js`では、`prettyPrintOne`の内部で`Document`型のオブジェクトが使用されるようになったので`ScriptEngine`(`Nashorn`)のみでは実行不可
--- このため、このサンプルでは古いバージョンの`prettify.js`([https://github.com/google/code-prettify/blob/f5ad44e3253f1bc8e288477a36b2ce5972e8e161/src/prettify.js Fixed prettyPrintOne by removing requirement that a job have a source node. Fixes issues 133 and 134.])を添付して利用している
--- [https://raw.githubusercontent.com/google/code-prettify/f5ad44e3253f1bc8e288477a36b2ce5972e8e161/src/prettify.js prettify.js(r120)]
+
+#en{{
+The sample above tokenizes the `Java` source code selected with the `Open` button using regular expressions, converts it to `HTML` text that wraps each token in a `<span class="kwd">` and so on, and displays it in a `JEditorPane` whose `HTMLEditorKit` is configured with a `StyleSheet`.
+
+- Formerly the conversion ran `prettyPrintOne` of `google-prettify.js` with a `ScriptEngine` (`Nashorn`), but since `Nashorn` was removed in `JDK 15`, it has been replaced with a simple regular expression based tokenizer.
+    - The `CSS` class names (`kwd`, `str`, `com`, `typ`, `lit`, `pun`, `pln`) are the same as those of `prettify.css`.
+- The regular expressions for block comments, line comments, strings, characters, numbers, annotations, identifiers, punctuation and whitespace are each enclosed in a capturing group and joined with `|` into a single `Pattern`.
+    - An earlier regular expression takes priority, so `/*` is placed before `/`, and floating point numbers before integers.
+    - Since `[\s\S]`, which matches any character, is placed last, `Matcher#find()` always matches at the end position of the previous token.
+    - The token type is obtained from the index of the group for which `Matcher#start(int)` is not `-1`.
+    - All groups inside each regular expression must be written as non-capturing groups `(?:...)` so that the group numbers do not shift.
+- An identifier is classified as a keyword if it is contained in the keyword `Set`, or as a type name if it starts with an uppercase letter.
+- `&`, `<`, `>` and `"` in the source code must be converted to character entity references when converting it to `HTML` text.
+- The file is read with `Files.readAllLines(...)`, and line breaks are unified to `\n`.
+    - `Files.lines(...)` throws an `UncheckedIOException` while processing the `Stream` when reading a non `UTF-8` file, so it cannot be caught with `catch (IOException ex)`.
+- The `CSS` of `HTMLEditorKit` does not support the 3-digit color notation (`color:#RGB`), so the colors are converted to the 6-digit notation (`color:#RRGGBB`).
+    - [https://github.com/google/code-prettify/blob/master/src/prettify.css code-prettify/prettify.css at master ・ google/code-prettify]
+    - See also: Applying CSS to JEditorPane's HTMLEditorKit
+}}
 
 * Reference [#reference]
 - [https://github.com/google/code-prettify google/code-prettify: Automatically exported from code.google.com/p/google-code-prettify]

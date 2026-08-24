@@ -2,10 +2,13 @@
 category: swing
 folder: CheckedComboBox
 title: JComboBoxのアイテムとして表示したJCheckBoxを複数選択する
+title-en: Select multiple JCheckBoxes displayed as items in a JComboBox
 tags: [JComboBox, JCheckBox]
 author: aterai
 pubdate: 2016-05-23T00:06:37+09:00
 description: JComboBoxのアイテムとしてJCheckBoxを表示し、ドロップダウンリストを開いたままこれを複数選択可能に設定します。
+summary-ja: JComboBoxのアイテムとしてJCheckBoxを表示し、ドロップダウンリストを開いたままこれを複数選択可能に設定します。
+summary-en: This displays a JCheckBox as an item in a JComboBox and sets it to allow multiple selections while keeping the dropdown list open.
 image: https://lh3.googleusercontent.com/-I-fHfvCX-IU/V0G4uliNHdI/AAAAAAAAOX0/-746I_MG_jQkqTu1cniGzJqqu3xbc1khACCo/s800/CheckedComboBox.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2016/07/select-multiple-jcheckbox-in-jcombobox.html
@@ -14,24 +17,19 @@ hreflang:
 * Summary [#summary]
 `JComboBox`のアイテムとして`JCheckBox`を表示し、ドロップダウンリストを開いたままこれを複数選択可能に設定します。
 
+#en{{
+This displays a `JCheckBox` as an item in a `JComboBox` and sets it to allow multiple selections while keeping the dropdown list open.
+}}
+
 #download(https://lh3.googleusercontent.com/-I-fHfvCX-IU/V0G4uliNHdI/AAAAAAAAOX0/-746I_MG_jQkqTu1cniGzJqqu3xbc1khACCo/s800/CheckedComboBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class CheckedComboBox<E extends CheckableItem> extends JComboBox<E> {
+class CheckedComboBox<E extends CheckItem> extends JComboBox<E> {
   private boolean keepOpen;
-  private transient ActionListener listener;
 
-  protected CheckedComboBox() {
-    super();
-  }
-
-  protected CheckedComboBox(ComboBoxModel<E> aModel) {
-    super(aModel);
-  }
-
-  protected CheckedComboBox(E[] m) {
-    super(m);
+  protected CheckedComboBox(ComboBoxModel<E> model) {
+    super(model);
   }
 
   @Override public Dimension getPreferredSize() {
@@ -40,33 +38,49 @@ class CheckedComboBox<E extends CheckableItem> extends JComboBox<E> {
 
   @Override public void updateUI() {
     setRenderer(null);
-    removeActionListener(listener);
     super.updateUI();
-    listener = e -> {
-      if ((e.getModifiers() & AWTEvent.MOUSE_EVENT_MASK) != 0) {
-        updateItem(getSelectedIndex());
-        keepOpen = true;
-      }
-    };
-    setRenderer(new CheckBoxCellRenderer<CheckableItem>());
-    addActionListener(listener);
-    getInputMap(JComponent.WHEN_FOCUSED).put(
-        KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "checkbox-select");
+    Accessible a = getAccessibleContext().getAccessibleChild(0);
+    if (a instanceof ComboPopup) {
+      ((ComboPopup) a).getList().addMouseListener(new MouseAdapter() {
+        @Override public void mousePressed(MouseEvent e) {
+          JList<?> list = (JList<?>) e.getComponent();
+          if (SwingUtilities.isLeftMouseButton(e)) {
+            keepOpen = true;
+            updateItem(list.locationToIndex(e.getPoint()));
+          }
+        }
+      });
+    }
+    setRenderer(new CheckItemListCellRenderer());
+    initActionMap();
+  }
+
+  protected void initActionMap() {
+    KeyStroke ks = KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0);
+    getInputMap(WHEN_FOCUSED).put(ks, "checkbox-select");
     getActionMap().put("checkbox-select", new AbstractAction() {
       @Override public void actionPerformed(ActionEvent e) {
         Accessible a = getAccessibleContext().getAccessibleChild(0);
-        if (a instanceof BasicComboPopup) {
-          BasicComboPopup pop = (BasicComboPopup) a;
-          updateItem(pop.getList().getSelectedIndex());
+        if (a instanceof ComboPopup) {
+          updateItem(((ComboPopup) a).getList().getSelectedIndex());
         }
       }
     });
   }
 
-  private void updateItem(int index) {
-    if (isPopupVisible()) {
+  protected void updateItem(int index) {
+    if (isPopupVisible() && index >= 0) {
       E item = getItemAt(index);
-      item.selected ^= true;
+      item.setSelected(!item.isSelected());
+      // item.selected ^= true;
+      // ComboBoxModel m = getModel();
+      // if (m instanceof CheckedComboBoxModel) {
+      //   ((CheckedComboBoxModel) m).fireContentsChanged(index);
+      // }
+      // removeItemAt(index);
+      // insertItemAt(item, index);
+      // Deselect once so that setSelectedItem(item) always fires a change event
+      // and repaints the comma-separated text displayed in the JComboBox itself
       setSelectedIndex(-1);
       setSelectedItem(item);
     }
@@ -80,67 +94,73 @@ class CheckedComboBox<E extends CheckableItem> extends JComboBox<E> {
     }
   }
 
-  public static <E extends CheckableItem> String getCheckedItemString(
-        ListModel<E> model) {
+  protected static <E extends CheckItem> String getCheckItemString(ListModel<E> model) {
     return IntStream.range(0, model.getSize())
         .mapToObj(model::getElementAt)
-        .filter(CheckableItem::isSelected)
+        .filter(CheckItem::isSelected)
         .map(Objects::toString)
         .sorted()
         .collect(Collectors.joining(", "));
+  }
+
+  private final class CheckItemListCellRenderer implements ListCellRenderer<E> {
+    private final JPanel panel = new JPanel(new BorderLayout());
+    private final DefaultListCellRenderer renderer = new DefaultListCellRenderer();
+    private final JCheckBox check = new JCheckBox();
+
+    private CheckItemListCellRenderer() {
+      check.setOpaque(false);
+    }
+
+    @Override public Component getListCellRendererComponent(JList<? extends E> list, E value, int index, boolean isSelected, boolean cellHasFocus) {
+      panel.removeAll();
+      renderer.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+      if (index < 0) {
+        // JComboBox itself: show the checked items as a comma-separated text
+        String txt = getCheckItemString(list.getModel());
+        // An empty string may collapse the height of the JComboBox
+        renderer.setText(txt.isEmpty() ? " " : txt);
+        renderer.setOpaque(false);
+        renderer.setForeground(list.getForeground());
+        panel.setOpaque(false);
+      } else {
+        check.setSelected(value.isSelected());
+        panel.add(check, BorderLayout.WEST);
+        panel.setOpaque(true);
+        panel.setBackground(renderer.getBackground());
+      }
+      panel.add(renderer);
+      return panel;
+    }
   }
 }
 }}
 
 * Description [#description]
-- タイトルと選択状態をもつアイテムオブジェクト`CheckableItem`を作成し、そのモデルとして`ComboBoxModel<CheckableItem>`を作成
-- `CheckBoxCellRenderer<E extends CheckableItem>`を作成し、チェック状態を表示
--- `JComboBox`本体: レンダラーに`JLabel`を使用し選択されている`CheckableItem`のタイトルを収集してカンマで結合して一覧表示
--- ドロップダウンリスト: レンダラーに`JCheckBox`を使用しチェック状態とタイトルを表示
-- `JComboBox`に`ActionListener`を追加し、マウスの左クリックかつドロップダウンリストが表示されている場合は選択されたアイテムのチェック状態を反転
+- タイトルと選択状態をもつアイテムオブジェクト`CheckItem`を作成し、そのモデルとして`ComboBoxModel<CheckItem>`を作成
+- `ListCellRenderer<E extends CheckItem>`を作成し、チェック状態を表示
+-- `JComboBox`本体(`index < 0`): `DefaultListCellRenderer`を使用し、選択されている`CheckItem`のタイトルを収集してカンマで結合して一覧表示
+--- 空文字列を設定すると`JComboBox`の高さが`0`になる場合があるので、チェックされたアイテムが存在しない場合は半角スペースを表示
+-- ドロップダウンリスト: `JPanel`の`BorderLayout.WEST`にチェック状態を表示する`JCheckBox`、中央にタイトルを表示する`DefaultListCellRenderer`を配置
+- `ComboPopup`から取得したドロップダウンリスト(`JList`)に`MouseListener`を追加し、マウスの左ボタンが押されたらその位置のアイテムのチェック状態を反転
 -- この場合は、ドロップダウンリストを閉じないように`JComboBox#setPopupVisible(...)`をオーバーライド
-- KBD{Space}キーでアイテムが選択された場合は、`BasicComboPopup`から`JList`を取得してその選択アイテムを取得する
+-- チェック状態を変更したら`JComboBox#setSelectedIndex(-1)`で一旦選択を解除してから`JComboBox#setSelectedItem(item)`で再選択し、`JComboBox`本体の表示を更新
+- KBD{Space}キーでアイテムが選択された場合は、`ComboPopup`から`JList`を取得してその選択アイテムを取得する
 -- この場合`JComboBox#getSelectedIndex()`などを使用するとハイライト(`cellHasFocus`)されているアイテムではなく選択状態(`isSelected`)のアイテムが取得される
-- `Ubuntu 20.04.2 LTS`環境でドロップダウンリストの再描画がおかしくなる場合がある
--- 以下のようにセルレンダラーを`DefaultListCellRenderer`、クリックイベントの取得を`MouseListener`に変更すると解消される？
+- 以前は`JComboBox`に`ActionListener`を追加してクリックを取得し、セルレンダラーに`JCheckBox`を直接使用していたが、`Ubuntu 20.04.2 LTS`環境でドロップダウンリストの再描画がおかしくなる場合があるため、セルレンダラーを`DefaultListCellRenderer`を使用する`JPanel`、クリックイベントの取得を`MouseListener`に変更
 
-#code{{
-Accessible a = getAccessibleContext().getAccessibleChild(0);
-if (a instanceof ComboPopup) {
-  ((ComboPopup) a).getList().addMouseListener(new MouseAdapter() {
-    @Override public void mousePressed(MouseEvent e) {
-      JList<?> list = (JList<?>) e.getComponent();
-      if (SwingUtilities.isLeftMouseButton(e)) {
-        keepOpen = true;
-        updateItem(list.locationToIndex(e.getPoint()));
-      }
-    }
-  });
-}
-
-DefaultListCellRenderer renderer = new DefaultListCellRenderer();
-JCheckBox check = new JCheckBox();
-check.setOpaque(false);
-setRenderer((list, value, index, isSelected, cellHasFocus) -> {
-  panel.removeAll();
-  Component c = renderer.getListCellRendererComponent(
-      list, value, index, isSelected, cellHasFocus);
-  if (index < 0) {
-    String txt = getCheckedItemString(list.getModel());
-    JLabel l = (JLabel) c;
-    l.setText(txt.isEmpty() ? " " : txt);
-    l.setOpaque(false);
-    l.setForeground(list.getForeground());
-    panel.setOpaque(false);
-  } else {
-    check.setSelected(value.isSelected());
-    panel.add(check, BorderLayout.WEST);
-    panel.setOpaque(true);
-    panel.setBackground(c.getBackground());
-  }
-  panel.add(c);
-  return panel;
-});
+#en{{
+- Create an item object `CheckItem` that has a title and a selection state, and create a `ComboBoxModel<CheckItem>` as its model
+- Create a `ListCellRenderer<E extends CheckItem>` to display the check state
+    - `JComboBox` itself (`index < 0`): use a `DefaultListCellRenderer` to collect the titles of the selected `CheckItem`s and display them joined with commas
+        - Setting an empty string may cause the height of the `JComboBox` to become `0`, so a single space is displayed when no items are checked
+    - Dropdown list: place a `JCheckBox` that displays the check state at `BorderLayout.WEST` of a `JPanel`, and a `DefaultListCellRenderer` that displays the title in the center
+- Add a `MouseListener` to the dropdown list (`JList`) obtained from the `ComboPopup`, and toggle the check state of the item at that location when the left mouse button is pressed
+    - In this case, override `JComboBox#setPopupVisible(...)` so that the dropdown list does not close
+    - After changing the check state, deselect once with `JComboBox#setSelectedIndex(-1)` and then reselect with `JComboBox#setSelectedItem(item)` to update the display of the `JComboBox` itself
+- When an item is selected with the KBD{Space} key, get the `JList` from the `ComboPopup` and get its selected item
+    - In this case, using `JComboBox#getSelectedIndex()` and the like returns the item in the selected state (`isSelected`) instead of the highlighted (`cellHasFocus`) item
+- Previously, clicks were detected by adding an `ActionListener` to the `JComboBox`, and a `JCheckBox` was used directly as the cell renderer, but since the dropdown list could be repainted incorrectly in `Ubuntu 20.04.2 LTS`, the cell renderer has been changed to a `JPanel` using a `DefaultListCellRenderer`, and click events are now detected with a `MouseListener`
 }}
 
 * Reference [#reference]

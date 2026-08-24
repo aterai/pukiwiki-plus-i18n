@@ -1,0 +1,148 @@
+---
+category: swing
+folder: TimePicker
+title: JFormattedTextFieldと増減用JButtonを組み合わせて時間選択コンポーネントを作成する
+title-en: Create a time selection component by combining a JFormattedTextField and increment/decrement JButtons
+tags: [JFormattedTextField, JButton, JSpinner, Calendar]
+author: aterai
+pubdate: 2026-03-02T00:36:33+09:00
+description: JFormattedTextFieldの上下に増減用JButtonを配置してJSpinner風の時間選択コンポーネントを作成します。
+summary-ja: JFormattedTextFieldの上下に増減用JButtonを配置してJSpinner風の時間選択コンポーネントを作成します。
+summary-en: Create a JSpinner-style time selection component by placing increment/decrement JButtons above and below a JFormattedTextField.
+image: https://drive.google.com/uc?id=101CyjRPsRjX22GM-lMU-HvIAXJ5TBezd
+---
+* Summary [#summary]
+`JFormattedTextField`の上下に増減用`JButton`を配置して`JSpinner`風の時間選択コンポーネントを作成します。
+
+#en{{
+Create a `JSpinner`-style time selection component by placing increment/decrement `JButton`s above and below a `JFormattedTextField`.
+}}
+
+#download(https://drive.google.com/uc?id=101CyjRPsRjX22GM-lMU-HvIAXJ5TBezd)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class RoundFormattedTextField extends JFormattedTextField {
+  // ...
+  private final int step;
+  private final int min;
+  private final int max;
+
+  // Moves the value by the given number of steps, wrapping around
+  // within [min, max] instead of clamping (e.g. 23 + 1 -> 0).
+  public void adjustValue(int steps) {
+    requestFocusInWindow();
+    int range = max - min + 1;
+    int value = Integer.parseInt(getText());
+    int next = Math.floorMod(value - min + steps * step, range) + min;
+    setText(String.format("%02d", next));
+  }
+  // ...
+}
+
+// Runs an action when a button is clicked and keeps repeating it
+// while the button is held down, like the arrow buttons of a JSpinner.
+class AutoRepeatHandler extends MouseAdapter implements ActionListener {
+  private final Timer autoRepeatTimer;
+  private final Runnable action;
+  private AbstractButton arrowButton;
+
+  protected AutoRepeatHandler(Runnable action) {
+    super();
+    this.action = action;
+    autoRepeatTimer = new Timer(60, this);
+    autoRepeatTimer.setInitialDelay(300);
+  }
+
+  @Override public void actionPerformed(ActionEvent e) {
+    // The button itself fires once on release; the timer fires while held.
+    boolean released = e.getSource() instanceof Timer
+        && !arrowButton.getModel().isPressed();
+    if (released) {
+      // Safety net: stop repeating if the button was released
+      // without this handler receiving mouseReleased.
+      autoRepeatTimer.stop();
+    } else {
+      action.run();
+    }
+  }
+
+  @Override public void mousePressed(MouseEvent e) {
+    Component c = e.getComponent();
+    if (SwingUtilities.isLeftMouseButton(e) && c.isEnabled()
+        && c instanceof AbstractButton) {
+      arrowButton = (AbstractButton) c;
+      autoRepeatTimer.start();
+    }
+  }
+
+  @Override public void mouseReleased(MouseEvent e) {
+    autoRepeatTimer.stop();
+  }
+
+  @Override public void mouseExited(MouseEvent e) {
+    autoRepeatTimer.stop();
+  }
+}
+}}
+
+* Description [#description]
+- 左: `JFormattedTextField`+`LocalTime`を使用した時間選択コンポーネント
+-- `new MaskFormatter("##:##")`で作成したマスクを`JFormattedTextField`に設定
+-- `JFormattedTextField#setEditable(false)`でキー入力による数値変更は不可とし、マウスホイールによる時間変更のみ可能
+-- 以下のように`:`で区切られた時、分フィールドのどちらの上でマウスホイールが回転したかを`JTextComponent#viewToModel(...)`で取得した文字位置からチェックして時間を更新
+-- 時、分の変更には`LocalTime#plusHours(...)`、`LocalTime#plusMinutes(...)`を使用するので分の桁上がりや`24`時間の循環は自動的に処理される
+--- たとえば`12:59`から分を`1`増加すると`13:00`に変化する
+
+#en{{
+- Left: A time picker using a `JFormattedTextField` and a `LocalTime`
+    - A mask created with `new MaskFormatter("##:##")` is set on the `JFormattedTextField`
+    - `JFormattedTextField#setEditable(false)` disables changing the value with the keyboard, so the time can only be changed with the mouse wheel
+    - As shown below, the character position obtained with `JTextComponent#viewToModel(...)` determines whether the wheel was rotated over the hour or minute field separated by `:`, and the time is updated accordingly
+    - Since `LocalTime#plusHours(...)` and `LocalTime#plusMinutes(...)` are used to change the hours and minutes, carrying over minutes and wrapping around at `24` hours are handled automatically
+        - For example, increasing the minutes by `1` from `12:59` changes it to `13:00`
+}}
+
+#code{{
+field.addMouseWheelListener(e -> {
+  int steps = -e.getWheelRotation();
+  boolean isHourSide = field.viewToModel(e.getPoint()) <= HOUR_END_INDEX;
+  currentTime = isHourSide
+      ? currentTime.plusHours(steps) : currentTime.plusMinutes(steps);
+  field.setText(currentTime.format(TIME_FORMATTER));
+});
+}}
+
+- 右: `JFormattedTextField`+`JButton`を組み合わせた時間選択コンポーネント
+-- 増減ボタンの配置を上下に変更した`JSpinner`風の時間選択コンポーネント(`24`時間選択固定)を`JFormattedTextField`+`JButton`で作成
+-- `JSpinner`とは異なり、時、分フィールドに別々の`JFormattedTextField`を適用し、増減ボタンもそれぞれの上下に配置して倍の`4`個使用
+-- `MouseWheelListener`もそれぞれ設定するので、時、分フィールドのどちらでマウスホイールが回転したかをチェックする必要がない
+-- 時、分フィールドは`RoundFormattedTextField#adjustValue(...)`内で`Math.floorMod(...)`を使用して単独でループするよう設定
+--- たとえば`12:59`から分フィールドで`1`増加しても`13:00`ではなく`12:00`に変化する
+-- `AutoRepeatHandler`は`BasicSpinnerUI`の`ArrowButtonHandler`と同様に`JButton`の`ActionListener`と`MouseListener`を兼ねる
+--- クリック時は`JButton`の`ActionEvent`で`1`回だけ値を変更し、押下し続けている間は`javax.swing.Timer`で繰り返し値を変更
+--- `Timer`のイベント時に`ButtonModel#isPressed()`が`false`になっている場合は、`mouseReleased(...)`が受信できなかった場合の保険として`Timer`を停止
+-- 増減ボタンは`JButton#setFocusable(false)`でフォーカスを取得しないよう設定し、`RoundFormattedTextField#adjustValue(...)`で対象のフィールドにフォーカスを移動してハイライト表示
+
+#en{{
+- Right: A time picker combining a `JFormattedTextField` and `JButton`s
+    - A `JSpinner`-style time picker (fixed to `24`-hour selection) created with a `JFormattedTextField` and `JButton`s, with the increment/decrement buttons moved above and below the field
+    - Unlike `JSpinner`, separate `JFormattedTextField`s are used for the hour and minute fields, and the increment/decrement buttons are also placed above and below each of them, so twice as many (`4`) buttons are used
+    - Since a `MouseWheelListener` is also set on each field, there is no need to check whether the wheel was rotated over the hour or the minute field
+    - The hour and minute fields wrap around independently using `Math.floorMod(...)` in `RoundFormattedTextField#adjustValue(...)`
+        - For example, increasing the minute field by `1` from `12:59` changes it to `12:00` instead of `13:00`
+    - Like the `ArrowButtonHandler` of `BasicSpinnerUI`, `AutoRepeatHandler` serves as both the `ActionListener` and the `MouseListener` of the `JButton`
+        - A click changes the value once via the `ActionEvent` of the `JButton`, and while the button is held down, a `javax.swing.Timer` changes the value repeatedly
+        - If `ButtonModel#isPressed()` is `false` when the `Timer` fires, the `Timer` is stopped as a safety net in case `mouseReleased(...)` was not received
+    - The increment/decrement buttons are set to `JButton#setFocusable(false)` so that they do not take the focus, and `RoundFormattedTextField#adjustValue(...)` moves the focus to the target field to highlight it
+}}
+
+* Reference [#reference]
+- [[JSpinnerでLocalDateTimeを使用する>Swing/SpinnerLocalDateTimeModel]]
+- [[JButtonがマウスで押されている間、アクションを繰り返すTimerを設定する>Swing/AutoRepeatTimer]]
+- [[JPopupMenu内にJListを配置してドロップダウン時刻ピッカーを作成する>Swing/DropdownTimepicker]]
+- [[JPanelに描画したダイヤルのハンドルをマウスドラッグで回転し時刻を選択する>Swing/DialTimePicker]]
+
+* Comment [#comment]
+#comment
+#comment

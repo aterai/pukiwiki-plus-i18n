@@ -2,10 +2,13 @@
 category: swing
 folder: ComboBoxCellEditor
 title: JTreeのセルエディタにJComboBoxなどを配置したJPanelを使用する
+title-en: Use a JPanel containing a JComboBox and other components as a JTree cell editor
 tags: [JTree, TreeCellEditor, TreeCellRenderer, JComboBox, JPanel]
 author: aterai
 pubdate: 2014-06-09T01:29:59+09:00
 description: JTreeのセルエディタ、セルレンダラーとして、JComboBoxなどを配置したJPanelを使用します。
+summary-ja: JTreeのセルエディタ、セルレンダラーとして、JComboBoxなどを配置したJPanelを使用します。
+summary-en: Uses a JPanel containing a JComboBox and other components as the cell editor and cell renderer of a JTree.
 image: https://lh4.googleusercontent.com/-kNa0cfgyvbY/U5SIYOWjVtI/AAAAAAAACHM/XkjN37IzSas/s800/ComboBoxCellEditor.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2017/05/use-jcombobox-as-jtrees-node-cell-editor.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTree`のセルエディタ、セルレンダラーとして、`JComboBox`などを配置した`JPanel`を使用します。
+
+#en{{
+Uses a `JPanel` containing a `JComboBox` and other components as the cell editor and cell renderer of a `JTree`.
+}}
 
 #download(https://lh4.googleusercontent.com/-kNa0cfgyvbY/U5SIYOWjVtI/AAAAAAAACHM/XkjN37IzSas/s800/ComboBoxCellEditor.png)
 
@@ -97,11 +104,19 @@ class PluginCellEditor extends DefaultCellEditor {
 }}
 
 * Description [#description]
-上記のサンプルでは、`JLabel`と`JComboBox`を配置した`JPanel`を描画や編集に移譲する`TreeCellRenderer`と`TreeCellEditor`を作成して、それぞれ、`JTree#setCellRenderer(...)`、`JTree#setCellEditor(...)`で設定しています。
+上記のサンプルでは、`JLabel`と`JComboBox`を配置した`JPanel`を描画や編集を委譲する`TreeCellRenderer`と`TreeCellEditor`を作成して、それぞれ、`JTree#setCellRenderer(...)`、`JTree#setCellEditor(...)`で設定しています。
 
 - `TreeCellEditor`にはコンストラクタで`JComboBox`を設定する`DefaultCellEditor`を使用しているが、この`JComboBox`は`JPanel`の子要素になるため一回目のクリックでノードが編集開始されたときに`JComboBox`のドロップダウンリストを開くことができない
 -- 二回目ならすでにセルエディタとして`JPanel`自体が`JTree`の前面に表示されているので子コンポーネントの`JComboBox`をクリックすればドロップダウンリストが開く
 - そのため、このサンプルでは`TreeCellEditor#isCellEditable(...)`をオーバーライドし、ノード(`JPanel`)のクリックされた位置に存在するコンポーネントが`JComboBox`(または`JComboBox`内にある`ArrowButton`)の場合は、編集が開始された後(`EventQueue.invokeLater(...)`を使用してセルエディタが表示された後で実行)、`JComboBox.showPopup()`メソッドを実行してドロップダウンリストを開くように設定している
+
+#en{{
+In the example above, a `TreeCellRenderer` and a `TreeCellEditor` that delegate drawing and editing to a `JPanel` containing a `JLabel` and a `JComboBox` are created and set with `JTree#setCellRenderer(...)` and `JTree#setCellEditor(...)`, respectively.
+
+- The `TreeCellEditor` is a `DefaultCellEditor` whose constructor takes a `JComboBox`, but since this `JComboBox` is a child of the `JPanel`, its dropdown list cannot be opened when the first click starts editing the node
+    - On the second click, the `JPanel` itself is already displayed in front of the `JTree` as the cell editor, so clicking its child `JComboBox` opens the dropdown list
+- Therefore, this example overrides `TreeCellEditor#isCellEditable(...)` so that, if the component at the clicked position in the node (`JPanel`) is a `JComboBox` (or the `ArrowButton` inside the `JComboBox`), the `JComboBox.showPopup()` method is called to open the dropdown list after editing starts (using `EventQueue.invokeLater(...)`, so that it runs after the cell editor is displayed)
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/23900512/jtree-selection-issue java - JTree selection issue - Stack Overflow]

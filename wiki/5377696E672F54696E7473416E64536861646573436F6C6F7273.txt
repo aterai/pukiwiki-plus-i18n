@@ -2,28 +2,35 @@
 category: swing
 folder: TintsAndShadesColors
 title: Colorを明るめ、暗めにパーセント単位で変換する
+title-en: Make a Color lighter or darker by a percentage
 tags: [Color, JColorChooser]
 author: aterai
 pubdate: 2025-02-17T06:13:11+09:00
-description: JColorChooserで選択したColorを指定したパーセントで明るめたり、暗めてカラーパレットを生成します。
+description: JColorChooserで選択したColorを指定したパーセントで明るくしたり、暗くしてカラーパレットを生成します。
+summary-ja: JColorChooserで選択したColorを指定したパーセントで明るくしたり、暗くしてカラーパレットを生成します。
+summary-en: Generates a color palette by lightening or darkening the Color selected in a JColorChooser by specified percentages.
 image: https://drive.google.com/uc?id=1xYYclXB2UtoSoyLt7H3MXOSr28s-wq40
 ---
 * Summary [#summary]
-`JColorChooser`で選択した`Color`を指定したパーセントで明るめたり、暗めてカラーパレットを生成します。
+`JColorChooser`で選択した`Color`を指定したパーセントで明るくしたり、暗くしてカラーパレットを生成します。
+
+#en{{
+Generates a color palette by lightening or darkening the `Color` selected in a `JColorChooser` by specified percentages.
+}}
 
 #download(https://drive.google.com/uc?id=1xYYclXB2UtoSoyLt7H3MXOSr28s-wq40)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+// Blend the color with white: c + (255 - c) * tint
+// A negative tint is the same as a shade of (1 + tint)
 public static Color getTintColor(Color color, float tint) {
   Color c;
-  boolean positive = tint > 0f;
-  if (positive) {
-    int v = (int) (tint * 255f + .5f);
-    float t = 1f - tint;
-    int r = (int) (color.getRed() * t) + v;
-    int g = (int) (color.getGreen() * t) + v;
-    int b = (int) (color.getBlue() * t) + v;
+  boolean lighter = tint > 0f;
+  if (lighter) {
+    int r = Math.round(color.getRed() + (255 - color.getRed()) * tint);
+    int g = Math.round(color.getGreen() + (255 - color.getGreen()) * tint);
+    int b = Math.round(color.getBlue() + (255 - color.getBlue()) * tint);
     c = new Color(r, g, b);
   } else {
     c = getShadeColor(color, 1f + tint);
@@ -31,47 +38,109 @@ public static Color getTintColor(Color color, float tint) {
   return c;
 }
 
+// Blend the color with black: c * shade
 public static Color getShadeColor(Color color, float shade) {
-  float r = color.getRed() * shade;
-  float g = color.getGreen() * shade;
-  float b = color.getBlue() * shade;
-  return new Color((int) r, (int) g, (int) b);
+  int r = Math.round(color.getRed() * shade);
+  int g = Math.round(color.getGreen() * shade);
+  int b = Math.round(color.getBlue() * shade);
+  return new Color(r, g, b);
+}
+
+// Convert to HSL and change the luminance: l * lumMod + lumOff
+public static Color getLuminanceColor(Color c, double lumMod, double lumOff) {
+  double r = c.getRed() / 255d;
+  double g = c.getGreen() / 255d;
+  double b = c.getBlue() / 255d;
+  double[] hsl = rgbToHsl(r, g, b);
+  double lum = Math.min(Math.max(hsl[2] * lumMod + lumOff, 0d), 1d);
+  return hslToRgb(hsl[0], hsl[1], lum);
+}
+
+// Truncate instead of rounding to get closer to the Word results
+public static int to255(double v) {
+  int vv = (int) (255d * v + 1.0e-6);
+  return Math.min(Math.max(vv, 0), 255);
 }
 }}
 
 * Description [#description]
-- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Color.html#brighter-- Color#brighter()]や[https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Color.html#darker-- Color#darker()]を使用すると`private static final double FACTOR = 0.7;`固定で明暗を変更する
-- このサンプルでは`JColorChooser`で選択した`Color`を以下のパーセント単位で明暗を変更するテストが実行可能
--- `Word`などのテーマカラーを`Lighter 80%`した色とは微妙に誤差？がでて完全には一致しない
--- `rgb`から`hsl`に変換して`lumMod`、`lumOff`を適用すれば`Word`の変換と%%完全に一致する%% → サンプルを追加してテスト中だが、一致しない場合もある → デバッグ中
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Color.html#brighter-- Color#brighter()]や[https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Color.html#darker-- Color#darker()]は`private static final double FACTOR = 0.7;`固定で明暗を変更する
+- このサンプルでは`JColorChooser`で選択した`Color`を以下の`3`種類の方法で、パーセント単位で明暗を変更したカラーパレットを生成する
+-- `Shade`: `RGB`の各成分に`shade`を掛けて黒と混色する
+-- `Tint`: `RGB`の各成分を`c + (255 - c) * tint`で白と混色する
+--- `Word`などのテーマカラーを`Lighter 80%`などで変換した色とは誤差がでて一致しない場合が多い
+-- `lumMod/lumOff`: `RGB`から`HSL`に変換し、輝度を`l * lumMod + lumOff`で変更してから`RGB`に戻す
+--- `Word`などのテーマカラーの`Lighter 80%`は`lumMod=20%, lumOff=80%`、`Darker 25%`は`lumMod=75%, lumOff=0%`に相当する
+--- `HSL`から`RGB`への変換で小数点以下を四捨五入ではなく切り捨てにすると`Word`の変換結果と一致する場合が多くなるが、一部の色では`1`程度の誤差が残る
+- 各セルの文字色は背景色の輝度から黒か白のどちらか見やすい方を選択して設定
 
 ----
-- `shade(..., 1f, "")`
+- `getShadeColor(color, 1f)`
 -- 変換元の色
-- `shade(..., .95f, "Darker 5%")`
+- `getShadeColor(color, .95f)`
 -- `Shade`陰影を`5%`暗くした色を生成
-- `shade(..., .85f, "Darker 15%")`
+- `getShadeColor(color, .85f)`
 -- `Shade`陰影を`15%`暗くした色を生成
-- `shade(..., .75f, "Darker 25%")`
+- `getShadeColor(color, .75f)`
 -- `Shade`陰影を`25%`暗くした色を生成
-- `shade(..., .65f, "Darker 35%")`
+- `getShadeColor(color, .65f)`
 -- `Shade`陰影を`35%`暗くした色を生成
-- `shade(..., .5f, "Darker 50%")`
+- `getShadeColor(color, .5f)`
 -- `Shade`陰影を`50%`暗くした色を生成
-- `tint(..., 0f, "")`
+- `getTintColor(color, 0f)`
 -- 変換元の色
-- `tint(..., .8f, "Lighter 80%")`
+- `getTintColor(color, .8f)`
 -- `Tint`色合いを`80%`明るくした色を生成
-- `tint(..., .6f, "Lighter 60%")`
+- `getTintColor(color, .6f)`
 -- `Tint`色合いを`60%`明るくした色を生成
-- `tint(..., .4f, "Lighter 40%")`
+- `getTintColor(color, .4f)`
 -- `Tint`色合いを`40%`明るくした色を生成
-- `tint(..., -.25f, "Darker 25%")`
+- `getTintColor(color, -.25f)`
 -- `Tint`色合いを`-25%`明るくした色を生成
 -- `Shade`陰影を`25%`暗くして生成した色と同じ
-- `tint(..., -.5f, "Darker 50%")`
+- `getTintColor(color, -.5f)`
 -- `Tint`色合いを`-50%`明るくした色を生成
 -- `Shade`陰影を`50%`暗くして生成した色と同じ
+
+#en{{
+- [https://docs.oracle.com/javase/8/docs/api/java/awt/Color.html#brighter-- Color#brighter()] and [https://docs.oracle.com/javase/8/docs/api/java/awt/Color.html#darker-- Color#darker()] change the brightness by a fixed factor: `private static final double FACTOR = 0.7;`
+- This sample generates color palettes by lightening or darkening the `Color` selected in a `JColorChooser` by percentages, using the following `3` methods:
+    - `Shade`: multiplies each `RGB` component by `shade`, blending the color with black
+    - `Tint`: blends each `RGB` component with white using `c + (255 - c) * tint`
+        - The results often differ slightly from theme colors converted with `Lighter 80%` and similar options in `Word`
+    - `lumMod/lumOff`: converts `RGB` to `HSL`, changes the luminance with `l * lumMod + lumOff`, and converts it back to `RGB`
+        - `Lighter 80%` of a `Word` theme color corresponds to `lumMod=20%, lumOff=80%`, and `Darker 25%` corresponds to `lumMod=75%, lumOff=0%`
+        - Truncating the fractional part instead of rounding when converting `HSL` to `RGB` matches the `Word` results in most cases, but some colors still differ by about `1`
+- The text color of each cell is set to black or white, whichever is easier to read, based on the luminance of the background color
+
+----
+- `getShadeColor(color, 1f)`
+    - The original color
+- `getShadeColor(color, .95f)`
+    - Generates a color with the `Shade` darkened by `5%`
+- `getShadeColor(color, .85f)`
+    - Generates a color with the `Shade` darkened by `15%`
+- `getShadeColor(color, .75f)`
+    - Generates a color with the `Shade` darkened by `25%`
+- `getShadeColor(color, .65f)`
+    - Generates a color with the `Shade` darkened by `35%`
+- `getShadeColor(color, .5f)`
+    - Generates a color with the `Shade` darkened by `50%`
+- `getTintColor(color, 0f)`
+    - The original color
+- `getTintColor(color, .8f)`
+    - Generates a color with the `Tint` lightened by `80%`
+- `getTintColor(color, .6f)`
+    - Generates a color with the `Tint` lightened by `60%`
+- `getTintColor(color, .4f)`
+    - Generates a color with the `Tint` lightened by `40%`
+- `getTintColor(color, -.25f)`
+    - Generates a color with the `Tint` lightened by `-25%`
+    - Same as the color generated by darkening the `Shade` by `25%`
+- `getTintColor(color, -.5f)`
+    - Generates a color with the `Tint` lightened by `-50%`
+    - Same as the color generated by darkening the `Shade` by `50%`
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/5560248/programmatically-lighten-or-darken-a-hex-color-or-rgb-and-blend-colors javascript - Programmatically Lighten or Darken a hex color (or rgb, and blend colors) - Stack Overflow]

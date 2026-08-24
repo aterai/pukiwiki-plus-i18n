@@ -2,14 +2,21 @@
 category: swing
 folder: PopupMenuWidth
 title: JPopupMenuの最小幅を設定する
+title-en: Set the minimum width of a JPopupMenu
 tags: [JPopupMenu, JMenu, JMenuItem, LayoutManager]
 author: aterai
 pubdate: 2017-07-17T23:29:21+09:00
 description: JPopupMenuに下限となる最小幅を固定値で設定します。
+summary-ja: JPopupMenuに下限となる最小幅を固定値で設定します。
+summary-en: Sets a fixed minimum width for a JPopupMenu.
 image: https://drive.google.com/uc?id=1SYHBxJoZ2kPCmF9HQVhg0esnQTnpSZpq5w
 ---
 * Summary [#summary]
 `JPopupMenu`に下限となる最小幅を固定値で設定します。
+
+#en{{
+Sets a fixed minimum width for a `JPopupMenu`.
+}}
 
 #download(https://drive.google.com/uc?id=1SYHBxJoZ2kPCmF9HQVhg0esnQTnpSZpq5w)
 
@@ -33,6 +40,23 @@ menu.add(Box.createHorizontalStrut(200));
 - `Layout`
 -- `JMenu`が使用する`JPopupMenu`のレイアウトを変更
 -- `DefaultMenuLayout#preferredLayoutSize(...)`メソッドをオーバーライドして任意の幅を返すように設定
+
+#en{{
+- `Default`
+    - The width of the `JPopupMenu` is determined by the largest preferred width among the components in the `JMenu`
+- `BoxHStrut`
+    - Creates a component with a height of `0` and an arbitrary width (`200` in this example) with `Box.createHorizontalStrut(...)` and adds it to the `JMenu`
+    - The width of this `Box` becomes the minimum width of the `JPopupMenu`
+    - Since this `Box` does not implement the `MenuElement` interface, it is not included in the return value of `JMenu#getSubElements()`
+        - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JMenu.html#getSubElements-- JMenu#getSubElements() (Java Platform SE 8)]
+- `Override`
+    - Overrides the `getPreferredSize()` method of a `JMenuItem` in the `JMenu` to return an arbitrary width
+    - The width of this `JMenuItem` becomes the minimum width of the `JPopupMenu`
+- `Layout`
+    - Changes the layout of the `JPopupMenu` used by the `JMenu`
+    - Overrides the `DefaultMenuLayout#preferredLayoutSize(...)` method to return an arbitrary width
+}}
+
 #code{{
 popup.setLayout(new DefaultMenuLayout(popup, BoxLayout.Y_AXIS) {
   @Override public Dimension preferredLayoutSize(Container target) {
@@ -42,11 +66,20 @@ popup.setLayout(new DefaultMenuLayout(popup, BoxLayout.Y_AXIS) {
   }
 });
 }}
+
 - `Html`
 -- 余白などを`0`にし、幅を設定した`<table>`タグで装飾した文字列を使用する`JMenuItem`を使用
 --- `new JMenuItem("<html><table cellpadding='0' cellspacing='0' style='width:200'>...")`
 -- 文字列自体の幅が`<table>`で指定した幅になるので`Accelerator`などが存在するとその幅も追加される
 -- `html`タグを使用するので`Mnemonic`が表示できない
+
+#en{{
+- `Html`
+    - Uses a `JMenuItem` whose text is wrapped in a `<table>` tag with a specified width and with padding and spacing set to `0`
+        - `new JMenuItem("<html><table cellpadding='0' cellspacing='0' style='width:200'>...")`
+    - The text itself has the width specified in the `<table>`, so if there is an `Accelerator` or similar element, its width is added as well
+    - The `Mnemonic` cannot be displayed because `html` tags are used
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/DefaultMenuLayout.html DefaultMenuLayout (Java Platform SE 8)]

@@ -2,10 +2,13 @@
 category: swing
 folder: AutoWrapTableCell
 title: JTableのセルの高さを自動調整
+title-en: Automatically adjust the height of JTable cells
 tags: [JTable, JTextArea, TableCellRenderer]
 author: aterai
 pubdate: 2010-10-25T14:24:03+09:00
 description: JTableのセルの高さを、文字列の折り返しに応じて自動調整します。
+summary-ja: JTableのセルの高さを、文字列の折り返しに応じて自動調整します。
+summary-en: The height of JTable cells will be automatically adjusted according to text wrapping.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTH4TWFB1I/AAAAAAAAAR4/8C89wEJ8EUA/s800/AutoWrapTableCell.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2017/06/automatically-adjust-height-of-jtables.html
@@ -14,70 +17,117 @@ hreflang:
 * Summary [#summary]
 `JTable`のセルの高さを、文字列の折り返しに応じて自動調整します。
 
+#en{{
+The height of `JTable` cells will be automatically adjusted according to text wrapping.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTH4TWFB1I/AAAAAAAAAR4/8C89wEJ8EUA/s800/AutoWrapTableCell.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class TextAreaCellRenderer extends JTextArea implements TableCellRenderer {
-  private final List<List<Integer>> cellHeights = new ArrayList<>();
+class AutoWrapTable extends JTable {
+  private static final int AUTO_WRAP_COLUMN = 1;
+  private final Color evenColor = new Color(0xE6_F0_FF);
+
+  protected AutoWrapTable(TableModel model) {
+    super(model);
+  }
+
+  @Override public Component prepareRenderer(
+      TableCellRenderer tcr, int row, int column) {
+    Component c = super.prepareRenderer(tcr, row, column);
+    if (isRowSelected(row)) {
+      c.setForeground(getSelectionForeground());
+      c.setBackground(getSelectionBackground());
+    } else {
+      c.setForeground(getForeground());
+      c.setBackground(row % 2 == 0 ? evenColor : getBackground());
+    }
+    return c;
+  }
 
   @Override public void updateUI() {
+    getColumnModel().getColumn(AUTO_WRAP_COLUMN).setCellRenderer(null);
     super.updateUI();
-    setLineWrap(true);
-    setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
-    setName("Table.cellRenderer");
+    setEnabled(false);
+    setShowGrid(false);
+    getColumnModel().getColumn(AUTO_WRAP_COLUMN)
+        .setCellRenderer(new TextAreaCellRenderer());
   }
+}
+
+class TextAreaCellRenderer implements TableCellRenderer {
+  private final JTextArea renderer = new JTextArea();
+  // Caches the preferred height of each cell: cellHeights.get(row).get(column)
+  private final List<List<Integer>> cellHeights = new ArrayList<>();
+
+  protected TextAreaCellRenderer() {
+    renderer.setLineWrap(true);
+    renderer.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
+    renderer.setName("Table.cellRenderer");
+  }
+
   @Override public Component getTableCellRendererComponent(
       JTable table, Object value, boolean isSelected, boolean hasFocus,
       int row, int column) {
-    setFont(table.getFont());
-    setText(Objects.toString(value, ""));
-    adjustRowHeight(table, row, column);
-    return this;
+    renderer.setFont(table.getFont());
+    renderer.setText(Objects.toString(value, ""));
+    // The trick for this to work properly is to set the width of the column
+    // to the text area. The reason for this is that getPreferredSize(),
+    // without a width tries to place all the text in one line. By setting
+    // the size with the width of the column, getPreferredSize() returns
+    // the proper height which the row should have in order to make room
+    // for the text.
+    // http://blog.botunge.dk/post/2009/10/09/JTable-multiline-cell-renderer.aspx
+    renderer.setBounds(table.getCellRect(row, column, false));
+    int maxHeight = updateCellHeight(
+        row, column, renderer.getPreferredSize().height);
+    if (table.getRowHeight(row) != maxHeight) {
+      table.setRowHeight(row, maxHeight);
+    }
+    return renderer;
   }
 
-  /**
-   * Calculate the new preferred height for a given row,
-   * and sets the height on the table.
-   * http://blog.botunge.dk/post/2009/10/09/JTable-multiline-cell-renderer.aspx
-   */
-  private void adjustRowHeight(JTable table, int row, int column) {
-  // The trick to get this to work properly is to set the width of the column to
-  // the textarea. The reason for this is that getPreferredSize(), without a width
-  // tries to place all the text in one line.
-  // By setting the size with the width of the column,
-  // getPreferredSize() returnes the proper height which the row should have in
-  // order to make room for the text.
-  // int cWidth = table.getTableHeader().getColumnModel().getColumn(column).getWidth();
-  // int cWidth = table.getCellRect(row, column, false).width; // IntercellSpacingを無視
-  // setSize(new Dimension(cWidth, 1000));
-
-    setBounds(table.getCellRect(row, column, false)); // setSizeではなくsetBoundsでも可
-    // doLayout(); // 必要なさそう
-
-    int preferredHeight = getPreferredSize().height;
+  // Stores the preferred height of the given cell and returns the maximum
+  // cell height of the row, i.e. the height that the row should have.
+  private int updateCellHeight(int row, int column, int height) {
     while (cellHeights.size() <= row) {
-      cellHeights.add(new ArrayList<>(column));
+      cellHeights.add(new ArrayList<>());
     }
-    List<Integer> list = cellHeights.get(row);
-    while (list.size() <= column) {
-      list.add(0);
+    List<Integer> colHeights = cellHeights.get(row);
+    while (colHeights.size() <= column) {
+      colHeights.add(0);
     }
-    list.set(column, preferredHeight);
-    int max = list.stream().max(Integer::compare).get();
-    if (table.getRowHeight(row) != max) {
-      table.setRowHeight(row, max);
-    }
+    colHeights.set(column, height);
+    return Collections.max(colHeights);
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、セルレンダラーに`setLineWrap(true)`を指定した`JTextArea`を使用し、カラムサイズの変更が実行されるたびにその`JTextArea`の高さを取得して`JTable#setRowHeight(int)`メソッドで各行の高さを更新しています。
+上記のサンプルでは、`setLineWrap(true)`を指定した`JTextArea`をセルレンダラーとして使用し、セルを描画するたびにその`JTextArea`の推奨高さから`JTable#setRowHeight(int, int)`メソッドで各行の高さを更新しています。
+
+- `JTextArea#getPreferredSize()`は幅が未設定の場合、文字列をすべて一行に配置した高さを返すため、`JTextArea#setBounds(...)`でセル幅を設定してから推奨高さを取得している
+- セルの推奨高さを`cellHeights`にキャッシュし、同じ行の各セルのうちの最大値を行の高さとして使用している
+- 描画のたびに行の高さを調整するため、列幅をマウスドラッグでリサイズ中でも行の高さが追従する
+
+#en{{
+In the above example, a `JTextArea` with `setLineWrap(true)` is used as the cell renderer, and each time a cell is rendered, the row height is updated with the `JTable#setRowHeight(int, int)` method using the preferred height of that `JTextArea`.
+
+- Since `JTextArea#getPreferredSize()` returns the height of the text laid out on a single line if no width is set, the cell width is set with `JTextArea#setBounds(...)` before getting the preferred height
+- The preferred height of each cell is cached in `cellHeights`, and the maximum value among the cells in the same row is used as the row height
+- Because the row height is adjusted every time a cell is rendered, it follows the column width even while the column is being resized by mouse dragging
+}}
 
 ----
 - 上記の`TextAreaCellRenderer`を複数インスタンス生成して一つの`JTable`に設定すると正常に折り返しできなくなる
 -- セルの高さをキャッシュしている`cellHeights`を`static`にすれば解決するが、その場合複数の`JTable`に適用すると正常に動作しない
+
+#en{{
+- If multiple instances of the above `TextAreaCellRenderer` are created and set to a single `JTable`, text wrapping will not work correctly
+    - This can be solved by making `cellHeights`, which caches the cell heights, `static`, but then it will not work correctly when applied to multiple `JTable`s
+}}
+
 #code{{
 // NG
 table.getColumnModel().getColumn(0).setCellRenderer(new TextAreaCellRenderer());
@@ -92,7 +142,7 @@ table.getColumnModel().getColumn(1).setCellRenderer(renderer);
 * Reference [#reference]
 - [http://blog.botunge.dk/post/2009/10/09/JTable-multiline-cell-renderer.aspx JTable multiline cell renderer]
 - [https://tips4java.wordpress.com/2008/10/26/text-utilities/ Text Utilities « Java Tips Weblog]
-- [[JTableのセル幅で文字列を折り返し>Swing/TableCellRenderer]]
+- [[JTableのセル幅で文字列を折り返し>Swing/WrapTextTableCellRenderer]]
 - [[ToolkitからScreenResolutionを取得し、コンポーネントで使用するフォントの倍率を変更する>Swing/ScreenResolution]]
 -- `JTable`の行の高さは`LookAndFeel`依存で一定のため、フォントサイズの変更に応じた自動調整などは行われない(自前で高さを変更する必要がある)
 

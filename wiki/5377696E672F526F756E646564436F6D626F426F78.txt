@@ -2,10 +2,13 @@
 category: swing
 folder: RoundedComboBox
 title: JComboBoxの角を丸める
+title-en: Round the corners of the JComboBox
 tags: [JComboBox, Border, Path2D, ArrowButton]
 author: aterai
 pubdate: 2012-04-23T11:59:28+09:00
 description: JComboBoxの左上、右上の角を丸めるBorderを設定します。
+summary-ja: JComboBoxの左上、右上の角を丸めるBorderを設定します。
+summary-en: This sets a border to round the top-left and top-right corners of the JComboBox.
 image: https://lh6.googleusercontent.com/-0VloXBzelwQ/T5TD3KZRIzI/AAAAAAAABLs/siwBGiic6Tw/s800/RoundedComboBox.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2012/07/rounded-corner-jcombobox-border.html
@@ -14,30 +17,36 @@ hreflang:
 * Summary [#summary]
 `JComboBox`の左上、右上の角を丸める`Border`を設定します。
 
+#en{{
+This sets a border to round the top-left and top-right corners of the `JComboBox`.
+}}
+
 #download(https://lh6.googleusercontent.com/-0VloXBzelwQ/T5TD3KZRIzI/AAAAAAAABLs/siwBGiic6Tw/s800/RoundedComboBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class RoundedCornerBorder extends AbstractBorder {
-  @Override public void paintBorder(
-      Component c, Graphics g, int x, int y, int width, int height) {
+  protected static final double ARC = 12d;
+
+  @Override public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
     Graphics2D g2 = (Graphics2D) g.create();
-    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
-    int r = 12;
-    int w = width  - 1;
-    int h = height - 1;
-    Area round = new Area(new RoundRectangle2D.Float(x, y, w, h, r, r));
+    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    Area round = new Area(createBorderShape(x, y, width - 1d, height - 1d));
     Container parent = c.getParent();
-    if (parent != null) {
-      g2.setColor(parent.getBackground());
-      Area corner = new Area(new Rectangle2D.Float(x, y, width, height));
+    if (Objects.nonNull(parent)) {
+      // Fill the area outside the rounded shape with the parent background
+      g2.setPaint(parent.getBackground());
+      Area corner = new Area(new Rectangle2D.Double(x, y, width, height));
       corner.subtract(round);
       g2.fill(corner);
     }
     g2.setPaint(c.getForeground());
     g2.draw(round);
     g2.dispose();
+  }
+
+  protected Shape createBorderShape(double x, double y, double w, double h) {
+    return new RoundRectangle2D.Double(x, y, w, h, ARC, ARC);
   }
 
   @Override public Insets getBorderInsets(Component c) {
@@ -45,62 +54,85 @@ class RoundedCornerBorder extends AbstractBorder {
   }
 
   @Override public Insets getBorderInsets(Component c, Insets insets) {
-    insets.left = insets.right = 8;
-    insets.top = insets.bottom = 4;
+    insets.set(4, 8, 4, 8);
     return insets;
   }
 }
 
 class KamabokoBorder extends RoundedCornerBorder {
-  @Override public void paintBorder(
-      Component c, Graphics g, int x, int y, int width, int height) {
-    Graphics2D g2 = (Graphics2D) g.create();
-    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
-    int r = 12;
-    int w = width  - 1;
-    int h = height - 1;
-    Path2D p = new Path2D.Float();
+  @Override protected Shape createBorderShape(double x, double y, double w, double h) {
+    double r = ARC / 2d;
+    // Control point offset to approximate a quarter circle with a cubic Bezier curve
+    double rr = r * 4d * (Math.sqrt(2d) - 1d) / 3d; // = r * .5522;
+    Path2D p = new Path2D.Double();
     p.moveTo(x, y + h);
     p.lineTo(x, y + r);
-    p.quadTo(x, y, x + r, y);
+    p.curveTo(x, y + r - rr, x + r - rr, y, x + r, y);
     p.lineTo(x + w - r, y);
-    p.quadTo(x + w, y, x + w, y + r);
+    p.curveTo(x + w - r + rr, y, x + w, y + r - rr, x + w, y + r);
     p.lineTo(x + w, y + h);
     p.closePath();
-    Area round = new Area(p);
-    Container parent = c.getParent();
-    if (parent != null) {
-      g2.setColor(parent.getBackground());
-      Area corner = new Area(new Rectangle2D.Float(x, y, width, height));
-      corner.subtract(round);
-      g2.fill(corner);
-    }
-    g2.setPaint(c.getForeground());
-    g2.draw(round);
-    g2.dispose();
+    return p;
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`Path2D#lineTo(...)`、`Path2D#quadTo(...)`メソッドを使用してかまぼこ型の図形を作成し、`JComboBox`の`Border`として設定しています。
+上記のサンプルでは、`Path2D#lineTo(...)`、`Path2D#curveTo(...)`メソッドを使用してかまぼこ型の図形を作成し、`JComboBox`の`Border`として設定しています。
 
-- 上: `MetalComboBoxUI`
--- `BasicComboBoxUI`を設定
-- 中: `BasicComboBoxUI`
--- `RoundRectangle2D`に下の角を上書きするような矩形を追加して作成
+- `Basic, Metal`タブ
 -- `UIManager.put("ComboBox.foreground", color)`などで`JComboBox`の色を変更しているが、これだけでは`ArrowButton`の色が変更できない
+-- `UIManager.put("ComboBox.border", new KamabokoBorder())`で`JComboBox`のデフォルト`Border`を変更
+-- `WindowsLookAndFeel`(`XP`スタイル)の`WindowsComboBoxUI#installUI(...)`は`UIResource`ではない`EmptyBorder`を`JComboBox`に設定するため、`BasicComboBoxUI`などに切り替える前に`setBorder(null)`で`Border`をクリアしないとデフォルト`Border`が適用されない
 -- [[JComboBoxのBorderを変更する>Swing/ComboBoxBorder]]
-- 下: `BasicComboBoxUI#createArrowButton()`
--- `BasicComboBoxUI#createArrowButton()`をオーバーライドして`ArrowButton`の背景色などを変更
+-- 上: `MetalComboBoxUI`
+--- `MetalComboBoxUI`を設定
+-- 中: `BasicComboBoxUI`
+--- `BasicComboBoxUI`を設定
+-- 下: `BasicComboBoxUI#createArrowButton()`
+--- `BasicComboBoxUI#createArrowButton()`をオーバーライドして`ArrowButton`の色などを変更
+- `Windows`タブ
+-- 上: `RoundRectangle2D`
+--- `RoundRectangle2D`で四隅を丸めた`Border`を設定
+-- 中: `Path2D`
+--- かまぼこ型の`Border`を設定
+-- 下: `WindowsComboBoxUI#createArrowButton()`
+--- `WindowsComboBoxUI#createArrowButton()`をオーバーライドして`ArrowButton`の色などを変更
+
+#en{{
+This example uses the `Path2D#lineTo(...)` and `Path2D#curveTo(...)` methods to create a kamaboko (semicylindrical) shape and sets it as the `Border` of the `JComboBox`.
+
+- `Basic, Metal` tab
+    - Changing the colors of the `JComboBox` with `UIManager.put("ComboBox.foreground", color)` and similar calls does not change the color of the `ArrowButton`
+    - `UIManager.put("ComboBox.border", new KamabokoBorder())` changes the default `Border` of the `JComboBox`
+    - `WindowsComboBoxUI#installUI(...)` of `WindowsLookAndFeel` (XP style) sets an `EmptyBorder` that is not a `UIResource` on the `JComboBox`, so the default `Border` is not applied unless `setBorder(null)` clears the `Border` before switching to `BasicComboBoxUI` or another UI
+    - [[JComboBoxのBorderを変更する>Swing/ComboBoxBorder]]
+    - Top: `MetalComboBoxUI`
+        - Sets `MetalComboBoxUI`
+    - Middle: `BasicComboBoxUI`
+        - Sets `BasicComboBoxUI`
+    - Bottom: `BasicComboBoxUI#createArrowButton()`
+        - Overrides `BasicComboBoxUI#createArrowButton()` to change the colors of the `ArrowButton`
+- `Windows` tab
+    - Top: `RoundRectangle2D`
+        - Sets a `Border` with all four corners rounded by `RoundRectangle2D`
+    - Middle: `Path2D`
+        - Sets a kamaboko-shaped `Border`
+    - Bottom: `WindowsComboBoxUI#createArrowButton()`
+        - Overrides `WindowsComboBoxUI#createArrowButton()` to change the colors of the `ArrowButton`
+}}
 
 ----
 - 上記の方法で角丸の`JComboBox`が作成可能なのは`BasicLookAndFeel`と`WindowsLookAndFeel`のみ？
-- 以下のような方法でもかまぼこ型の図形を作成可能
+- 以下のように`RoundRectangle2D`に下の角を上書きする矩形を追加してかまぼこ型の図形を作成することも可能
+
+#en{{
+- The above method of creating a rounded `JComboBox` seems to work only with `BasicLookAndFeel` and `WindowsLookAndFeel`
+- A kamaboko shape can also be created by adding a rectangle that covers the bottom corners of a `RoundRectangle2D`, as shown below
+}}
+
 #code{{
-Area round = new Area(
-    new RoundRectangle2D.Float(x, y, width - 1, height - 1, r, r));
+Area round = new Area(new RoundRectangle2D.Double(x, y, w, h, r, r));
 Rectangle b = round.getBounds();
 b.setBounds(b.x, b.y + r, b.width, b.height - r);
 round.add(new Area(b));

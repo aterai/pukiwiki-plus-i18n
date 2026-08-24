@@ -1,0 +1,221 @@
+---
+category: swing
+folder: DirectoryBreadcrumb
+title: JButtonとJPopupMenuでディレクトリのパンくずリストを作成する
+title-en: Create a directory breadcrumb bar with JButton and JPopupMenu
+tags: [JButton, JPopupMenu, JList, JTextField, CardLayout, LayoutManager, SwingWorker, FileSystemView]
+author: aterai
+pubdate: 2026-10-05T02:47:11+09:00
+description: ディレクトリの階層をボタンで並べたパンくずリストを作成し、セパレータのクリックで子ディレクトリのJPopupMenuを表示、余白のクリックでJTextFieldによるパス編集モードに切り替えます。
+summary-ja: ディレクトリの階層をボタンで並べたパンくずリストを作成し、セパレータのクリックで子ディレクトリのJPopupMenuを表示、余白のクリックでJTextFieldによるパス編集モードに切り替えます。
+summary-en: Creates a breadcrumb bar that lists the directory hierarchy as buttons, shows the subdirectories in a JPopupMenu when a separator is clicked, and switches to a JTextField for editing the path when the empty area is clicked.
+image: https://drive.google.com/file/d/1QQ-3urGLcu-yfS8QX3UZJQdVBu5TXD4L/view?usp=drive_link
+---
+* Summary [#summary]
+ディレクトリの階層をボタンで並べたパンくずリストを作成し、セパレータのクリックで子ディレクトリの`JPopupMenu`を表示、余白のクリックで`JTextField`によるパス編集モードに切り替えます。
+
+#en{{
+Creates a breadcrumb bar that lists the directory hierarchy as buttons, shows the subdirectories in a `JPopupMenu` when a separator is clicked, and switches to a `JTextField` for editing the path when the empty area is clicked.
+}}
+
+#download(https://drive.google.com/uc?id=1QQ-3urGLcu-yfS8QX3UZJQdVBu5TXD4L)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+// Child order: [root icon][places separator][root label][root separator][ellipsis]
+//   ([directory][separator])*
+// Hides the leftmost directory buttons that do not fit and shows the ellipsis instead.
+class BreadcrumbLayout implements LayoutManager {
+  private static final int FIXED_COUNT = 5;
+  private static final int ELLIPSIS_INDEX = 4;
+  private int hiddenCount;
+
+  public int getHiddenCount() {
+    return hiddenCount;
+  }
+
+  // hidden: number of hidden directory buttons (counted from the left)
+  private static boolean isShown(int index, int hidden) {
+    if (index < ELLIPSIS_INDEX) {
+      return true;
+    } else if (index == ELLIPSIS_INDEX) {
+      return hidden > 0;
+    }
+    int pair = (index - FIXED_COUNT) / 2;
+    boolean isButton = (index - FIXED_COUNT) % 2 == 0;
+    // The separator of the last hidden pair stays visible next to the ellipsis
+    return isButton ? pair >= hidden : pair >= hidden - 1;
+  }
+
+  private static int computeHiddenCount(Container parent, int available) {
+    Insets in = parent.getInsets();
+    int pairs = getPairCount(parent);
+    for (int k = 0; k < pairs; k++) {
+      if (getLayoutSize(parent, k).width - in.left - in.right <= available) {
+        return k;
+      }
+    }
+    return Math.max(0, pairs - 1);
+  }
+
+  @Override public void layoutContainer(Container parent) {
+    Insets in = parent.getInsets();
+    int available = parent.getWidth() - in.left - in.right;
+    int height = parent.getHeight() - in.top - in.bottom;
+    hiddenCount = computeHiddenCount(parent, available);
+    int x = in.left;
+    for (int i = 0; i < parent.getComponentCount(); i++) {
+      Component c = parent.getComponent(i);
+      boolean shown = isShown(i, hiddenCount);
+      c.setVisible(shown);
+      if (shown) {
+        Dimension d = c.getPreferredSize();
+        // Clip the last components instead of overflowing the container
+        int w = Math.max(0, Math.min(d.width, in.left + available - x));
+        c.setBounds(x, in.top + (height - d.height) / 2, w, d.height);
+        x += w;
+      }
+    }
+  }
+  // ...
+}
+}}
+
+* Description [#description]
+- パンくずリスト
+-- パンくずリストは`CardLayout`で「ボタン列のパネル」と「パス編集用の`JTextField`」を切り替える`JPanel`として作成し、`JTextField`と同じ`Border`と背景色を設定
+-- パンくずリストの余白を右クリックで「アドレスをコピー」「アドレスを編集」の`JPopupMenu`を表示
+
+- 編集モード
+-- ボタン列の余白を左クリックすると`JTextField`に切り替え、KBD{Enter}キーで確定、KBD{Esc}キーやフォーカス喪失でキャンセル、存在しないパスの場合はビープ音を鳴らして編集を継続
+-- 相対パスはカレントディレクトリを基準に解決し、先頭の`~`(`~`のみ、または`~/`で始まる場合)はホームディレクトリに展開
+
+- ルートアイコン
+-- ルートのアイコン`JButton`をクリックした場合も余白と同様に編集モードに切り替え
+-- ルートのアイコン`JButton`は`FileSystemView#getSystemIcon(File)`で取得した現在のディレクトリのアイコンに更新し、編集モードでも`JTextField`の左端に同じアイコンを表示する`JLabel`(カーソルはデフォルトカーソル)をルートのアイコンと同じ位置に配置
+-- KBD{F4}、KBD{Alt+D}キーで編集モード、KBD{Alt+Up}キーで親ディレクトリに移動するキーバインドを`WHEN_IN_FOCUSED_WINDOW`で設定
+
+- ボタン列
+-- ボタン列はルートのアイコン`JButton`、場所一覧のセパレータ`JButton`、`PC`の`JButton`、セパレータ`JButton`、省略`JButton`、ディレクトリ`JButton`とセパレータ`JButton`のペアの順で並べ、自作の`LayoutManager`で配置
+-- 幅に収まらない場合は左側のディレクトリ`JButton`から順に非表示にし、代わりに省略`JButton`を表示
+-- 省略`JButton`をクリックすると非表示になっているディレクトリの一覧を`JPopupMenu`で表示
+--- セパレータ`JButton`の子ディレクトリ一覧と同じ`JList`を配置した`JPopupMenu`を使用し、ディレクトリ名はディレクトリ`JButton`と同じく`FileSystemView#getSystemDisplayName(File)`で取得
+-- 非表示にしたディレクトリの右隣のセパレータは省略`JButton`の右に残すことで、そのディレクトリの子ディレクトリ一覧を開ける
+-- 各`JButton`は`setContentAreaFilled(false)`などでフラットにし、ロールオーバーやポップアップ表示中のみ半透明の背景を描画
+
+- セパレータ
+-- セパレータを`JButton`で作成し、クリックで左隣のディレクトリの子ディレクトリ一覧を`JPopupMenu`で表示、選択したディレクトリをカレントディレクトリに変更
+-- `PC`の`JButton`とその右のセパレータは、`FileSystems#getDefault()#getRootDirectories()`で取得したドライブ一覧をそれぞれの`JButton`の下に表示
+-- ルートのアイコンの右のセパレータは`Windows`のエクスプローラーと同様に「デスクトップ」などの場所一覧を表示
+-- セパレータと省略`JButton`は、クリックでポップアップを開き、表示中に再度クリックすると閉じる同じ処理を使用
+
+- 場所一覧
+-- `FileSystemView#getRoots()`で取得したデスクトップと、`FileSystemView#getFiles(desktop, true)`で取得したデスクトップ直下の項目のうちファイルシステム上のディレクトリを表示
+-- 「`PC`」、「ライブラリ」などの仮想フォルダは`Path`に変換できないため除外し、ショートカットもリンク先の取得に`Java 9`以降の`FileSystemView#isLink(File)`、`getLinkLocation(File)`が必要なため除外
+--- [[JTreeで表示したフォルダ構造でWindowsのlnkショートカット先に移動する>Swing/ResolveShortcutsLinkLocation]]
+-- 項目名とアイコンは`FileSystemView#getSystemDisplayName(File)`、`getSystemIcon(File)`で取得(`WindowsLookAndFeel`の適用前だと「`Desktop`」などのローカライズされていない名前を返す場合がある)
+-- `FileSystemView#getRoots()`がファイルシステムのルート(`/`など)を返す環境では、ホームディレクトリとその直下の`Desktop`、`Documents`などの存在するディレクトリを表示
+
+- ディレクトリ一覧ポップアップ
+-- 子ディレクトリは`JMenuItem`ではなく`JScrollPane`に配置した`JList`で表示し、`JList#setVisibleRowCount(...)`で最大`12`行に制限
+-- 一覧の取得は`SwingWorker`で実行し、完了までは無効化した「`Loading...`」`JMenuItem`を表示、完了後に`JPopupMenu#pack()`で更新
+--- `JPopupMenu#getPreferredSize()`をオーバーライドして幅を「`Loading...`」の推奨幅以上にし、項目の入れ替え時に幅が縮んでチラつくことを抑制
+-- マウスカーソル下の行を`MenuItem.selectionBackground`色で選択表示し、クリックで`JPopupMenu`を閉じてそのディレクトリに移動
+-- カレントディレクトリの祖先になる行は太字、子ディレクトリがない場合は「`(No subfolders)`」、アクセス不可の場合は「`(Access denied)`」の無効な`JMenuItem`を表示
+
+- ポップアップのフォーカスとキー操作
+-- `PopupFactory`は`JPopupMenu`に`MenuElement`以外のコンポーネントが含まれると重量ポップアップのウィンドウをフォーカス可能にし、`Windows`では親`JFrame`のタイトルバーの色が一瞬変化するため、`JComboBox`のポップアップと同様に`JPopupMenu`と`JList`をフォーカス不可に設定
+-- フォーカスは呼び出し元の`JButton`に残し、ポップアップ表示中のみKBD{Up}、KBD{Down}、KBD{PageUp}、KBD{PageDown}、KBD{Home}、KBD{End}キーを`JList`のアクションに転送、KBD{Enter}キーで移動、KBD{Esc}、KBD{Space}キーで閉じるキーバインドを追加
+--- 非フォーカスの`JPopupMenu`は`BasicPopupMenuUI`のキー操作の対象外なのでKBD{Esc}キーも独自に設定し、KBD{Tab}キーなどで呼び出し元がフォーカスを失った場合も閉じる
+-- キー操作で閉じた直後のクリックが無視されないよう、次のアクションのスキップはマウスの押下で閉じた場合(`EventQueue#getCurrentEvent()`が`MOUSE_PRESSED`)のみに限定
+
+- ディレクトリの列挙
+-- 直下の一覧は`Files#walkFileTree(...)`を深さ`1`で実行して`BasicFileAttributes`と同時に取得(`Windows`では子ごとに`Files#isDirectory(Path)`を呼び出すより大幅に高速)
+-- 隠しディレクトリは`DosFileAttributes#isHidden()`で除外(`Files#isHidden(Path)`は`Windows`でディレクトリの隠し属性を無視する)
+-- `FileSystemView#getSystemDisplayName(File)`、`getSystemIcon(File)`は`Windows`で`1`件あたり数`ms`かかるため、ドライブのみ両方を使用し、ディレクトリはファイル名と`UIManager.getIcon("FileView.directoryIcon")`を使用
+
+- カレントディレクトリの変更
+-- `setCurrentDirectory(Path)`でカレントディレクトリを変更し、`PropertyChangeListener`で`"currentDirectory"`プロパティの変更を通知
+-- 指定したディレクトリが存在しない場合は存在する最寄りの祖先ディレクトリに移動
+
+- ファイル一覧
+-- カレントディレクトリの内容を表示する`JList`は、名前とアイコンを`SwingWorker`で事前に取得した要素を`SwingWorker#publish(...)`で順次モデルに追加(隠し属性のエントリは除外)
+-- 通常ファイルのアイコンは`FileSystemView#getSystemIcon(File)`で取得し、`exe`、`lnk`などファイルごとに異なる種類を除いて拡張子ごとにキャッシュ
+-- ダブルクリックでディレクトリに移動、最後の項目より下の余白のダブルクリックは`JList#getCellBounds(...)`で判定して無視
+-- `JList`は`fixedCellHeight`が未設定だとレイアウトのたびに全項目でセルレンダラーを実行するため、`setPrototypeCellValue(...)`でセルサイズを固定してフレームのリサイズ時に`FileSystemView#getSystemIcon(File)`が繰り返し呼ばれることを回避
+
+#en{{
+- Breadcrumb bar
+    - The breadcrumb bar is a `JPanel` that uses `CardLayout` to switch between the button row panel and a `JTextField` for editing the path, with the same `Border` and background color as a `JTextField`
+    - Right-clicking on the empty area of the breadcrumb bar shows a `JPopupMenu` with "Copy address as text" and "Edit address"
+
+- Edit mode
+    - Left-clicking on the empty area of the button row switches to the `JTextField`; the KBD{Enter} key commits, the KBD{Esc} key or losing focus cancels, and a nonexistent path beeps and keeps editing
+    - A relative path is resolved against the current directory, and a leading `~` (only `~` itself or a path starting with `~/`) is expanded to the home directory
+
+- Root icon
+    - Clicking the root icon `JButton` also switches to the edit mode like the empty area
+    - The root icon `JButton` is updated to the icon of the current directory obtained with `FileSystemView#getSystemIcon(File)`, and in the edit mode a `JLabel` with the same icon (with the default cursor) is placed at the left end of the `JTextField`, at the same position as the root icon
+    - Key bindings registered with `WHEN_IN_FOCUSED_WINDOW`: KBD{F4} and KBD{Alt+D} start editing, KBD{Alt+Up} moves to the parent directory
+
+- Button row
+    - The button row consists of the root icon `JButton`, the separator `JButton` of the places, the `PC` `JButton`, a separator `JButton`, an ellipsis `JButton`, and pairs of a directory `JButton` and a separator `JButton`, arranged by a custom `LayoutManager`
+    - When the row does not fit in the available width, the directory `JButton`s are hidden from the left and the ellipsis `JButton` is shown instead
+    - Clicking the ellipsis `JButton` shows the hidden directories in a `JPopupMenu`
+        - It uses the same `JPopupMenu` with a `JList` as the subdirectory list of a separator; the directory names are obtained with `FileSystemView#getSystemDisplayName(File)`, as for the directory `JButton`s
+    - The separator to the right of the last hidden directory remains next to the ellipsis `JButton`, so the subdirectories of that directory can still be opened
+    - Each `JButton` is flattened with `setContentAreaFilled(false)` etc. and paints a translucent background only on rollover or while its popup is open
+
+- Separators
+    - A separator is a `JButton`; clicking it shows the subdirectories of the directory on its left in a `JPopupMenu`, and the selected directory becomes the current directory
+    - The `PC` `JButton` and the separator next to it show the drives obtained with `FileSystems#getDefault()#getRootDirectories()` below each `JButton`
+    - The separator next to the root icon lists the places such as the Desktop, like Windows Explorer
+    - The separators and the ellipsis `JButton` share the same handling: a click opens the popup and another click while it is open closes it
+
+- Places list
+    - It shows the Desktop obtained with `FileSystemView#getRoots()` and the items directly under it obtained with `FileSystemView#getFiles(desktop, true)` that are directories on the file system
+    - Virtual folders such as "`PC`" and "Libraries" are excluded because they cannot be converted to a `Path`; shortcuts are also excluded because resolving their targets requires `FileSystemView#isLink(File)` and `getLinkLocation(File)`, which were added in `Java 9`
+        - [[JTreeで表示したフォルダ構造でWindowsのlnkショートカット先に移動する>Swing/ResolveShortcutsLinkLocation]]
+    - The names and icons are obtained with `FileSystemView#getSystemDisplayName(File)` and `getSystemIcon(File)` (before `WindowsLookAndFeel` is applied, the names may not be localized, e.g. "`Desktop`")
+    - Where `FileSystemView#getRoots()` returns the file system root (e.g. `/`), the home directory and its existing subdirectories such as `Desktop` and `Documents` are listed instead
+
+- Directory list popup
+    - The subdirectories are shown in a `JList` placed in a `JScrollPane` instead of `JMenuItem`s, and `JList#setVisibleRowCount(...)` limits the height to `12` rows
+    - The list is loaded on a `SwingWorker`; a disabled "`Loading...`" `JMenuItem` is shown until it finishes, then the popup is updated with `JPopupMenu#pack()`
+        - `JPopupMenu#getPreferredSize()` is overridden to keep the width at least the preferred width of "`Loading...`", so the popup does not shrink and flicker when the items are replaced
+    - The row under the mouse cursor is selected with the `MenuItem.selectionBackground` color; clicking it closes the `JPopupMenu` and moves to that directory
+    - Ancestors of the current directory are shown in bold; a disabled `JMenuItem` shows "`(No subfolders)`" when there are no subdirectories and "`(Access denied)`" when the directory cannot be read
+
+- Popup focus and key handling
+    - `PopupFactory` makes a heavyweight popup window focusable if the `JPopupMenu` contains a component other than a `MenuElement`, and on `Windows` the title bar of the parent `JFrame` changes its color for a moment, so the `JPopupMenu` and the `JList` are made non-focusable like the `JComboBox` popup
+    - The focus stays on the invoking `JButton`; only while the popup is open, key bindings forward the KBD{Up}, KBD{Down}, KBD{PageUp}, KBD{PageDown}, KBD{Home} and KBD{End} keys to the `JList` actions, move with the KBD{Enter} key, and close with the KBD{Esc} and KBD{Space} keys
+        - A non-focusable `JPopupMenu` is ignored by the key handling of `BasicPopupMenuUI`, so the KBD{Esc} key needs its own binding, and the popup is also closed when the invoker loses the focus, e.g. with the KBD{Tab} key
+    - The next action is skipped only when the popup was closed by a mouse press (`EventQueue#getCurrentEvent()` is `MOUSE_PRESSED`), so a click right after closing the popup with a key is not ignored
+
+- Listing directories
+    - The direct children are listed with `Files#walkFileTree(...)` at depth `1`, which returns their `BasicFileAttributes` at the same time (on `Windows` this is much faster than calling `Files#isDirectory(Path)` per child)
+    - Hidden directories are excluded with `DosFileAttributes#isHidden()` (`Files#isHidden(Path)` ignores the hidden attribute of directories on `Windows`)
+    - `FileSystemView#getSystemDisplayName(File)` and `getSystemIcon(File)` take a few `ms` per file on `Windows`, so both are used only for the drives; directories use the file name and `UIManager.getIcon("FileView.directoryIcon")`
+
+- Changing the current directory
+    - `setCurrentDirectory(Path)` changes the current directory and notifies `PropertyChangeListener`s of changes to the `"currentDirectory"` property
+    - When the given directory does not exist, the nearest existing ancestor directory is used instead
+
+- File list
+    - The `JList` that shows the contents of the current directory gets elements whose names and icons are resolved on a `SwingWorker` and added to the model incrementally with `SwingWorker#publish(...)` (entries with the hidden attribute are excluded)
+    - The icons of regular files are obtained with `FileSystemView#getSystemIcon(File)` and cached by extension, except for types such as `exe` and `lnk` whose icon differs per file
+    - Double-clicking a directory moves to it; a double click on the empty area below the last item is ignored by checking `JList#getCellBounds(...)`
+    - Without `fixedCellHeight`, `JList` runs the cell renderer for every item on each layout, so `setPrototypeCellValue(...)` fixes the cell size to avoid repeated calls to `FileSystemView#getSystemIcon(File)` while the frame is resized
+}}
+
+* Reference [#reference]
+- [[FlowLayoutでボタンを重ねてパンくずリストを作成する>Swing/BreadcrumbList]]
+- [[JToggleButtonをFlowLayoutで重ねて表示する>Swing/BackgroundButtonIcon]]
+- [[JPopupMenuをキー入力で開く場合の表示位置を調整する>Swing/PopupLocation]]
+- [[SwingWorkerを使った処理の中断と進捗状況表示>Swing/SwingWorker]]
+- [[JMenuのJPopupMenuにスクロール可能なJListを配置する>Swing/ScrollableListMenu]]
+- [[JTreeで表示したフォルダ構造でWindowsのlnkショートカット先に移動する>Swing/ResolveShortcutsLinkLocation]]
+
+* Comment [#comment]
+#comment
+#comment

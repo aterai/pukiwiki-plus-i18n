@@ -2,14 +2,21 @@
 category: swing
 folder: ColumnSelectability
 title: JTableで選択可能な列を制限する
+title-en: Restrict the selectable columns in a JTable
 tags: [JTable, TableColumn]
 author: aterai
 pubdate: 2015-10-19T00:12:40+09:00
 description: JTableの任意の列でマウスクリックなどによる選択ができないように制限します。
+summary-ja: JTableの任意の列でマウスクリックなどによる選択ができないように制限します。
+summary-en: Prevents specific columns of a JTable from being selected with mouse clicks or other operations.
 image: https://lh3.googleusercontent.com/-kvjA0RzkNxQ/ViOrBhPfAiI/AAAAAAAAOEc/meMBIUCKAmc/s800-Ic42/ColumnSelectability.png
 ---
 * Summary [#summary]
 `JTable`の任意の列でマウスクリックなどによる選択ができないように制限します。
+
+#en{{
+Prevents specific columns of a `JTable` from being selected with mouse clicks or other operations.
+}}
 
 #download(https://lh3.googleusercontent.com/-kvjA0RzkNxQ/ViOrBhPfAiI/AAAAAAAAOEc/meMBIUCKAmc/s800-Ic42/ColumnSelectability.png)
 
@@ -45,7 +52,7 @@ JTable table = new JTable(model) {
 }}
 
 * Description [#description]
-上記のサンプルでは、第`0`列目のみ選択・編集可能に設定し、残りの列はマウスクリックやカーソル移動などで選択できないよう`JTable#changeSelection(...)`と`JTable#changeSelection(...)`メソッドをオーバーライドしています。
+上記のサンプルでは、第`0`列目のみ選択・編集可能に設定し、残りの列はマウスクリックやカーソル移動などで選択できないよう`JTable#changeSelection(...)`と`JTable#prepareRenderer(...)`メソッドをオーバーライドしています。
 
 - `JTable#isCellEditable(...)`メソッドをオーバーライドして編集不可に設定
 -- 選択不可で編集可能な列も設定可能
@@ -53,6 +60,17 @@ JTable table = new JTable(model) {
 -- `table.getTableHeader().setReorderingAllowed(false)`などで列の並べ替えを禁止している場合は不要
 - `table.putClientProperty("Table.isFileList", Boolean.TRUE);`で、第`0`列目の文字列のみ選択可能になる
 -- [[JTableで文字列をクリックした場合だけセルを選択状態にする>Swing/TableFileList]]
+
+#en{{
+In the example above, only column `0` can be selected and edited. The `JTable#changeSelection(...)` and `JTable#prepareRenderer(...)` methods are overridden so that the remaining columns cannot be selected with mouse clicks, cursor movement, and so on.
+
+- Overrides the `JTable#isCellEditable(...)` method to disable editing
+    - Columns that are not selectable but are editable can also be configured
+- Overrides the `JTable#prepareRenderer(...)` method so that the focus does not move to a non-selectable column when columns are reordered
+    - This is not necessary if column reordering is disabled, for example with `table.getTableHeader().setReorderingAllowed(false)`
+- With `table.putClientProperty("Table.isFileList", Boolean.TRUE);`, only the text in column `0` can be selected
+    - [[JTableで文字列をクリックした場合だけセルを選択状態にする>Swing/TableFileList]]
+}}
 
 * Reference [#reference]
 - [[JTableで文字列をクリックした場合だけセルを選択状態にする>Swing/TableFileList]]

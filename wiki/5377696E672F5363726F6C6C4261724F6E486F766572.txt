@@ -2,14 +2,21 @@
 category: swing
 folder: ScrollBarOnHover
 title: JScrollPane上にマウスカーソルが存在する場合のみJScrollBarを表示する
+title-en: Show the JScrollBar only when the mouse cursor is over the JScrollPane
 tags: [JScrollPane, JScrollBar, JLayer, MouseListener]
 author: aterai
 pubdate: 2017-07-31T16:08:05+09:00
 description: JScrollPane上にマウスカーソルが存在する場合だけ、縦JScrollBarが表示されるように設定します。
+summary-ja: JScrollPane上にマウスカーソルが存在する場合だけ、縦JScrollBarが表示されるように設定します。
+summary-en: Configures a JScrollPane so that its vertical JScrollBar is shown only while the mouse cursor is over it.
 image: https://drive.google.com/uc?id=19tpZyfx24XIIJHmLNjzpSlSQg_GAPDwkUA
 ---
 * Summary [#summary]
 `JScrollPane`上にマウスカーソルが存在する場合だけ、縦`JScrollBar`が表示されるように設定します。
+
+#en{{
+Configures a `JScrollPane` so that its vertical `JScrollBar` is shown only while the mouse cursor is over it.
+}}
 
 #download(https://drive.google.com/uc?id=19tpZyfx24XIIJHmLNjzpSlSQg_GAPDwkUA)
 
@@ -59,6 +66,19 @@ class ScrollBarOnHoverLayerUI extends LayerUI<JScrollPane> {
 -- `JLayer#setLayerEventMask(AWTEvent.MOUSE_EVENT_MASK);`を指定し、`JLayer`と''そのすべての下位オブジェクト''からのマウスイベントを`processMouseEvent(...)`メソッドで受け取るよう設定
 --- `JLayer`上にマウスカーソルが入ったら`JScrollPane#setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS)`で`JScrollBar`を表示
 --- `JLayer`外にマウスカーソルが出たら`JScrollPane#setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER)`で`JScrollBar`を非表示
+
+#en{{
+- Top: `MouseListener`
+    - Adds a `MouseListener` to the `JTextArea` placed inside the `JScrollPane`
+        - When the mouse cursor enters the `JTextArea`, shows the `JScrollBar` with `JScrollPane#setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS)`
+        - When the mouse cursor leaves the `JTextArea`, hides the `JScrollBar` with `JScrollPane#setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER)`
+    - When the mouse cursor enters the `JScrollBar`, it is considered to have left the `JTextArea`, so the cursor and other elements flicker
+- Bottom: `JLayer`
+    - Wraps the `JScrollPane` in a `JLayer`
+    - Sets `JLayer#setLayerEventMask(AWTEvent.MOUSE_EVENT_MASK);` so that the `processMouseEvent(...)` method receives mouse events from the `JLayer` and ''all of its descendants''
+        - When the mouse cursor enters the `JLayer`, shows the `JScrollBar` with `JScrollPane#setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS)`
+        - When the mouse cursor leaves the `JLayer`, hides the `JScrollBar` with `JScrollPane#setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER)`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JLayer.html#setLayerEventMask-long- JLayer#setLayerEventMask(long) (Java Platform SE 8)]

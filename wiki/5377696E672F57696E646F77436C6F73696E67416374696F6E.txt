@@ -2,14 +2,21 @@
 category: swing
 folder: WindowClosingAction
 title: JPopupMenuなどからWindowを閉じる
+title-en: Close a Window from a JPopupMenu and other components
 tags: [JFrame, JPopupMenu, JToolBar, JMenuBar]
 author: aterai
 pubdate: 2013-03-11T17:04:49+09:00
 description: JPopupMenuや、JToolBarなどに親Windowを閉じるためのActionを作成します。
+summary-ja: JPopupMenuや、JToolBarなどに親Windowを閉じるためのActionを作成します。
+summary-en: Creates an Action that closes the parent Window from a JPopupMenu, JToolBar, and so on.
 image: https://lh6.googleusercontent.com/-xWsEbhvjfDY/UT2P-83x0FI/AAAAAAAABmc/7isd5KoGMQc/s800/WindowClosingAction.png
 ---
 * Summary [#summary]
 `JPopupMenu`や、`JToolBar`などに親`Window`を閉じるための`Action`を作成します。
+
+#en{{
+Creates an `Action` that closes the parent `Window` from a `JPopupMenu`, `JToolBar`, and so on.
+}}
 
 #download(https://lh6.googleusercontent.com/-xWsEbhvjfDY/UT2P-83x0FI/AAAAAAAABmc/7isd5KoGMQc/s800/WindowClosingAction.png)
 
@@ -57,12 +64,26 @@ private static class ExitAction extends AbstractAction {
 - `JMenuBar`
 -- `SwingUtilities.getWindowAncestor(...)`メソッドで自身の親`Window`を取得
 - `JToolBar`
--- 移動中の場合、`JComponent#setComponentPopupMenu(toolbar)`メソッドで取得した移動中の`Window`の親`Window`を`Window#getOwner()`で取得
+-- 移動中の場合、`SwingUtilities.getWindowAncestor(toolbar)`メソッドで取得した移動中の`Window`の親`Window`を`Window#getOwner()`で取得
 -- 移動中では無い場合、`SwingUtilities.getWindowAncestor(toolbar)`メソッドで自身の親`Window`を取得
+
+#en{{
+In the example above, the parent `JFrame` is obtained, and an event that closes it is dispatched with `window.dispatchEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSING));`.
+
+Methods such as `SwingUtilities.getWindowAncestor(...)` can be used to get the parent `Window` of a component, but note that a `HeavyWeightWindow` `JPopupMenu` and a `Floating` `JToolBar` use a `Window` different from the parent `Window`.
+
+- `JPopupMenu`
+    - Gets the component on which the popup menu was set with `JComponent#setComponentPopupMenu(popup)` using `JPopupMenu#getInvoker()`, and gets its parent `Window` with the `SwingUtilities.getWindowAncestor(...)` method
+- `JMenuBar`
+    - Gets its own parent `Window` with the `SwingUtilities.getWindowAncestor(...)` method
+- `JToolBar`
+    - If it is floating, gets the floating `Window` with the `SwingUtilities.getWindowAncestor(toolbar)` method and then the parent `Window` of that `Window` with `Window#getOwner()`
+    - If it is not floating, gets its own parent `Window` with the `SwingUtilities.getWindowAncestor(toolbar)` method
+}}
 
 * Reference [#reference]
 - [[JFrameの終了をキャンセル>Swing/WindowClosing]]
-- [[WindowAncestor(親ウィンドウ)の取得>Swing/WindowAncestor]]
+- [[WindowAncestorを取得する>Swing/WindowAncestor]]
 
 * Comment [#comment]
 #comment

@@ -2,37 +2,110 @@
 category: swing
 folder: DragSourceMotionListener
 title: JFrameの外側でもドラッグアイコンを表示する
+title-en: Display a drag icon even outside the JFrame
 tags: [DragAndDrop, JWindow, ImageIcon, JFrame, JLabel]
 author: aterai
 pubdate: 2012-08-06T15:46:37+09:00
 description: ドラッグ中のカーソル位置をDragSourceMotionListenerで取得し、そこにアイコンを追加したWindowを移動することで、JFrameの外側でもドラッグアイコンを表示します。
+summary-ja: ドラッグ中のカーソル位置をDragSourceMotionListenerで取得し、そこにアイコンを追加したWindowを移動することで、JFrameの外側でもドラッグアイコンを表示します。
+summary-en: By using a DragSourceMotionListener to get the cursor position during a drag and moving a Window containing the icon to that position, the drag icon can be displayed even outside the JFrame.
 image: https://lh4.googleusercontent.com/-HM5QzW5AZlk/UB9iFlbSZMI/AAAAAAAABQM/fggojAo0b-E/s800/DragSourceMotionListener.png
 ---
 * Summary [#summary]
 ドラッグ中のカーソル位置を`DragSourceMotionListener`で取得し、そこにアイコンを追加した`Window`を移動することで、`JFrame`の外側でもドラッグアイコンを表示します。
 
+#en{{
+By using a `DragSourceMotionListener` to get the cursor position during a drag and moving a `Window` containing the icon to that position, the drag icon can be displayed even outside the `JFrame`.
+}}
+
 #download(https://lh4.googleusercontent.com/-HM5QzW5AZlk/UB9iFlbSZMI/AAAAAAAABQM/fggojAo0b-E/s800/DragSourceMotionListener.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-final JWindow window = new JWindow();
-window.add(label);
-// window.setAlwaysOnTop(true);
-// com.sun.awt.AWTUtilities.setWindowOpaque(window, false); // JDK 1.6.0
-window.setBackground(new Color(0x0, true)); // JDK 1.7.0
-DragSource.getDefaultDragSource().addDragSourceMotionListener(new DragSourceMotionListener() {
-  @Override public void dragMouseMoved(DragSourceDragEvent dsde) {
-    window.setLocation(dsde.getLocation());
+class LabelTransferHandler extends TransferHandler {
+  private final DataFlavor localObjectFlavor = new DataFlavor(DragPanel.class, "DragPanel");
+  private final JLabel label = new JLabel() {
+    @Override public boolean contains(int x, int y) {
+      return false;
+    }
+  };
+  private final JWindow window = new JWindow();
+
+  protected LabelTransferHandler() {
+    super();
+    window.add(label);
+    // AccessControlException: access denied ("java.awt.AWTPermission" "setWindowAlwaysOnTop")
+    // window.setAlwaysOnTop(true);
+    GraphicsConfiguration gc = window.getGraphicsConfiguration();
+    if (gc != null && gc.isTranslucencyCapable()) {
+      window.setBackground(new Color(0x0, true));
+    }
+    // MouseMotionListener receives no events during a drag started by a TransferHandler,
+    // so track the cursor with a DragSourceMotionListener instead.
+    DragSource.getDefaultDragSource().addDragSourceMotionListener(e -> {
+      Point pt = e.getLocation(); // in screen coordinates
+      // pt.translate(5, 5); // offset
+      window.setLocation(pt);
+    });
   }
-});
+
+  @Override protected Transferable createTransferable(JComponent c) {
+    return new LabelTransferable(localObjectFlavor, (DragPanel) c);
+  }
+
+  @Override public boolean canImport(TransferSupport support) {
+    return support.isDrop() && support.isDataFlavorSupported(localObjectFlavor);
+  }
+
+  // Called once by exportAsDrag(...) when a drag starts, so the drag window is shown here
+  @Override public int getSourceActions(JComponent c) {
+    JLabel l = c instanceof DragPanel ? ((DragPanel) c).getDraggingLabel() : null;
+    int actions = NONE;
+    if (l != null) {
+      label.setIcon(l.getIcon());
+      label.setText(l.getText());
+      window.pack();
+      window.setLocation(l.getLocationOnScreen());
+      window.setVisible(true);
+      actions = MOVE;
+    }
+    return actions;
+  }
+
+  // ...
+  @Override protected void exportDone(JComponent c, Transferable data, int action) {
+    DragPanel src = (DragPanel) c;
+    if (action == MOVE) {
+      src.remove(src.getDraggingLabel());
+      src.revalidate();
+      src.repaint();
+    }
+    src.setDraggingLabel(null);
+    window.setVisible(false);
+  }
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`JPanel`中に配置されているアイコンなどを設定した`JLabel`を`Drag & Drop`で別の`JPanel`(例えば親の`JFrame`が異なる場合も可)に移動できます。`JLabel`のドラッグ開始時に元の親`JPanel`からそれを削除して透明化した`Window`に移し替え、ドラッグに合わせて`Window`自体を移動しているので`JFrame`の外でもドラッグアイコンが表示可能です。
+上記のサンプルでは、`JPanel`中に配置されているアイコンなどを設定した`JLabel`を`Drag & Drop`で別の`JPanel`(例えば親の`JFrame`が異なる場合も可)に移動できます。`JLabel`のドラッグ開始時にそのアイコンと文字列を背景を透明化した`JWindow`内の`JLabel`にコピーして表示し、ドラッグに合わせて`JWindow`自体を移動しているので`JFrame`の外でもドラッグアイコンが表示可能です。
 
-- ドラッグ中のカーソル位置取得には`MouseMotionListener`を使用する方法もあるが、このサンプルのような`TransferHandler`を使ったドラッグでは`MouseMotionListener`でマウスイベントを取得できないので`DefaultDragSource`に`DragSourceMotionListener`を追加してドラッグ中のカーソル位置を取得している
+- ドラッグ中のカーソル位置取得には`MouseMotionListener`を使用する方法もあるが、このサンプルのような`TransferHandler`を使ったドラッグでは`MouseMotionListener`でマウスイベントを取得できないので、`DragSource.getDefaultDragSource()`で取得した`DragSource`に`DragSourceMotionListener`を追加してドラッグ中のカーソル位置を取得している
 - `DragSourceDragEvent#getLocation()`で取得した位置はスクリーン座標系なのでそのまま`Window#setLocation(...)`メソッドで使用可能
-- `Point pt = tgtLabel.getLocation()`で取得したドラッグ対象`JLabel`の位置は親コンポーネントの座標系なので`SwingUtilities.convertPointToScreen(pt, parent)`で変換する必要がある
+- ドラッグ開始時の`JWindow`の位置は、ドラッグ対象`JLabel`のスクリーン座標系での位置を`JLabel#getLocationOnScreen()`で取得して設定している
+-- `JLabel#getLocation()`で取得した位置は親コンポーネントの座標系なので、これを使用する場合は`SwingUtilities.convertPointToScreen(pt, parent)`で変換する必要がある
+- `JWindow`はドラッグ開始時に一度だけ呼び出される`TransferHandler#getSourceActions(...)`内で表示し、ドラッグ終了時に呼び出される`TransferHandler#exportDone(...)`内で非表示にしている
+- 元の`JLabel`はドラッグ中も親`JPanel`に残り、ドロップが成功した場合のみ`TransferHandler#exportDone(...)`内で削除される
+
+#en{{
+In the sample above, a `JLabel` with an icon or text placed in a `JPanel` can be moved by `Drag & Drop` to another `JPanel`, even one that belongs to a different `JFrame`. When a drag starts, the icon and text of the `JLabel` are copied to a `JLabel` inside a `JWindow` with a transparent background, and the `JWindow` is then moved along with the drag, so the drag icon can be displayed even outside the `JFrame`.
+
+- A `MouseMotionListener` can also be used to get the cursor position during a drag, but it receives no mouse events during a drag that uses a `TransferHandler`, as in this sample. Therefore, a `DragSourceMotionListener` is added to the `DragSource` obtained with `DragSource.getDefaultDragSource()` to get the cursor position.
+- The position returned by `DragSourceDragEvent#getLocation()` is in screen coordinates, so it can be passed directly to `Window#setLocation(...)`.
+- When a drag starts, the `JWindow` is placed at the on-screen position of the dragged `JLabel`, which is obtained with `JLabel#getLocationOnScreen()`.
+    - The position returned by `JLabel#getLocation()` is in the coordinate system of the parent component, so it would need to be converted with `SwingUtilities.convertPointToScreen(pt, parent)`.
+- The `JWindow` is shown in `TransferHandler#getSourceActions(...)`, which is called only once when a drag starts, and hidden in `TransferHandler#exportDone(...)`, which is called when the drag ends.
+- The original `JLabel` remains in its parent `JPanel` during the drag and is removed in `TransferHandler#exportDone(...)` only if the drop succeeds.
+}}
 
 * Reference [#reference]
 - [[JLayerを使ってJTabbedPaneのタブの挿入位置を描画する>Swing/DnDLayerTabbedPane]]

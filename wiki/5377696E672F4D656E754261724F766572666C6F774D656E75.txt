@@ -2,45 +2,59 @@
 category: swing
 folder: MenuBarOverflowMenu
 title: JMenuBarからあふれたJMenuをオーバーフローメニューに移動する
+title-en: Move JMenus that overflow the JMenuBar to an overflow menu
 tags: [JMenu, JMenuBar, JPopupMenu, FlowLayout]
 author: aterai
 pubdate: 2025-08-18T01:13:09+09:00
 description: JMenuBarの表示幅に収まらずにあふれてしまうJMenuを新規作成したオーバーフロー用メニューに移動して表示可能にします。
+summary-ja: JMenuBarの表示幅に収まらずにあふれてしまうJMenuを新規作成したオーバーフロー用メニューに移動して表示可能にします。
+summary-en: Move JMenus that overflow the JMenuBar's display width to a newly created overflow menu so that they stay accessible.
 image: https://drive.google.com/uc?id=1awkuBPpsKphzVEF-qzWtIGBO9Ec8rdh7
 ---
 * Summary [#summary]
 `JMenuBar`の表示幅に収まらずにあふれてしまう`JMenu`を新規作成したオーバーフロー用メニューに移動して表示可能にします。
+
+#en{{
+Move `JMenu`s that overflow the `JMenuBar`'s display width to a newly created overflow menu so that they stay accessible.
+}}
 
 #download(https://drive.google.com/uc?id=1awkuBPpsKphzVEF-qzWtIGBO9Ec8rdh7)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class OverflowMenuLayout extends FlowLayout {
-  public final JMenu overflowMenu = new JMenu("...");
+  private final JMenu overflowMenu = new JMenu("...");
 
   protected OverflowMenuLayout() {
     super(LEADING, 0, 0);
   }
 
+  public JMenu getOverflowMenu() {
+    return overflowMenu;
+  }
+
   @Override public void layoutContainer(Container target) {
+    // Move all menus back to the menu bar before laying them out, even if
+    // preferredLayoutSize(...) has not been called since the last layout
+    restoreOverflowedMenus(target);
     super.layoutContainer(target);
     Rectangle r = SwingUtilities.calculateInnerArea((JComponent) target, null);
     int num = target.getComponentCount();
-    if (target.getComponent(num - 1).getY() > r.y + getVgap()) {
+    // The menus wrapped to the second row or later overflow the menu bar
+    if (num > 0 && target.getComponent(num - 1).getY() > r.y + getVgap()) {
+      // Add the overflow menu before getting its preferred size, since a JMenu
+      // that is not in a JMenuBar is measured as a (larger) submenu item
       target.add(overflowMenu);
-      overflowMenu.setSize(overflowMenu.getPreferredSize());
-      int popupX;
+      Dimension d = overflowMenu.getPreferredSize();
+      int x;
       if (target.getComponentOrientation().isLeftToRight()) {
-        popupX = r.x + r.width - overflowMenu.getSize().width;
+        x = r.x + r.width - d.width;
       } else {
-        popupX = r.x;
+        x = r.x;
       }
-      overflowMenu.setLocation(popupX, r.y);
-      overflowMenu.setVisible(true);
-    }
-    if (target.isAncestorOf(overflowMenu)) {
+      overflowMenu.setBounds(x, r.y, d.width, d.height);
       Arrays.stream(target.getComponents())
-          .filter(c -> shouldMoveToPopup(target, c))
+          .filter(c -> shouldMoveToOverflowMenu(r, c))
           .forEach(overflowMenu::add);
       // `getPopupMenu().pack()` is not necessary in Java 8,
       // but if you do not do this in Java 21,
@@ -49,24 +63,22 @@ class OverflowMenuLayout extends FlowLayout {
     }
   }
 
-  private boolean shouldMoveToPopup(Container target, Component c) {
-    Insets insets = target.getInsets();
-    int y = insets.top + getVgap();
-    Point pt = overflowMenu.getLocation();
-    if (!target.getComponentOrientation().isLeftToRight()) {
-      pt.x += overflowMenu.getWidth();
+  private boolean shouldMoveToOverflowMenu(Rectangle r, Component c) {
+    // Rectangle#intersects(...) excludes menus that are only adjacent to the overflow menu
+    boolean overlapped = !Objects.equals(c, overflowMenu)
+        && c.getBounds().intersects(overflowMenu.getBounds());
+    return c.getY() > r.y + getVgap() || overlapped;
+  }
+
+  private void restoreOverflowedMenus(Container target) {
+    target.remove(overflowMenu);
+    for (Component c : overflowMenu.getMenuComponents()) {
+      target.add(c);
     }
-    boolean b = !Objects.equals(c, overflowMenu) && c.getBounds().contains(pt);
-    return c.getY() > y || b;
   }
 
   @Override public Dimension preferredLayoutSize(Container target) {
-    overflowMenu.setVisible(false);
-    target.remove(overflowMenu);
-    for (Component c : overflowMenu.getPopupMenu().getComponents()) {
-      target.add(c);
-    }
-    overflowMenu.removeAll();
+    restoreOverflowedMenus(target);
     return super.preferredLayoutSize(target);
   }
 }
@@ -74,25 +86,41 @@ class OverflowMenuLayout extends FlowLayout {
 
 * Description [#description]
 - `JMenuBar`のレイアウトを`FlowLayout`を継承する`LayoutManager`に変更
--- `FlowLayout#layoutContainer(...)`をオーバーライドして、`JMenu`の`y`座標を調査して`2`行目に配置されている場合はあふれているとみなし、その`JMenu`を`JMenuBar`からオーバーフロー用`JMenu`に移動
--- または、`JMenu`があふれていない場合でもその領域が`JMenuBar`の右端(`ComponentOrientation.RIGHT_TO_LEFT`の場合は左端)に追加したオーバーフロー用`JMenu`と重なる場合はオーバーフロー用`JMenu`に移動
+-- `FlowLayout#layoutContainer(...)`をオーバーライドして、`JMenu`の`y`座標を調査して`2`行目以降に配置されている場合はあふれているとみなし、その`JMenu`を`JMenuBar`からオーバーフロー用`JMenu`に移動
+-- または、`JMenu`があふれていない場合でもその領域が`JMenuBar`の右端(`ComponentOrientation.RIGHT_TO_LEFT`の場合は左端)に追加したオーバーフロー用`JMenu`の領域と重なる場合はオーバーフロー用`JMenu`に移動
+--- 重なりの判定には`Rectangle#intersects(...)`を使用し、オーバーフロー用`JMenu`と隣接しているだけの`JMenu`は移動しない
+--- `JMenu`は`JMenuBar`に配置されていない場合サブメニュー項目としてチェックアイコンや矢印アイコンの領域を含む大きな推奨サイズになるので、オーバーフロー用`JMenu`は`JMenuBar`に追加してから推奨サイズを取得する
 --- `Java 21` + `Windows 10`環境では、あふれた`JMenu`をすべて移動した後に`overflowMenu.getPopupMenu().pack()`を実行しないとオーバーフロー用`JMenu`から開く`JPopupMenu`の表示がおかしくなる場合がある(`JMenuItem`のテキストなどが重なったり途切れたりする)
 --- `Java 8` + `Windows 10`環境では、`pack()`しなくても特に問題なく表示可能
+-- `FlowLayout#layoutContainer(...)`、`FlowLayout#preferredLayoutSize(...)`の実行前に、オーバーフロー用`JMenu`を`JMenuBar`から取り除き、移動した`JMenu`をすべて`JMenuBar`に戻してからレイアウトや推奨サイズを計算する
 - `LookAndFeel`を変更したときオーバーフロー用`JMenu`が`JMenuBar`に配置されていない場合でも`UI`を更新するよう、以下のように`SwingUtilities.updateComponentTreeUI(overflowMenu)`を実行する必要がある
+
+#en{{
+- Change the layout of the `JMenuBar` to a `LayoutManager` that extends `FlowLayout`
+    - Override `FlowLayout#layoutContainer(...)` to check the `y` coordinate of each `JMenu`; if it is placed on the second row or later, it is considered to overflow, and that `JMenu` is moved from the `JMenuBar` to the overflow `JMenu`
+    - Alternatively, even if a `JMenu` does not overflow, it is moved to the overflow `JMenu` if its area overlaps the overflow `JMenu` added at the right end of the `JMenuBar` (the left end for `ComponentOrientation.RIGHT_TO_LEFT`)
+        - `Rectangle#intersects(...)` is used to check the overlap, so a `JMenu` that is only adjacent to the overflow `JMenu` is not moved
+        - A `JMenu` that is not placed in a `JMenuBar` is measured as a submenu item, and its preferred size includes the space for the check icon and the arrow icon, so the overflow `JMenu` is added to the `JMenuBar` before its preferred size is obtained
+        - In a `Java 21` + `Windows 10` environment, if `overflowMenu.getPopupMenu().pack()` is not executed after moving all overflowing `JMenu`s, the `JPopupMenu` opened from the overflow `JMenu` may be displayed incorrectly (the `JMenuItem` texts may overlap or be cut off)
+        - In a `Java 8` + `Windows 10` environment, it is displayed without any problems even without `pack()`
+    - Before executing `FlowLayout#layoutContainer(...)` and `FlowLayout#preferredLayoutSize(...)`, remove the overflow `JMenu` from the `JMenuBar` and move all moved `JMenu`s back to the `JMenuBar`, then calculate the layout and the preferred size
+- When the `LookAndFeel` is changed, `SwingUtilities.updateComponentTreeUI(overflowMenu)` must be executed as follows so that the `UI` of the overflow `JMenu` is updated even if it is not placed in the `JMenuBar`
+}}
+
 #code{{
 JMenuBar menuBar = new JMenuBar() {
   @Override public void updateUI() {
     super.updateUI();
     LayoutManager lm = getLayout();
     if (lm instanceof OverflowMenuLayout) {
-      JMenu menu = ((OverflowMenuLayout) lm).overflowMenu;
-      SwingUtilities.updateComponentTreeUI(menu);
+      // The overflow menu may not be in the menu bar, update it explicitly
+      JMenu overflowMenu = ((OverflowMenuLayout) lm).getOverflowMenu();
+      SwingUtilities.updateComponentTreeUI(overflowMenu);
     }
   }
 };
 menuBar.setLayout(new OverflowMenuLayout());
 }}
-
 
 * Reference [#reference]
 - [https://code.visualstudio.com/updates/v1_30#_menu-bar-overflow-menu Menu bar overflow menu - November 2018 (version 1.30) - Visual Studio Code UPDATES]

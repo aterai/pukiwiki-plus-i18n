@@ -2,63 +2,119 @@
 category: swing
 folder: SelectedTabTitleText
 title: JTabbedPaneで選択されたタブのみタイトルを表示する
+title-en: Display the title only on the selected tab of a JTabbedPane
 tags: [JTabbedPane, JLabel, ChangeListener]
 author: aterai
 pubdate: 2021-08-23T17:03:25+09:00
 description: JTabbedPaneのタブコンポーネントにアイコンを設定したJLabelを使用し、タブが選択された場合そのタイトルを追加表示します。
+summary-ja: JTabbedPaneのタブコンポーネントにアイコンを設定したJLabelを使用し、タブが選択された場合そのタイトルを追加表示します。
+summary-en: Use a JLabel with an icon as the tab component of a JTabbedPane and display the title in addition to the icon only on the selected tab.
 image: https://drive.google.com/uc?id=1MAHuPmHWUIKaBLKIKd89puMQ8Qt3fDjd
 ---
 * Summary [#summary]
 `JTabbedPane`のタブコンポーネントにアイコンを設定した`JLabel`を使用し、タブが選択された場合そのタイトルを追加表示します。
 
+#en{{
+Use a `JLabel` with an icon as the tab component of a `JTabbedPane` and display the title in addition to the icon only on the selected tab.
+}}
+
 #download(https://drive.google.com/uc?id=1MAHuPmHWUIKaBLKIKd89puMQ8Qt3fDjd)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-tabs.addChangeListener(e -> {
-  JTabbedPane tabbedPane = (JTabbedPane) e.getSource();
-  if (tabbedPane.getTabCount() <= 0) {
-    return;
-  }
-  int idx = tabbedPane.getSelectedIndex();
-  for (int i = 0; i < tabbedPane.getTabCount(); i++) {
-    Component c = tabbedPane.getTabComponentAt(i);
-    if (c instanceof JLabel) {
-      ((JLabel) c).setText(i == idx ? tabbedPane.getTitleAt(i) : null);
-    }
-  }
-});
-
+JTabbedPane tabs = new ClippedTitleTabbedPane();
+tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+addTab(tabs, "JTree", "example/wi0009-32.png", new JScrollPane(new JTree()));
+addTab(tabs, "JTextArea", "example/wi0054-32.png", new JScrollPane(new JTextArea()));
+addTab(tabs, "JTable", "example/wi0062-32.png", new JScrollPane(new JTable(8, 3)));
+addTab(tabs, "JSplitPane", "example/wi0063-32.png", new JSplitPane());
+tabs.addChangeListener(e -> updateSelectedTabTitle((JTabbedPane) e.getSource()));
+updateSelectedTabTitle(tabs);
+tabs.setComponentPopupMenu(createTabPlacementPopup());
 // ...
-private static void addTab(JTabbedPane tabbedPane, TabTitle tt, Component c) {
-  tabbedPane.addTab(tt.title, c);
-  URL url = tt.url;
-  Icon icon = Objects.nonNull(url) ? new ImageIcon(url) : UIManager.getIcon("html.missingImage");
-  JLabel label = new JLabel(null, icon, SwingConstants.CENTER) {
-    @Override public Dimension getPreferredSize() {
-      Dimension d = super.getPreferredSize();
-      Container c = SwingUtilities.getAncestorOfClass(JTabbedPane.class, this);
-      if (c instanceof JTabbedPane) {
-        int tp = ((JTabbedPane) c).getTabPlacement();
-        if (tp == TOP || tp == BOTTOM) {
-          d.height = icon.getIconHeight() + tabbedPane.getFont().getSize() + getIconTextGap();
-        }
-      }
-      return d;
+private static void updateSelectedTabTitle(JTabbedPane tabs) {
+  int idx = tabs.getSelectedIndex();
+  for (int i = 0; i < tabs.getTabCount(); i++) {
+    Component c = tabs.getTabComponentAt(i);
+    if (c instanceof JLabel) {
+      ((JLabel) c).setText(i == idx ? tabs.getTitleAt(i) : null);
     }
-  };
-  label.setVerticalTextPosition(SwingConstants.BOTTOM);
-  label.setHorizontalTextPosition(SwingConstants.CENTER);
-  tabbedPane.setTabComponentAt(tabbedPane.getTabCount() - 1, label);
+  }
+}
+
+private static void addTab(JTabbedPane tabs, String title, String path, Component c) {
+  tabs.addTab(title, c);
+  URL url = Thread.currentThread().getContextClassLoader().getResource(path);
+  tabs.setTabComponentAt(tabs.getTabCount() - 1, new IconTabLabel(title, url));
+}
+// ...
+class IconTabLabel extends JLabel {
+  private final String title;
+
+  protected IconTabLabel(String title, URL url) {
+    super(null, createIcon(url), CENTER);
+    this.title = title;
+  }
+
+  private static Icon createIcon(URL url) {
+    return Optional.ofNullable(url)
+        .<Icon>map(ImageIcon::new)
+        .orElseGet(() -> UIManager.getIcon("html.missingImage"));
+  }
+
+  @Override public void updateUI() {
+    super.updateUI();
+    setVerticalTextPosition(BOTTOM);
+    setHorizontalTextPosition(CENTER);
+  }
+
+  @Override public Dimension getPreferredSize() {
+    Dimension d = super.getPreferredSize();
+    Container c = SwingUtilities.getAncestorOfClass(JTabbedPane.class, this);
+    if (c instanceof JTabbedPane) {
+      // Fix the size along the cross axis so that the tab does not
+      // grow or shrink when the title is shown or hidden
+      Icon icon = getIcon();
+      FontMetrics fm = getFontMetrics(getFont());
+      int height = icon.getIconHeight() + getIconTextGap() + fm.getHeight();
+      int tabPlacement = ((JTabbedPane) c).getTabPlacement();
+      if (tabPlacement == TOP || tabPlacement == BOTTOM) {
+        d.height = height;
+      } else {
+        d.width = Math.max(icon.getIconWidth(), fm.stringWidth(title));
+        // Never shrink below the icon + title height: the tabs scroll instead of clipping
+        d.height = Math.max(d.height, height);
+      }
+    }
+    return d;
+  }
 }
 }}
 
 * Description [#description]
 - [[JTabbedPaneで選択されているタブの幅のみ拡張する>Swing/ExpandActiveTabWidth]]と同様に、`JTabbedPane`に`ChangeListener`を追加してタブ選択が変更されたらタブコンポーネントを更新しているが、このサンプルでは推奨サイズを変更してタブタイトルを非表示にするのではなく`JLabel#setText(null)`でタブタイトルを非表示にしている
 -- `JTabbedPane`の各タブには表示に使用するタブコンポーネントとは別にタブタイトルが保存可能なので、タブ選択時にタブタイトルを復元する場合はこれを`JTabbedPane#getTitleAt(index)`で取得してタブコンポーネントの`JLabel`に`setText(title)`で適用している
-- タブコンポーネントとして使用する`JLabel`は`label.setVerticalTextPosition(SwingConstants.BOTTOM)`、`label.setHorizontalTextPosition(SwingConstants.CENTER)`でアイコンの下にタイトルを表示するためタイトルの表示・非表示でその高さが変化するが、タブ自体の高さは選択で変更せずにアイコンの高さ、タイトル文字列の高さ、`JLabel#getIconTextGap()`の合計を固定値として使用
-- 起動時に先頭タブを選択状態にしてタブタイトルも表示するため、一旦`JTabbedPane.setSelectedIndex(-1)`でタブ選択を解除してから`EventQueue.invokeLater( () -> tabbedPane.setSelectedIndex(0) )`であとから選択し直している
--- `JTabbedPane.setSelectedIndex(0)`だけ実行してもすでに先頭の`0`番目タグが選択状態なので`ChangeListener`のイベントが発生しない
+-- 起動時に先頭タブのタイトルも表示するため、`ChangeListener`を追加したあとに同じ更新メソッドを一度直接呼び出している
+--- すでに先頭の`0`番目タブが選択状態なので`JTabbedPane#setSelectedIndex(0)`を実行しても`ChangeListener`のイベントは発生しない
+- タブコンポーネントとして使用する`JLabel`は`setVerticalTextPosition(BOTTOM)`、`setHorizontalTextPosition(CENTER)`でアイコンの下にタイトルを表示するためタイトルの表示・非表示でその高さが変化するが、タブ自体の高さは選択で変更せずにアイコンの高さ、`JLabel#getIconTextGap()`、タイトル文字列の高さ(`FontMetrics#getHeight()`)の合計を固定値として使用
+-- タブ配置が`LEFT`、`RIGHT`の場合は幅をアイコンの幅とタイトル文字列の幅の大きい方に固定し、高さがアイコンとタイトルの合計より小さくならないようにしてタイトルがクリップされる代わりにタブがスクロールするようにしている
+- `JTabbedPane#doLayout()`をオーバーライドしてタブ領域をタブ数で等分し、タブコンポーネントの推奨サイズに設定する`ClippedTitleTabbedPane`は[[JTabbedPaneのタブアイコンとタイトルの位置>Swing/TabTitleTextPosition]]と同じ
+-- `BasicTabbedPaneUI#calculateTabWidth(...)`は`tabInsets.left + tabInsets.right + 3`、`BasicTabbedPaneUI#calculateTabHeight(...)`は`tabInsets.top + tabInsets.bottom + 2`をタブコンポーネントの推奨サイズに加算するので、これらを差し引いておく必要がある
+-- `BasicTabbedPaneUI#getTabAreaInsets(...)`は`LEFT`、`RIGHT`の場合に`tabAreaInsets`を回転させるので、タブ領域の高さからは`tabAreaInsets.left + tabAreaInsets.right`を差し引く
+- `JTabbedPane#setComponentPopupMenu(...)`で`JPopupMenu`を設定し、タブ配置を`TOP`と`LEFT`で切り替え可能
+
+#en{{
+- As in [[Expand only the width of the selected tab in JTabbedPane>Swing/ExpandActiveTabWidth]], a `ChangeListener` is added to the `JTabbedPane` to update the tab components when the tab selection changes, but in this example the tab title is hidden with `JLabel#setText(null)` instead of changing the preferred size
+    - Each tab of a `JTabbedPane` keeps its tab title separately from the tab component used for display, so when restoring the title of the selected tab, it is retrieved with `JTabbedPane#getTitleAt(index)` and applied to the `JLabel` of the tab component with `setText(title)`
+    - To also display the title of the first tab at startup, the same update method is called once directly after adding the `ChangeListener`
+        - Since the first tab at index `0` is already selected, calling `JTabbedPane#setSelectedIndex(0)` does not fire a `ChangeListener` event
+- The `JLabel` used as the tab component displays the title below the icon with `setVerticalTextPosition(BOTTOM)` and `setHorizontalTextPosition(CENTER)`, so its height changes when the title is shown or hidden, but the height of the tab itself is not changed by the selection and is fixed to the sum of the icon height, `JLabel#getIconTextGap()` and the title string height (`FontMetrics#getHeight()`)
+    - When the tab placement is `LEFT` or `RIGHT`, the width is fixed to the larger of the icon width and the title string width, and the height is not allowed to become smaller than the sum of the icon and title heights, so that the tabs scroll instead of the title being clipped
+- The `ClippedTitleTabbedPane`, which overrides `JTabbedPane#doLayout()` to divide the tab area equally by the number of tabs and set it as the preferred size of the tab components, is the same as in [[JTabbedPane tab icon and title position>Swing/TabTitleTextPosition]]
+    - `BasicTabbedPaneUI#calculateTabWidth(...)` adds `tabInsets.left + tabInsets.right + 3` and `BasicTabbedPaneUI#calculateTabHeight(...)` adds `tabInsets.top + tabInsets.bottom + 2` to the preferred size of the tab component, so these must be subtracted in advance
+    - `BasicTabbedPaneUI#getTabAreaInsets(...)` rotates the `tabAreaInsets` for `LEFT` and `RIGHT`, so `tabAreaInsets.left + tabAreaInsets.right` is subtracted from the height of the tab area
+- A `JPopupMenu` is set with `JTabbedPane#setComponentPopupMenu(...)` to switch the tab placement between `TOP` and `LEFT`
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブアイコンとタイトルの位置>Swing/TabTitleTextPosition]]

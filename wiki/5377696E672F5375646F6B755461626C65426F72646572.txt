@@ -2,70 +2,110 @@
 category: swing
 folder: SudokuTableBorder
 title: JTableのセル罫線をMatteBorderで描画する
+title-en: Draw cell borders in a JTable using MatteBorder
 tags: [JTable, MatteBorder, TableCellRenderer]
 author: aterai
 pubdate: 2017-10-09T16:29:33+09:00
-description: JTableのセル罫線をMatteBorderで描画することで3x3のブロック罫線を太さを変更しています。
+description: JTableのセル罫線をMatteBorderで描画することで3x3のブロック罫線の太さを変更しています。
+summary-ja: JTableのセル罫線をMatteBorderで描画することで3x3のブロック罫線の太さを変更しています。
+summary-en: The thickness of the 3x3 block borders in the JTable is changed by drawing the cell borders using MatteBorder.
 image: https://drive.google.com/uc?id=17i0Wt64_TblvMzPrEX2YBqxGvdF7_L74Ew
 hreflang:
     href: https://java-swing-tips.blogspot.com/2017/10/set-sudoku-style-border-lines-created.html
     lang: en
 ---
 * Summary [#summary]
-`JTable`のセル罫線を`MatteBorder`で描画することで`3x3`のブロック罫線を太さを変更しています。
+`JTable`のセル罫線を`MatteBorder`で描画することで`3x3`のブロック罫線の太さを変更しています。
+
+#en{{
+The thickness of the `3x3` block borders in the `JTable` is changed by drawing the cell borders using `MatteBorder`.
+}}
 
 #download(https://drive.google.com/uc?id=17i0Wt64_TblvMzPrEX2YBqxGvdF7_L74Ew)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-static class SudokuCellRenderer extends DefaultTableCellRenderer {
-  private final Font font;
-  private final Font bold;
-  private final Border b0 = BorderFactory.createMatteBorder(
-      0, 0, BORDERWIDTH1, BORDERWIDTH1, Color.GRAY);
-  private final Border b1 = BorderFactory.createMatteBorder(
-      0, 0, BORDERWIDTH2, BORDERWIDTH2, Color.BLACK);
-  private final Border b2 = BorderFactory.createCompoundBorder(
-      BorderFactory.createMatteBorder(0, 0, BORDERWIDTH2, 0, Color.BLACK),
-      BorderFactory.createMatteBorder(0, 0, 0, BORDERWIDTH1, Color.GRAY));
-  private final Border b3 = BorderFactory.createCompoundBorder(
-      BorderFactory.createMatteBorder(0, 0, 0, BORDERWIDTH2, Color.BLACK),
-      BorderFactory.createMatteBorder(0, 0, BORDERWIDTH1, 0, Color.GRAY));
-  private final Integer[][] data;
-  protected SudokuCellRenderer(Integer[][] src, Font font) {
-    super();
-    this.font = font;
-    this.bold = font.deriveFont(Font.BOLD);
-    Integer[][] dest = new Integer[src.length][src[0].length];
-    for (int i = 0; i < src.length; i++) {
-      System.arraycopy(src[i], 0, dest[i], 0, src[0].length);
-    }
-    this.data = dest;
+private static final class SudokuCellEditor extends DefaultCellEditor {
+  private final JTextField textField;
+
+  private SudokuCellEditor(JTextField textField) {
+    super(textField);
+    this.textField = textField;
   }
 
-  @Override public Component getTableCellRendererComponent(
-      JTable table, Object value, boolean isSelected, boolean hasFocus,
-      int row, int column) {
-    boolean isEditable = data[row][column] == 0;
-    super.getTableCellRendererComponent(
+  @Override public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int column) {
+    textField.setBorder(new LineBorder(Color.BLACK));
+    Object v = Objects.equals(value, 0) ? "" : value;
+    return super.getTableCellEditorComponent(table, v, isSelected, row, column);
+  }
+
+  // Accept only an empty string or a single digit from 1 to 9,
+  // otherwise keep editing and show a red border like JTable.GenericEditor.
+  @Override public boolean stopCellEditing() {
+    String text = textField.getText().trim();
+    boolean isValid = text.isEmpty() || text.matches("[1-9]");
+    boolean stopped = isValid && super.stopCellEditing();
+    if (!isValid) {
+      textField.setBorder(new LineBorder(Color.RED));
+    }
+    return stopped;
+  }
+
+  // Store an Integer instead of the String returned by DefaultCellEditor,
+  // an empty cell is represented by 0.
+  @Override public Object getCellEditorValue() {
+    String text = textField.getText().trim();
+    return text.isEmpty() ? 0 : Integer.parseInt(text);
+  }
+}
+
+private static final class SudokuCellRenderer extends DefaultTableCellRenderer {
+  private final Border cellBorder = BorderFactory.createMatteBorder(
+      0, 0, BORDER_WIDTH1, BORDER_WIDTH1, Color.GRAY);
+  private final Border blockCornerBorder = BorderFactory.createMatteBorder(
+      0, 0, BORDER_WIDTH2, BORDER_WIDTH2, Color.BLACK);
+  private final Border blockBottomBorder = BorderFactory.createCompoundBorder(
+      BorderFactory.createMatteBorder(0, 0, BORDER_WIDTH2, 0, Color.BLACK),
+      BorderFactory.createMatteBorder(0, 0, 0, BORDER_WIDTH1, Color.GRAY));
+  private final Border blockRightBorder = BorderFactory.createCompoundBorder(
+      BorderFactory.createMatteBorder(0, 0, 0, BORDER_WIDTH2, Color.BLACK),
+      BorderFactory.createMatteBorder(0, 0, BORDER_WIDTH1, 0, Color.GRAY));
+  private final Integer[][] puzzle;
+
+  @SuppressWarnings("PMD.UseVarargs")
+  private SudokuCellRenderer(Integer[][] src) {
+    super();
+    Integer[][] dst = new Integer[src.length][src[0].length];
+    for (int i = 0; i < src.length; i++) {
+      System.arraycopy(src[i], 0, dst[i], 0, src[0].length);
+    }
+    this.puzzle = dst;
+  }
+
+  @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+    boolean isEditable = puzzle[row][column] == 0;
+    Component c = super.getTableCellRendererComponent(
         table, value, isEditable && isSelected, hasFocus, row, column);
-    if (isEditable && Objects.equals(value, 0)) {
-      this.setText(" ");
+    c.setFont(isEditable ? c.getFont() : c.getFont().deriveFont(Font.BOLD));
+    if (c instanceof JLabel) {
+      JLabel l = (JLabel) c;
+      l.setHorizontalAlignment(CENTER);
+      if (isEditable && Objects.equals(value, 0)) {
+        l.setText(" ");
+      }
+      boolean isBlockBottom = (row + 1) % 3 == 0;
+      boolean isBlockRight = (column + 1) % 3 == 0;
+      if (isBlockBottom && isBlockRight) {
+        l.setBorder(blockCornerBorder);
+      } else if (isBlockBottom) {
+        l.setBorder(blockBottomBorder);
+      } else if (isBlockRight) {
+        l.setBorder(blockRightBorder);
+      } else {
+        l.setBorder(cellBorder);
+      }
     }
-    setFont(isEditable ? font : bold);
-    setHorizontalAlignment(CENTER);
-    boolean rf = (row + 1) % 3 == 0;
-    boolean cf = (column + 1) % 3 == 0;
-    if (rf && cf) {
-      setBorder(b1);
-    } else if (rf) {
-      setBorder(b2);
-    } else if (cf) {
-      setBorder(b3);
-    } else {
-      setBorder(b0);
-    }
-    return this;
+    return c;
   }
 }
 }}
@@ -75,15 +115,39 @@ static class SudokuCellRenderer extends DefaultTableCellRenderer {
 
 - すべてのセルの罫線を非表示、かつセルの内余白を`0`に設定
 -- [[JTableの罫線の有無とセルの内余白を変更>Swing/IntercellSpacing]]
--- `JTable#setShowVerticalLines(false)`、`JTable#setShowHorizontalLines(false)`、`JTable#setIntercellSpacing(new Dimension());`
+-- `JTable#setShowGrid(false)`、`JTable#setIntercellSpacing(new Dimension())`
 - 列幅、行高を罫線幅分だけ増加
--- `2,5,8`列目のセル列幅をブロック罫線の幅だけ増加、その他のセル列幅はセル罫線の幅だけ増加: `TableColumn#setPreferredWidth(int)`
--- `2,5,8`行目のセル行高をブロック罫線の幅だけ増加、その他のセル行高はセル罫線の幅だけ増加: `JTable#setRowHeight(int, int)`
+-- `3,6,9`列目のセル列幅をブロック罫線の幅だけ増加、その他のセル列幅はセル罫線の幅だけ増加: `TableColumn#setPreferredWidth(int)`
+-- `3,6,9`行目のセル行高をブロック罫線の幅だけ増加、その他のセル行高はセル罫線の幅だけ増加: `JTable#setRowHeight(int, int)`
 - `MatteBorder`でセル罫線を描画する`DefaultTableCellRenderer`を設定
 -- 罫線を描画するのは右辺と下辺のみ
 -- `3`行、`3`列ごとに太さの異なるブロック罫線を描画する
+-- 初期値が設定された編集不可のセルは太字で表示し、選択状態の背景色も使用しない
 - `JTable`を`JScrollPane`に追加、`JTable`のヘッダを非表示、`JViewport`の上辺と左辺にブロック罫線を描画
 -- `JScrollPane`に追加した`JTable`自体に`Border`を設定すると`JTable`内部に`Border`が表示されてしまう
+- `DefaultCellEditor`を継承するセルエディタを設定
+-- `DefaultCellEditor#getCellEditorValue()`はデフォルトで文字列を返すので、これをオーバーライドして`Integer`に変換してモデルに保存する
+-- 空文字列か`1`から`9`の数字以外が入力された場合は赤色の罫線を表示して編集を継続する
+
+#en{{
+In the above example, the following settings are used to change the thickness of the `3x3` block borders and create a `JTable` with Sudoku-style cell borders.
+
+- Hide the grid lines of all cells and set the intercell spacing to `0`
+    - [[Change the border settings and cell margins of a JTable>Swing/IntercellSpacing]]
+    - `JTable#setShowGrid(false)`, `JTable#setIntercellSpacing(new Dimension())`
+- Increase the column widths and row heights by the border width
+    - Increase the width of the 3rd, 6th, and 9th columns by the block border width, and the other columns by the cell border width: `TableColumn#setPreferredWidth(int)`
+    - Increase the height of the 3rd, 6th, and 9th rows by the block border width, and the other rows by the cell border width: `JTable#setRowHeight(int, int)`
+- Set a `DefaultTableCellRenderer` that draws the cell borders using `MatteBorder`
+    - Only the right and bottom edges of each cell are drawn
+    - A thicker block border is drawn every `3` rows and `3` columns
+    - Non-editable cells with initial values are displayed in bold and do not use the selection background color
+- Add the `JTable` to a `JScrollPane`, hide the `JTable` header, and draw the block borders on the top and left edges of the `JViewport`
+    - If a `Border` is set on the `JTable` itself added to a `JScrollPane`, the `Border` is displayed inside the `JTable`
+- Set a cell editor that extends `DefaultCellEditor`
+    - `DefaultCellEditor#getCellEditorValue()` returns a string by default, so it is overridden to convert the value to an `Integer` before storing it in the model
+    - If anything other than an empty string or a digit from `1` to `9` is entered, a red border is displayed and editing continues
+}}
 
 * Reference [#reference]
 - [[JLabelに表示するtableタグの罫線を変更する>Swing/HtmlTableBorderStyle]]

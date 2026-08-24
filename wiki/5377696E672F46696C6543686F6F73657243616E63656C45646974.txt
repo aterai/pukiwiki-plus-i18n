@@ -2,14 +2,21 @@
 category: swing
 folder: FileChooserCancelEdit
 title: JFileChooserの詳細表示でファイル名が編集中の場合はそれをキャンセルする
+title-en: Cancel file name editing that is in progress in the details view of a JFileChooser
 tags: [JFileChooser, JTable]
 author: aterai
 pubdate: 2018-10-22T17:08:54+09:00
 description: JFileChooserを詳細表示モードで表示したとき、前回のファイル名編集が継続中の場合はそれをキャンセルします。
+summary-ja: JFileChooserを詳細表示モードで表示したとき、前回のファイル名編集が継続中の場合はそれをキャンセルします。
+summary-en: When a JFileChooser is displayed in the details view mode, cancel the previous file name editing if it is still in progress.
 image: https://drive.google.com/uc?id=1mmE2-oPYGfml1EHlPd7pXonxZxiGUWpelQ
 ---
 * Summary [#summary]
 `JFileChooser`を詳細表示モードで表示したとき、前回のファイル名編集が継続中の場合はそれをキャンセルします。
+
+#en{{
+When a `JFileChooser` is displayed in the details view mode, cancel the previous file name editing if it is still in progress.
+}}
 
 #download(https://drive.google.com/uc?id=1mmE2-oPYGfml1EHlPd7pXonxZxiGUWpelQ)
 
@@ -18,7 +25,7 @@ image: https://drive.google.com/uc?id=1mmE2-oPYGfml1EHlPd7pXonxZxiGUWpelQ
 JFileChooser fileChooser1 = new JFileChooser();
 JButton button1 = new JButton("removeEditor");
 button1.addActionListener(e -> {
-  Optional.ofNullable(fileChooser.getActionMap().get("viewTypeDetails"))
+  Optional.ofNullable(fileChooser1.getActionMap().get("viewTypeDetails"))
     .ifPresent(a -> {
       a.actionPerformed(new ActionEvent(e.getSource(), e.getID(), "viewTypeDetails"));
     });
@@ -38,6 +45,14 @@ button1.addActionListener(e -> {
 -- `JFileChooser`の詳細表示モード(`JTable`)でファイルをマウスのダブルクリックで選択してダイアログを閉じた場合、次回`JFileChooser`を再表示するとファイル名セルの編集状態が継続している場合がある
 -- 再現が不安定？なので仕様ではなくバグなのかもしれない
 -- `Java 21`で以下のように`BasicTableUI.java`が修正されて発生しなくなった？
+
+#en{{
+- `default`
+    - If a file is selected by double-clicking it in the details view mode (`JTable`) of the `JFileChooser` and the dialog closes, the file name cell may still be in the editing state when the `JFileChooser` is displayed again
+    - This may be a bug rather than the intended behavior, since it does not seem to be reproducible consistently
+    - It seems to no longer occur in `Java 21`, where `BasicTableUI.java` was modified as follows
+}}
+
 #code{{
     } else if (key == CANCEL_EDITING) {
         if (table.isEditing()) {
@@ -51,11 +66,17 @@ button1.addActionListener(e -> {
 -- `JFileChooser`を表示する前に子`JTable`を検索して`JTable#removeEditor()`メソッドを実行し、セルエディタを除去
 -- `sun.swing.FilePane#cancelEdit()`メソッドが内部で`detailsTable.getCellEditor().cancelCellEditing();`を実行して編集状態を解除しているがプライベートなので使用しづらい
 
+#en{{
+- `removeEditor`
+    - Before displaying the `JFileChooser`, searches for its child `JTable` and executes the `JTable#removeEditor()` method to remove the cell editor
+    - The `sun.swing.FilePane#cancelEdit()` method internally executes `detailsTable.getCellEditor().cancelCellEditing();` to exit the editing state, but it is private and therefore difficult to use
+}}
+
 * Reference [#reference]
 - [[Containerの子Componentを再帰的にすべて取得する>Swing/GetComponentsRecursively]]
 - [[JTableのセルの編集をコミット>Swing/TerminateEdit]]
 -- `JFileChooser`の詳細表示モードで使用する`JTable`に`table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);`を設定すればフォーカスが無くなった時点で編集は破棄される
-- [[JFileChooserを編集不可にする>Swing/ROFileChooser]]
+- [[JFileChooserを編集不可にする>Swing/ReadOnlyFileChooser]]
 -- `JFileChooser`でファイル名を編集する必要がない場合は`UIManager.put("FileChooser.readOnly", Boolean.TRUE);`と編集不可にすればこの問題は発生しない
 
 * Comment [#comment]

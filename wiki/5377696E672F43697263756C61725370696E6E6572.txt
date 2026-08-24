@@ -1,0 +1,167 @@
+---
+category: swing
+folder: CircularSpinner
+title: JComponentで円形スピナーが回転するローディング画面コンポーネントを作成する
+title-en: Create an Indeterminate Circular Spinner Loading Component using JComponent
+tags: [JComponent, Timer, Animation, Area, Arc2D, Ellipse2D]
+author: aterai
+pubdate: 2026-06-22T01:12:56+09:00
+description: JComponentの中央で円形スピナーが回転するアニメーションで、不確定モードのローディング画面コンポーネントを作成します。
+summary-ja: JComponentの中央で円形スピナーが回転するアニメーションで、不確定モードのローディング画面コンポーネントを作成します。
+summary-en: Create a loading screen component in indeterminate mode with an animation of a circular spinner rotating in the center of a JComponent.
+image: https://drive.google.com/uc?id=1WGkBwhnsieNgXS7dMaZ412PPci7wqGjp
+---
+* Summary [#summary]
+`JComponent`の中央で円形スピナーが回転するアニメーションで、不確定モードのローディング画面コンポーネントを作成します。
+
+#en{{
+Create a loading screen component in indeterminate mode with an animation of a circular spinner rotating in the center of a `JComponent`.
+}}
+
+#download(https://drive.google.com/uc?id=1WGkBwhnsieNgXS7dMaZ412PPci7wqGjp)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+// A value object that only holds the starting angle
+// and sweep angle of the arc for one frame.
+final class ArcAngles {
+  final float startAngle;
+  final float sweepAngle;
+
+  ArcAngles(float startAngle, float sweepAngle) {
+    this.startAngle = startAngle;
+    this.sweepAngle = sweepAngle;
+  }
+}
+
+// An abstract class that integrates size management
+// and timer management common to the four spinners.
+abstract class AbstractCircularSpinner extends JComponent {
+  protected final float size;
+  protected final float stroke;
+  protected final Timer timer = new Timer(16, e -> repaint());
+  protected final long startTime;
+
+  protected AbstractCircularSpinner(float size, float stroke) {
+    super();
+    this.size = size;
+    this.stroke = stroke;
+    this.startTime = System.currentTimeMillis();
+    this.timer.start();
+  }
+
+  @Override public Dimension getPreferredSize() {
+    int totalSize = (int) Math.ceil(size + stroke);
+    return new Dimension(totalSize, totalSize);
+  }
+
+  @Override public void removeNotify() {
+    super.removeNotify();
+    timer.stop();
+  }
+
+  // Template method body
+  // Only two functions, 'finding the angle' and 'drawing based on the angle',
+  // are delegated to the subclass.
+  @Override protected final void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    Graphics2D g2 = createValidatedGraphics2D(g);
+    float x = (getWidth() - size) / 2f;
+    float y = (getHeight() - size) / 2f;
+    long elapsed = System.currentTimeMillis() - startTime;
+    ArcAngles arc = computeArcAngles(elapsed);
+    paintArc(g2, x, y, arc);
+    g2.dispose();
+  }
+
+  // Template method 1:
+  // Find the angle of the arc from the elapsed time
+  protected abstract ArcAngles computeArcAngles(long elapsedMillis);
+
+  // Template method 2:
+  // Actual drawing after determining the angle
+  protected abstract void paintArc(Graphics2D g2, float x, float y, ArcAngles arc);
+
+  // Common Graphics2D initialization process
+  protected Graphics2D createValidatedGraphics2D(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setRenderingHint(
+        RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+    g2.setRenderingHint(
+        RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+    return g2;
+  }
+
+  // Common ring generation used in Area drawing system
+  protected Area createRing(float x, float y) {
+    Area outer = new Area(new Ellipse2D.Float(x, y, size, size));
+    float innerSize = size - stroke * 2f;
+    float innerOffset = (size - innerSize) / 2f;
+    float ax = x + innerOffset;
+    float ay = y + innerOffset;
+    Area inner = new Area(new Ellipse2D.Float(ax, ay, innerSize, innerSize));
+    outer.subtract(inner);
+    return outer;
+  }
+
+  protected Area createArcArea(Area ring, float startAngle, float sweepAngle) {
+    float x = (getWidth() - size) / 2f;
+    float y = (getHeight() - size) / 2f;
+    float cx = x + size / 2f;
+    float cy = y + size / 2f;
+    float r = size / 2f + 1f;
+    Arc2D arc = new Arc2D.Float(
+        cx - r, cy - r, r * 2f, r * 2f, startAngle, sweepAngle, Arc2D.PIE);
+    Area arcSector = new Area(arc);
+    Area arcArea = new Area(ring);
+    arcArea.intersect(arcSector);
+    return arcArea;
+  }
+}
+}}
+
+* Description [#description]
+以下の`4`種類の円形スピナーコンポーネントにおける共通処理(`Timer`による定期的な再描画、コンポーネントサイズの管理、描画用`Graphics2D`の初期化など)をカプセル化した抽象クラスとして`AbstractCircularSpinner`を作成、使用しています。
+さらに`2`種類の経過時間に応じた角度の算出(`computeArcAngles`メソッド)と、実際の描画処理(`paintArc`メソッド)をサブクラスに委譲しています。
+
+- 左上: `SimpleStrokeSpinner`
+-- `BasicStroke`を使用して円弧(`Arc2D`)の輪郭線を描画
+-- 経過時間に対して一定の速度で開始角度が回転し、円弧の長さは固定値のまま回転する
+- 右上: `SimpleAreaSpinner`
+-- `Area`クラスの積集合(`intersect`)を使用して、ドーナツ型の円(`createRing`)とパイ型の円弧(`Arc2D.PIE`)が重なる領域を塗りつぶす
+-- `SimpleStrokeSpinner`と同様に一定の速度と固定の長さで回転し、描画ロジックのみ異なる
+- 左下: `MaterialStrokeSpinner`
+-- `YouTube`や`Android`の`Material Design`風に伸縮しながら回転する不確定モードの進行状況を描画する
+-- `BasicStroke`を用いた線で描画し、回転速度や円弧の長さが時間経過(イージング)によって変化する
+- 右下: `MaterialAreaSpinner`
+-- `MaterialStrokeSpinner`と同様の伸縮・回転アニメーションを、`Area`を用いた面塗りつぶしで描画する
+-- グラデーションの適用や特殊なクリッピングなど、線描画(`Stroke`)だけでは表現しづらい複雑な形状のカスタマイズが可能
+
+#en{{
+`AbstractCircularSpinner` is an abstract class that encapsulates common logic for four types of circular spinner components, including periodic repainting driven by a `javax.swing.Timer`, layout size management, and standard `Graphics2D` rendering configuration.
+It implements the Template Method design pattern, delegating the computation of angles based on elapsed time (`computeArcAngles`) and the execution of the actual rendering (`paintArc`) to its concrete subclasses.
+
+- Top-Left: `SimpleStrokeSpinner`
+    - A straightforward spinner that outlines an `Arc2D` using a standard `BasicStroke`.
+    - The starting angle rotates at a constant speed proportional to the elapsed time, while the sweep angle (the arc length) remains fixed.
+- Top-Right: `SimpleAreaSpinner`
+    - A spinner that fills the intersecting region of a donut-shaped ring (`createRing`) and a pie-sliced arc (`Arc2D.PIE`) via the `Area` class geometry manipulation.
+    - Although the rendering mechanism differs from `SimpleStrokeSpinner`, it features identical constant-speed and fixed-length rotation.
+- Bottom-Left: `MaterialStrokeSpinner`
+    - An indeterminate progress indicator that expands, contracts, and accelerates smoothly, inspired by Android's Material Design UX.
+    - It is drawn as a stroked line using `BasicStroke`, with non-linear easing applied to both the starting and sweep angles over time.
+- Bottom-Right: `MaterialAreaSpinner`
+    - This spinner reproduces the same expanding/contracting Material Design animation but constructs its geometry using filled shapes via the `Area` class rather than stroked paths.
+    - This approach is highly suitable for advanced visual customizations, such as complex gradient fills or intricate geometric clipping that cannot be easily achieved with simple strokes.
+}}
+
+* Reference [#reference]
+- [[SwingWorkerを使った処理の中断と進捗状況表示>Swing/SwingWorker]]
+- [[JProgressBarの進捗状況を円形で表示する>Swing/ProgressCircle]]
+- [https://www.youtube.com/watch?v=nv9lwG3moAk Circular Indeterminate ProgressBar | Android UX Tutorial - YouTube]
+
+* Comment [#comment]
+#comment
+#comment

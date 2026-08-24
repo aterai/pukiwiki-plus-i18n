@@ -2,14 +2,21 @@
 category: swing
 folder: DesktopIconSize
 title: JInternalFrameをアイコン化した場合のサイズを変更する
+title-en: Change the size of an iconified JInternalFrame
 tags: [JInternalFrame, JDesktopPane, LookAndFeel, JDesktopIcon]
 author: aterai
 pubdate: 2016-02-15T00:00:57+09:00
 description: JInternalFrameをアイコン化したときに使用されるJDesktopIconのサイズを変更します。
+summary-ja: JInternalFrameをアイコン化したときに使用されるJDesktopIconのサイズを変更します。
+summary-en: Changes the size of the JDesktopIcon used when a JInternalFrame is iconified.
 image: https://lh3.googleusercontent.com/-TEU2w7fUDtA/VsCIqEiNtoI/AAAAAAAAONk/VP5SO5nYnuw/s800-Ic42/DesktopIconSize.png
 ---
 * Summary [#summary]
 `JInternalFrame`をアイコン化したときに使用される`JDesktopIcon`のサイズを変更します。
+
+#en{{
+Changes the size of the `JDesktopIcon` used when a `JInternalFrame` is iconified.
+}}
 
 #download(https://lh3.googleusercontent.com/-TEU2w7fUDtA/VsCIqEiNtoI/AAAAAAAAONk/VP5SO5nYnuw/s800-Ic42/DesktopIconSize.png)
 
@@ -40,6 +47,23 @@ f.setDesktopIcon(new JInternalFrame.JDesktopIcon(f) {
 -- 起動時からの`JInternalFrame`: `height=33`、後でボタンから追加した`JInternalFrame`: `height=27`
 -- [https://bugs.openjdk.org/browse/JDK-7126823 JDK-7126823 JInternalFrame.getNormalBounds() returns bad value after iconify/deiconify - Java Bug System]
 - `DefaultDesktopManager#getBoundsForIconOf(...)`メソッドをオーバーライドしてサイズ変更
+
+#en{{
+The example above tests changing the size of the `JDesktopIcon` used when a `JInternalFrame` is iconified in each `LookAndFeel`.
+
+- `UIManager.put("DesktopIcon.width", DESKTOPICON_WIDTH);`
+    - Specifies the width of the `JDesktopIcon` in `MetalLookAndFeel`, `WindowsLookAndFeel`, and others
+    - This has no effect in `NimbusLookAndFeel` and `MotifLookAndFeel`
+- `Override: JInternalFrame.JDesktopIcon#getPreferredSize()`
+    - Overrides the `JInternalFrame.JDesktopIcon#getPreferredSize()` method to change the size regardless of the `LookAndFeel`
+    - In `MotifLookAndFeel`, it is shaped like an icon rather than a title bar, so `new Dimension(64, 64 + 32)` is used
+
+- In the default state of `NimbusLookAndFeel`, the height of the `JDesktopIcon` seems to vary depending on the `JInternalFrame`
+    - `JInternalFrame` present at startup: `height=33`; `JInternalFrame` added later with the button: `height=27`
+    - [https://bugs.openjdk.org/browse/JDK-7126823 JDK-7126823 JInternalFrame.getNormalBounds() returns bad value after iconify/deiconify - Java Bug System]
+- The size can be changed by overriding the `DefaultDesktopManager#getBoundsForIconOf(...)` method
+}}
+
 #code{{
 desktop.setDesktopManager(new DefaultDesktopManager() {
   @Override protected Rectangle getBoundsForIconOf(JInternalFrame f) {
@@ -49,7 +73,13 @@ desktop.setDesktopManager(new DefaultDesktopManager() {
   }
 });
 }}
-- `DefaultDesktopManager#getBoundsForIconOf(...)`メソッドをオーバーライドする方法もある
+
+- `DefaultDesktopManager#iconifyFrame(...)`メソッドをオーバーライドする方法もある
+
+#en{{
+- Another approach is to override the `DefaultDesktopManager#iconifyFrame(...)` method
+}}
+
 #code{{
 desktop.setDesktopManager(new DefaultDesktopManager() {
   @Override public void iconifyFrame(JInternalFrame f) {

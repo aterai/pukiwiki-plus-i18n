@@ -2,10 +2,13 @@
 category: swing
 folder: LeftClippedComboBox
 title: JComboBoxのアイテム文字列を左側からクリップ
+title-en: Clip the item string of the JComboBox from the left side
 tags: [JComboBox, ListCellRenderer, ArrowButton]
 author: aterai
 pubdate: 2007-06-18T19:09:42+09:00
 description: JComboBoxのアイテム文字列がコンポーネントより長い場合、これを左側からクリップします。
+summary-ja: JComboBoxのアイテム文字列がコンポーネントより長い場合、これを左側からクリップします。
+summary-en: If the item string of the JComboBox is longer than the component, it will be clipped from the left.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTPEaiR2iI/AAAAAAAAAdY/E5fxUtKW0sM/s800/LeftClippedComboBox.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2009/05/left-clipped-jcombobox.html
@@ -14,55 +17,76 @@ hreflang:
 * Summary [#summary]
 `JComboBox`のアイテム文字列がコンポーネントより長い場合、これを左側からクリップします。
 
+#en{{
+If the item string of the `JComboBox` is longer than the component, it will be clipped from the left.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTPEaiR2iI/AAAAAAAAAdY/E5fxUtKW0sM/s800/LeftClippedComboBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-final JButton arrowButton = getArrowButton(combo02);
-combo02.setRenderer(new DefaultListCellRenderer() {
-  @Override public Component getListCellRendererComponent(
-    JList list, Object value, int index,
-    boolean isSelected, boolean cellHasFocus) {
-    super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-    int itb = 0, ilr = 0;
-    Insets insets = getInsets();
-    itb += insets.top + insets.bottom;
-    ilr += insets.left + insets.right;
-    insets = combo02.getInsets();
-    itb += insets.top + insets.bottom;
-    ilr += insets.left + insets.right;
-    int availableWidth = combo02.getWidth() - ilr;
-    if (index < 0) {
-      // @see BasicComboBoxUI#rectangleForCurrentValue
-      int buttonSize = combo02.getHeight() - itb;
-      if (arrowButton != null) {
-        buttonSize = arrowButton.getWidth();
-      }
-      availableWidth -= buttonSize;
-      JTextField tf = (JTextField) combo02.getEditor().getEditorComponent();
-      insets = tf.getMargin();
-      availableWidth -= (insets.left + insets.right);
-    }
-    String cellText = (value != null) ? value.toString() : "";
-    // <blockquote cite="https://tips4java.wordpress.com/2008/11/12/left-dot-renderer/">
-    // @title Left Dot Renderer
-    // @auther Rob Camick
-    FontMetrics fm = getFontMetrics(getFont());
-    if (fm.stringWidth(cellText) > availableWidth) {
-      String dots = "...";
-      int textWidth = fm.stringWidth(dots);
-      int nChars = cellText.length() - 1;
-      while (nChars > 0) {
-        textWidth += fm.charWidth(cellText.charAt(nChars));
-        if (textWidth > availableWidth) break;
-        nChars--;
-      }
-      setText(dots + cellText.substring(nChars + 1));
-    }
-    // </blockquote>
-    return this;
+class LeftClippedListCellRenderer extends DefaultListCellRenderer {
+  private static final String ELLIPSIS = "...";
+  private final JComboBox<?> combo;
+
+  protected LeftClippedListCellRenderer(JComboBox<?> combo) {
+    super();
+    this.combo = combo;
   }
-});
+
+  @Override public Component getListCellRendererComponent(
+      JList<?> list, Object value, int index,
+      boolean isSelected, boolean cellHasFocus) {
+    Component c = super.getListCellRendererComponent(
+        list, value, index, isSelected, cellHasFocus);
+    if (c instanceof JLabel) {
+      String txt = Objects.toString(value, "");
+      FontMetrics fm = c.getFontMetrics(c.getFont());
+      int availableWidth = getAvailableWidth(index);
+      boolean fit = fm.stringWidth(txt) <= availableWidth;
+      ((JLabel) c).setText(fit ? txt : getLeftClippedText(txt, fm, availableWidth));
+    }
+    return c;
+  }
+
+  // Returns the width available for painting the cell text.
+  private int getAvailableWidth(int index) {
+    Insets ins = getInsets();
+    Rectangle r = SwingUtilities.calculateInnerArea(combo, null);
+    int availableWidth = r.width - ins.left - ins.right - getLookAndFeelPadding(combo);
+    if (index < 0) {
+      // The editor area must also exclude the width of the arrow button
+      // @see BasicComboBoxUI#rectangleForCurrentValue
+      int buttonWidth = getArrowButton(combo)
+          .map(JComponent::getWidth)
+          .orElse(r.height - ins.top - ins.bottom);
+      availableWidth -= buttonWidth;
+    }
+    return availableWidth;
+  }
+
+  // <blockquote cite="https://tips4java.wordpress.com/2008/11/12/left-dot-renderer/">
+  // @title Left Dot Renderer
+  // @author Rob Camick
+  private static String getLeftClippedText(
+      String text, FontMetrics fm, int availableWidth) {
+    int textWidth = fm.stringWidth(ELLIPSIS);
+    int len = text.length();
+    int[] acp = new int[text.codePointCount(0, len)];
+    int j = acp.length;
+    for (int i = len; i > 0; i = text.offsetByCodePoints(i, -1)) {
+      int cp = text.codePointBefore(i);
+      textWidth += fm.charWidth(cp);
+      if (textWidth > availableWidth) {
+        break;
+      }
+      j -= 1;
+      acp[j] = cp;
+    }
+    return ELLIPSIS + new String(acp, j, acp.length - j);
+  }
+  // </blockquote>
+}
 }}
 
 * Description [#description]
@@ -70,27 +94,38 @@ combo02.setRenderer(new DefaultListCellRenderer() {
 - 上記のサンプルでは左側から省略し`...`で置き換えるようにセルレンダラーを変更
 -- 長いファイル名でも拡張子は省略されない
 -- エディタ部分(`index < 0`の場合)を描画するときは矢印ボタンの幅を考慮する必要がある
--- `LookAndFeel`によって余白などのサイズが微妙に異なる場合がある？
--- 補助文字(サロゲートペアなど)を含む文字列を扱う場合は、`String#charAt(int)`ではなく`String#codePointAt(int)`や`Character.charCount(codePoint)`などを使用する必要がある
+-- 補助文字(サロゲートペアなど)を含む文字列を正しく分割するため、`String#charAt(int)`ではなく`String#codePointBefore(int)`や`String#offsetByCodePoints(int, int)`などを使用して文字列を末尾から走査している
 --- 参考: [https://www.ibm.com/developerworks/jp/ysl/library/java/j-unicode_surrogate/index.html Java による Unicode サロゲートプログラミング]
---
+- `LookAndFeel`によって余白などのサイズが微妙に異なるため、`ComboBox.padding`や`MetalComboBoxUI#paintCurrentValue(...)`、`WindowsComboBoxUI#paintCurrentValue(...)`で使用されているマジックナンバーを使用して、文字列の描画に使用可能な幅を補正している
+
+#en{{
+- Since the `DefaultListCellRenderer` used by the default `JComboBox` extends `JLabel`, a long string is clipped from the right side
+- In the above sample, the cell renderer is changed so that the string is clipped from the left side and replaced with `...`
+-- The extension is not omitted even for a long file name
+-- The width of the arrow button must be taken into account when painting the editor area (in the case of `index < 0`)
+-- To split a string that contains supplementary characters (such as surrogate pairs) correctly, the string is scanned from the end using `String#codePointBefore(int)` and `String#offsetByCodePoints(int, int)` instead of `String#charAt(int)`
+--- Reference: [https://www.ibm.com/developerworks/library/j-unicode/index.html Unicode surrogate programming with the Java language]
+- Since the size of the margins and so on differs slightly depending on the `LookAndFeel`, the width available for painting the text is corrected with `ComboBox.padding` and the magic numbers used in `MetalComboBoxUI#paintCurrentValue(...)` and `WindowsComboBoxUI#paintCurrentValue(...)`
+}}
+
 #code{{
-FontMetrics fm = getFontMetrics(getFont());
-if (fm.stringWidth(cellText) > availableWidth) {
-  String dots = "...";
-  int textWidth = fm.stringWidth(dots);
-  int len = cellText.length();
-  int[] acp = new int[cellText.codePointCount(0, len)];
-  int j = acp.length;
-  for (int i = len; i > 0; i = cellText.offsetByCodePoints(i, -1)) {
-    int cp = cellText.codePointBefore(i);
-    textWidth += fm.charWidth(cp);
-    if (textWidth > availableWidth) {
-      break;
-    }
-    acp[--j] = cp;
+private static int getLookAndFeelPadding(JComboBox<?> combo) {
+  int padding = 0;
+  Insets ins = UIManager.getInsets("ComboBox.padding");
+  if (ins != null) {
+    // NimbusComboBoxUI only?
+    padding += ins.left + ins.right;
   }
-  setText(dots + new String(acp, j, acp.length - j));
+  ComboBoxUI ui = combo.getUI();
+  if (ui instanceof MetalComboBoxUI) {
+    // Magic number in MetalComboBoxUI#paintCurrentValue(...)
+    padding += 3;
+  } else if (ui.getClass().getName().contains("Windows")) {
+    // Magic number in WindowsComboBoxUI#paintCurrentValue(...)
+    boolean xpStyle = Objects.equals(UIManager.getLookAndFeel().getName(), "Windows");
+    padding += xpStyle ? 4 : 2; // 2: Windows Classic
+  }
+  return padding;
 }
 }}
 

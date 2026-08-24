@@ -2,10 +2,13 @@
 category: swing
 folder: TranslucentFrameRepaint
 title: JFrameの透明化と再描画
+title-en: Transparent JFrame and repainting
 tags: [JFrame, JRootPane, Translucent, JPanel, JLabel, TexturePaint, Clock]
 author: aterai
 pubdate: 2011-10-24T15:53:52+09:00
 description: 透明にしたJFrameに半透明のデジタル時計を配置し、文字更新による背景色の再描画をテストします。
+summary-ja: 透明にしたJFrameに半透明のデジタル時計を配置し、文字更新による背景色の再描画をテストします。
+summary-en: Places a translucent digital clock on a transparent JFrame and tests the repainting of its background color when the text is updated.
 image: https://lh4.googleusercontent.com/-ujoDf8eD4vE/TqLcC0f2CHI/AAAAAAAABD4/LHaXXW6HW1k/s800/TranslucentFrameRepaint.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2014/02/translucent-jframe-repaint.html
@@ -14,28 +17,40 @@ hreflang:
 * Summary [#summary]
 透明にした`JFrame`に半透明のデジタル時計を配置し、文字更新による背景色の再描画をテストします。
 
+#en{{
+Places a translucent digital clock on a transparent `JFrame` and tests the repainting of its background color when the text is updated.
+}}
+
 #download(https://lh4.googleusercontent.com/-ujoDf8eD4vE/TqLcC0f2CHI/AAAAAAAABD4/LHaXXW6HW1k/s800/TranslucentFrameRepaint.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm:ss");
-JLabel label = new JLabel(LocalTime.now().format(formatter), SwingConstants.CENTER);
+String txt = LocalTime.now(ZoneId.systemDefault()).format(formatter);
+JLabel label = new JLabel(txt, SwingConstants.CENTER);
 Timer timer = new Timer(100, null);
+// The timer fires every 100ms, but the root pane only needs to be
+// repainted when the displayed time actually changes
 timer.addActionListener(e -> {
-  label.setText(LocalTime.now().format(formatter));
-  Container parent = SwingUtilities.getUnwrappedParent(label);
-  if (Objects.nonNull(parent) && parent.isOpaque()) {
-    repaintWindowAncestor(label);
+  String now = LocalTime.now(ZoneId.systemDefault()).format(formatter);
+  if (!now.equals(label.getText())) {
+    label.setText(now);
+    Container parent = SwingUtilities.getUnwrappedParent(label);
+    if (Objects.nonNull(parent) && parent.isOpaque()) {
+      repaintRootPane(label);
+    }
   }
 });
 // ...
-private void repaintWindowAncestor(JComponent c) {
-  JRootPane root = c.getRootPane();
-  if (root == null) {
-    return;
-  }
-  Rectangle r = SwingUtilities.convertRectangle(c, c.getBounds(), root);
-  root.repaint(r.x, r.y, r.width, r.height);
+// Repaints the area of the JRootPane covered by the component so that the
+// transparent window is cleared before the translucent background is painted
+private static void repaintRootPane(JComponent c) {
+  Optional.ofNullable(c.getRootPane()).ifPresent(rootPane -> {
+    // c.getBounds() is relative to the parent of c,
+    // so the local bounds must be used as the source rectangle
+    Rectangle local = SwingUtilities.getLocalBounds(c);
+    rootPane.repaint(SwingUtilities.convertRectangle(c, local, rootPane));
+  });
 }
 }}
 
@@ -44,6 +59,14 @@ private void repaintWindowAncestor(JComponent c) {
 
 - `JFrame`
 -- 透明
+
+#en{{
+In the above sample, the `JFrame` itself is not actually translucent. Instead, a translucent `JPanel` is added to a fully transparent `JFrame` as shown below, and a `JLabel` (clock) whose text changes every second is placed on it as a child.
+
+- `JFrame`
+    - Transparent
+}}
+
 #code{{
 com.sun.awt.AWTUtilities.setWindowOpaque(frame, false); // JDK 1.6.0
 frame.setBackground(new Color(0x0, true)); // JDK 1.7.0以降
@@ -54,17 +77,38 @@ frame.setBackground(new Color(0x0, true)); // JDK 1.7.0以降
 -- `frame.getContentPane().add(panel)`で追加
 -- 半透明(二種類)
 --- `setOpaque(true)`+半透明のアルファ成分をもつ色を`setBackground()`で設定
---- `JPanel`が`setOpaque(true)`なので`ContentPane`から再描画しないと`JPanel`に設定した半透明の背景色が重複して上書きされる(色が濃くなる)
+--- `JPanel`が`setOpaque(true)`なので`JRootPane`から再描画しないと`JPanel`に設定した半透明の背景色が重複して上書きされる(色が濃くなる)
+--- 再描画する領域は`SwingUtilities.getLocalBounds(...)`で取得したコンポーネント自身の座標系の矩形を`SwingUtilities.convertRectangle(...)`で`JRootPane`の座標系に変換して求める
 --- `setOpaque(false)`+`paintComponent()`をオーバーライドして背景画像などを描画
 
 - `JLabel`
 -- `panel.add(label)`で追加
 -- 一秒ごとに文字列を変更する時計
+--- `Timer`は`100`ミリ秒間隔で起動するが、表示する時刻の文字列が変化した場合のみ`JLabel#setText(...)`と`JRootPane`の再描画を実行する
 -- `setOpaque(false)`で背景は透明
+
+#en{{
+    - `Window#setOpacity(...)` (or `AWTUtilities.setWindowOpacity(...)` in `JDK 1.6.0`) makes everything translucent, including the child components, so it is not used in this sample.
+
+- `JPanel`
+    - Added with `frame.getContentPane().add(panel)`.
+    - Translucent (two types):
+        - `setOpaque(true)` + a color with a translucent alpha component set with `setBackground()`.
+        - Since the `JPanel` is `setOpaque(true)`, its translucent background color is painted over itself repeatedly (the color gets darker) unless the repaint starts from the `JRootPane`.
+        - The area to repaint is calculated by converting the rectangle in the component's own coordinate system, obtained with `SwingUtilities.getLocalBounds(...)`, into the coordinate system of the `JRootPane` with `SwingUtilities.convertRectangle(...)`.
+        - `setOpaque(false)` + overriding `paintComponent()` to paint a background image or similar.
+
+- `JLabel`
+    - Added with `panel.add(label)`.
+    - A clock whose text changes every second.
+        - The `Timer` fires at `100` millisecond intervals, but `JLabel#setText(...)` and the repaint of the `JRootPane` are executed only when the time string to display has changed.
+    - The background is transparent with `setOpaque(false)`.
+}}
 
 * Reference [#reference]
 - [http://www.viva-edo.com/komon/edokomon.html 江戸の文様（和風素材・デスクトップ壁紙）]
 - %%[http://www.yourname.jp/soft/digitalfonts-20090306.shtml ユアネーム・7セグ・12セグフォント大全集]%%
+- [https://bugs.openjdk.org/browse/JDK-8187759 &#91;JDK-8187759&#93; Background not refreshed when painting over a transparent JFrame - Java Bug System]
 
 * Comment [#comment]
 #comment

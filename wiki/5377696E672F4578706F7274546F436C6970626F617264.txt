@@ -2,10 +2,13 @@
 category: swing
 folder: ExportToClipboard
 title: JList間でのコピー＆ペーストによるアイテムの移動
+title-en: Moving items between JLists using copy and paste
 tags: [JList, TransferHandler, Clipboard, JPopupMenu]
 author: aterai
 pubdate: 2018-05-21T17:27:59+09:00
 description: JList間でコピー＆ペーストによるアイテムの複製・移動を行います。
+summary-ja: JList間でコピー＆ペーストによるアイテムの複製・移動を行います。
+summary-en: Duplicate and move items between JLists using copy, cut, and paste.
 image: https://drive.google.com/uc?id=1wNH_7qaS-YirfMG-vli1p7sETt3v5oaciA
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/06/move-items-by-copying-and-pasting.html
@@ -13,15 +16,19 @@ hreflang:
 ---
 * Summary [#summary]
 `JList`間でコピー＆ペーストによるアイテムの複製・移動を行います。
+#en{{
+Duplicate and move items between `JList`s using copy, cut, and paste.
+}}
 
 #download(https://drive.google.com/uc?id=1wNH_7qaS-YirfMG-vli1p7sETt3v5oaciA)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class ListPopupMenu extends JPopupMenu {
+final class ListPopupMenu extends JPopupMenu {
   private final JMenuItem cutItem;
   private final JMenuItem copyItem;
-  protected ListPopupMenu(JList<?> list) {
+
+  /* default */ ListPopupMenu(JList<?> list) {
     super();
     Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
     TransferHandler handler = list.getTransferHandler();
@@ -33,9 +40,7 @@ class ListPopupMenu extends JPopupMenu {
     copyItem.addActionListener(e -> {
       handler.exportToClipboard(list, clipboard, TransferHandler.COPY);
     });
-    add("paste").addActionListener(e -> {
-      handler.importData(list, clipboard.getContents(null));
-    });
+    add("paste").addActionListener(e -> handler.importData(list, clipboard.getContents(null)));
     addSeparator();
     add("clearSelection").addActionListener(e -> list.clearSelection());
   }
@@ -56,28 +61,48 @@ class ListPopupMenu extends JPopupMenu {
 
 - [[TransferHandlerを使ったJListのドラッグ＆ドロップによる並べ替え>Swing/DnDReorderList]]では`TransferHandler.TransferSupport#isDrop()`が`false`の場合はインポート不可(`TransferHandler#canImport(...) == false`)とし、また`ActionMap`でもキーボードによるコピーなどを無効に設定している
 - 一方このサンプルでは`TransferHandler.TransferSupport#isDrop()`が`false`の場合、以下のようにキーボード入力や`JPopupMenu`からのカット、コピー、ペーストと判断して`JList#getSelectedIndex()`で取得した位置にアイテムを貼り込むように変更
+-- 選択アイテムが存在しない場合は`JList`の末尾に貼り込む
+#en{{
+This example is based on [[TransferHandlerを使ったJListのドラッグ＆ドロップによる並べ替え>Swing/DnDReorderList]] and sets a `ListItemTransferHandler` to the `JList`s that allows items to be moved or duplicated via the clipboard in addition to drag and drop.
+
+- In [[TransferHandlerを使ったJListのドラッグ＆ドロップによる並べ替え>Swing/DnDReorderList]], importing is not allowed (`TransferHandler#canImport(...) == false`) when `TransferHandler.TransferSupport#isDrop()` returns `false`, and copying by the keyboard is also disabled in the `ActionMap`
+- In this example, when `TransferHandler.TransferSupport#isDrop()` returns `false`, the import is treated as a cut, copy, or paste from the keyboard or the `JPopupMenu`, and the items are pasted at the position obtained by `JList#getSelectedIndex()` as shown below
+    - If no item is selected, the items are appended to the end of the `JList`
+}}
 #code{{
-private static int getIndex(TransferHandler.TransferSupport info) {
+private static int getIndex(TransferSupport info) {
   JList<?> target = (JList<?>) info.getComponent();
-  int index; // = dl.getIndex();
+  int index;
   if (info.isDrop()) { // Mouse Drag & Drop
-    System.out.println("Mouse Drag & Drop");
-    TransferHandler.DropLocation tdl = info.getDropLocation();
-    if (tdl instanceof JList.DropLocation) {
-      index = ((JList.DropLocation) tdl).getIndex();
+    DropLocation location = info.getDropLocation();
+    if (location instanceof JList.DropLocation) {
+      index = ((JList.DropLocation) location).getIndex();
     } else {
       index = target.getSelectedIndex();
     }
-  } else { // Keyboard Copy & Paste
+  } else { // Keyboard or JPopupMenu Cut, Copy & Paste
     index = target.getSelectedIndex();
   }
-  DefaultListModel<?> listModel = (DefaultListModel<?>) target.getModel();
-  // boolean insert = dl.isInsert();
-  int max = listModel.getSize();
-  // int index = dl.getIndex();
-  index = index < 0 ? max : index; // If it is out of range, it is appended to the end
-  index = Math.min(index, max);
-  return index;
+  int max = target.getModel().getSize();
+  // If it is out of range, it is appended to the end
+  return index < 0 || index > max ? max : index;
+}
+}}
+
+- `JPopupMenu`の`paste`メニューから呼び出す`TransferHandler#importData(JComponent, Transferable)`をオーバーライドし、クリップボードが空の場合や`JList`のアイテム以外(他のアプリケーションでコピーした文字列など)の場合は`TransferHandler#canImport(...)`でチェックしてインポートしないよう修正
+#en{{
+- Override `TransferHandler#importData(JComponent, Transferable)`, which is called from the `paste` item of the `JPopupMenu`, so that nothing is imported when the clipboard is empty or contains data other than `JList` items (e.g. text copied from another application), checking it with `TransferHandler#canImport(...)`
+}}
+#code{{
+@Override public boolean importData(JComponent comp, Transferable t) {
+  // The clipboard may be empty or may contain data of an unsupported flavor
+  // (e.g. text copied from another application), so check it before importing.
+  boolean imported = false;
+  if (t != null) {
+    TransferSupport support = new TransferSupport(comp, t);
+    imported = canImport(support) && importData(support);
+  }
+  return imported;
 }
 }}
 

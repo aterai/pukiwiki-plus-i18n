@@ -2,10 +2,13 @@
 category: swing
 folder: WheelOverNestedScrollPane
 title: MouseWheelEventを親のJScrollPaneに転送する
+title-en: Forward the MouseWheelEvent to the parent JScrollPane
 tags: [JScrollPane, JLayer, MouseWheelEvent]
 author: aterai
 pubdate: 2014-08-18T00:11:00+09:00
 description: JLayerを使って、ネストするJScrollPaneへのMouseWheelEventを転送し、スクロールが継続するように設定します。
+summary-ja: JLayerを使って、ネストするJScrollPaneへのMouseWheelEventを転送し、スクロールが継続するように設定します。
+summary-en: Use JLayer to forward MouseWheelEvents from a nested JScrollPane to its parent JScrollPane so that scrolling continues.
 image: https://lh4.googleusercontent.com/-Ax3sBgN85bo/U_DD4w3kEjI/AAAAAAAACLg/H0QTGo7hLH4/s800/WheelOverNestedScrollPane.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2014/09/forward-mouse-wheel-scroll-event-in.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JLayer`を使って、ネストする`JScrollPane`への`MouseWheelEvent`を転送し、スクロールが継続するように設定します。
+
+#en{{
+Uses `JLayer` to forward `MouseWheelEvent`s from a nested `JScrollPane` to its parent `JScrollPane` so that scrolling continues.
+}}
 
 #download(https://lh4.googleusercontent.com/-Ax3sBgN85bo/U_DD4w3kEjI/AAAAAAAACLg/H0QTGo7hLH4/s800/WheelOverNestedScrollPane.png)
 
@@ -22,13 +29,13 @@ class WheelScrollLayerUI extends LayerUI<JScrollPane> {
   @Override public void installUI(JComponent c) {
     super.installUI(c);
     if (c instanceof JLayer) {
-      ((JLayer) c).setLayerEventMask(AWTEvent.MOUSE_WHEEL_EVENT_MASK);
+      ((JLayer<?>) c).setLayerEventMask(AWTEvent.MOUSE_WHEEL_EVENT_MASK);
     }
   }
 
   @Override public void uninstallUI(JComponent c) {
     if (c instanceof JLayer) {
-      ((JLayer) c).setLayerEventMask(0);
+      ((JLayer<?>) c).setLayerEventMask(0);
     }
     super.uninstallUI(c);
   }
@@ -36,17 +43,14 @@ class WheelScrollLayerUI extends LayerUI<JScrollPane> {
   @Override protected void processMouseWheelEvent(
       MouseWheelEvent e, JLayer<? extends JScrollPane> l) {
     Component c = e.getComponent();
-    int dir = e.getWheelRotation();
-    JScrollPane main = l.getView();
-    if (c instanceof JScrollPane && !c.equals(main)) {
-      JScrollPane child = (JScrollPane) c;
-      BoundedRangeModel m = child.getVerticalScrollBar().getModel();
-      int ext = m.getExtent();
-      int min = m.getMinimum();
-      int max = m.getMaximum();
-      int value = m.getValue();
-      if (value + ext >= max && dir > 0 || value <= min && dir < 0) {
-        main.dispatchEvent(SwingUtilities.convertMouseEvent(c, e, main));
+    JScrollPane parent = l.getView();
+    if (c instanceof JScrollPane && !c.equals(parent)) {
+      BoundedRangeModel m = ((JScrollPane) c).getVerticalScrollBar().getModel();
+      int rotation = e.getWheelRotation();
+      boolean isTop = rotation < 0 && m.getValue() <= m.getMinimum();
+      boolean isBottom = rotation > 0 && m.getValue() + m.getExtent() >= m.getMaximum();
+      if (isTop || isBottom) {
+        parent.dispatchEvent(SwingUtilities.convertMouseEvent(c, e, parent));
       }
     }
   }
@@ -56,6 +60,17 @@ class WheelScrollLayerUI extends LayerUI<JScrollPane> {
 * Description [#description]
 - ネストしている`JScrollPane`の子`JScrollPane`上でマウスイベントが発生した場合、`MouseWheelEvent`などのイベントは子`JScrollPane`内で消費されて親`JScrollPane`には伝搬しない
 - 上記のサンプルでは、子`JScrollPane`の縦スクロールバーが最下部にあるなら下方向(最上部なら上方向)の`MouseWheelEvent`は親`JScrollPane`に転送する`LayerUI`を作成し、これを親`JScrollPane`の`JLayer<JScrollPane>`に適用している
+-- 転送は`SwingUtilities.convertMouseEvent(...)`で座標などを親`JScrollPane`基準に変換した`MouseWheelEvent`を`dispatchEvent(...)`で送信して行う
+-- イベントの発生元が親`JScrollPane`自身の場合は転送しないので、転送したイベントが再び転送されることはない
+-- 子`JScrollPane`に縦スクロールバーが表示されていない場合は、常に最上部かつ最下部の状態になるため、どちらの方向のホイール回転も親`JScrollPane`に転送される
+
+#en{{
+- When a mouse event occurs on a child `JScrollPane` nested in another `JScrollPane`, events such as `MouseWheelEvent` are consumed by the child and are not propagated to the parent `JScrollPane`.
+- In the above example, a `LayerUI` is created that forwards a `MouseWheelEvent` to the parent `JScrollPane` when the vertical scroll bar of the child `JScrollPane` is at the bottom and the wheel is rotated downward (or at the top and rotated upward), and it is applied to the parent `JScrollPane` through a `JLayer<JScrollPane>`.
+    - The event is forwarded by passing a `MouseWheelEvent`, converted to the parent's coordinate system with `SwingUtilities.convertMouseEvent(...)`, to `dispatchEvent(...)`.
+    - Events originating from the parent `JScrollPane` itself are not forwarded, so a forwarded event is never forwarded again.
+    - If the child `JScrollPane` has no visible vertical scroll bar, it is always at both the top and the bottom, so wheel rotation in either direction is forwarded to the parent `JScrollPane`.
+}}
 
 * Reference [#reference]
 - [[JScrollBarが最後までスクロールしたことを確認する>Swing/DetectScrollToBottom]]

@@ -2,10 +2,13 @@
 category: swing
 folder: EnumSet
 title: JTableの列にEnumSetを使用する
+title-en: Using EnumSet for JTable columns
 tags: [JTable, EnumSet, JCheckBox, TableCellRenderer, TableCellEditor]
 author: aterai
 pubdate: 2012-05-21T14:20:44+09:00
 description: JTableの列にEnumSetを設定し、その状態をJCheckBoxを使ったレンダラーで表示します。
+summary-ja: JTableの列にEnumSetを設定し、その状態をJCheckBoxを使ったレンダラーで表示します。
+summary-en: Set an EnumSet as the value of a JTable column and display its state with a renderer composed of JCheckBoxes.
 image: https://lh6.googleusercontent.com/-sFAMn6DioFo/T7nL6BrEaHI/AAAAAAAABM0/QqVOr4uGNdE/s800/EnumSet.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/03/checkboxes-in-jtable-cell.html
@@ -14,32 +17,119 @@ hreflang:
 * Summary [#summary]
 `JTable`の列に`EnumSet`を設定し、その状態を`JCheckBox`を使ったレンダラーで表示します。
 
+#en{{
+Set an `EnumSet` as the value of a `JTable` column and display its state with a renderer composed of `JCheckBox`es.
+}}
+
 #download(https://lh6.googleusercontent.com/-sFAMn6DioFo/T7nL6BrEaHI/AAAAAAAABM0/QqVOr4uGNdE/s800/EnumSet.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-enum Permissions { EXECUTE, WRITE, READ }
+// Declared in "rwx" display order
+enum Permission {
+  READ('r', 1 << 2), WRITE('w', 1 << 1), EXECUTE('x', 1);
+
+  private final char symbol;
+  private final int mode;
+
+  Permission(char symbol, int mode) {
+    this.symbol = symbol;
+    this.mode = mode;
+  }
+
+  public char getSymbol() {
+    return symbol;
+  }
+
+  public int getMode() {
+    return mode;
+  }
+}
 
 Object[][] data = {
-  {"owner", EnumSet.allOf(Permissions.class)},
-  {"group", EnumSet.of(Permissions.READ)},
-  {"other", EnumSet.noneOf(Permissions.class)}
+    {"owner", EnumSet.allOf(Permission.class)},
+    {"group", EnumSet.of(Permission.READ)},
+    {"other", EnumSet.noneOf(Permission.class)},
 };
 
 // ...
-class CheckBoxesEditor extends CheckBoxesPanel implements TableCellEditor {
-  @Override public Object getCellEditorValue() {
-    Set<Permissions> f = EnumSet.noneOf(Permissions.class);
-    if (buttons[0].isSelected()) f.add(Permissions.READ);
-    if (buttons[1].isSelected()) f.add(Permissions.WRITE);
-    if (buttons[2].isSelected()) f.add(Permissions.EXECUTE);
-    return f;
+class CheckBoxesPanel extends JPanel {
+  private final Map<Permission, JCheckBox> checkBoxes = Stream.of(Permission.values())
+      .collect(Collectors.toMap(
+          Function.identity(),
+          CheckBoxesPanel::makeCheckBox,
+          (a, b) -> a,
+          () -> new EnumMap<>(Permission.class)));
+  // ...
+  protected void updateCheckBoxes(Object value) {
+    initCheckBoxes();
+    Set<?> permissions = value instanceof Set ? (Set<?>) value : Collections.emptySet();
+    checkBoxes.forEach((perm, b) -> b.setSelected(permissions.contains(perm)));
+  }
+
+  protected void toggleCheckBox(Permission perm) {
+    checkBoxes.get(perm).doClick();
+  }
+
+  protected Set<Permission> getPermissions() {
+    return checkBoxes.entrySet().stream()
+        .filter(e -> e.getValue().isSelected())
+        .map(Map.Entry::getKey)
+        .collect(Collectors.toCollection(() -> EnumSet.noneOf(Permission.class)));
+  }
+}
+
+class CheckBoxesEditor extends AbstractCellEditor implements TableCellEditor {
+  private final CheckBoxesPanel editor = new CheckBoxesPanel();
+
+  protected CheckBoxesEditor() {
+    super();
+    ActionMap am = editor.getActionMap();
+    InputMap im = editor.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+    Stream.of(Permission.values()).forEach(perm -> {
+      String key = perm.name();
+      am.put(key, makeToggleAction(perm));
+      // 'r' -> KeyEvent.VK_R, 'w' -> KeyEvent.VK_W, 'x' -> KeyEvent.VK_X
+      int keyCode = KeyEvent.getExtendedKeyCodeForChar(perm.getSymbol());
+      im.put(KeyStroke.getKeyStroke(keyCode, 0), key);
+    });
+  }
+
+  private Action makeToggleAction(Permission perm) {
+    return new AbstractAction(perm.name()) {
+      @Override public void actionPerformed(ActionEvent e) {
+        editor.toggleCheckBox(perm);
+        fireEditingStopped();
+      }
+    };
   }
   // ...
+  @Override public Object getCellEditorValue() {
+    return editor.getPermissions();
+  }
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、[[JTableのCellにJCheckBoxを複数配置する>Swing/CheckBoxesInTableCell]]と同様に第`1`列目のパーミッションを表示するセルに`JCheckBox`を`3`つ配置した`JPanel`で作成したセルレンダラーを適用していますが、モデルのデータはビットフラグではなく`EnumSet`を使用するように変更しています。
+上記のサンプルでは、[[JTableのCellにJCheckBoxを複数配置する>Swing/CheckBoxesInTableCell]]と同様に第`1`列目のパーミッションを表示するセルに`JCheckBox`を`3`つ配置した`JPanel`で作成したセルレンダラーを適用していますが、モデルのデータはビットフラグ(`Integer`)ではなく`EnumSet<Permission>`を使用するように変更しています。
+
+- `Permission`列挙型に`ls -l`で表示する記号(`r`、`w`、`x`)と`chmod`で使用するビット(`4`、`2`、`1`)をフィールドとして持たせ、定数は`rwx`の表示順で宣言
+-- `ls -l (chmod)`ボタンをクリックすると`Permission.values()`をこの順で走査して各行の`8`進数と`rwx`文字列を生成
+- `CheckBoxesPanel`では`Permission`をキーにした`EnumMap<Permission, JCheckBox>`で`JCheckBox`を管理し、`Set#contains(...)`で選択状態を更新
+-- `CellEditor`から値を取得する`getPermissions()`メソッドは、選択中の`JCheckBox`に対応する`Permission`を`EnumSet`に収集して返す
+- `CellEditor`ではKBD{R}、KBD{W}、KBD{X}キーで対応する`JCheckBox`をトグルできるように`InputMap`、`ActionMap`を設定
+-- `KeyStroke`は`Permission#getSymbol()`の文字から`KeyEvent.getExtendedKeyCodeForChar(...)`で取得
+
+#en{{
+In the example above, as in [[Place multiple JCheckBoxes in a JTable cell>Swing/CheckBoxesInTableCell]], a cell renderer built from a `JPanel` containing three `JCheckBox`es is applied to the permission cells in the first column, but the model data has been changed to use an `EnumSet<Permission>` instead of an `Integer` bit flag.
+
+- The `Permission` enum holds the symbol shown by `ls -l` (`r`, `w`, `x`) and the bit used by `chmod` (`4`, `2`, `1`) as fields, and its constants are declared in `rwx` display order
+-- Clicking the `ls -l (chmod)` button iterates `Permission.values()` in this order to build the octal digits and the `rwx` string for each row
+- `CheckBoxesPanel` keeps its `JCheckBox`es in an `EnumMap<Permission, JCheckBox>` keyed by `Permission` and updates their selection state with `Set#contains(...)`
+-- The `getPermissions()` method, which supplies the `CellEditor` value, collects the `Permission`s of the selected `JCheckBox`es into an `EnumSet`
+- The `CellEditor` sets up an `InputMap` and `ActionMap` so that the KBD{R}, KBD{W}, and KBD{X} keys toggle the corresponding `JCheckBox`
+-- Each `KeyStroke` is obtained from the character returned by `Permission#getSymbol()` via `KeyEvent.getExtendedKeyCodeForChar(...)`
+}}
 
 * Reference [#reference]
 - [[JTableのCellにJCheckBoxを複数配置する>Swing/CheckBoxesInTableCell]]

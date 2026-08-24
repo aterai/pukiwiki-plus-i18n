@@ -2,10 +2,13 @@
 category: swing
 folder: SearchBarLayoutComboBox
 title: JComboBox内にJButtonを左右に二つレイアウトする
+title-en: Arrange two JButtons, one on the left and one on the right, within the JComboBox
 tags: [JComboBox, JButton, ArrowButton, LayoutManager, JTextField, PopupMenuListener]
 author: aterai
 pubdate: 2010-09-20T12:16:36+09:00
 description: JComboBoxが使用するレイアウトを変更して、検索欄風のコンポーネントを作成します。
+summary-ja: JComboBoxが使用するレイアウトを変更して、検索欄風のコンポーネントを作成します。
+summary-en: Change the layout used by JComboBox to create a search bar-like component.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTSqLxrLoI/AAAAAAAAAjI/M2OZzogy3-Q/s800/SearchBarLayoutComboBox.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2010/09/searchbar-jcombobox.html
@@ -14,115 +17,118 @@ hreflang:
 * Summary [#summary]
 `JComboBox`が使用するレイアウトを変更して、検索欄風のコンポーネントを作成します。
 
+#en{{
+Change the layout used by `JComboBox` to create a search bar-like component.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTSqLxrLoI/AAAAAAAAAjI/M2OZzogy3-Q/s800/SearchBarLayoutComboBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-public class BasicSearchBarComboBoxUI extends SearchBarComboBoxUI {
-  protected boolean isEditable = true;
-  public static javax.swing.plaf.ComponentUI createUI(JComponent c) {
-    return new BasicSearchBarComboBoxUI();
+class SearchBarLayout implements LayoutManager {
+  @Override public void addLayoutComponent(String name, Component comp) {
+    /* not needed */
   }
 
-  @Override protected void installDefaults() {
-    super.installDefaults();
-    // comboBox.setEditable(true);
-    comboBox.putClientProperty("JComboBox.isTableCellEditor", Boolean.TRUE);
-    // comboBox.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+  @Override public void removeLayoutComponent(Component comp) {
+    /* not needed */
   }
 
-  @Override protected LayoutManager createLayoutManager() {
-    return new LayoutManager() {
-      @Override public void addLayoutComponent(String name, Component comp) {
-        /* not needed */
-      }
-
-      @Override public void removeLayoutComponent(Component comp) {
-        /* not needed */
-      }
-
-      @Override public Dimension preferredLayoutSize(Container parent) {
-        return parent.getPreferredSize();
-      }
-
-      @Override public Dimension minimumLayoutSize(Container parent) {
-        return parent.getMinimumSize();
-      }
-
-      @Override public void layoutContainer(Container parent) {
-        if (!(parent instanceof JComboBox)) {
-          return;
-        }
-        JComboBox<?> cb = (JComboBox<?>) parent;
-        Rectangle r = SwingUtilities.calculateInnerArea(cb, null);
-
-        int arrowSize = 0;
-        JButton arrowButton = (JButton) cb.getComponent(0);
-        if (Objects.nonNull(arrowButton)) {
-          Insets arrowInsets = arrowButton.getInsets();
-          int bw = arrowButton.getPreferredSize().width + arrowInsets.left + arrowInsets.right;
-          arrowButton.setBounds(r.x, r.y, bw, r.height);
-          arrowSize = bw;
-        }
-        JButton loupeButton = null;
-        for (Component c : cb.getComponents()) {
-          if ("ComboBox.loupeButton".equals(c.getName())) {
-            loupeButton = (JButton) c;
-            break;
-          }
-        }
-        int loupeSize = 0;
-        if (Objects.nonNull(loupeButton)) {
-          loupeSize = r.height;
-          loupeButton.setBounds(r.x + r.width - loupeSize, r.y, loupeSize, r.height);
-        }
-        JTextField editor = (JTextField) cb.getEditor().getEditorComponent();
-        if (Objects.nonNull(editor)) {
-          editor.setBounds(r.x + arrowSize, r.y, r.width - arrowSize - loupeSize, r.height);
-        }
-      }
-    };
+  @Override public Dimension preferredLayoutSize(Container parent) {
+    return parent.getPreferredSize();
   }
-  // ...
+
+  @Override public Dimension minimumLayoutSize(Container parent) {
+    return parent.getMinimumSize();
+  }
+
+  @Override public void layoutContainer(Container parent) {
+    if (parent instanceof JComboBox) {
+      layoutComboBox((JComboBox<?>) parent);
+    }
+  }
+
+  private static void layoutComboBox(JComboBox<?> combo) {
+    Rectangle r = SwingUtilities.calculateInnerArea(combo, null);
+    int arrowWidth = 0;
+    // BasicSearchBarComboBoxUI#installComponents() adds the arrow button first
+    Component arrowButton = combo.getComponentCount() > 0 ? combo.getComponent(0) : null;
+    if (arrowButton instanceof JButton) {
+      Insets arrowInsets = ((JComponent) arrowButton).getInsets();
+      arrowWidth = arrowButton.getPreferredSize().width + arrowInsets.left + arrowInsets.right;
+      arrowButton.setBounds(r.x, r.y, arrowWidth, r.height);
+    }
+    Component loupeButton = Arrays.stream(combo.getComponents())
+        .filter(c -> Objects.equals("ComboBox.loupeButton", c.getName()))
+        .findFirst().orElse(null);
+    int loupeWidth = 0;
+    if (loupeButton instanceof JButton) {
+      loupeWidth = r.height; // square button
+      loupeButton.setBounds(r.x + r.width - loupeWidth, r.y, loupeWidth, r.height);
+    }
+    Component editor = combo.getEditor().getEditorComponent();
+    if (editor instanceof JTextField) {
+      editor.setBounds(r.x + arrowWidth, r.y, r.width - arrowWidth - loupeWidth, r.height);
+    }
+  }
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`JComboBox`が使用する`LayoutManager`を以下のように変更しています。
+上記のサンプルでは、`BasicComboBoxUI`を継承する`BasicSearchBarComboBoxUI`を作成し、`JComboBox`が使用する`LayoutManager`を以下のように変更しています。
 
-- `ArrowButton`は右側から左側に移動
--- `JComboBox#setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);`とした場合のコードを流用
--- 検索サイトのアイコンと下向きの三角の二つを表示するように設定
+- `ArrowButton`を右側から左側に移動
+-- `JComboBox#setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT)`とした場合のコードを流用
+-- 選択中の検索サイトのアイコンと下向きの三角の二つを表示する`JButton`を作成
+-- マウスカーソルが乗るとアイコンを`RescaleOp`で明るくしたロールオーバーアイコンに切り替え
 - `LoupeButton`として新たに`JButton`を追加し、右側に配置
+-- `JButton#setName("ComboBox.loupeButton")`で名前を設定し、`LayoutManager`内で検索
+-- `LoupeButton`のクリック、またはエディタで`KBD{Enter}`キーを入力すると検索サイト名と検索文字列を`JOptionPane`で表示
 - 常に編集可能として`JTextField`を中央に配置
 - ポップアップを表示、選択しても`JTextField`が変更されないように設定
--- `JComboBox#putClientProperty("JComboBox.isTableCellEditor", Boolean.TRUE);`としてカーソル移動で変更されないように設定
--- 選択されても`PopupMenuListener`で`setText(...)`し直すように設定
+-- `JComboBox#putClientProperty("JComboBox.isTableCellEditor", true)`としてカーソル移動で変更されないように設定
+-- `ComboBoxModel#setSelectedItem(...)`をオーバーライドして選択状態を変更しないように設定
+-- ポップアップが開く直前の文字列を保存し、閉じる直前に`PopupMenuListener`で`ComboBoxEditor#setItem(...)`し直すように設定
+
+#en{{
+In the sample above, `BasicSearchBarComboBoxUI`, which extends `BasicComboBoxUI`, is created to change the `LayoutManager` used by `JComboBox` as follows:
+
+- Moved the `ArrowButton` from the right side to the left side
+    - Reused the code for `JComboBox#setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT)`
+    - Created a `JButton` that displays two icons: the icon of the selected search engine and a downward triangle
+    - When the mouse cursor hovers over it, the icon switches to a rollover icon brightened with `RescaleOp`
+- Added a new `JButton` as the `LoupeButton` and placed it on the right side
+    - Named it with `JButton#setName("ComboBox.loupeButton")` and searched for it in the `LayoutManager`
+    - Clicking the `LoupeButton` or pressing the KBD{Enter} key in the editor displays the search engine name and the search text in a `JOptionPane`
+- Placed the `JTextField` in the center, always editable
+- Configured the `JTextField` so that it does not change when the popup is displayed or an item is selected
+    - Set `JComboBox#putClientProperty("JComboBox.isTableCellEditor", true)` to prevent changes by cursor key movement
+    - Overrode `ComboBoxModel#setSelectedItem(...)` so that the selection state is not changed
+    - Saved the text just before the popup opens, and restored it with `ComboBoxEditor#setItem(...)` in a `PopupMenuListener` just before the popup closes
+}}
 
 #code{{
-protected PopupMenuListener createPopupMenuListener() {
-  if (popupMenuListener == null) {
-    popupMenuListener = new PopupMenuListener() {
-      private String str;
+private final class SearchBarPopupListener implements PopupMenuListener {
+  private String editorText;
 
-      @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
-        JComboBox combo = (JComboBox) e.getSource();
-        str = combo.getEditor().getItem().toString();
-      }
-
-      @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-        Object o = listBox.getSelectedValue();
-        if (o instanceof SearchEngine) {
-          SearchEngine se = (SearchEngine) o;
-          arrowButton.setIcon(se.favicon);
-        }
-        JComboBox combo = (JComboBox) e.getSource();
-        combo.getEditor().setItem(str);
-      }
-
-      @Override public void popupMenuCanceled(PopupMenuEvent e) {}
-    };
+  @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+    // Save the search text, selecting a search engine must not overwrite it
+    JComboBox<?> combo = (JComboBox<?>) e.getSource();
+    editorText = Objects.toString(combo.getEditor().getItem(), "");
   }
-  return popupMenuListener;
+
+  @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+    JComboBox<?> combo = (JComboBox<?>) e.getSource();
+    Object o = listBox.getSelectedValue();
+    if (o instanceof SearchEngine) {
+      setArrowButtonIcon(arrowButton, ((SearchEngine) o).getFavicon());
+    }
+    combo.getEditor().setItem(editorText);
+  }
+
+  @Override public void popupMenuCanceled(PopupMenuEvent e) {
+    /* not needed */
+  }
 }
 }}
 

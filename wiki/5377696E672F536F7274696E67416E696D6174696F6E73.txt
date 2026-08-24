@@ -1,60 +1,131 @@
 ---
 category: swing
 folder: SortingAnimations
-title: JComboBoxのモデルとしてenumを使用する
-tags: [JComboBox, Enum, Animation, SwingWorker]
+title: SwingWorkerを使用してソートアルゴリズムをアニメーション表示する
+title-en: Animate sorting algorithms with a SwingWorker
+tags: [SwingWorker, Animation, JPanel, Timer, GradientPaint]
 author: aterai
 pubdate: 2007-07-09T14:59:22+09:00
-description: JComboBoxのモデルとしてenumを使用します。
+description: SwingWorkerを使用してバックグラウンドスレッドでソートを実行し、要素が交換される様子をJPanelに残像付きでアニメーション表示します。
+summary-ja: SwingWorkerを使用してバックグラウンドスレッドでソートを実行し、要素が交換される様子をJPanelに残像付きでアニメーション表示します。
+summary-en: Runs a sorting algorithm on a background thread with a SwingWorker and animates the swapping of elements on a JPanel with fading trails.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTTcZXYeSI/AAAAAAAAAkY/_frjM9wSJsc/s800/SortingAnimations.png
 ---
 * Summary [#summary]
-`JComboBox`のモデルとして`enum`を使用します。
+`SwingWorker`を使用してバックグラウンドスレッドでソートを実行し、要素が交換される様子を`JPanel`に残像付きでアニメーション表示します。
+
+#en{{
+Runs a sorting algorithm on a background thread with a `SwingWorker` and animates the swapping of elements on a `JPanel` with fading trails.
+}}
 
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTTcZXYeSI/AAAAAAAAAkY/_frjM9wSJsc/s800/SortingAnimations.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static enum SortAlgorithms {
-  Isort("Insertion Sort"),
-  Selsort("Selection Sort"),
-  Shellsort("Shell Sort"),
-  Hsort("Heap Sort"),
-  Qsort("Quicksort"),
-  Qsort2("2-way Quicksort");
-  private final String description;
-  private SortAlgorithms(String description) {
-    this.description = description;
+private void swap(int i, int j) throws InterruptedException {
+  if (isCancelled()) {
+    throw new InterruptedException();
   }
-
-  @Override public String toString() {
-    return description;
-  }
+  Collections.swap(array, i, j);
+  // The bounds of a trail cover the dot at both its old and new positions
+  publishTrail(i, j);
+  publishTrail(j, i);
+  Thread.sleep(DELAY);
 }
-JComboBox<SortAlgorithms> algorithmsChoices =
-    new JComboBox<>(SortAlgorithms.values());
+
+private void publishTrail(int from, int to) {
+  int size = array.size();
+  double value = array.get(to);
+  Rectangle src = getDotBounds(area, size, from, value);
+  Rectangle dst = getDotBounds(area, size, to, value);
+  publish(new DotTrail(src, dst, SortingCanvas.getDotColor(value, 0d)));
+}
 }}
 
 * Description [#description]
-`enum`型で`JComboBox`のモデルを作成しています。上記のコードでは、`Enum#toString()`メソッドをオーバーライドして、`JComboBox`の表示はユーザーに分かりやすい名前になるようにしています。
+- `SwingWorker#doInBackground()`で選択されたアルゴリズムのソートをバックグラウンドスレッドで実行
+- 要素を交換するたびに、移動した点の移動前と移動後の領域と色を残像(`DotTrail`)として`SwingWorker#publish(...)`で`EDT`に渡し、`Thread.sleep(...)`でウェイトを入れる
+- `SwingWorker#process(...)`は`EDT`で実行されるので、以下のように受け取った残像をリストに追加してその領域のみを再描画する
+-- 点は水平方向にのみ移動するため、残像の領域は移動前と移動後の点を両方含み、交換ごとに全体を再描画する必要はない
+- `javax.swing.Timer`で残像のアルファ値を徐々に下げ、完全に消えたらリストから削除する
+- `Cancel`ボタンのクリックで`SwingWorker#cancel(true)`を実行し、ソートを途中で中断
+- ソート対象のリストはバックグラウンドスレッドで更新され、`EDT`で描画されるため`Collections.synchronizedList(...)`でラップしている
 
-コード中で、どのアイテムが選択されているかなどを調べる場合などは、例えば以下のようにして使用します。
+#en{{
+- Runs the selected sorting algorithm on a background thread in `SwingWorker#doInBackground()`.
+- Each swap passes the old and new bounds of the moved dots and their colors to the `EDT` as trails (`DotTrail`) via `SwingWorker#publish(...)`, and then waits with `Thread.sleep(...)`.
+- `SwingWorker#process(...)` runs on the `EDT`, so the received trails are added to a list and only their regions are repainted, as shown below.
+    - Dots move only horizontally, so the bounds of a trail contain the dot at both its old and new positions, and the whole area does not need to be repainted for each swap.
+- A `javax.swing.Timer` gradually lowers the alpha value of the trails and removes them from the list once they have completely faded out.
+- Clicking the `Cancel` button calls `SwingWorker#cancel(true)` to stop the sort partway through.
+- The list to be sorted is updated on a background thread and painted on the `EDT`, so it is wrapped with `Collections.synchronizedList(...)`.
+}}
 
 #code{{
-switch ((SortAlgorithms) algorithmsChoices.getSelectedItem()) {
-  case Isort: isort(number); break;
-  case Selsort: ssort(number); break;
-  case Shellsort: shellsort(number); break;
-  case Hsort: heapsort(number); break;
-  case Qsort: qsort(0, number - 1); break;
-  case Qsort2: qsort2(0, number - 1); break;
+public void addTrails(List<DotTrail> list) {
+  trails.addAll(list);
+  list.forEach(trail -> repaint(trail.getBounds()));
+  animator.start();
+}
+
+private void updateEffects() {
+  // Repaint the expired trails as well to erase them
+  trails.forEach(trail -> repaint(trail.getBounds()));
+  trails.removeIf(DotTrail::fade);
+  boolean waving = waveCenter < WAVE_END;
+  if (waving) {
+    waveCenter += WAVE_STEP;
+    repaint();
+  }
+  if (!waving && trails.isEmpty()) {
+    animator.stop();
+  }
 }
 }}
 
-----
-- ソートアニメーション自体は%%[http://www.cs.bell-labs.com/cm/cs/pearls/sortanim.html Sorting Algorithm Animations from Programming Pearls]%%のアプレットから基本部分をコピーして`Swing`に移植
--- `SwingWorker`(`JDK 6`以上)を使用したキャンセル機能を追加
--- 全画面の書き換えを止めて移動する円図形の領域のみウェイトを入れて再描画するように変更
+- 点の色は`Color.getHSBColor(...)`で値を色相に対応させて生成しているため、ソートが進むと虹色のグラデーションになる
+-- 最小値と最大値が両方とも赤にならないよう、色相の範囲を`0.0`から`0.8`に制限
+- 残像は移動前の位置を透明、移動後の位置を点の色にした`GradientPaint`で描画
+- ソートが完了すると、左から右に移動する光の波に合わせて点を拡大し、彩度を下げて白く光らせる
+
+#en{{
+- The color of each dot is created with `Color.getHSBColor(...)` by mapping its value to a hue, so the dots form a rainbow gradient as the sort progresses.
+    - The hue range is limited to `0.0` through `0.8` so that the minimum and maximum values are not both red.
+- Each trail is painted with a `GradientPaint` that is transparent at the old position and has the color of the dot at the new position.
+- When the sort is complete, a wave of light moves from left to right, enlarging the dots and lowering their saturation to make them glow white.
+}}
+
+#code{{
+public static Color getDotColor(double value, double whiteness) {
+  // Limit the hue range so that the minimum and maximum values are not both red
+  float hue = (float) (value * .8);
+  float saturation = (float) (.8 * (1d - whiteness));
+  return Color.getHSBColor(hue, saturation, 1f);
+}
+
+public void paint(Graphics2D g2) {
+  int rgb = color.getRGB() & 0xFF_FF_FF;
+  int alpha = 255 * life / LIFETIME;
+  Color head = new Color(alpha << 24 | rgb, true);
+  Color tail = new Color(rgb, true);
+  g2.setPaint(new GradientPaint(from.x, from.y, tail, to.x, to.y, head));
+  g2.fill(from.union(to));
+}
+}}
+
+- ソートアルゴリズムは%%[http://www.cs.bell-labs.com/cm/cs/pearls/sortanim.html Sorting Algorithm Animations from Programming Pearls]%%のアプレットから基本部分をコピーして`Swing`に移植
+-- 元のヒープソートは`1`始まりの配列を前提としており先頭要素がソートされなかったため、`0`始まりのインデックスで子要素を計算するよう修正
+-- 選択ソートは各パスで最小値の位置を求めてから`1`回だけ交換するよう変更
+- ソートアルゴリズムと入力データの生成方法は`enum`で定義し、`JComboBox`で選択可能
+-- 以前の主なテーマだった`enum`を`JComboBox`のモデルとして使用する方法についての解説は[[Enum定数を選択するJRadioButtonのButtonGroupやJComboBoxを作成する>Swing/EnumInputSelect]]に移動した
+
+#en{{
+- The sorting algorithms are ported to `Swing` from the basic part of the applet in %%[http://www.cs.bell-labs.com/cm/cs/pearls/sortanim.html Sorting Algorithm Animations from Programming Pearls]%%.
+    - The original heap sort assumed a `1`-based array and left the first element unsorted, so it has been fixed to compute child indices with `0`-based indexing.
+    - The selection sort has been changed to find the position of the minimum value in each pass and then swap only once.
+- The sorting algorithms and the input data generation methods are defined as `enum`s and can be selected with a `JComboBox`.
+    - For how to use an `enum` as the model for a `JComboBox`, see [[Enum定数を選択するJRadioButtonのButtonGroupやJComboBoxを作成する>Swing/EnumInputSelect]].
+}}
 
 * Reference [#reference]
 - %%[http://www.cs.bell-labs.com/cm/cs/pearls/sortanim.html Sorting Algorithm Animations from Programming Pearls]%%

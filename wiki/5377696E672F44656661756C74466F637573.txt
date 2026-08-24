@@ -2,39 +2,65 @@
 category: swing
 folder: DefaultFocus
 title: Windowを開いたときのフォーカスを指定
+title-en: Specify the initial focus when a Window opens
 tags: [JFrame, JDialog, Focus, FocusTraversalPolicy, WindowListener, ComponentListener, KeyboardFocusManager]
 author: aterai
 pubdate: 2004-10-11T07:41:37+09:00
 description: JFrameやJDialogなどのWindowを開いたときに、デフォルトでフォーカスを持つコンポーネントを指定します。
+summary-ja: JFrameやJDialogなどのWindowを開いたときに、デフォルトでフォーカスを持つコンポーネントを指定します。
+summary-en: Specifies the component that has the focus by default when a Window such as a JFrame or JDialog is opened.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTKp09XXEI/AAAAAAAAAWU/p3YhSijyS90/s800/DefaultFocus.png
 ---
 * Summary [#summary]
 `JFrame`や`JDialog`などの`Window`を開いたときに、デフォルトでフォーカスを持つコンポーネントを指定します。
 
+#en{{
+Specifies the component that has the focus by default when a `Window` such as a `JFrame` or `JDialog` is opened.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTKp09XXEI/AAAAAAAAAWU/p3YhSijyS90/s800/DefaultFocus.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-EventQueue.invokeLater(new Runnable() {
-  @Override public void run() {
-    field.requestFocusInWindow();
-  }
+EventQueue.invokeLater(() -> {
+  LOGGER.info(() -> "invokeLater");
+  field.requestFocusInWindow();
+  LOGGER.info(() -> "getRootPane().setDefaultButton(eastButton)");
+  getRootPane().setDefaultButton(eastButton);
 });
 }}
 
 * Description [#description]
 上記のサンプルでは、`JTextField`がデフォルトのフォーカスを持つように`JComponent#requestFocusInWindow()`メソッドを使用しています。
 
-- `JComponent#requestFocusInWindow()`メソッドはチュートリアル([https://docs.oracle.com/javase/tutorial/uiswing/misc/focus.html How to Use the Focus Subsystem])にあるように`JFrame#pack()`、もしくは`JFrame#setSize(...)`などでリサイズされた後(フォーカスを取得するコンポーネントのサイズが決まった後)で実行する必要がある
-- このため、このサンプルでは`EventQueue.invokeLater(...)`を使って待ち状態のすべてのイベントが処理された後で実行している
+- `JComponent#requestFocusInWindow()`メソッドはチュートリアル([https://docs.oracle.com/javase/tutorial/uiswing/misc/focus.html How to Use the Focus Subsystem])にあるように、`JFrame#pack()`などでフォーカスを取得するコンポーネントが表示可能(`Component#isDisplayable()`が`true`)になった後で実行する必要がある
+-- `JFrame#setSize(...)`でサイズを指定するだけでは表示可能にならないため、`JFrame#pack()`または`JFrame#setVisible(true)`より前に実行しても無視される
+- このため、このサンプルでは`MainPanel`のコンストラクタ内で`EventQueue.invokeLater(...)`を使用し、`JFrame#pack()`と`JFrame#setVisible(true)`の実行後に`requestFocusInWindow()`が呼び出されるようにしている
+- `JRootPane#setDefaultButton(...)`で`EAST`ボタンをデフォルトボタンに設定しているので、`JTextField`にフォーカスがある状態でKBD{Enter}キーを押すと`EAST`ボタンが押される
 
-----
-- 以下のように`FocusTraversalPolicy`や`WindowListener`を使う方法でも同様にデフォルトのフォーカスを持つコンポーネントを指定可能
--- `FocusTraversalPolicy`を設定して最初にフォーカスの当たるコンポーネントを指定(`JDK 1.4.0`以降)
+以下のような方法でも、デフォルトでフォーカスを持つコンポーネントを指定可能です。
+
+- `FocusTraversalPolicy#getInitialComponent(...)`をオーバーライド
+-- フレームに`FocusTraversalPolicy`を設定して最初にフォーカスの当たるコンポーネントを指定(`JDK 1.4.0`以降)
+
+#en{{
+In the example above, the `JComponent#requestFocusInWindow()` method is used so that the `JTextField` has the focus by default.
+
+- As described in the tutorial ([https://docs.oracle.com/javase/tutorial/uiswing/misc/focus.html How to Use the Focus Subsystem]), the `JComponent#requestFocusInWindow()` method must be called after the component that gets the focus has become displayable (`Component#isDisplayable()` returns `true`), for example by calling `JFrame#pack()`
+    - Setting the size with `JFrame#setSize(...)` alone does not make the component displayable, so a call made before `JFrame#pack()` or `JFrame#setVisible(true)` is ignored
+- For this reason, this example uses `EventQueue.invokeLater(...)` in the `MainPanel` constructor so that `requestFocusInWindow()` is called after `JFrame#pack()` and `JFrame#setVisible(true)`
+- The `EAST` button is set as the default button with `JRootPane#setDefaultButton(...)`, so pressing the KBD{Enter} key while the `JTextField` has the focus presses the `EAST` button
+
+The component that has the focus by default can also be specified in the following ways.
+
+- Override `FocusTraversalPolicy#getInitialComponent(...)`
+    - Sets a `FocusTraversalPolicy` on the frame to specify the component that gets the focus first (`JDK 1.4.0` or later)
+}}
 
 #code{{
 frame.setFocusTraversalPolicy(new LayoutFocusTraversalPolicy() {
   @Override public Component getInitialComponent(Window w) {
+    LOGGER.info(() -> "getInitialComponent");
     return field;
   }
 });
@@ -43,9 +69,15 @@ frame.setFocusTraversalPolicy(new LayoutFocusTraversalPolicy() {
 - `WindowListener#windowOpened(...)`で`requestFocusInWindow()`
 -- フレームに`WindowListener`を設定して`windowOpened(...)`が呼び出されたときに、`requestFocusInWindow()`を実行
 
+#en{{
+- `requestFocusInWindow()` in `WindowListener#windowOpened(...)`
+    - Sets a `WindowListener` on the frame and calls `requestFocusInWindow()` when `windowOpened(...)` is called
+}}
+
 #code{{
 frame.addWindowListener(new WindowAdapter() {
   @Override public void windowOpened(WindowEvent e) {
+    LOGGER.info(() -> "windowOpened");
     field.requestFocusInWindow();
   }
 });
@@ -54,26 +86,37 @@ frame.addWindowListener(new WindowAdapter() {
 - `ComponentListener#componentShown(...)`で`requestFocusInWindow()`
 -- フレームに`ComponentListener`を設定して`componentShown(...)`が呼び出されたとき(=フレームが`setVisible(true)`されたとき)に`requestFocusInWindow()`を実行
 
+#en{{
+- `requestFocusInWindow()` in `ComponentListener#componentShown(...)`
+    - Sets a `ComponentListener` on the frame and calls `requestFocusInWindow()` when `componentShown(...)` is called (that is, when `setVisible(true)` is called on the frame)
+}}
+
 #code{{
 frame.addComponentListener(new ComponentAdapter() {
   @Override public void componentShown(ComponentEvent e) {
+    LOGGER.info(() -> "componentShown");
     field.requestFocusInWindow();
   }
 });
 }}
 
 - `KeyboardFocusManager#addPropertyChangeListener(...)`で`requestFocusInWindow()`
--- `KeyboardFocusManager`に`PropertyChangeListener`を設定して`propertyChange(...)`が呼び出され、`PropertyName`が`activeWindow`かつ`PropertyChangeEvent#getNewValue()`が`null`でないときに`requestFocusInWindow()`を実行
+-- `KeyboardFocusManager`に`activeWindow`プロパティの`PropertyChangeListener`を設定し、`PropertyChangeEvent#getNewValue()`が`null`でないときに`requestFocusInWindow()`を実行
+-- ウィンドウを開いたときだけでなく、別のウィンドウから切り替えてアクティブになるたびに実行される
+
+#en{{
+- `requestFocusInWindow()` with `KeyboardFocusManager#addPropertyChangeListener(...)`
+    - Adds a `PropertyChangeListener` for the `activeWindow` property to the `KeyboardFocusManager` and calls `requestFocusInWindow()` when `PropertyChangeEvent#getNewValue()` is not `null`
+    - This is called not only when the window is opened, but also every time it becomes active after switching from another window
+}}
 
 #code{{
-KeyboardFocusManager kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager();
-kfm.addPropertyChangeListener(new PropertyChangeListener() {
-  @Override public void propertyChange(PropertyChangeEvent e) {
-    String prop = e.getPropertyName();
-    if ("activeWindow".equals(prop) && e.getNewValue() != null) {
-      System.out.println("activeWindow");
-      field.requestFocusInWindow();
-    }
+KeyboardFocusManager focusManager =
+    KeyboardFocusManager.getCurrentKeyboardFocusManager();
+focusManager.addPropertyChangeListener("activeWindow", e -> {
+  if (e.getNewValue() != null) {
+    LOGGER.info(() -> "activeWindow");
+    field.requestFocusInWindow();
   }
 });
 }}

@@ -2,10 +2,13 @@
 category: swing
 folder: LineWrapToolTip
 title: JToolTipにJTextAreaを配置して自動的に行折返しする
+title-en: Place a JTextArea in a JToolTip to automatically wrap lines
 tags: [JToolTip, JTextArea]
 author: aterai
 pubdate: 2024-12-23T01:04:04+09:00
 description: JToolTipにJTextAreaを配置して割当て幅に収まりきらない長さの行を自動的に折り返します。
+summary-ja: JToolTipにJTextAreaを配置して割当て幅に収まりきらない長さの行を自動的に折り返します。
+summary-en: Place a JTextArea in a JToolTip to automatically wrap lines that are too long to fit within the allocated width.
 image: https://drive.google.com/uc?id=1jP4wQX4NE_Be8XMG1WNw_pMQ2IX_wf8v
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/12/create-multi-line-jtooltip-using.html
@@ -14,20 +17,26 @@ hreflang:
 * Summary [#summary]
 `JToolTip`に`JTextArea`を配置して割当て幅に収まりきらない長さの行を自動的に折り返します。
 
+#en{{
+Place a `JTextArea` in a `JToolTip` to automatically wrap lines that are too long to fit within the allocated width.
+}}
+
 #download(https://drive.google.com/uc?id=1jP4wQX4NE_Be8XMG1WNw_pMQ2IX_wf8v)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class LineWrapToolTip extends JToolTip {
+  private static final boolean JAVA17_OR_LATER = isJava17OrLater();
+  private static final JLabel MEASURER = new JLabel(" ");
+  private static final int TIP_WIDTH = 200;
   private final JTextArea textArea = new JTextArea(0, 20);
-  private final JLabel label = new JLabel(" ");
 
   protected LineWrapToolTip() {
     super();
     textArea.setLineWrap(true);
     textArea.setWrapStyleWord(true);
-    // textArea.setColumns(20);
     textArea.setOpaque(true);
+    // textArea.setColumns(20);
     LookAndFeel.installColorsAndFont(
         textArea, "ToolTip.background", "ToolTip.foreground", "ToolTip.font");
     setLayout(new BorderLayout());
@@ -42,10 +51,62 @@ class LineWrapToolTip extends JToolTip {
     return super.add(comp);
   }
 
+  private static boolean isJava17OrLater() {
+    // "1.8", "11", "17", "21", ...
+    String version = System.getProperty("java.specification.version");
+    return Double.parseDouble(version) >= 17d;
+  }
+
   @Override public Dimension getPreferredSize() {
-    // return getLayout().preferredLayoutSize(this);
     Dimension d = getLayout().preferredLayoutSize(this);
-    label.setText(textArea.getText());
+    return JAVA17_OR_LATER ? getPreferredSizeJava17(d) : getPreferredSizeJava8(d);
+  }
+
+  private Dimension getPreferredSizeJava8(Dimension d) {
+    Font font = textArea.getFont();
+    MEASURER.setFont(font);
+    MEASURER.setText(textArea.getText());
+    Insets i = getInsets();
+    int pad = getTextAreaPaddingWidth(i);
+    // d.width = Math.min(d.width, MEASURER.getPreferredSize().width + pad);
+    d.width = Math.min(TIP_WIDTH, MEASURER.getPreferredSize().width + pad);
+
+    // JDK-8226513 JEditorPane is shown with incorrect size - Java Bug System
+    // https://bugs.openjdk.org/browse/JDK-8226513
+    // Wrap the text with the width actually available to the text, not the whole tooltip width.
+    float wrappingWidth = Math.max(1f, d.width - pad);
+    d.height = (int) Math.ceil(getWrappedTextHeight(font, wrappingWidth))
+        + getTextAreaPaddingHeight(i);
+    return d;
+  }
+
+  private float getWrappedTextHeight(Font font, float wrappingWidth) {
+    String text = textArea.getText();
+    float height = 0f;
+    // AttributedString#addAttribute(...) throws IllegalArgumentException for an empty text
+    if (text != null && !text.isEmpty()) {
+      AttributedString as = new AttributedString(text);
+      as.addAttribute(TextAttribute.FONT, font);
+      AttributedCharacterIterator aci = as.getIterator();
+      FontRenderContext frc = textArea.getFontMetrics(font).getFontRenderContext();
+      LineBreakMeasurer lbm = new LineBreakMeasurer(aci, frc);
+      while (lbm.getPosition() < aci.getEndIndex()) {
+        TextLayout tl = lbm.nextLayout(wrappingWidth);
+        height += tl.getAscent() + tl.getDescent() + tl.getLeading();
+      }
+    }
+    return height;
+  }
+
+  private Dimension getPreferredSizeJava17(Dimension d) {
+    MEASURER.setFont(textArea.getFont());
+    MEASURER.setText(textArea.getText());
+    int pad = getTextAreaPaddingWidth(getInsets());
+    d.width = Math.min(d.width, MEASURER.getPreferredSize().width + pad);
+    return d;
+  }
+
+  private int getTextAreaPaddingWidth(Insets i) {
     // @see BasicTextUI.java
     // margin required to show caret in the rightmost position
     int caretMargin = -1;
@@ -60,20 +121,22 @@ class LineWrapToolTip extends JToolTip {
     if (caretMargin < 0) {
       caretMargin = 1;
     }
-    Insets i = getInsets();
     Insets ti = textArea.getInsets();
-    int pad = i.left + i.right + ti.left + ti.right + caretMargin;
+    return i.left + i.right + ti.left + ti.right + caretMargin;
     // Insets tm = textArea.getMargin();
-    // int pad = i.left + i.right + ti.left + ti.right + tm.left + tm.right;
-    d.width = Math.min(d.width, label.getPreferredSize().width + pad);
-    return d;
+    // return i.left + i.right + ti.left + ti.right + tm.left + tm.right;
+  }
+
+  private int getTextAreaPaddingHeight(Insets i) {
+    Insets ti = textArea.getInsets();
+    return i.top + i.bottom + ti.top + ti.bottom;
   }
 
   @Override public void setTipText(String tipText) {
     String oldValue = textArea.getText();
+    textArea.setText(tipText);
+    firePropertyChange("tiptext", oldValue, tipText);
     if (!Objects.equals(oldValue, tipText)) {
-      textArea.setText(tipText);
-      firePropertyChange("tiptext", oldValue, tipText);
       revalidate();
       repaint();
     }
@@ -89,6 +152,14 @@ class LineWrapToolTip extends JToolTip {
 - `JTextArea#setLineWrap(true)`、`JTextArea#setWrapStyleWord(true)`で行の折り返しを設定した`JTextArea`を`JToolTip`に配置
 -- [[JToolTipのアニメーション>Swing/AnimatedToolTip]]
 - `JComponent#getToolTipText(...)`をオーバーライドして`JToolTip`が親`JFrame`の外に表示されて重量ポップアップウィンドウ(共用)が使用される場合は現在の`JToolTip`の推奨サイズに合わせてリサイズされるよう`Window#pack()`を実行
+-- `JComponent#getToolTipText(...)`はマウスカーソルがコンポーネントに入った時点など`JComponent#createToolTip()`より先に呼ばれる場合があり、`JToolTip`が未生成で`null`の可能性があるのでチェックが必要
+
+#en{{
+- Place a `JTextArea` with line wrapping enabled by `JTextArea#setLineWrap(true)` and `JTextArea#setWrapStyleWord(true)` in a `JToolTip`
+    - [[JToolTip animation>Swing/AnimatedToolTip]]
+- Override `JComponent#getToolTipText(...)` and, when the `JToolTip` is displayed outside the parent `JFrame` and a (shared) heavyweight popup window is used, execute `Window#pack()` so that the window is resized to fit the current preferred size of the `JToolTip`
+    - `JComponent#getToolTipText(...)` may be called before `JComponent#createToolTip()`, for example when the mouse cursor enters the component, so the `JToolTip` may not have been created yet and a `null` check is required
+}}
 
 #code{{
 JTextField field = new JTextField(20) {
@@ -104,13 +175,20 @@ JTextField field = new JTextField(20) {
 
   @Override public String getToolTipText(MouseEvent e) {
     String tipText = getText();
-    EventQueue.invokeLater(() ->
-        Optional.ofNullable(SwingUtilities.getWindowAncestor(tip))
-            .filter(w -> w.getType() == Window.Type.POPUP)
-            .ifPresent(Window::pack));
+    packToolTipWindow(tip);
     return tipText;
   }
 };
+
+// The tooltip may not have been created yet when getToolTipText(...) is first called
+// (ToolTipManager calls it on mouseEntered), so a null check is required.
+private static void packToolTipWindow(JToolTip tip) {
+  EventQueue.invokeLater(() ->
+      Optional.ofNullable(tip)
+          .map(SwingUtilities::getWindowAncestor)
+          .filter(w -> w.getType() == Window.Type.POPUP)
+          .ifPresent(Window::pack));
+}
 }}
 
 - 文字列の長さが割当て幅に収まるかどうかは`JLabel`に文字列を設定してその推奨サイズと比較して判断
@@ -119,8 +197,10 @@ JTextField field = new JTextField(20) {
 - 割当て幅は`JTextArea#setColumns(...)`で設定
 -- `Windows 10` + `Java 1.8.0_432`環境では一度`JToolTip`が重量ポップアップウィンドウとして表示されると`JTextArea`に配置する文字列が変更されてもその推奨サイズが正しく更新されない？ため割り当て幅は`200px`固定で設定
 --- `Java 8.0.432`: `NG`
-- 初回の`JTextArea`の表示で正しい推奨サイズの高さが取得できない場合があるため、`LineBreakMeasurer`を使用して`JTextArea`とは別に高さを計算して使用
--- [[JLabelの文字列を折り返し>Swing/GlyphVector]]
+- `Java 17`未満の環境では初回の`JTextArea`の表示で正しい推奨サイズの高さが取得できない場合があるため、`LineBreakMeasurer`を使用して`JTextArea`とは別に高さを計算して使用
+-- [[JLabelの文字列を折り返し>Swing/WrapLabelTextGlyphVector]]
+-- 折り返し幅は`JToolTip`の幅ではなく、そこから`JToolTip`と`JTextArea`の余白、`Caret`幅を除いた文字列の描画に使用可能な幅を使用
+-- 空文字列の場合、`AttributedString#addAttribute(...)`が`IllegalArgumentException`を投げるので高さの計算は省略
 -- `Java 21.0.5`以上では初回でも正しい推奨サイズが取得可能なことを確認したが、いつどの修正で正しく動作するようになったかは不明 → `Java 9`でデグレードして`Java 17`で元に戻された？
 -- `JTextArea`の推奨サイズの高さが初回だけおかしくなるのは[https://bugs.openjdk.org/browse/JDK-8226513 &#91;JDK-8226513&#93; JEditorPane is shown with incorrect size - Java Bug System]が影響している？
 --- `Java 21.0.5`: `OK`
@@ -129,6 +209,27 @@ JTextField field = new JTextField(20) {
 --- `Java 18.0.2.1`: `OK`
 --- `Java 17.0.12`: `OK`
 --- `Java 11.0.25`: `NG`
+
+#en{{
+- Whether the length of the string fits within the allocated width is determined by setting the string in a `JLabel` and comparing it with its preferred size
+    - [[Get the string boundaries from the font>Swing/StringBounds]]
+    - Fixed to take the `Caret` width of the `JTextArea` into account when calculating the preferred size
+- The allocated width is set with `JTextArea#setColumns(...)`
+    - In the `Windows 10` + `Java 1.8.0_432` environment, once the `JToolTip` is displayed as a heavyweight popup window, the preferred size of the `JTextArea` does not seem to be updated correctly even if its string is changed, so the allocated width is fixed at `200px`
+        - `Java 8.0.432`: `NG`
+- In environments earlier than `Java 17`, the correct preferred height may not be obtained when the `JTextArea` is displayed for the first time, so the height is calculated separately from the `JTextArea` using `LineBreakMeasurer`
+    - [[Wrap the string in a JLabel>Swing/WrapLabelTextGlyphVector]]
+    - The wrapping width is not the width of the `JToolTip` but the width available for drawing the string, that is, the width excluding the insets of the `JToolTip` and the `JTextArea` and the `Caret` width
+    - For an empty string, `AttributedString#addAttribute(...)` throws an `IllegalArgumentException`, so the height calculation is skipped
+    - It has been confirmed that the correct preferred size can be obtained even the first time in `Java 21.0.5` and later, but it is unknown when and by which fix it started to work correctly; it may have regressed in `Java 9` and been restored in `Java 17`
+    - The preferred height of the `JTextArea` being wrong only the first time may be caused by [https://bugs.openjdk.org/browse/JDK-8226513 &#91;JDK-8226513&#93; JEditorPane is shown with incorrect size - Java Bug System]
+        - `Java 21.0.5`: `OK`
+        - `Java 20.0.2`: `OK`
+        - `Java 19.0.2`: `OK`
+        - `Java 18.0.2.1`: `OK`
+        - `Java 17.0.12`: `OK`
+        - `Java 11.0.25`: `NG`
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/79290104/multi-line-tooltip-dynamically java - Multi-line tooltip, dynamically - Stack Overflow]

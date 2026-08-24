@@ -2,22 +2,31 @@
 category: swing
 folder: ColorUniversalDesignCalendar
 title: JTableで作成したカレンダーの日付を囲み数字にする
+title-en: Display dates in a JTable calendar as enclosed numbers
 tags: [JLabel, JTable, Calendar]
 author: aterai
 pubdate: 2020-07-27T14:26:21+09:00
 description: JTableで作成したカレンダーの日付が休日の場合はJLabelで作成した囲み数字に変更します。
+summary-ja: JTableで作成したカレンダーの日付が休日の場合はJLabelで作成した囲み数字に変更します。
+summary-en: Change the dates that are holidays in a calendar created with a JTable to enclosed numbers created with a JLabel.
 image: https://drive.google.com/uc?id=1IB7S5IsGExXoSW_OMAlD3EDmmjUWGsjN
 ---
 * Summary [#summary]
 `JTable`で作成したカレンダーの日付が休日の場合は`JLabel`で作成した囲み数字に変更します。
+
+#en{{
+Change the dates that are holidays in a calendar created with a `JTable` to enclosed numbers created with a `JLabel`.
+}}
 
 #download(https://drive.google.com/uc?id=1IB7S5IsGExXoSW_OMAlD3EDmmjUWGsjN)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class EnclosedLabel extends JLabel {
+  private EnclosedShape enclosedShape = EnclosedShape.NONE;
+
   protected EnclosedLabel() {
-    super("", SwingConstants.CENTER);
+    super("", CENTER);
   }
 
   @Override public void updateUI() {
@@ -32,9 +41,10 @@ class EnclosedLabel extends JLabel {
   }
 
   @Override protected void paintComponent(Graphics g) {
-    if (!Objects.equals(getBackground(), Color.WHITE)) {
+    if (enclosedShape != EnclosedShape.NONE) {
       Graphics2D g2 = (Graphics2D) g.create();
-      g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+      g2.setRenderingHint(
+          RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
       g2.setPaint(getBackground());
       g2.fill(getShape());
       g2.dispose();
@@ -42,27 +52,48 @@ class EnclosedLabel extends JLabel {
     super.paintComponent(g);
   }
 
-  protected Shape getShape() {
-    Dimension d = getSize();
-    if (Objects.equals(getBackground(), Color.BLUE)) {
-      return new Ellipse2D.Double(0d, 0d, d.width - 1d, d.height - 1d);
-    } else {
-      return new RoundRectangle2D.Double(0d, 0d, d.width - 1d, d.height - 1d, 5d, 5d);
-    }
+  protected void setEnclosedShape(EnclosedShape shape) {
+    enclosedShape = shape;
   }
+
+  protected Shape getShape() {
+    double w = getWidth() - 1d;
+    double h = getHeight() - 1d;
+    return enclosedShape == EnclosedShape.ELLIPSE
+        ? new Ellipse2D.Double(0d, 0d, w, h)
+        : new RoundRectangle2D.Double(0d, 0d, w, h, 8d, 8d);
+  }
+}
+
+enum EnclosedShape {
+  ROUNDED_RECTANGLE, ELLIPSE, NONE
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`JTable`で作成したカレンダーの日付が日曜または祝日の場合は`CUD(Color Universal Design)`を考慮してラウンド矩形などで囲んだ数字(`JLabel`で作成)に変更しています。
+上記のサンプルでは、`JTable`で作成したカレンダーの日付が土曜、日曜または祝日の場合は`CUD(Color Universal Design)`を考慮して円やラウンド矩形で囲んだ数字(`JLabel`で作成)に変更しています。
 
 - 日曜、祝日
--- `RoundRectangle2D`で`JLabel`の背景を黒塗りした日付を表示
+-- `JLabel#paintComponent(...)`をオーバーライドし、`RoundRectangle2D`を`JTable`の文字色で塗りつぶしてその上に`JTable`の背景色で日付を表示
 -- `Adobe-Japan1`の文字コレクションには`aalt`異体字でラウンド矩形の囲み数字が存在するが`Swing`コンポーネントでは`CID`でグリフを取得できないので利用不可
 -- 祝日は日本の`2020`年`7`月のみ対応
 - 土曜
--- `Ellipse2D`で`JLabel`の背景を塗りつぶして日付を丸付き数字で表示
+-- 同様に`Ellipse2D`で`JLabel`の背景を塗りつぶして日付を丸付き数字で表示
 -- `Unicode`には①から㊿までの白丸数字のコードポイントは用意されているが黒丸数字は⓴までなのでカレンダーの日付としては利用しづらい
+- 前月、翌月の日付は曜日や祝日に関係なく囲み図形なしで表示
+
+#en{{
+In the example above, when a date in the calendar created with a `JTable` is a Saturday, a Sunday, or a national holiday, it is changed to a number (created with a `JLabel`) enclosed in a circle or a rounded rectangle in consideration of `CUD(Color Universal Design)`.
+
+- Sundays and national holidays
+    - Overrides `JLabel#paintComponent(...)` to fill a `RoundRectangle2D` with the foreground color of the `JTable`, then draws the date on it in the background color of the `JTable`
+    - The `Adobe-Japan1` character collection has numbers enclosed in rounded rectangles as `aalt` alternates, but they cannot be used because `Swing` components cannot get glyphs by `CID`
+    - Only the Japanese national holidays in July `2020` are supported
+- Saturdays
+    - Similarly, displays the date as a circled number by filling the `JLabel` background with an `Ellipse2D`
+    - `Unicode` provides code points for white circled numbers from ① to ㊿, but black circled numbers only go up to ⓴, so they are difficult to use as calendar dates
+- Dates in the previous and next months are displayed without an enclosing shape, regardless of the day of the week or holidays
+}}
 
 * Reference [#reference]
 - [https://note.com/ogf4s2lks/n/n8d84452c36cd シャニマスのチェックボックスから見る色弱者の世界｜謝罪Ｐ｜note]

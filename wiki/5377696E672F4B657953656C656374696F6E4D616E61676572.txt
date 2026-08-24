@@ -2,14 +2,21 @@
 category: swing
 folder: KeySelectionManager
 title: JComboBoxでキー入力による項目選択を無効にする
+title-en: Disable item selection by key input in a JComboBox
 tags: [JComboBox]
 author: aterai
 pubdate: 2018-08-27T16:10:35+09:00
 description: JComboBoxのドロップダウンリストで項目の先頭文字などがキー入力と一致する場合の項目選択を無効にします。
+summary-ja: JComboBoxのドロップダウンリストで項目の先頭文字などがキー入力と一致する場合の項目選択を無効にします。
+summary-en: Disable the selection of items in the drop-down list of a JComboBox when, for example, their first character matches the key input.
 image: https://drive.google.com/uc?id=114_GR1TDfMUrd7kaOi0H3VyK1g_fTZ60sQ
 ---
 * Summary [#summary]
 `JComboBox`のドロップダウンリストで項目の先頭文字などがキー入力と一致する場合の項目選択を無効にします。
+
+#en{{
+Disable the selection of items in the drop-down list of a `JComboBox` when, for example, their first character matches the key input.
+}}
 
 #download(https://drive.google.com/uc?id=114_GR1TDfMUrd7kaOi0H3VyK1g_fTZ60sQ)
 
@@ -35,7 +42,7 @@ combo2.setKeySelectionManager((key, model) -> -1);
 - `BasicComboBoxUI#DefaultKeySelectionManager`
 -- 編集不可に設定された`JComboBox`のデフォルト`KeySelectionManager`は`BasicComboBoxUI#DefaultKeySelectionManager`
 --- 内部で`JList#getNextMatch(...)`メソッドを使用している
--- `JComboBox#DefaultKeySelectionManager`も存在するが`JList#getNextMatch(...)`を使用していない、`UIManager.get("ComboBox.timeFactor")`などが無効で二文字目以降の入力が無効などの制限があり、`BasicComboBoxUI#DefaultKeySelectionManager`より低機能？
+-- `JComboBox#DefaultKeySelectionManager`も存在するが、`BasicComboBoxUI#DefaultKeySelectionManager`より低機能？
 --- `JList#getNextMatch(...)`を使用していない、`UIManager.get("ComboBox.timeFactor")`などが無効で二文字目以降の入力が無効など
 -- 編集可能な`JComboBox`で入力した文字列をドロップダウンリスト中での選択項目に設定する場合は`KeySelectionManager`を使用できないので別途`PopupMenuListener`などを使って自前で選択を変更する必要がある
 --- 参考: [[JComboBoxで編集した文字列をドロップダウンリストで選択する>Swing/ComboBoxDropdownSelection]]
@@ -46,9 +53,26 @@ combo2.setKeySelectionManager((key, model) -> -1);
 - `disable KeySelectionManager#selectionForKey(...)`
 -- `KeySelectionManager#selectionForKey(...)`をオーバーライドしてキー入力による項目選択を無効化
 -- `Java 9`で`@Override public int selectionForKey(char key, ComboBoxModel<?> model) {`のようにオーバーライドすると以下のようなエラーになる
- エラー: <anonymous example.MainPanel$2>はabstractでなく、KeySelectionManager内のabstractメソッドselectionForKey(char,ComboBoxModel)をオーバーライドしません
-         combo3.setKeySelectionManager(new JComboBox.KeySelectionManager() {
-                                                                           ^
+--- `エラー: <anonymous example.MainPanel$2>はabstractでなく、KeySelectionManager内のabstractメソッドselectionForKey(char,ComboBoxModel)をオーバーライドしません`
+
+#en{{
+- `BasicComboBoxUI#DefaultKeySelectionManager`
+    - The default `KeySelectionManager` of a non-editable `JComboBox` is `BasicComboBoxUI#DefaultKeySelectionManager`
+        - It uses the `JList#getNextMatch(...)` method internally
+    - `JComboBox#DefaultKeySelectionManager` also exists, but it seems to be less capable than `BasicComboBoxUI#DefaultKeySelectionManager`
+        - For example, it does not use `JList#getNextMatch(...)`, and `UIManager.get("ComboBox.timeFactor")` has no effect, so the second and subsequent characters are ignored
+    - A `KeySelectionManager` cannot be used to select the item in the drop-down list that matches the text entered in an editable `JComboBox`, so the selection must be changed by custom code using a `PopupMenuListener` or similar
+        - Reference: [[JComboBoxで編集した文字列をドロップダウンリストで選択する>Swing/ComboBoxDropdownSelection]]
+        - Reference: [[JComboBoxで候補一覧を表示>Swing/ComboBoxSuggestion]]
+- `disable JComboBox#selectWithKeyChar(...)`
+    - Overrides `JComboBox#selectWithKeyChar(...)` to disable item selection by key input
+        - Even if `JComboBox#setKeySelectionManager(null)` is set, `JComboBox#DefaultKeySelectionManager` is restored inside `JComboBox#selectWithKeyChar(...)`, so the method is overridden to always return `false`
+- `disable KeySelectionManager#selectionForKey(...)`
+    - Overrides `KeySelectionManager#selectionForKey(...)` to disable item selection by key input
+    - In `Java 9`, overriding it as `@Override public int selectionForKey(char key, ComboBoxModel<?> model) {` causes the following error
+        - `error: <anonymous example.MainPanel$2> is not abstract and does not override abstract method selectionForKey(char,ComboBoxModel) in KeySelectionManager`
+}}
+
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JComboBox.KeySelectionManager.html JComboBox.KeySelectionManager (Java Platform SE 8)]
 - [[JListの先頭文字キー入力による検索選択を無効にする>Swing/DisablePrefixMatchSelection]]

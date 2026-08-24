@@ -1,0 +1,122 @@
+---
+category: swing
+folder: GradientFadeOutSeparator
+title: JSeparatorの両端をフェードアウト効果で描画する
+title-en: Draw both ends of a JSeparator with a fade-out effect
+tags: [JSeparator, RadialGradientPaint, Graphics]
+author: aterai
+pubdate: 2025-11-17T06:27:04+09:00
+description: JSeparatorの描画にRadialGradientPaintを使用してその両端がフェードアウトするよう描画します。
+summary-ja: JSeparatorの描画にRadialGradientPaintを使用してその両端がフェードアウトするよう描画します。
+summary-en: Uses RadialGradientPaint to draw a JSeparator so that both of its ends fade out.
+image: https://drive.google.com/uc?id=1BaHE9HJlElsYjgFafBRH4t9jD03HF_eh
+---
+* Summary [#summary]
+`JSeparator`の描画に`RadialGradientPaint`を使用してその両端がフェードアウトするよう描画します。
+
+#en{{
+Uses `RadialGradientPaint` to draw a `JSeparator` so that both of its ends fade out.
+}}
+
+#download(https://drive.google.com/uc?id=1BaHE9HJlElsYjgFafBRH4t9jD03HF_eh)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class GradientSeparatorUI extends BasicSeparatorUI {
+  private Color background;
+  private Color shadow;
+  private Color highlight;
+
+  public static ComponentUI createUI(JComponent c) {
+    return new GradientSeparatorUI();
+  }
+
+  private void updateColors(Component c) {
+    Color bgc = c.getBackground();
+    Color panelBg = UIManager.getColor("Panel.background");
+    background = panelBg instanceof ColorUIResource ? panelBg : bgc;
+    Color shadowColor = UIManager.getColor("Separator.shadow");
+    shadow = shadowColor instanceof ColorUIResource ? shadowColor : bgc.darker();
+    Color highlightColor = UIManager.getColor("Separator.highlight");
+    highlight = highlightColor instanceof ColorUIResource
+        ? highlightColor : bgc.brighter();
+  }
+
+  @Override public void installUI(JComponent c) {
+    super.installUI(c);
+    updateColors(c);
+  }
+
+  @Override public void paint(Graphics g, JComponent c) {
+    // Paint inside the border insets
+    Rectangle r = SwingUtilities.calculateInnerArea(c, null);
+    // RadialGradientPaint throws an IllegalArgumentException
+    // if the radius is not positive
+    if (c instanceof JSeparator && !r.isEmpty()) {
+      Graphics2D g2 = (Graphics2D) g.create();
+      Paint shadowPaint = makeFadeOutPaint(r, shadow);
+      Paint highlightPaint = makeFadeOutPaint(r, highlight);
+      if (((JSeparator) c).getOrientation() == SwingConstants.HORIZONTAL) {
+        g2.setPaint(shadowPaint);
+        g2.fillRect(r.x, r.y, r.width, 1);
+        g2.setPaint(highlightPaint);
+        g2.fillRect(r.x, r.y + 1, r.width, 1);
+      } else {
+        g2.setPaint(shadowPaint);
+        g2.fillRect(r.x, r.y, 1, r.height);
+        g2.setPaint(highlightPaint);
+        g2.fillRect(r.x + 1, r.y, 1, r.height);
+      }
+      g2.dispose();
+    }
+  }
+
+  private Paint makeFadeOutPaint(Rectangle r, Color color) {
+    Point2D center = new Point2D.Double(r.getCenterX(), r.getCenterY());
+    // The radius is the full length of the line, so both ends are at the fraction 0.5
+    float radius = Math.max(r.width, r.height);
+    // Same as {0f, .1f, .6f, 1f} with {color, color, background, background}
+    float[] fractions = {.1f, .6f};
+    Color[] colors = {color, background};
+    return new RadialGradientPaint(center, radius, fractions, colors);
+  }
+
+  @Override public Dimension getPreferredSize(JComponent c) {
+    // BasicSeparatorUI ignores the border insets,
+    // so the line would be hidden by a Border
+    Dimension d = super.getPreferredSize(c);
+    Insets i = c.getInsets();
+    d.width += i.left + i.right;
+    d.height += i.top + i.bottom;
+    return d;
+  }
+}
+}}
+
+* Description [#description]
+- [[Separatorのグラデーション>Swing/GradientSeparator]]と同様に`BasicSeparatorUI#paint(...)`をオーバーライドして`JSeparator`を描画
+-- グラデーションに`GradientPaint`ではなく`RadialGradientPaint`を使用して両端がフェードアウトするよう中心、半径、グラデーションに沿った色の分布、グラデーションで使用する色の配列を設定
+-- 中心は`JSeparator`の描画領域の中央、半径は線の長さ、色の分布は`{.1f, .6f}`を指定しているので、中央付近は線の色で塗りつぶされ、両端に近づくほど背景色に近づく
+-- 半径が`0`以下の場合`RadialGradientPaint`は`IllegalArgumentException`をスローするため、描画領域が空の場合は描画しない
+- グラデーションで使用する色は、`UIManager.getColor(...)`から`Panel.background`、`Separator.shadow`、`Separator.highlight`を取得して設定する
+-- `NimbusLookAndFeel`などでこれらの色が`ColorUIResource`として取得できない場合は、`JSeparator`の背景色とその`darker()`、`brighter()`を代わりに使用する
+- `BasicSeparatorUI#getPreferredSize(...)`は`Border`の余白を考慮しないため、これをオーバーライドして余白を加算し、線は余白の内側に描画する
+
+#en{{
+- As in [[Separatorのグラデーション>Swing/GradientSeparator]], override `BasicSeparatorUI#paint(...)` to draw the `JSeparator`
+    - Use `RadialGradientPaint` instead of `GradientPaint` for the gradient, and set its center, radius, color distribution along the gradient, and array of gradient colors so that both ends fade out
+    - The center is the middle of the `JSeparator` painting area, the radius is the length of the line, and the color distribution is `{.1f, .6f}`, so the area around the middle is filled with the line color, which gets closer to the background color toward both ends
+    - `RadialGradientPaint` throws an `IllegalArgumentException` if the radius is `0` or less, so nothing is painted when the painting area is empty
+- The gradient colors are set from `Panel.background`, `Separator.shadow`, and `Separator.highlight` obtained by `UIManager.getColor(...)`
+    - If these colors are not available as a `ColorUIResource`, for example in `NimbusLookAndFeel`, the background color of the `JSeparator` and its `darker()` and `brighter()` variants are used instead
+- `BasicSeparatorUI#getPreferredSize(...)` ignores the `Border` insets, so it is overridden to add them, and the lines are painted inside the insets
+}}
+
+* Reference [#reference]
+- [[Separatorのグラデーション>Swing/GradientSeparator]]
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/RadialGradientPaint.html RadialGradientPaint (Java Platform SE 8)]
+- [[JTableのセルBorderをホバー効果でハイライトする>Swing/TableCellBorderHoverEffects]]
+
+* Comment [#comment]
+#comment
+#comment

@@ -2,10 +2,13 @@
 category: swing
 folder: CheckBoxNodeEditor
 title: JTreeのすべてのノードにJCheckBoxを追加する
+title-en: Add a JCheckBox to all nodes in the JTree
 tags: [JTree, JCheckBox, TreeCellRenderer, TreeCellEditor, TreeModelListener, Icon]
 author: aterai
 pubdate: 2012-02-06T14:38:59+09:00
 description: JTreeのすべてのノードに編集可能なJCheckBoxを追加します。
+summary-ja: JTreeのすべてのノードに編集可能なJCheckBoxを追加します。
+summary-en: Add an editable JCheckBox to every node in the JTree.
 image: https://lh4.googleusercontent.com/-DK6aW3VNikg/TygxL3j8UoI/AAAAAAAABIw/6_9FyPe4v7U/s800/CheckBoxNodeEditor.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2012/02/jcheckbox-node-jtree.html
@@ -14,100 +17,112 @@ hreflang:
 * Summary [#summary]
 `JTree`のすべてのノードに編集可能な`JCheckBox`を追加します。
 
+#en{{
+Add an editable `JCheckBox` to every node in the `JTree`.
+}}
+
 #download(https://lh4.googleusercontent.com/-DK6aW3VNikg/TygxL3j8UoI/AAAAAAAABIw/6_9FyPe4v7U/s800/CheckBoxNodeEditor.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class CheckBoxNodeEditor extends TriStateCheckBox implements TreeCellEditor {
-  private DefaultTreeCellRenderer renderer = new DefaultTreeCellRenderer();
+class CheckBoxNodeEditor extends AbstractCellEditor implements TreeCellEditor {
   private final JPanel panel = new JPanel(new BorderLayout());
-  private String str = null;
-  public CheckBoxNodeEditor() {
+  private final TriStateCheckBox checkBox = new TriStateCheckBox() {
+    private transient ActionListener handler;
+    @Override public void updateUI() {
+      removeActionListener(handler);
+      super.updateUI();
+      setOpaque(false);
+      setFocusable(false);
+      handler = e -> stopCellEditing();
+      addActionListener(handler);
+    }
+  };
+  private final DefaultTreeCellRenderer renderer = new DefaultTreeCellRenderer();
+  private String label;
+
+  protected CheckBoxNodeEditor() {
     super();
-    this.addActionListener(new ActionListener() {
-      @Override public void actionPerformed(ActionEvent e) {
-        // System.out.println("actionPerformed: stopCellEditing");
-        stopCellEditing();
-      }
-    });
     panel.setFocusable(false);
     panel.setRequestFocusEnabled(false);
     panel.setOpaque(false);
-    panel.add(this, BorderLayout.WEST);
-    this.setOpaque(false);
+    panel.add(checkBox, BorderLayout.WEST);
   }
 
   @Override public Component getTreeCellEditorComponent(
-      JTree tree, Object value, boolean isSelected,
+      JTree tree, Object value, boolean selected,
       boolean expanded, boolean leaf, int row) {
-    JLabel l = (JLabel) renderer.getTreeCellRendererComponent(
-      tree, value, true, expanded, leaf, row, true);
-    l.setFont(tree.getFont());
-    if (value instanceof DefaultMutableTreeNode) {
-      this.setEnabled(tree.isEnabled());
-      this.setFont(tree.getFont());
+    Component c = renderer.getTreeCellRendererComponent(
+        tree, value, true, expanded, leaf, row, true);
+    if (value instanceof DefaultMutableTreeNode && c instanceof JLabel) {
+      checkBox.setEnabled(tree.isEnabled());
+      checkBox.setFont(tree.getFont());
+      // checkBox.setFocusable(false);
+      // checkBox.setOpaque(false);
       Object userObject = ((DefaultMutableTreeNode) value).getUserObject();
       if (userObject instanceof CheckBoxNode) {
         CheckBoxNode node = (CheckBoxNode) userObject;
-        if (node.status == Status.INDETERMINATE) {
-          setIcon(new IndeterminateIcon());
-        } else {
-          setIcon(null);
-        }
-        l.setText(node.label);
-        setSelected(node.status == Status.SELECTED);
-        str = node.label;
+        boolean indeterminate = node.getStatus() == Status.INDETERMINATE;
+        checkBox.setIcon(indeterminate ? new IndeterminateIcon() : null);
+        ((JLabel) c).setText(node.getLabel());
+        checkBox.setSelected(node.getStatus() == Status.SELECTED);
+        label = node.getLabel();
       }
-      // panel.add(this, BorderLayout.WEST);
-      panel.add(l);
-      return panel;
+      panel.add(c);
+      c = panel;
     }
-    return l;
+    c.setFont(tree.getFont());
+    return c;
   }
 
   @Override public Object getCellEditorValue() {
-    return new CheckBoxNode(str, isSelected() ? Status.SELECTED : Status.DESELECTED);
+    return new CheckBoxNode(
+        label, checkBox.isSelected() ? Status.SELECTED : Status.DESELECTED);
   }
 
   @Override public boolean isCellEditable(EventObject e) {
-    if (e instanceof MouseEvent && e.getSource() instanceof JTree) {
+    boolean editable = false;
+    if (e instanceof MouseEvent) {
       MouseEvent me = (MouseEvent) e;
-      JTree tree = (JTree) e.getSource();
-      TreePath path = tree.getPathForLocation(me.getX(), me.getY());
-      Rectangle r = tree.getPathBounds(path);
-      if (r == null) {
-        return false;
-      }
-      Dimension d = getPreferredSize();
-      r.setSize(new Dimension(d.width, r.height));
-      if (r.contains(me.getPoint())) {
-        return true;
-      }
+      editable = Optional.ofNullable(me.getComponent())
+          .filter(JTree.class::isInstance)
+          .map(JTree.class::cast)
+          .map(t -> t.getPathBounds(t.getPathForLocation(me.getX(), me.getY())))
+          .map(r -> {
+            r.width = checkBox.getPreferredSize().width;
+            return r.contains(me.getPoint());
+          })
+          .orElse(false);
     }
-    return false;
-  }
-
-  @Override public void updateUI() {
-    super.updateUI();
-    setName("Tree.cellEditor");
-    if (panel != null) {
-      //panel.removeAll(); // ??? Change to Nimbus LnF, JDK 1.6.0
-      panel.updateUI();
-      //panel.add(this, BorderLayout.WEST);
-    }
-    // ???#1: JDK 1.6.0 bug??? @see 1.7.0 DefaultTreeCellRenderer#updateUI()
-    // if (System.getProperty("java.version").startsWith("1.6.0")) {
-    //   renderer = new DefaultTreeCellRenderer();
-    // }
+    return editable;
   }
 // ...
 }}
 
 * Description [#description]
-- `JCheckBox`を継承する`TreeCellEditor`、`TreeCellRenderer`を作成
--- `TreeCellEditor#getTreeCellEditorComponent(...)`などはこの`JCheckBox`、`JLabel`(文字列、アイコン)などを含む`JPanel`を生成して返す
-- マウスクリックなどでノードのチェック状態が変更されたら子ノードと親ノードの選択状態も更新する必要があるので、`TreeModelListener`をモデルに設定して監視
-- `JPanel`を継承する`TreeCellEditor`と`TreeCellRenderer`でも、`JDK 1.7.0`、`JDK 1.6.0_30`などでは問題なく動作可能
+- `AbstractCellEditor`を継承し、`TriStateCheckBox`と`DefaultTreeCellRenderer`から取得した`JLabel`(文字列、アイコン)を配置した`JPanel`を返す`TreeCellEditor`を作成
+-- `TreeCellRenderer`も同様に`TriStateCheckBox`と`JLabel`を配置した`JPanel`を返す
+-- ノードに依存しない`JPanel`や`JCheckBox`の設定はコンストラクタで一度だけ実行
+-- `TreeCellEditor#isCellEditable(...)`をオーバーライドして`JCheckBox`の領域内をクリックした場合のみ編集可能に設定
+- マウスクリックなどでノードのチェック状態が変更されたら子孫ノードと祖先ノードの選択状態も更新する必要があるので、`TreeModelListener`をモデルに設定して監視
+-- 子孫ノードはすべて変更されたノードと同じチェック状態に変更
+--- ルートノードが変更された場合、`TreeModelEvent#getChildren()`は`null`になるので、`DefaultTreeModel#getRoot()`で取得したルートノードを変更されたノードとして扱う
+-- 祖先ノードは親ノードからルートノードに向かって順に、子ノードがすべて選択なら選択、すべて非選択なら非選択、それ以外なら不確定状態に変更
+-- 更新中に`DefaultTreeModel#nodeChanged(...)`で発生するイベントは`AtomicBoolean`のフラグで無視する
+- `JCheckBox`や`JPanel`を継承する`TreeCellEditor`と`TreeCellRenderer`でも、`JDK 1.7.0`、`JDK 1.6.0_30`などでは問題なく動作可能
+
+#en{{
+- Create a `TreeCellEditor` that extends `AbstractCellEditor` and returns a `JPanel` containing a `TriStateCheckBox` and a `JLabel` (text and icon) obtained from a `DefaultTreeCellRenderer`
+    - The `TreeCellRenderer` also returns a `JPanel` containing a `TriStateCheckBox` and a `JLabel` in the same way
+    - Properties of the `JPanel` and the `JCheckBox` that do not depend on the node are set only once in the constructor
+    - Override `TreeCellEditor#isCellEditable(...)` so that the node becomes editable only when the click is inside the `JCheckBox` area
+- When the check state of a node is changed by a mouse click or the like, the selection states of its descendant and ancestor nodes must also be updated, so a `TreeModelListener` is set on the model to monitor the changes
+    - All descendant nodes are set to the same check state as the changed node
+        - When the root node is changed, `TreeModelEvent#getChildren()` returns `null`, so the root node obtained with `DefaultTreeModel#getRoot()` is treated as the changed node
+    - The ancestor nodes are updated in order from the parent toward the root: selected if all child nodes are selected, deselected if all are deselected, and indeterminate otherwise
+    - Events fired by `DefaultTreeModel#nodeChanged(...)` during the update are ignored with an `AtomicBoolean` flag
+- A `TreeCellEditor` and a `TreeCellRenderer` that extend `JCheckBox` or `JPanel` also work without problems in `JDK 1.7.0`, `JDK 1.6.0_30`, etc.
+}}
 
 #code{{
 class CheckBoxNodeRenderer extends JPanel implements TreeCellRenderer {
@@ -138,13 +153,13 @@ class CheckBoxNodeRenderer extends JPanel implements TreeCellRenderer {
       Object userObject = ((DefaultMutableTreeNode) value).getUserObject();
       if (userObject instanceof CheckBoxNode) {
         CheckBoxNode node = (CheckBoxNode) userObject;
-        if (node.status == Status.INDETERMINATE) {
+        if (node.getStatus() == Status.INDETERMINATE) {
           check.setIcon(new IndeterminateIcon());
         } else {
           check.setIcon(null);
         }
-        l.setText(node.label);
-        check.setSelected(node.status == Status.SELECTED);
+        l.setText(node.getLabel());
+        check.setSelected(node.getStatus() == Status.SELECTED);
       }
       add(l);
       return this;
@@ -170,21 +185,31 @@ class CheckBoxNodeRenderer extends JPanel implements TreeCellRenderer {
 ----
 - `JDK 1.6.0`で`LookAndFeel`を`Nimbus`などに変更すると、セルエディタなどが更新されず、表示が不正になる場合があるので、`JTree#updateUI()`を以下のようにオーバーライドして回避
 
+#en{{
+- In `JDK 1.6.0`, changing the `LookAndFeel` to `Nimbus` or the like may leave the cell editor and renderer not updated and cause incorrect rendering, so this is avoided by overriding `JTree#updateUI()` as shown above
+}}
+
 #code{{
 JTree tree = new JTree() {
   @Override public void updateUI() {
     setCellRenderer(null);
     setCellEditor(null);
     super.updateUI();
-    //???#1: JDK 1.6.0 bug??? Nimbus LnF
+    // ???#1: JDK 1.6.0 bug??? Nimbus LnF
     setCellRenderer(new CheckBoxNodeRenderer());
     setCellEditor(new CheckBoxNodeEditor());
+    setEditable(true);
+    setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
   }
 };
 }}
 
 - `JDK 1.7.0`で、初期`LookAndFeel`を`Nimbus`にすると、ノードにフォーカスがある場合のグラデーション描画がノードの背景色で塗りつぶされてしまう？のを、以下のようにして回避
 -- &ref(https://lh3.googleusercontent.com/-DQgyx52YcsQ/T6sfFSWGIpI/AAAAAAAABMc/jAx8XeuMeWI/s800/CheckBoxNodeEditor1.png);
+
+#en{{
+- In `JDK 1.7.0`, when the initial `LookAndFeel` is `Nimbus`, the gradient painted for a focused node seems to be filled with the node background color, and this is avoided as shown above
+}}
 
 #code{{
 public CheckBoxNodeRenderer() {
@@ -202,6 +227,14 @@ public CheckBoxNodeRenderer() {
 -- `TreeCellEditor#isCellEditable()`をオーバーライドして、初回のみセルエディタのサイズを以下のように設定
 -- `JDK 1.8.0`では、修正されている
 -- [https://bugs.openjdk.org/browse/JDK-8023474 Bug ID: JDK-8023474 First mousepress doesn't start editing in JTree]
+
+#en{{
+- %%In `JDK 1.7.0`, clicking the check box of a node does not respond only the first time%% Fixed in `1.7.0_60`
+    - No problem in `JDK 1.6.0_30` and the like
+    - Override `TreeCellEditor#isCellEditable()` and set the size of the cell editor only the first time as shown above
+    - Fixed in `JDK 1.8.0`
+    - [https://bugs.openjdk.org/browse/JDK-8023474 Bug ID: JDK-8023474 First mousepress doesn't start editing in JTree]
+}}
 
 #code{{
 if (isFirstTime && System.getProperty("java.version").startsWith("1.7.0")) {

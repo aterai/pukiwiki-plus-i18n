@@ -1,0 +1,97 @@
+---
+category: swing
+folder: Drawer
+title: JLayeredPaneに展開・折りたたみ可能なサイドメニューを追加する
+title-en: Add an expandable and collapsible side menu to JLayeredPane
+tags: [JLayeredPane, JPanel, Animation]
+author: aterai
+pubdate: 2026-03-30T01:13:52+09:00
+description: JPanelで作成したサイドメニューをJLayeredPaneのモーダルレイヤーに追加し、その展開および折りたたみをアニメーション付きで実行します。
+summary-ja: JPanelで作成したサイドメニューをJLayeredPaneのモーダルレイヤーに追加し、その展開および折りたたみをアニメーション付きで実行します。
+summary-en: Add the side menu created in JPanel to the modal layer of the JLayeredPane, and animate its expansion and collapse.
+image: https://drive.google.com/uc?id=16X4A9JIYNdYsad1kWPBypyUDgc0vKBJy
+---
+* Summary [#summary]
+`JPanel`で作成したサイドメニューを`JLayeredPane`のモーダルレイヤーに追加し、その展開および折りたたみをアニメーション付きで実行します。
+
+#en{{
+Add the side menu created in `JPanel` to the modal layer of the `JLayeredPane`, and animate its expansion and collapse.
+}}
+
+#download(https://drive.google.com/uc?id=16X4A9JIYNdYsad1kWPBypyUDgc0vKBJy)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+private void initLayeredPane() {
+  JLayeredPane layeredPane = getRootPane().getLayeredPane();
+  layeredPane.add(mainContent, JLayeredPane.DEFAULT_LAYER);
+  layeredPane.add(overlay, JLayeredPane.PALETTE_LAYER);
+  layeredPane.add(drawer, JLayeredPane.MODAL_LAYER);
+  layeredPane.addComponentListener(new ComponentAdapter() {
+    @Override public void componentResized(ComponentEvent e) {
+      updateLayoutSizes();
+    }
+  });
+}
+
+private void toggleDrawer() {
+  if (!timer.isRunning()) {
+    isOpen = !isOpen;
+    int w = getRootPane().getContentPane().getWidth();
+    startX = drawer.getX();
+    targetX = isOpen ? getOpenX(w) : getClosedX(w);
+    overlay.setVisible(isOpen);
+    startTime = System.currentTimeMillis();
+    timer.start();
+  }
+}
+
+private void animate() {
+  long elapsed = System.currentTimeMillis() - startTime;
+  double progress = Math.min(1d, (double) elapsed / DURATION);
+  double easedProgress = 1 - Math.pow(1 - progress, 3);
+  int currentX = (int) (startX + (targetX - startX) * easedProgress);
+  drawer.setLocation(currentX, 0);
+  boolean stop = progress >= 1d;
+  if (stop) {
+    timer.stop();
+    if (!isOpen) {
+      overlay.setVisible(false);
+    }
+  }
+}
+}}
+
+* Description [#description]
+- `JLayeredPane`は`JRootPane`から`getLayeredPane()`で取得して利用する
+-- 親`JFrame`に合わせて`JLayeredPane`がリサイズされると内部のオーバーレイ`JPanel`やドロワー`JPanel`の幅、高さも更新されるよう`ComponentListener`を設定
+- `JRootPane#getContentPane()`で取得したコンテンツペインにメインコンテンツを追加
+-- このサンプルのメインコンテンツは展開用`JButton`や展開開始サイド選択の`JRadioButton`を配置した`JPanel`
+-- `JLayeredPane`の`JLayeredPane.DEFAULT_LAYER`にメインコンテンツを追加する方法もあり、その場合コンテンツペインが奥、`JLayeredPane.DEFAULT_LAYER`に配置したコンテンツが手前に表示される
+- `JLayeredPane`の`JLayeredPane.PALETTE_LAYER`にドロワー展開時にメインコンテンツへの入力をブロックする半透明のオーバーレイ`JPanel`を追加
+-- ドロワーが折りたたまれて非表示の場合はこのオーバーレイ`JPanel`も`setVisible(false)`で非表示にする
+-- オーバーレイ`JPanel`には`MouseListener`を追加して、クリックされるとドロワー`JPanel`を折りたたむよう設定
+- `JLayeredPane`の`JLayeredPane.MODAL_LAYER`にサイドメニューとして`JButton`を配置したドロワー`JPanel`を追加
+-- このサンプルではドロワー`JPanel`を`JScrollPane`でラップしてメニューがあふれる場合はスクロール可能にしている
+-- ドロワー`JPanel`の展開・折りたたみアニメーションは`Timer`でキーフレームを作成し、イーズアウトで速度変化しながら`x`座標を変更することで実施
+
+#en{{
+- Obtain the `JLayeredPane` via `getLayeredPane()` from the `JRootPane`
+-- Set a `ComponentListener` so that when the `JLayeredPane` is resized to match the parent `JFrame`, the width and height of the internal overlay `JPanel` and drawer `JPanel` are also updated
+- Add the main content to the content pane obtained with `JRootPane#getContentPane()`
+-- In this sample, the main content is a `JPanel` containing a toggle `JButton` and a `JRadioButton` for selecting the side from which the drawer opens
+-- The main content could also be added to the `JLayeredPane.DEFAULT_LAYER` of the `JLayeredPane` instead; in that case, the content pane is drawn behind, and the content placed in `JLayeredPane.DEFAULT_LAYER` is displayed in front
+- Add a translucent overlay `JPanel` to the `JLayeredPane.PALETTE_LAYER` of the `JLayeredPane` to block input to the main content while the drawer is open
+-- When the drawer is collapsed and hidden, this overlay `JPanel` is also hidden with `setVisible(false)`
+-- A `MouseListener` is added to the overlay `JPanel` so that clicking it collapses the drawer `JPanel`
+- Add the drawer `JPanel`, which contains `JButton`s as a side menu, to the `JLayeredPane.MODAL_LAYER` of the `JLayeredPane`
+-- In this sample, the drawer `JPanel` is wrapped in a `JScrollPane` so it becomes scrollable if the menu overflows
+-- The expand/collapse animation of the drawer `JPanel` is implemented by creating keyframes with a `Timer` and changing the `x` coordinate while easing out the speed of change
+}}
+
+* Reference [#reference]
+- [[JTextAreaをキャプションとして画像上にスライドイン>Swing/EaseInOut]]
+
+* Comment [#comment]
+#comment
+#comment

@@ -2,14 +2,21 @@
 category: swing
 folder: SliderMenuItem
 title: JPopupMenuに追加したJSliderの表示・非表示をチェックボックスで切り替える
+title-en: Toggle the visibility of a JSlider added to a JPopupMenu with a check box
 tags: [JPopupMenu, JMenu, JSlider, JCheckBox, JCheckBoxMenuItem, MouseWheelListener]
 author: aterai
 pubdate: 2021-09-20T08:26:03+09:00
 description: JPopupMenuに追加したJSliderの表示・非表示などを同じくJPopupMenuに追加したJCheckBoxやJCheckBoxMenuItemを使用して切り替えます。
+summary-ja: JPopupMenuに追加したJSliderの表示・非表示などを同じくJPopupMenuに追加したJCheckBoxやJCheckBoxMenuItemを使用して切り替えます。
+summary-en: Toggle the visibility or the like of a JSlider added to a JPopupMenu using a JCheckBox or JCheckBoxMenuItem also added to the JPopupMenu.
 image: https://drive.google.com/uc?id=1uAnPEgCDZO7xZ812Tsh5v-cqu5miTVJv
 ---
 * Summary [#summary]
 `JPopupMenu`に追加した`JSlider`の表示・非表示などを同じく`JPopupMenu`に追加した`JCheckBox`や`JCheckBoxMenuItem`を使用して切り替えます。
+
+#en{{
+Toggle the visibility or the like of a `JSlider` added to a `JPopupMenu` using a `JCheckBox` or `JCheckBoxMenuItem` also added to the `JPopupMenu`.
+}}
 
 #download(https://drive.google.com/uc?id=1uAnPEgCDZO7xZ812Tsh5v-cqu5miTVJv)
 
@@ -35,7 +42,6 @@ private static void addCheckBoxMenuItemAndSlider(JComponent popup) {
 }
 }}
 
-
 * Description [#description]
 - `JCheckBox` + `JSlider` + `JMenuItem`
 -- テキストなどが空の`JMenuItem`に`BorderLayout`を設定して`JCheckBox`と無効化した`JSlider`を追加し、`JCheckBox`が選択されたら`JSlider`を有効化
@@ -52,6 +58,24 @@ private static void addCheckBoxMenuItemAndSlider(JComponent popup) {
 - `JCheckBoxMenuItem` + `JSlider`
 -- [[JCheckBoxMenuItemをクリックしてもJPopupMenuを閉じないように設定する>Swing/StayOpenCheckBoxMenuItem]]のように`UIManager.put("CheckBoxMenuItem.doNotCloseOnMouseClick", true)`などでクリックしても親`JPopupMenu`が閉じないよう設定した`JCheckBoxMenuItem`と、非表示化した`JSlider`と並べて`JPopupMenu`などに追加
 -- 上記の`JCheckBox`と同様の`ActionListener`を`JCheckBoxMenuItem`に追加
+
+#en{{
+- `JCheckBox` + `JSlider` + `JMenuItem`
+    - Sets a `BorderLayout` on a `JMenuItem` with empty text, adds a `JCheckBox` and a disabled `JSlider` to it, and enables the `JSlider` when the `JCheckBox` is selected
+        - [[JPopupMenuのレイアウトを変更して上部にメニューボタンを追加する>Swing/PopupMenuLayout]]
+    - Adds a `MouseWheelListener` that consumes wheel events with `InputEvent#consume()` so that the `JPopupMenu` does not close when the wheel is rotated over it
+        - `JPopupMenu#addMouseWheelListener(InputEvent::consume);`
+    - Adds a `MouseWheelListener` to the `JSlider` so that its value can be changed by rotating the wheel, and executes `InputEvent#consume()` so that the wheel event does not propagate to the parent component
+- `JCheckBox` + `JSlider`
+    - Creates a `JMenuItem` to which a `JCheckBox` is added, and adds it to the `JPopupMenu` or similar alongside a hidden `JSlider`
+    - Adds an `ActionListener` that toggles the visibility of the `JSlider` when the `JCheckBox` is clicked
+        - `JPopupMenu#pack()` must be executed in this `ActionListener` to enlarge the parent `JPopupMenu` when the `JSlider` is shown and shrink it when the `JSlider` is hidden
+        - Even when the `JSlider` is added to a `JMenu`, the parent `JPopupMenu` can be obtained with `SwingUtilities.getAncestorOfClass(JPopupMenu.class, ...)`
+    - When used in `GTKLookAndFeel`, `UIManager.put("Slider.paintValue", Boolean.FALSE)` must be set so that the value is not displayed above the knob
+- `JCheckBoxMenuItem` + `JSlider`
+    - Adds a hidden `JSlider` to the `JPopupMenu` or similar alongside a `JCheckBoxMenuItem` configured so that clicking it does not close the parent `JPopupMenu`, using `UIManager.put("CheckBoxMenuItem.doNotCloseOnMouseClick", true)` or similar as in [[JCheckBoxMenuItemをクリックしてもJPopupMenuを閉じないように設定する>Swing/StayOpenCheckBoxMenuItem]]
+    - Adds the same `ActionListener` as the one for the `JCheckBox` above to the `JCheckBoxMenuItem`
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/69212399/dynamic-resizing-of-jmenu-after-adding-items-at-runtime java - Dynamic resizing of JMenu after adding items at runtime - Stack Overflow]

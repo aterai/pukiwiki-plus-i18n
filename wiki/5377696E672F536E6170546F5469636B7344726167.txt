@@ -2,10 +2,13 @@
 category: swing
 folder: SnapToTicksDrag
 title: JSliderのSnapToTicksをマウスのドラッグでも適用する
+title-en: Apply JSlider's SnapToTicks to mouse drags as well
 tags: [JSlider, MouseMotionListener]
 author: aterai
 pubdate: 2009-12-14T13:49:28+09:00
 description: JSliderのSnapToTicksをマウスでのドラッグ中にも適用されるように設定します。
+summary-ja: JSliderのSnapToTicksをマウスでのドラッグ中にも適用されるように設定します。
+summary-en: This configures JSlider's SnapToTicks to apply even while dragging with the mouse.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTTU-ruijI/AAAAAAAAAkM/p3Mze4pjyEk/s800/SnapToTicksDrag.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2009/12/snap-to-ticks-drag-jslider.html
@@ -14,69 +17,110 @@ hreflang:
 * Summary [#summary]
 `JSlider`の`SnapToTicks`をマウスでのドラッグ中にも適用されるように設定します。
 
+#en{{
+This configures `JSlider`'s `SnapToTicks` to apply even while dragging with the mouse.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTTU-ruijI/AAAAAAAAAkM/p3Mze4pjyEk/s800/SnapToTicksDrag.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-slider.setUI(new MetalSliderUI() {
-  @Override protected TrackListener createTrackListener(final JSlider slider) {
-    return new TrackListener() {
-      @Override public void mouseDragged(MouseEvent e) {
-        if (!slider.getSnapToTicks() || slider.getMajorTickSpacing() == 0) {
-          super.mouseDragged(e);
-          return;
-        }
-        // case SwingConstants.HORIZONTAL:
-        int halfThumbWidth = thumbRect.width / 2;
-        final int trackLength = trackRect.width;
-        final int trackLeft = trackRect.x - halfThumbWidth;
-        final int trackRight = trackRect.x + trackRect.width - 1 + halfThumbWidth;
-        int xPos = e.getX();
-        int snappedPos = xPos;
-        if (xPos <= trackLeft) {
-          snappedPos = trackLeft;
-        } else if (xPos >= trackRight) {
-          snappedPos = trackRight;
-        } else {
-          // int tickSpacing = slider.getMajorTickSpacing();
-          // float actualPixelsForOneTick =
-          //     trackLength * tickSpacing / (float) slider.getMaximum();
-
-          // a problem if you choose to set a negative MINIMUM for the JSlider;
-          // the calculated drag-positions are wrong.
-          // Fixed by bobndrew:
-          int possibleTickPositions = slider.getMaximum() - slider.getMinimum();
-          int tickSpacing = (slider.getMinorTickSpacing() == 0)
-              ? slider.getMajorTickSpacing()
-              : slider.getMinorTickSpacing();
-          float actualPixelsForOneTick =
-              trackLength * tickSpacing / (float) possibleTickPositions;
-          xPos -= trackLeft;
-          snappedPos = (int) (Math.round(
-              xPos / actualPixelsForOneTick) * actualPixelsForOneTick + .5) + trackLeft;
-          offset = 0;
-          // System.out.println(snappedPos);
-        }
-        e.translatePoint(snappedPos - e.getX(), 0);
-        super.mouseDragged(e);
-      }
-    };
+class SnapToTicksDragSlider extends JSlider {
+  protected SnapToTicksDragSlider(int min, int max, int value) {
+    super(min, max, value);
   }
-});
+
+  @Override protected void processMouseEvent(MouseEvent e) {
+    int id = e.getID();
+    boolean isPressed = id == MouseEvent.MOUSE_PRESSED;
+    boolean isReleased = id == MouseEvent.MOUSE_RELEASED;
+    if ((isPressed || isReleased) && isSnapDragEvent(e)) {
+      if (isPressed) {
+        startSnapDrag(e.getPoint());
+      } else {
+        setValueIsAdjusting(false);
+      }
+    } else {
+      super.processMouseEvent(e);
+    }
+  }
+
+  private void startSnapDrag(Point pt) {
+    if (isRequestFocusEnabled()) {
+      requestFocusInWindow();
+    }
+    setValueIsAdjusting(true);
+    setValue(getSnappedValue(pt));
+  }
+
+  @Override protected void processMouseMotionEvent(MouseEvent e) {
+    if (e.getID() == MouseEvent.MOUSE_DRAGGED && isSnapDragEvent(e)) {
+      setValue(getSnappedValue(e.getPoint()));
+    } else {
+      // MOUSE_MOVED is delegated to the TrackListener
+      super.processMouseMotionEvent(e);
+    }
+  }
+
+  private boolean isSnapDragEvent(MouseEvent e) {
+    return isEnabled() && getSnapToTicks() && getTickSpacing() > 0
+        && getUI() instanceof BasicSliderUI && SwingUtilities.isLeftMouseButton(e);
+  }
+
+  private int getTickSpacing() {
+    boolean hasMinorTick = getMinorTickSpacing() > 0;
+    return hasMinorTick ? getMinorTickSpacing() : getMajorTickSpacing();
+  }
+
+  private int getSnappedValue(Point pt) {
+    BasicSliderUI ui = (BasicSliderUI) getUI();
+    boolean horizontal = getOrientation() == SwingConstants.HORIZONTAL;
+    int value = horizontal ? ui.valueForXPosition(pt.x) : ui.valueForYPosition(pt.y);
+    int min = getMinimum();
+    int tickSpacing = getTickSpacing();
+    int snapped = min + Math.round((value - min) / (float) tickSpacing) * tickSpacing;
+    return Math.max(min, Math.min(getMaximum(), snapped));
+  }
+}
 }}
 
 * Description [#description]
 - 上: `Default SnapToTicks`
 -- `JSlider#setSnapToTicks(true)`を設定しているため、マウスをリリースした時点でノブを置いた位置にもっとも近い目盛に吸着する
 - 下: `Custom SnapToTicks`
--- `TrackListener#mouseDragged`をオーバーライドしてマウスでドラッグ中でもカーソルからもっとも近い目盛に吸着する
+-- `JSlider#processMouseEvent(MouseEvent)`と`JSlider#processMouseMotionEvent(MouseEvent)`をオーバーライドしてマウスでドラッグ中でもカーソルからもっとも近い目盛に吸着する
+-- `BasicSliderUI.TrackListener#mouseDragged(...)`はマウスカーソルの座標にそのままノブを移動し、値を目盛に吸着させる`BasicSliderUI#calculateThumbLocation()`は`BasicSliderUI#isDragging()`が`false`の場合しか呼び出されない
+--- このため`MOUSE_PRESSED`, `MOUSE_DRAGGED`, `MOUSE_RELEASED`を消費して`BasicSliderUI.TrackListener`にノブのドラッグを開始させないようにすれば、`LookAndFeel`自身が現在の値と一致する目盛の位置にノブを配置する
+-- マウスカーソルの座標から値への変換には`public`な`BasicSliderUI#valueForXPosition(int)`と`BasicSliderUI#valueForYPosition(int)`を使用するので、`protected`な`thumbRect`, `trackRect`, `TrackListener#offset`などにアクセスする必要がなく、`SliderUI`のサブクラスを作成しなくてもよい
+--- 以前のバージョンでは`MetalSliderUI`や`com.sun.java.swing.plaf.windows.WindowsSliderUI`を継承して`TrackListener#mouseDragged(...)`をオーバーライドしていたが、この方法は`LookAndFeel`ごとに`SliderUI`のサブクラスが必要で、`NimbusLookAndFeel`など`BasicSliderUI`を直接継承しない`LookAndFeel`では外観が変化してしまう
+-- `MOUSE_MOVED`などはスーパークラスに委譲するため、`WindowsLookAndFeel`でのノブのロールオーバー描画は維持される
+--- ただし`WindowsSliderUI`がノブを押下中に使用する`PRESSED`状態の描画は行われなくなる
+-- トラック上をクリックした場合、デフォルトのブロックスクロールではなくクリックした位置にもっとも近い目盛までノブがジャンプする
+-- `SwingConstants.VERTICAL`、`JSlider#setInverted(true)`、負の`minimum`にも対応している
+
+#en{{
+- Top: `Default SnapToTicks`
+    - Because `JSlider#setSnapToTicks(true)` is set, the thumb snaps to the tick nearest to where it was dropped when the mouse is released
+- Bottom: `Custom SnapToTicks`
+    - Override `JSlider#processMouseEvent(MouseEvent)` and `JSlider#processMouseMotionEvent(MouseEvent)` so that the thumb snaps to the tick nearest to the cursor even while dragging with the mouse
+    - `BasicSliderUI.TrackListener#mouseDragged(...)` moves the thumb straight to the mouse cursor location, and `BasicSliderUI#calculateThumbLocation()`, which snaps the value to a tick, is only called while `BasicSliderUI#isDragging()` returns `false`
+        - Therefore, consuming `MOUSE_PRESSED`, `MOUSE_DRAGGED` and `MOUSE_RELEASED` so that `BasicSliderUI.TrackListener` never starts a thumb drag makes the `LookAndFeel` itself place the thumb on the tick that matches the current value
+    - Converting the mouse cursor location into a value only uses the `public` `BasicSliderUI#valueForXPosition(int)` and `BasicSliderUI#valueForYPosition(int)`, so there is no need to access the `protected` `thumbRect`, `trackRect`, `TrackListener#offset`, etc., and no `SliderUI` subclass is required
+        - A previous version extended `MetalSliderUI` and `com.sun.java.swing.plaf.windows.WindowsSliderUI` to override `TrackListener#mouseDragged(...)`, but that approach needs one `SliderUI` subclass per `LookAndFeel` and changes the appearance under a `LookAndFeel` that does not directly extend `BasicSliderUI`, such as `NimbusLookAndFeel`
+    - `MOUSE_MOVED` and others are delegated to the superclass, so the rollover painting of the thumb in `WindowsLookAndFeel` is preserved
+        - However, the `PRESSED` state that `WindowsSliderUI` uses while the thumb is held down is no longer painted
+    - Clicking on the track makes the thumb jump to the tick nearest to the clicked position instead of performing the default block scroll
+    - `SwingConstants.VERTICAL`, `JSlider#setInverted(true)` and a negative `minimum` are also supported
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicSliderUI.TrackListener.html BasicSliderUI.TrackListener (Java Platform SE 8)]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicSliderUI.html BasicSliderUI (Java Platform SE 8)]
 
 * Comment [#comment]
 #comment
 - `SwingConstants.HORIZONTAL`にしか対応していません。 -- &user(aterai); &new{2009-12-21 (月) 11:01:51};
 - bobndrewさんからの指摘でミニマムにマイナスの値を入れるとおかしくなるバグ修正と、`MinorTickSpacing`に対応。 -- &user(aterai); &new{2010-10-26 (火) 15:32:11};
+- `SliderUI`のサブクラスを作成せず`JSlider#processMouseEvent(...)`と`JSlider#processMouseMotionEvent(...)`のオーバーライドのみで実装するよう変更。`SwingConstants.VERTICAL`にも対応。 -- &user(aterai); &new{2026-08-23 (日) 03:27:16};
 
 #comment

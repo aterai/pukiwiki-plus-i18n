@@ -2,14 +2,21 @@
 category: swing
 folder: PopupLocation
 title: JPopupMenuをキー入力で開く場合の表示位置を調整する
+title-en: Adjust the display position of a JPopupMenu opened with the keyboard
 tags: [JPopupMenu, JTextField, JList]
 author: aterai
 pubdate: 2021-05-31T15:23:17+09:00
 description: JPopupMenuをキー入力で開く場合の表示位置をJTextFieldならキャレット、JListなら選択セル中央となるように調整します。
+summary-ja: JPopupMenuをキー入力で開く場合の表示位置をJTextFieldならキャレット、JListなら選択セル中央となるように調整します。
+summary-en: Adjust the position of a JPopupMenu opened with the keyboard so that it appears at the caret in a JTextField and at the center of the selected cell in a JList.
 image: https://drive.google.com/uc?id=1MVL-ExErClKMpU8XogTJ_t_3bjtszZcv
 ---
 * Summary [#summary]
 `JPopupMenu`をキー入力で開く場合の表示位置を`JTextField`ならキャレット、`JList`なら選択セル中央となるように調整します。
+
+#en{{
+Adjust the position of a `JPopupMenu` opened with the keyboard so that it appears at the caret in a `JTextField` and at the center of the selected cell in a `JList`.
+}}
 
 #download(https://drive.google.com/uc?id=1MVL-ExErClKMpU8XogTJ_t_3bjtszZcv)
 
@@ -26,7 +33,8 @@ class NewspaperStyleList<E extends ListItem> extends JList<E> {
     setCellRenderer(null);
     super.updateUI();
     setLayoutOrientation(JList.HORIZONTAL_WRAP);
-    getSelectionModel().setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+    getSelectionModel().setSelectionMode(
+        ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
     setVisibleRowCount(0);
     setFixedCellWidth(64);
     setFixedCellHeight(64);
@@ -57,6 +65,18 @@ class NewspaperStyleList<E extends ListItem> extends JList<E> {
 - `JList`
 -- キー入力で`JPopupMenu`を開く場合、`JList`の中央ではなく選択セルの中央に`JPopupMenu`の左上を配置して開くよう`JList#getPopupLocation(MouseEvent)`メソッドをオーバーライド
 -- メモ: `Windows 10`などのファイルエクスプローラでファイルなどを選択してKBD{CONTEXT_MENU}キーでポップアップメニューを開く場合、選択セルの中央に右上？を配置して開く仕様になっている？
+
+#en{{
+- A `JPopupMenu` set on a component with the `setComponentPopupMenu(JPopupMenu)` method can be opened, for example, with a right click or the KBD{CONTEXT_MENU} key in a `Windows` environment
+    - When the `JPopupMenu` is opened with the KBD{CONTEXT_MENU} key or KBD{Shift+F10}, the `postPopup` action set on the `JRootPane` is executed
+    - The position at which the `JPopupMenu` opens is determined by `getPopupLocation(MouseEvent)`, and if the return value is the default `null`, the center of the target component becomes the origin
+    - The `MouseEvent` argument of the `getPopupLocation(MouseEvent)` method is `null` for keyboard input
+- `JTextField`
+    - The `JTextField#getPopupLocation(MouseEvent)` method is overridden so that, when the `JPopupMenu` is opened with the keyboard, its top-left corner is placed at the bottom of the caret rather than at the center of the `JTextField`
+- `JList`
+    - The `JList#getPopupLocation(MouseEvent)` method is overridden so that, when the `JPopupMenu` is opened with the keyboard, its top-left corner is placed at the center of the selected cell rather than at the center of the `JList`
+    - Note: In the file explorer of `Windows 10` and others, when a file is selected and a popup menu is opened with the KBD{CONTEXT_MENU} key, its top-right corner seems to be placed at the center of the selected cell
+}}
 
 * Reference [#reference]
 - [[JPopupMenuの表示を親コンポーネント領域内のみに制限する>Swing/AdjustPopupLocation]]

@@ -2,14 +2,21 @@
 category: swing
 folder: TableHeaderAndFooter
 title: JTableにフッターを追加する
+title-en: Add a footer to a JTable
 tags: [JTable, JTableHeader]
 author: aterai
 pubdate: 2024-08-26T15:27:13+09:00
 description: JTableにヘッダーとJTableHeaderで作成したソートやカラムの並び替え可能なフッターの両方を表示します。
+summary-ja: JTableにヘッダーとJTableHeaderで作成したソートやカラムの並び替え可能なフッターの両方を表示します。
+summary-en: Displays both a header and a footer in a JTable, where the footer is a JTableHeader that supports sorting and column reordering.
 image: https://drive.google.com/uc?id=1QJk4oz_eDxOed_YbNINBidafY3YhM4WE
 ---
 * Summary [#summary]
 `JTable`にヘッダーと`JTableHeader`で作成したソートやカラムの並び替え可能なフッターの両方を表示します。
+
+#en{{
+Displays both a header and a footer in a `JTable`, where the footer is a `JTableHeader` that supports sorting and column reordering.
+}}
 
 #download(https://drive.google.com/uc?id=1QJk4oz_eDxOed_YbNINBidafY3YhM4WE)
 
@@ -19,31 +26,60 @@ JTable table = new JTable(makeModel());
 table.setAutoCreateRowSorter(true);
 JTableHeader footer = new JTableHeader(table.getColumnModel());
 footer.setTable(table);
-JScrollPane south = new JScrollPane();
-JViewport vp = new JViewport();
-vp.setView(footer);
-south.setColumnHeader(vp);
+footer.setDefaultRenderer((t, value, isSelected, hasFocus, row, column) -> {
+  TableCellRenderer r = table.getTableHeader().getDefaultRenderer();
+  return r.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
+});
+JScrollPane footerScroll = new JScrollPane();
+footerScroll.setColumnHeaderView(footer);
 JPanel p = new JPanel(new BorderLayout());
 p.add(new JScrollPane(table));
-p.add(south, BorderLayout.SOUTH);
+p.add(footerScroll, BorderLayout.SOUTH);
 }}
 
 * Description [#description]
-- `new JTableHeader(table.getColumnModel())`で`ColumnModel`を共有する`JTableHeader`を作成してフッターとして`JPanel`に配置
+- `new JTableHeader(table.getColumnModel())`で`ColumnModel`を共有する`JTableHeader`を作成してフッターとして使用
+-- `JScrollPane#setColumnHeaderView(footer)`でフッターを`JScrollPane`のカラムヘッダーに配置し、この`JScrollPane`を`JPanel`の下部に追加
 -- `ColumnModel`の共有でヘッダー、フッターの両方でマウスでのカラム移動が同期可能
 -- フッターで`JTableHeader#setTable(table)`と親`JTable`を設定することでカラムクリックによるソートの同期が可能
--- フッターカラムの幅をマウスでリサイズの不可
+-- `WindowsLookAndFeel`の`WindowsTableHeaderUI`は`UIResource`なデフォルトレンダラーを`XPDefaultRenderer`に置き換える
+--- `XPDefaultRenderer`は描画時に`BasicTableHeaderUI`の`header`フィールドを`table.getTableHeader()`で上書きするため、`JTableHeader#setTable(table)`を設定したフッターでは`header`がヘッダーに置き換わる
+--- このため`LookAndFeel`を変更すると、古い`TableHeaderUI`がマウスリスナーをヘッダーから削除しようとしてフッターに残り、新しいマウスリスナーと重複する
+--- 重複したリスナーがそれぞれ`TableColumnModel#moveColumn(...)`を実行するので、フッターをドラッグしてカラムを入れ替えた瞬間にカラムが二重に移動し、マウスカーソルの位置とドラッグ中のカラムがずれる
+--- フッターに`UIResource`ではない、ヘッダーのデフォルトレンダラーに描画を委譲するレンダラーを設定して`XPDefaultRenderer`への置き換えを回避
+--- フッターのドラッグ中のカラムの押下状態やロールオーバー状態の描画はヘッダーの状態に従う
+-- フッターカラムの幅をマウスでリサイズは不可
 --- ヘッダーカラムの幅をリサイズするとフッターカラムの幅も同期してリサイズは可能
---- `BasicTableHeaderUI#changeColumnWidth(...)`で親の親が`JScrollPane`かをチェックしているのでフッターを`JScrollPane#setColumnHeader(...)`で`JScrollPane`に配置してもリサイズは不可のまま？
+--- フッターのカラム境界でリサイズカーソルは表示されるが、`JTable#doLayout()`は`JTable#getTableHeader()`で取得したヘッダーのリサイズ中カラムのみを参照するため、フッターでのリサイズ中にカラム幅が推奨幅に戻される
+
+#en{{
+- Create a `JTableHeader` that shares the `ColumnModel` with `new JTableHeader(table.getColumnModel())` and use it as a footer
+    - Place the footer in the column header of a `JScrollPane` with `JScrollPane#setColumnHeaderView(footer)`, and add this `JScrollPane` to the bottom of a `JPanel`
+    - Sharing the `ColumnModel` synchronizes column moves by mouse in both the header and the footer
+    - Setting the parent `JTable` on the footer with `JTableHeader#setTable(table)` synchronizes sorting by column clicks
+    - `WindowsTableHeaderUI` of the `WindowsLookAndFeel` replaces a `UIResource` default renderer with its `XPDefaultRenderer`
+        - `XPDefaultRenderer` overwrites the `header` field of the `BasicTableHeaderUI` with `table.getTableHeader()` when painting, so in a footer with `JTableHeader#setTable(table)` the `header` field is replaced with the table header
+        - As a result, when the `LookAndFeel` is changed, the old `TableHeaderUI` tries to remove its mouse listener from the table header, so the listener stays on the footer alongside the new one
+        - Each duplicated listener calls `TableColumnModel#moveColumn(...)`, so when columns are swapped by dragging the footer, the column moves twice and the dragged column shifts away from the mouse cursor
+        - Set a non-`UIResource` renderer on the footer that delegates painting to the default renderer of the table header, so that it is not replaced with `XPDefaultRenderer`
+        - The pressed and rollover states of footer columns are painted according to the state of the table header
+    - Footer columns cannot be resized with the mouse
+        - Resizing a header column also resizes the corresponding footer column
+        - The resize cursor appears at the footer column borders, but `JTable#doLayout()` only refers to the resizing column of the header returned by `JTable#getTableHeader()`, so the column widths are reset to their preferred widths while resizing in the footer
+}}
 
 #code{{
-Container container;
-JTable table;
-if ((th.getParent() == null) ||
-    ((container = th.getParent().getParent()) == null) ||
-    !(container instanceof JScrollPane) ||
-    ((table = th.getTable()) == null)) {
-    return 0;
+public void doLayout() {
+    TableColumn resizingColumn = getResizingColumn();
+    if (resizingColumn == null) {
+        setWidthsFromPreferredWidths(false);
+    }
+    // ...
+}
+
+private TableColumn getResizingColumn() {
+    return (tableHeader == null) ? null
+                                 : tableHeader.getResizingColumn();
 }
 }}
 

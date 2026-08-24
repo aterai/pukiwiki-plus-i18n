@@ -1,0 +1,146 @@
+---
+category: swing
+folder: ExpandableTextField
+title: JTextField内のテキストをJPopupMenuに配置したJTextAreaで複数行編集する
+title-en: Edit text in a JTextField on multiple lines in a JTextArea placed in a JPopupMenu
+tags: [JTextField, JTextArea, JPopupMenu]
+author: aterai
+pubdate: 2026-02-23T08:16:23+09:00
+description: JTextField内の空白区切りの一行テキストをJPopupMenuに配置したJTextAreaにコピーして複数行での編集を可能にします。
+summary-ja: JTextField内の空白区切りの一行テキストをJPopupMenuに配置したJTextAreaにコピーして複数行での編集を可能にします。
+summary-en: Copy the space-separated single-line text of a JTextField into a JTextArea placed in a JPopupMenu to enable multi-line editing.
+image: https://drive.google.com/uc?id=1e3McMWr2f0NNyvaXkGEjoHAJDjVFZYrB
+---
+* Summary [#summary]
+`JTextField`内の空白区切りの一行テキストを`JPopupMenu`に配置した`JTextArea`にコピーして複数行での編集を可能にします。
+
+#en{{
+Copy the space-separated single-line text of a `JTextField` into a `JTextArea` placed in a `JPopupMenu` to enable multi-line editing.
+}}
+
+#download(https://drive.google.com/uc?id=1e3McMWr2f0NNyvaXkGEjoHAJDjVFZYrB)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class ExpandableTextField extends OverlayLayoutPanel {
+  private final JTextField textField = new JTextField(20);
+  private final JTextArea textArea = new JTextArea();
+  private final JPopupMenu popup = new ExpandPopupMenu();
+
+  protected ExpandableTextField() {
+    super();
+    ExpandArrowIcon icon = new ExpandArrowIcon();
+    JButton expandButton = makeExpandButton(icon);
+    expandButton.addActionListener(e -> popup.show(textField, 0, 0));
+    add(expandButton);
+
+    textField.setMargin(new Insets(0, 0, 0, icon.getIconWidth()));
+    textField.setAlignmentX(RIGHT_ALIGNMENT);
+    textField.setAlignmentY(CENTER_ALIGNMENT);
+    add(textField);
+  }
+
+  @Override public final Component add(Component comp) {
+    return super.add(comp);
+  }
+
+  private final class ExpandPopupMenu extends JPopupMenu {
+    private transient PopupMenuListener listener;
+
+    @Override public void updateUI() {
+      removePopupMenuListener(listener);
+      super.updateUI();
+      removeAll(); // Avoid leaving the previous components when the UI is updated again
+      JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+      footer.add(makeResizeLabel(this));
+      setLayout(new BorderLayout());
+      add(new JScrollPane(textArea));
+      add(footer, BorderLayout.SOUTH);
+      listener = new ExpandPopupMenuListener();
+      addPopupMenuListener(listener);
+    }
+
+    @Override public Dimension getPreferredSize() {
+      // Keep the popup at least as wide as the text field, even for short text
+      Dimension d = super.getPreferredSize();
+      d.width = Math.max(d.width, textField.getWidth());
+      return d;
+    }
+  }
+
+  private final class ExpandPopupMenuListener implements PopupMenuListener {
+    @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+      textArea.setText(textField.getText().replace(" ", "\n") + "\n");
+      // The popup is not showing yet, so request the focus after it is displayed
+      EventQueue.invokeLater(textArea::requestFocusInWindow);
+    }
+
+    @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+      textField.setText(textArea.getText().replace("\n", " ").trim());
+    }
+
+    @Override public void popupMenuCanceled(PopupMenuEvent e) {
+      // not needed
+    }
+  }
+
+  private static JLabel makeResizeLabel(JPopupMenu popup) {
+    JLabel resizeLabel = new JLabel("◢");
+    resizeLabel.setCursor(Cursor.getPredefinedCursor(Cursor.SE_RESIZE_CURSOR));
+    MouseAdapter resizer = new PopupMenuResizeHandler(popup);
+    resizeLabel.addMouseListener(resizer);
+    resizeLabel.addMouseMotionListener(resizer);
+    return resizeLabel;
+  }
+
+  private static JButton makeExpandButton(ExpandArrowIcon icon) {
+    JButton expandButton = new JButton(icon);
+    expandButton.setMargin(new Insets(0, 0, 0, 0));
+    expandButton.setContentAreaFilled(false);
+    expandButton.setFocusable(false);
+    expandButton.setBorderPainted(false);
+    expandButton.setAlignmentX(RIGHT_ALIGNMENT);
+    expandButton.setAlignmentY(CENTER_ALIGNMENT);
+    return expandButton;
+  }
+
+  public void setText(String text) {
+    textField.setText(text);
+  }
+}
+}}
+
+* Description [#description]
+- `JPanel`に`OverlayLayout`を設定し、`JTextField`と拡大用`JButton`を重ねて配置
+-- [[JPasswordFieldでパスワードを可視化する>Swing/ShowHidePasswordField]]
+- 拡大用`JButton`がクリックされたら`JTextArea`を配置した`JPopupMenu`を`JTextField`上に表示
+-- `JPopupMenu#getPreferredSize()`をオーバーライドし、テキストが短い場合でも`JPopupMenu`の幅が`JTextField`より狭くならないよう設定
+-- `PopupMenuListener`を実装して`JPopupMenu`に設定:
+--- `PopupMenuListener#popupMenuWillBecomeVisible(...)`をオーバーライドし、`JTextField`内の一行テキストの空白文字を改行文字に置換して`JTextArea`にコピー
+--- このメソッドの実行時点では`JPopupMenu`はまだ表示されておらず`JTextArea`にフォーカスを移動できないので、`EventQueue.invokeLater(...)`で表示後にフォーカスを要求
+--- `PopupMenuListener#popupMenuWillBecomeInvisible(...)`をオーバーライドし、`JTextArea`内の複数行テキストの改行文字を空白文字に置換して`JTextField`にコピー
+- `JPopupMenu`にフッターを追加してリサイズ可能に設定
+-- [[JComboBoxのドロップダウンリストの高さをマウスドラッグで変更する>Swing/DropDownHeightResizing]]
+
+#en{{
+- Set an `OverlayLayout` on a `JPanel` and overlay a `JTextField` and an expand `JButton`
+    - [[Show and hide passwords in JPasswordField>Swing/ShowHidePasswordField]]
+- When the expand `JButton` is clicked, show a `JPopupMenu` containing a `JTextArea` over the `JTextField`
+    - Override `JPopupMenu#getPreferredSize()` so that the `JPopupMenu` is never narrower than the `JTextField`, even when the text is short
+    - Implement a `PopupMenuListener` and add it to the `JPopupMenu`:
+        - Override `PopupMenuListener#popupMenuWillBecomeVisible(...)` to replace the spaces in the single-line text of the `JTextField` with line breaks and copy the result to the `JTextArea`
+        - The `JPopupMenu` is not showing yet when this method runs, so the `JTextArea` cannot receive the focus; use `EventQueue.invokeLater(...)` to request the focus after the popup is displayed
+        - Override `PopupMenuListener#popupMenuWillBecomeInvisible(...)` to replace the line breaks in the multi-line text of the `JTextArea` with spaces and copy the result to the `JTextField`
+- Add a footer to the `JPopupMenu` to make it resizable
+    - [[Change the height of the JComboBox dropdown list by dragging with the mouse>Swing/DropDownHeightResizing]]
+}}
+
+* Reference [#reference]
+- [https://www.jetbrains.com/help/idea/program-arguments-and-environment-variables.html#program_arguments Program arguments, VM options, environment variables | IntelliJ IDEA Documentation]
+- [[JTextAreaにフォーカスが当たったときその高さを自動拡張する>Swing/ExpandingTextArea]]
+- [[JPasswordFieldでパスワードを可視化する>Swing/ShowHidePasswordField]]
+- [[JComboBoxのドロップダウンリストの高さをマウスドラッグで変更する>Swing/DropDownHeightResizing]]
+
+* Comment [#comment]
+#comment
+#comment

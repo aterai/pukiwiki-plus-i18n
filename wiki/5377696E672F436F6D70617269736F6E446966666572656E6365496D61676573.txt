@@ -2,14 +2,21 @@
 category: swing
 folder: ComparisonDifferenceImages
 title: WritableRasterからDataBufferを取得して画像の比較
+title-en: Compare images using the DataBuffer obtained from a WritableRaster
 tags: [BufferedImage, WritableRaster, DataBuffer]
 author: aterai
 pubdate: 2014-11-24T00:02:03+09:00
 description: 2つの画像からそれぞれピクセル配列を取得して比較を行い、完全に一致するピクセルのアルファ値を下げることで違いを強調表示します。
+summary-ja: 2つの画像からそれぞれピクセル配列を取得して比較を行い、完全に一致するピクセルのアルファ値を下げることで違いを強調表示します。
+summary-en: Gets a pixel array from each of 2 images, compares them, and highlights the differences by lowering the alpha value of pixels that match exactly.
 image: https://lh3.googleusercontent.com/-wz-vsrJ2L3Y/VHHvorDnjaI/AAAAAAAANp0/i3riWECvTsA/s800/ComparisonDifferenceImages.png
 ---
 * Summary [#summary]
 `2`つの画像からそれぞれピクセル配列を取得して比較を行い、完全に一致するピクセルのアルファ値を下げることで違いを強調表示します。
+
+#en{{
+Gets a pixel array from each of `2` images, compares them, and highlights the differences by lowering the alpha value of pixels that match exactly.
+}}
 
 #download(https://lh3.googleusercontent.com/-wz-vsrJ2L3Y/VHHvorDnjaI/AAAAAAAANp0/i3riWECvTsA/s800/ComparisonDifferenceImages.png)
 
@@ -61,6 +68,20 @@ private static int[] getData(Image img, int w, int h) {
 - 比較結果は`MemoryImageSource`に格納し`Component#createImage(ImageProducer)`メソッドで`Image`に変換
 - %%`ImageIO.read(...)`で取得した`BufferedImage`から`getRaster().getDataBuffer()`で`DataBuffer`を取り出すと`DataBufferByte`になる？%%
 - `getRaster().getDataBuffer().getData()`で`int`配列を取得すると空になる？ため、代わりに`PixelGrabber`を使用するよう修正
+
+#en{{
+In the example above, the pixel arrays of images of the same size are obtained and compared with the following steps.
+
+- Gets an `Image` from an image file with `ImageIO.read(...)`
+- Copies the `Image` to a `BufferedImage` created with `BufferedImage.TYPE_INT_RGB`
+- Gets the `WritableRaster` from the `BufferedImage`
+- Gets the `DataBuffer` from the `WritableRaster`
+- Casts the `DataBuffer` to `DataBufferInt` and gets the `int` pixel array with `DataBufferInt#getData()`
+
+- The comparison result is stored in a `MemoryImageSource` and converted to an `Image` with the `Component#createImage(ImageProducer)` method
+- %%Getting the `DataBuffer` with `getRaster().getDataBuffer()` from a `BufferedImage` obtained with `ImageIO.read(...)` seems to return a `DataBufferByte`%%
+- The `int` array obtained with `getRaster().getDataBuffer().getData()` seems to be empty, so the code was changed to use `PixelGrabber` instead
+}}
 
 * Reference [#reference]
 - [[MemoryImageSourceで配列から画像を生成>Swing/MemoryImageSource]]

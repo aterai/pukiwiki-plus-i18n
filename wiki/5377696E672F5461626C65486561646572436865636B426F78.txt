@@ -2,10 +2,13 @@
 category: swing
 folder: TableHeaderCheckBox
 title: JTableHeaderにJCheckBoxを追加してセルの値を切り替える
+title-en: Add a JCheckBox to the JTableHeader to toggle all cell values in the column
 tags: [JTable, JTableHeader, JCheckBox, TableCellRenderer, MouseListener, Icon, JLabel]
 author: aterai
 pubdate: 2009-02-16T20:29:54+09:00
 description: JTableHeaderにJCheckBoxを追加して、同じ列のJCheckBoxで表示している値をすべて切り替えます。
+summary-ja: JTableHeaderにJCheckBoxを追加して、同じ列のJCheckBoxで表示している値をすべて切り替えます。
+summary-en: Adds a JCheckBox to the JTableHeader to toggle all the values displayed by the JCheckBoxes in the same column.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTUf8Li6CI/AAAAAAAAAmI/mj7-1IwK86o/s800/TableHeaderCheckBox.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2009/02/jtableheader-checkbox.html
@@ -14,80 +17,82 @@ hreflang:
 * Summary [#summary]
 `JTableHeader`に`JCheckBox`を追加して、同じ列の`JCheckBox`で表示している値をすべて切り替えます。
 
+#en{{
+Adds a `JCheckBox` to the `JTableHeader` to toggle all the values displayed by the `JCheckBox`es in the same column.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTUf8Li6CI/AAAAAAAAAmI/mj7-1IwK86o/s800/TableHeaderCheckBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-enum Status { SELECTED, DESELECTED, INDETERMINATE }
-class HeaderRenderer extends JCheckBox implements TableCellRenderer {
+class HeaderRenderer implements TableCellRenderer {
+  private final JCheckBox check = new JCheckBox();
   private final JLabel label = new JLabel("Check All");
-  private final int targetColumnIndex;
+  private final Icon icon = new ComponentIcon(label);
 
-  public HeaderRenderer(JTableHeader header, int index) {
-    super((String) null);
-    this.targetColumnIndex = index;
-    setOpaque(false);
-    setFont(header.getFont());
-    header.addMouseListener(new MouseAdapter() {
-      @Override public void mouseClicked(MouseEvent e) {
-        JTableHeader header = (JTableHeader) e.getComponent();
-        JTable table = header.getTable();
-        TableColumnModel columnModel = table.getColumnModel();
-        int vci = columnModel.getColumnIndexAtX(e.getX());
-        int mci = table.convertColumnIndexToModel(vci);
-        if (mci == targetColumnIndex) {
-          TableColumn column = columnModel.getColumn(vci);
-          boolean b = column.getHeaderValue() == Status.DESELECTED;
-          TableModel m = table.getModel();
-          for (int i = 0; i < m.getRowCount(); i++) {
-            m.setValueAt(b, i, mci);
-          }
-          column.setHeaderValue(b ? Status.SELECTED : Status.DESELECTED);
-          // header.repaint();
-        }
-      }
-    });
+  protected HeaderRenderer() {
+    check.setOpaque(false);
+    label.setOpaque(false);
+    label.setIcon(new ComponentIcon(check));
+    if (isSynth()) {
+      check.setText(" ");
+    }
+  }
+
+  private boolean isSynth() {
+    return check.getUI() instanceof SynthUI;
   }
 
   @Override public Component getTableCellRendererComponent(
-        JTable tbl, Object val, boolean isS, boolean hasF, int row, int col) {
-    TableCellRenderer r = tbl.getTableHeader().getDefaultRenderer();
-    JLabel l = (JLabel) r.getTableCellRendererComponent(tbl, val, isS, hasF, row, col);
-    if (targetColumnIndex == tbl.convertColumnIndexToModel(col)) {
-      if (val instanceof Status) {
-        switch ((Status) val) {
-        case SELECTED:
-          setSelected(true);
-          setEnabled(true);
-          break;
-        case DESELECTED:
-          setSelected(false);
-          setEnabled(true);
-          break;
-        case INDETERMINATE:
-          setSelected(true);
-          setEnabled(false);
-          break;
-        default:
-          throw new AssertionError("Unknown Status");
-        }
-      } else {
-        setSelected(true);
-        setEnabled(false);
+      JTable table, Object value, boolean isSelected, boolean hasFocus,
+      int row, int column) {
+    Status status = value instanceof Status ? (Status) value : Status.INDETERMINATE;
+    status.configureHeaderCheckBox(check);
+    TableCellRenderer r = table.getTableHeader().getDefaultRenderer();
+    Component c = r.getTableCellRendererComponent(
+        table, value, isSelected, hasFocus, row, column);
+    if (c instanceof JLabel) {
+      JLabel l = (JLabel) c;
+      l.setOpaque(false);
+      if (isSynth()) {
+        check.setPreferredSize(l.getPreferredSize());
       }
-      label.setIcon(new ComponentIcon(this));
-      l.setIcon(new ComponentIcon(label));
+      l.setIcon(icon);
       l.setText(null);
     }
-    return l;
+    return c;
+  }
+}
+
+enum Status {
+  SELECTED(true, true),
+  DESELECTED(false, true),
+  INDETERMINATE(true, false);
+
+  private final boolean selected;
+  private final boolean enabled;
+
+  Status(boolean selected, boolean enabled) {
+    this.selected = selected;
+    this.enabled = enabled;
+  }
+
+  void configureHeaderCheckBox(JCheckBox check) {
+    check.setSelected(selected);
+    check.setEnabled(enabled);
   }
 }
 
 class ComponentIcon implements Icon {
-  private final JComponent cmp;
+  private final Component cmp;
 
-  public ComponentIcon(JComponent cmp) {
+  protected ComponentIcon(Component cmp) {
     this.cmp = cmp;
+  }
+
+  @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+    SwingUtilities.paintComponent(
+        g, cmp, c.getParent(), x, y, getIconWidth(), getIconHeight());
   }
 
   @Override public int getIconWidth() {
@@ -97,11 +102,6 @@ class ComponentIcon implements Icon {
   @Override public int getIconHeight() {
     return cmp.getPreferredSize().height;
   }
-
-  @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-    SwingUtilities.paintComponent(
-        g, cmp, c.getParent(), x, y, getIconWidth(), getIconHeight());
-  }
 }
 }}
 
@@ -109,18 +109,77 @@ class ComponentIcon implements Icon {
 上記のサンプルでは、`JCheckBox`のアイコンを作成し、これを`TableCellRenderer`(=`JLabel`)に`setIcon(...)`メソッドで設定しています。
 
 - `JCheckBox`をアイコン化しているので、これをクリックしてもイベントは発生しない
--- 代わりにヘッダ自体に`MouseListener`を追加し、マウスクリックイベントが発生するとアイコンの入れ替えることでチェック状態の表示を更新する
+-- 代わりにヘッダ自体に`MouseListener`を追加し、マウスクリックでその列のすべてのセルの値を切り替え、ヘッダの値(`Status`)を更新してチェック状態の表示を更新する
+-- 全行の値を一括変更する間は`TableModelListener`を一時的に削除し、行ごとにヘッダの状態を再計算しないようにしている
+- `JCheckBox`、アイコン、`JLabel`はレンダラー生成時に一度だけ作成し、`getTableCellRendererComponent(...)`では`JCheckBox`の状態のみ更新する
+- ヘッダの状態は`Status`列挙型で`setSelected(...)`と`setEnabled(...)`の値の組み合わせとして保持する
 - `LookAndFeel`によっては`TableCellRenderer`のソートアイコンと競合する場合がある
+
+#en{{
+This demo creates an icon from a `JCheckBox` and sets it on the `TableCellRenderer` (a `JLabel`) with `setIcon(...)`.
+
+- Because the `JCheckBox` is only painted as an icon, clicking it does not fire any event.
+    - Instead, a `MouseListener` is added to the header itself; a mouse click switches the values of all cells in that column and updates the header value (`Status`), which refreshes the displayed check state.
+    - While all rows are being updated at once, the `TableModelListener` is temporarily removed so the header state is not recalculated for every row.
+- The `JCheckBox`, the icons, and the `JLabel` are created only once when the renderer is created; `getTableCellRendererComponent(...)` only updates the state of the `JCheckBox`.
+- The header state is held by the `Status` enum as a combination of the `setSelected(...)` and `setEnabled(...)` values.
+- Depending on the `LookAndFeel`, the icon may conflict with the sort icon of the `TableCellRenderer`.
+}}
 
 ----
 - `JTable`のモデルの更新
 -- `JTable`のセル中にある`JCheckBox`が全てチェックされた場合、ヘッダの`JCheckBox`もチェックされる
 -- `JTable`のセル中にある`JCheckBox`のチェックが全てクリアされた場合、ヘッダの`JCheckBox`のチェックもクリアされる
 -- `JTable`のセル中にある`JCheckBox`でチェックの有無が混在している場合、ヘッダの`JCheckBox`は薄くチェックされた状態(`setEnabled(false)`で`setSelected(true)`)になる
+-- 行数が`0`の場合、ヘッダの`JCheckBox`はチェックがクリアされた状態になる
+
+#en{{
+- Updating the `JTable` model
+    - When all the `JCheckBox`es in the column cells are checked, the header `JCheckBox` is also checked.
+    - When all the `JCheckBox`es in the column cells are cleared, the header `JCheckBox` is also cleared.
+    - When the column cells contain both checked and unchecked `JCheckBox`es, the header `JCheckBox` is shown in a faintly checked state (`setSelected(true)` with `setEnabled(false)`).
+    - When the table has `0` rows, the header `JCheckBox` is cleared.
+}}
 
 ----
-- このサンプルでは行の追加、削除を考慮していない
--- 行の追加、削除に対応したサンプルは、[[JTableのモデルが変更されたことをイベントで受け取る>Swing/TableModelEvent]]に移動
+- `TableModelEvent`を受け取るたびに、以下のようなメソッドで列のチェック状態を確認してヘッダの状態を決定する
+-- `distinct()`と`limit(2)`で異なる値が`2`種類見つかった時点で走査を打ち切る
+-- 行の追加、削除(`TableModelEvent.ALL_COLUMNS`)でもヘッダの状態を更新するよう変更
+-- 列全体を毎回走査するため、変更された行のみを調査して更新する方法と比較すると効率は劣るが実装は簡単
+- `TableModel#getColumnClass(...)`は`getValueAt(0, column).getClass()`ではなく固定の配列から返すよう変更し、行数が`0`でも例外が発生しないようにしている
+-- 行の追加、削除に対応した別の方法のサンプルは、[[JTableのモデルが変更されたことをイベントで受け取る>Swing/TableModelEvent]]に移動
+
+#en{{
+- Each time a `TableModelEvent` is received, the check states of the column are examined by a method like the one above to determine the header state.
+    - `distinct()` and `limit(2)` stop the scan as soon as two different values are found.
+    - The header state is now also updated when rows are added or removed (`TableModelEvent.ALL_COLUMNS`).
+    - Scanning the whole column every time is less efficient than examining only the changed rows, but it is simpler to implement.
+- `TableModel#getColumnClass(...)` returns the class from a fixed array instead of `getValueAt(0, column).getClass()`, so no exception is thrown even when the table has `0` rows.
+    - Another example that handles adding and removing rows has been moved to [[JTableのモデルが変更されたことをイベントで受け取る>Swing/TableModelEvent]].
+}}
+
+#code{{
+private Status resolveHeaderState(TableModel model) {
+  List<Boolean> values = IntStream.range(0, model.getRowCount())
+      .mapToObj(i -> Objects.equals(model.getValueAt(i, targetColumnIndex), true))
+      .distinct()
+      .limit(2)
+      .collect(Collectors.toList()); // Java 16: .toList();
+  Status status;
+  if (values.isEmpty()) {
+    status = Status.DESELECTED;
+  } else {
+    boolean isUniform = values.size() == 1;
+    if (isUniform) {
+      boolean isSelected = values.get(0); // Java 21: values.getFirst();
+      status = isSelected ? Status.SELECTED : Status.DESELECTED;
+    } else {
+      status = Status.INDETERMINATE;
+    }
+  }
+  return status;
+}
+}}
 
 * Reference [#reference]
 - [http://www.coderanch.com/t/343795/Swing-AWT-SWT-JFace/java/Check-Box-JTable-header Check Box in JTable header (Swing / AWT / SWT / JFace forum at JavaRanch)]

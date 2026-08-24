@@ -2,10 +2,13 @@
 category: swing
 folder: Scrollspy
 title: JEditorPaneのスクロールに連動してJTreeのノードを選択する
-tags: [JEditorPane, JTree, JScrollPane, HTMLDocument, Html]
+title-en: Select a JTree node in sync with JEditorPane scrolling
+tags: [JEditorPane, JTree, JScrollPane, HTMLDocument, HTML]
 author: aterai
 pubdate: 2020-01-13T03:43:21+09:00
 description: JEditorPaneのスクロールに連動して表示状態になったリンクと同名のJTreeノードを検索・選択します。
+summary-ja: JEditorPaneのスクロールに連動して表示状態になったリンクと同名のJTreeノードを検索・選択します。
+summary-en: Searches for and selects the JTree node with the same name as the link that becomes visible as the JEditorPane scrolls.
 image: https://drive.google.com/uc?id=1WPiIXVEn_n8seXVfgwCByMIWUPocOwmF
 hreflang:
     href: https://java-swing-tips.blogspot.com/2020/01/automatically-update-jtree-node.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JEditorPane`のスクロールに連動して表示状態になったリンクと同名の`JTree`ノードを検索・選択します。
+
+#en{{
+Searches for and selects the `JTree` node with the same name as the link that becomes visible as the `JEditorPane` scrolls.
+}}
 
 #download(https://drive.google.com/uc?id=1WPiIXVEn_n8seXVfgwCByMIWUPocOwmF)
 
@@ -40,16 +47,27 @@ scroll.getVerticalScrollBar().getModel().addChangeListener(e -> {
 
 - リンクが表示されているかは`HTMLDocument#getIterator(HTML.Tag.A)`で取得した`<a>`タグの先頭位置が`JEditorPane#getVisibleRect()`で取得した表示範囲に含まれるかで判断する
 - `JTree`側にはノードをマウスクリックなどで選択したら`JEditorPane#scrollToReference(ref)`でそのリンクまでスクロールする`TreeSelectionListener`を追加しているので、`JEditorPane`側からのノード選択を実行する場合はその`TreeSelectionListener`が反応しないよう設定する必要がある
+-- このサンプルでは`JTree#setEnabled(false)`でノード選択中は`JTree`を一時的に無効にして、`TreeSelectionListener`内で`JTree#isEnabled()`をチェックしている
+- 選択解除などで`TreeSelectionEvent#getNewLeadSelectionPath()`が`null`になる場合があるので、`Optional.ofNullable(...)`で`NullPointerException`を回避
+
+#en{{
+This demo adds a `ChangeListener` to the vertical `ScrollBar` of the `JScrollPane` containing the `JEditorPane`, and searches for and selects the `JTree` node with the same name as the link that becomes visible.
+
+- Whether a link is visible is determined by checking if the start position of an `<a>` tag, obtained with `HTMLDocument#getIterator(HTML.Tag.A)`, is within the visible area returned by `JEditorPane#getVisibleRect()`.
+- The `JTree` has a `TreeSelectionListener` that scrolls to the corresponding link with `JEditorPane#scrollToReference(ref)` when a node is selected by a mouse click or similar, so that listener must be prevented from reacting when a node is selected from the `JEditorPane` side.
+    - In this demo, the `JTree` is temporarily disabled with `JTree#setEnabled(false)` while selecting a node, and the `TreeSelectionListener` checks `JTree#isEnabled()`.
+- `TreeSelectionEvent#getNewLeadSelectionPath()` can return `null`, for example when the selection is cleared, so `Optional.ofNullable(...)` is used to avoid a `NullPointerException`.
+}}
+
 #code{{
 tree.addTreeSelectionListener(e -> {
-  if (!tree.isEnabled()) { // JEditorPane側からのノード選択は無視する
-    return;
-  }
-  Object o = e.getNewLeadSelectionPath().getLastPathComponent();
-  if (o instanceof DefaultMutableTreeNode) {
-    DefaultMutableTreeNode node = (DefaultMutableTreeNode) o;
-    String ref = Objects.toString(node.getUserObject());
-    editor.scrollToReference(ref);
+  if (tree.isEnabled()) {
+    Optional.ofNullable(e.getNewLeadSelectionPath())
+        .map(TreePath::getLastPathComponent)
+        .filter(DefaultMutableTreeNode.class::isInstance)
+        .map(DefaultMutableTreeNode.class::cast)
+        .map(node -> Objects.toString(node.getUserObject()))
+        .ifPresent(editor::scrollToReference);
   }
 });
 // ...
@@ -62,11 +80,11 @@ private static void searchTreeNode(JTree tree, Object name) {
       .filter(node -> Objects.equals(name, Objects.toString(node.getUserObject())))
       .findFirst()
       .ifPresent(node -> {
-        tree.setEnabled(false); // JTreeに設定したTreeSelectionListenerを無効にする
+        tree.setEnabled(false);
         TreePath path = new TreePath(node.getPath());
         tree.setSelectionPath(path);
         tree.scrollPathToVisible(path);
-        tree.setEnabled(true); // JTreeに設定したTreeSelectionListenerを有効に戻す
+        tree.setEnabled(true);
       });
 }
 }}

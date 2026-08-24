@@ -2,14 +2,21 @@
 category: swing
 folder: CheckBoxGroupEnabling
 title: JCheckBoxをグループでまとめて有効化する
+title-en: Enable JCheckBoxes as a group
 tags: [JCheckBox, JTree, TreeModel]
 author: aterai
 pubdate: 2021-01-04T20:28:21+09:00
 description: TreeModelから親JCheckBoxと子JCheckBoxのグループを作成し、親JCheckBoxが選択されている場合のみ子JCheckBoxのグループを有効化します。
+summary-ja: TreeModelから親JCheckBoxと子JCheckBoxのグループを作成し、親JCheckBoxが選択されている場合のみ子JCheckBoxのグループを有効化します。
+summary-en: Create groups of parent and child JCheckBoxes from a TreeModel, and enable a group of child JCheckBoxes only when its parent JCheckBox is selected.
 image: https://drive.google.com/uc?id=1t8K1EM6LtL0qO4ZXhONIZNp-Bu4l9u2v
 ---
 * Summary [#summary]
 `TreeModel`から親`JCheckBox`と子`JCheckBox`のグループを作成し、親`JCheckBox`が選択されている場合のみ子`JCheckBox`のグループを有効化します。
+
+#en{{
+Create groups of parent and child `JCheckBox`es from a `TreeModel`, and enable a group of child `JCheckBox`es only when its parent `JCheckBox` is selected.
+}}
 
 #download(https://drive.google.com/uc?id=1t8K1EM6LtL0qO4ZXhONIZNp-Bu4l9u2v)
 
@@ -69,7 +76,7 @@ class CheckBoxStatusUpdateListener implements TreeModelListener {
 - `Box`
 -- `Box.createVerticalBox()`で作成した垂直`Box`に`JCheckBox`を配置して作成
 -- フォルダノードを親`JCheckBox`、葉ノードを子`JCheckBox`のグループとして作成
--- 子`JCheckBox`は`Box.createHorizontalBox()`に`Box.createHorizontalStrut( (DefaultMutableTreeNode#getLevel() - 1) * 16))`で作成したインデントと合わせて追加してから垂直`Box`に配置
+-- 子`JCheckBox`は`Box.createHorizontalBox()`に`Box.createHorizontalStrut((DefaultMutableTreeNode#getLevel() - 1) * 16))`で作成したインデントと合わせて追加してから垂直`Box`に配置
 -- 親`JCheckBox`に`ActionListener`を追加し、選択状態で子`JCheckBox`のグループの有効化・無効化を切り替える
 --- どの親`JCheckBox`の子`JCheckBox`かは`DefaultMutableTreeNode#children()`で名前を取得して検索しているので、同名ノードが存在すると正しく動作しない
 - `JTree`
@@ -79,6 +86,22 @@ class CheckBoxStatusUpdateListener implements TreeModelListener {
 --- [[JTreeのノードを折り畳み不可に設定する>Swing/TreeNodeCollapseVeto]]
 -- `TreeModelListener`を追加してフォルダノードから作成した親`JCheckBox`の選択状態が変更されたら葉ノードから作成された子`JCheckBox`の有効化・無効化を切り替える
 -- 孫ノードから作成された`JCheckBox`の有効化・無効化は考慮していない
+
+#en{{
+- `Box`
+    - Places `JCheckBox`es in a vertical `Box` created with `Box.createVerticalBox()`
+    - Creates folder nodes as parent `JCheckBox`es and leaf nodes as groups of child `JCheckBox`es
+    - Adds each child `JCheckBox` to a `Box.createHorizontalBox()` together with an indent created with `Box.createHorizontalStrut((DefaultMutableTreeNode#getLevel() - 1) * 16))`, and then places it in the vertical `Box`
+    - Adds an `ActionListener` to each parent `JCheckBox` that enables or disables its group of child `JCheckBox`es according to its selection state
+        - Which parent `JCheckBox` a child `JCheckBox` belongs to is determined by searching for the names obtained with `DefaultMutableTreeNode#children()`, so this does not work correctly if there are nodes with the same name
+- `JTree`
+    - Configures the `TreeCellRenderer` and the `TreeCellEditor` to use a `JCheckBox`
+        - [[JTreeのすべてのノードにJCheckBoxを追加する>Swing/CheckBoxNodeEditor]]
+    - Adds a `TreeWillExpandListener` to disable collapsing nodes
+        - [[JTreeのノードを折り畳み不可に設定する>Swing/TreeNodeCollapseVeto]]
+    - Adds a `TreeModelListener` that enables or disables the child `JCheckBox`es created from leaf nodes when the selection state of the parent `JCheckBox` created from a folder node changes
+    - Enabling and disabling `JCheckBox`es created from grandchild nodes is not considered
+}}
 
 * Reference [#reference]
 - [[JTreeのすべてのノードにJCheckBoxを追加する>Swing/CheckBoxNodeEditor]]

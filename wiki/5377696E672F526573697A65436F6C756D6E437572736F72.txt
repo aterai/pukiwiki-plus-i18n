@@ -2,14 +2,21 @@
 category: swing
 folder: ResizeColumnCursor
 title: JSplitPaneやTableColumnのリサイズカーソルを変更する
+title-en: Change the resize cursor of a JSplitPane and a TableColumn
 tags: [JSplitPane, Divider, JTable, JTableHeader, TableColumn, Cursor]
 author: aterai
 pubdate: 2021-07-19T02:42:38+09:00
-description: JSplitPaneのDividerやJTableHeaderのTableColumnでコンボーネントをリサイズ中に表示されるマウスカーソルを変更します。
+description: JSplitPaneのDividerやJTableHeaderのTableColumnでコンポーネントをリサイズ中に表示されるマウスカーソルを変更します。
+summary-ja: JSplitPaneのDividerやJTableHeaderのTableColumnでコンポーネントをリサイズ中に表示されるマウスカーソルを変更します。
+summary-en: Change the mouse cursor displayed while resizing with the divider of a JSplitPane or a TableColumn of a JTableHeader.
 image: https://drive.google.com/uc?id=16YsnRoba4Fln-RrWN_rd1V_81Hiw3q4l
 ---
 * Summary [#summary]
-`JSplitPane`の`Divider`や`JTableHeader`の`TableColumn`でコンボーネントをリサイズ中に表示されるマウスカーソルを変更します。
+`JSplitPane`の`Divider`や`JTableHeader`の`TableColumn`でコンポーネントをリサイズ中に表示されるマウスカーソルを変更します。
+
+#en{{
+Change the mouse cursor displayed while resizing with the divider of a `JSplitPane` or a `TableColumn` of a `JTableHeader`.
+}}
 
 #download(https://drive.google.com/uc?id=16YsnRoba4Fln-RrWN_rd1V_81Hiw3q4l)
 
@@ -44,11 +51,32 @@ JSplitPane sp3 = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT) {
 -- [[Cursorオブジェクトの生成>Swing/CustomCursor]]
 -- このサンプルでは上下分割に切り替えた場合などには未対応
 - 上中: `TableColumn`
--- `JSplitPane`と同様にデフォルトは左右分割の場合`Cursor.E_RESIZE_CURSOR`、上下分割の場合`Cursor.S_RESIZE_CURSOR`を使用するよう`BasicTableHeaderUI`でハードコーディングされている
+-- `JSplitPane`と同様にデフォルトは`Cursor.E_RESIZE_CURSOR`を使用するよう`BasicTableHeaderUI`でハードコーディングされている
 -- リサイズカーソル(`Cursor.E_RESIZE_CURSOR`)表示中にキー入力で`LookAndFeel`を切り替えると`JTableHeader`上では常に`Cursor.E_RESIZE_CURSOR`が表示されて`Cursor.DEFAULT_CURSOR`に戻せなくなる
 - 下: `TableColumn`
 -- ホットスポットを`Excel`風に文字`⇼`の中央に設定したカスタムカーソルを作成
 -- `BasicTableHeaderUI.MouseInputHandler#mouseMoved(...)`メソッドをオーバーライドして`JTableHeader`で使用
+
+#en{{
+- Top: `JSplitPane`
+    - By default, `BasicSplitPaneDivider` is hard-coded to use `Cursor.E_RESIZE_CURSOR` for a horizontal split and `Cursor.S_RESIZE_CURSOR` for a vertical split
+    - In an `Ubuntu` environment, the hot spot of `Cursor.E_RESIZE_CURSOR` is at the left edge of the cursor rather than its center, so when the cursor is placed on the divider of a horizontal split, it appears to jump onto the left component
+- Middle: `JSplitPane`
+    - Changes the cursor of the horizontal split divider to `Cursor.W_RESIZE_CURSOR`, whose hot spot is at the right edge in an `Ubuntu` environment
+        - The resize cursor in [https://github.com/JetBrains/intellij-community/blob/master/platform/util/ui/src/com/intellij/openapi/ui/Splitter.java Splitter.java - IntelliJ IDEA Community Edition] also uses `Cursor.E_RESIZE_CURSOR` for a horizontal split and `Cursor.N_RESIZE_CURSOR` for a vertical split
+    - In a `Windows` environment, nothing changes because the hot spots of both `Cursor.E_RESIZE_CURSOR` and `Cursor.W_RESIZE_CURSOR` are at the center of the cursor
+    - This example does not support cases such as switching to a vertical split
+- Bottom: `JSplitPane`
+    - Creates a custom cursor whose hot spot is at the center of the character `⇹` and sets it on the divider as the resize cursor
+    - [[Cursorオブジェクトの生成>Swing/CustomCursor]]
+    - This example does not support cases such as switching to a vertical split
+- Top and middle: `TableColumn`
+    - As with `JSplitPane`, the default cursor is hard-coded in `BasicTableHeaderUI`, which uses `Cursor.E_RESIZE_CURSOR`
+    - If the `LookAndFeel` is switched with the keyboard while the resize cursor (`Cursor.E_RESIZE_CURSOR`) is displayed, `Cursor.E_RESIZE_CURSOR` is always displayed over the `JTableHeader` and cannot be restored to `Cursor.DEFAULT_CURSOR`
+- Bottom: `TableColumn`
+    - Creates an `Excel`-like custom cursor whose hot spot is at the center of the character `⇼`
+    - Overrides the `BasicTableHeaderUI.MouseInputHandler#mouseMoved(...)` method to use it in the `JTableHeader`
+}}
 
 #code{{
 class MyBasicTableHeaderUI extends BasicTableHeaderUI {

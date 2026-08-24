@@ -2,14 +2,21 @@
 category: swing
 folder: TableShowGrid
 title: JTableのグリッド線描画をUIDefaultsから復元する
+title-en: Restore the JTable grid line visibility from UIDefaults
 tags: [JTable, UIManager, UIDefaults, NimbusLookAndFeel]
 author: aterai
 pubdate: 2023-10-23T02:56:18+09:00
 description: JTableのグリッド線を表示するかをLookAndFeelのデフォルト設定から復元するよう設定します。
+summary-ja: JTableのグリッド線を表示するかをLookAndFeelのデフォルト設定から復元するよう設定します。
+summary-en: Restore whether the grid lines of a JTable are displayed from the default settings of the LookAndFeel.
 image: https://drive.google.com/uc?id=1XwznLk2WeK7_R5kGZTNERFvTFtIyDXMb
 ---
 * Summary [#summary]
 `JTable`のグリッド線を表示するかを`LookAndFeel`のデフォルト設定から復元するよう設定します。
+
+#en{{
+Restore whether the grid lines of a `JTable` are displayed from the default settings of the `LookAndFeel`.
+}}
 
 #download(https://drive.google.com/uc?id=1XwznLk2WeK7_R5kGZTNERFvTFtIyDXMb)
 
@@ -47,6 +54,22 @@ JTable table = new JTable(model) {
 -- `NimbusLookAndFeel`のように`Table.showGrid`が設定されている場合はその値でグリッド線の表示・非表示を決定する
 -- `BooleanUIResource`は存在しないので`LookAndFeel`ではなくユーザが`JTable#setShowGrid(boolean)`メソッドでグリッド線の表示・非表示を設定したかどうかは`instanceof UIResource`では判断できない
 --- このため`JComponent#putClientProperty(...)`でユーザ設定かを記憶したり、`DimensionUIResource`が`JTable#setIntercellSpacing(...)`で使用されているかなどで判断する必要がある
+
+#en{{
+- Top: `Default`
+    - In `NimbusLookAndFeel`, `Table.showGrid` is set to `Boolean.FALSE` by default (not `null`), so `UIManager.getLookAndFeelDefaults().getBoolean("Table.showGrid")` is `false` and the grid lines are hidden
+        - `Table.intercellSpacing` is set, and `UIManager.getLookAndFeelDefaults().getDimension("Table.intercellSpacing")` returns `new Dimension(0, 0)`
+        - `Table.gridColor` is not set, and `UIManager.getLookAndFeelDefaults().getColor("Table.gridColor")` returns `null`
+    - In others such as `MetalLookAndFeel` and `WindowsLookAndFeel`, `Table.showGrid` is not set and `UIManager.getLookAndFeelDefaults().get("Table.showGrid")` is `null`, so `UIManager.getLookAndFeelDefaults().getBoolean("Table.showGrid")` is `false`; however, the grid lines are displayed by default because `JTable#initializeLocalVars()`, which is executed in the constructor, calls `JTable#setShowGrid(true)`, `setRowMargin(1)` (linked to `setRowMargin(intercellSpacing.height)`), and so on
+        - `Table.intercellSpacing` is not set, and `UIManager.getLookAndFeelDefaults().getDimension("Table.intercellSpacing")` returns `null`
+        - `Table.gridColor` is set, and the `Color` can be obtained with `UIManager.getLookAndFeelDefaults().getColor("Table.gridColor")`
+    - For example, when the `LookAndFeel` is switched from `NimbusLookAndFeel`, which hides the `JTable` grid lines by default, to `MetalLookAndFeel` or another that displays them by default, `JTable#initializeLocalVars()` is not executed, so the previous setting remains and the grid lines stay hidden
+- Bottom: `Table.showGrid`, `Table.gridColor`
+    - Overrides `JTable#updateUI()` and executes `JTable#setShowGrid(true)` to display the grid lines when `UIManager.getLookAndFeelDefaults().get("Table.showGrid")` is `null` and `UIManager.getLookAndFeelDefaults().getColor("Table.gridColor")` is not `null`
+    - When `Table.showGrid` is set, as in `NimbusLookAndFeel`, its value determines whether the grid lines are displayed
+    - Since there is no `BooleanUIResource`, `instanceof UIResource` cannot be used to determine whether the grid line visibility was set by the user with `JTable#setShowGrid(boolean)` rather than by the `LookAndFeel`
+        - Therefore, it must be determined by other means, such as recording the user setting with `JComponent#putClientProperty(...)` or checking whether a `DimensionUIResource` is used in `JTable#setIntercellSpacing(...)`
+}}
 
 * Reference [#reference]
 - [[JTableの罫線の有無とセルの内余白を変更>Swing/IntercellSpacing]]

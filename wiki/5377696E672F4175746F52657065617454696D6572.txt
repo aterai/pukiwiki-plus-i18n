@@ -2,14 +2,21 @@
 category: swing
 folder: AutoRepeatTimer
 title: JButtonがマウスで押されている間、アクションを繰り返すTimerを設定する
+title-en: Set a Timer that repeats an action while a JButton is pressed with the mouse
 tags: [JButton, ActionListener, MouseListener, Timer]
 author: aterai
 pubdate: 2015-06-08T00:00:32+09:00
 description: JButtonがマウスで押されている間は指定したアクションを繰り返し実行するTimerを設定します。
+summary-ja: JButtonがマウスで押されている間は指定したアクションを繰り返し実行するTimerを設定します。
+summary-en: Sets a Timer that repeatedly performs the specified action while a JButton is pressed with the mouse.
 image: https://lh3.googleusercontent.com/-zp2-TOEE4JE/VXRXk25rFUI/AAAAAAAAN6I/_Kn4GsC9a1g/s800/AutoRepeatTimer.png
 ---
 * Summary [#summary]
 `JButton`がマウスで押されている間は指定したアクションを繰り返し実行する`Timer`を設定します。
+
+#en{{
+Sets a `Timer` that repeatedly performs the specified action while a `JButton` is pressed with the mouse.
+}}
 
 #download(https://lh3.googleusercontent.com/-zp2-TOEE4JE/VXRXk25rFUI/AAAAAAAAN6I/_Kn4GsC9a1g/s800/AutoRepeatTimer.png)
 
@@ -17,48 +24,47 @@ image: https://lh3.googleusercontent.com/-zp2-TOEE4JE/VXRXk25rFUI/AAAAAAAAN6I/_K
 #code(link){{
 class AutoRepeatHandler extends MouseAdapter implements ActionListener {
   private final Timer autoRepeatTimer;
-  private final BigInteger extent;
+  private final BigInteger step;
   private final JTextComponent view;
-  private JButton arrowButton;
+  private AbstractButton pressedButton;
 
-  protected AutoRepeatHandler(int extent, JTextComponent view) {
+  protected AutoRepeatHandler(int step, JTextComponent view) {
     super();
-    this.extent = BigInteger.valueOf(extent);
+    this.step = BigInteger.valueOf(step);
     this.view = view;
     autoRepeatTimer = new Timer(60, this);
     autoRepeatTimer.setInitialDelay(300);
   }
 
   @Override public void actionPerformed(ActionEvent e) {
-    Object o = e.getSource();
-    if (o instanceof Timer) {
-      boolean released= arrowButton != null && !arrowButton.getModel().isPressed();
-      if (released && autoRepeatTimer.isRunning()) {
-        autoRepeatTimer.stop();
-        // arrowButton = null;
-      }
-    } else if (o instanceof JButton) {
-      arrowButton = (JButton) o;
+    if (e.getSource() instanceof Timer && isReleased()) {
+      // The button has already been released: stop repeating without updating the value
+      autoRepeatTimer.stop();
+      return;
     }
     BigInteger i = new BigInteger(view.getText());
-    view.setText(i.add(extent).toString());
+    view.setText(i.add(step).toString());
+  }
+
+  private boolean isReleased() {
+    return Objects.isNull(pressedButton) || !pressedButton.getModel().isPressed();
   }
 
   @Override public void mousePressed(MouseEvent e) {
-    if (SwingUtilities.isLeftMouseButton(e) && e.getComponent().isEnabled()) {
+    Component c = e.getComponent();
+    boolean pressed = SwingUtilities.isLeftMouseButton(e) && c.isEnabled();
+    if (pressed && c instanceof AbstractButton) {
+      pressedButton = (AbstractButton) c;
       autoRepeatTimer.start();
     }
   }
 
   @Override public void mouseReleased(MouseEvent e) {
     autoRepeatTimer.stop();
-    arrowButton = null;
   }
 
   @Override public void mouseExited(MouseEvent e) {
-    if (autoRepeatTimer.isRunning()) {
-      autoRepeatTimer.stop();
-    }
+    autoRepeatTimer.stop();
   }
 }
 }}
@@ -66,7 +72,17 @@ class AutoRepeatHandler extends MouseAdapter implements ActionListener {
 * Description [#description]
 上記のサンプルでは、`JButton`をクリックすると編集不可の`JTextField`に表示される数値を増減する`ActionListener`と、`JButton`が押されている間はこのアクションを自動的にリピートする`Timer`を起動するための`MouseListener`のふたつのリスナーを設定しています。
 
+- `Timer`のアクションイベントで`JButton`がすでに押されていないことを検出した場合は、数値を更新せずに`Timer`を停止する
+- `JButton`が押されたまま範囲外にマウスカーソルが移動した場合は`MouseListener#mouseExited(...)`で`Timer`を停止する
 - `JSpinner`で使用されている`javax.swing.plaf.basic.BasicSpinnerUI`内の`ArrowButtonHandler`と、このサンプルで使用している`Timer`のリピート間隔(`60ms`)や初回起動までの時間(`300ms`)は同じ値を使用している
+
+#en{{
+In the example above, two listeners are set: an `ActionListener` that increases or decreases the number displayed in a non-editable `JTextField` when the `JButton` is clicked, and a `MouseListener` that starts a `Timer` to repeat this action automatically while the `JButton` is pressed.
+
+- If the `Timer` action event detects that the `JButton` is no longer pressed, the `Timer` is stopped without updating the number
+- If the mouse cursor leaves the `JButton` while it is pressed, the `Timer` is stopped in `MouseListener#mouseExited(...)`
+- The repeat interval (`60ms`) and initial delay (`300ms`) of the `Timer` in this example are the same values as those used by the `ArrowButtonHandler` in `javax.swing.plaf.basic.BasicSpinnerUI`, which is used by `JSpinner`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicSpinnerUI.html BasicSpinnerUI (Java Platform SE 8)]

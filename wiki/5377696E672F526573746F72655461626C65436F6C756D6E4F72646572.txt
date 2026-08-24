@@ -2,14 +2,21 @@
 category: swing
 folder: RestoreTableColumnOrder
 title: JTableのTableColumnの表示順を初期状態に戻す
+title-en: Restore the display order of TableColumns in a JTable to the initial state
 tags: [JTable, JTableHeader, TableColumn, TableColumnModel]
 author: aterai
 pubdate: 2016-10-03T00:51:19+09:00
-description: JTableのTableColumnの表示順が入れ替えられていた場合、それを初期状態(モデル順)に戻します。
+description: JTableのTableColumnの表示順が入れ替えられていた場合、それを初期状態であるモデル順に戻します。
+summary-ja: JTableのTableColumnの表示順が入れ替えられていた場合、それを初期状態であるモデル順に戻します。
+summary-en: If the display order of the TableColumns in a JTable has been changed, restores it to the initial state, which is the model order.
 image: https://drive.google.com/uc?id=1uR48L0Uvm0mBLPOYXx8IR1VJYp0KVzuiAQ
 ---
 * Summary [#summary]
-`JTable`の`TableColumn`の表示順が入れ替えられていた場合、それを初期状態(モデル順)に戻します。
+`JTable`の`TableColumn`の表示順が入れ替えられていた場合、それを初期状態であるモデル順に戻します。
+
+#en{{
+If the display order of the `TableColumn`s in a `JTable` has been changed, restores it to the initial state, which is the model order.
+}}
 
 #download(https://drive.google.com/uc?id=1uR48L0Uvm0mBLPOYXx8IR1VJYp0KVzuiAQ)
 
@@ -33,10 +40,19 @@ class SortableTableColumnModel extends DefaultTableColumnModel {
 * Description [#description]
 上記のサンプルでは、`DefaultTableColumnModel`の`protected Vector<TableColumn> tableColumns`を`TableColumn`のモデル・インデックス(`TableColumn#getModelIndex()`メソッドで取得可能)で直接ソートすることで入れ替え前の初期状態を復元しています。
 
-- `tableColumns`メソッドは`protected`なので、ソートは`DefaultTableColumnModel`を継承するクラス内で実行する
+- `tableColumns`フィールドは`protected`なので、ソートは`DefaultTableColumnModel`を継承するクラス内で実行する
 -- `JTable#createDefaultColumnModel()`をオーバーライドしてこの`TableColumnModel`を使用する
 -- ソート後`fireColumnMoved(...)`で`TableColumn`の移動を通知し、再描画を実行する必要がある
 - 直接`tableColumns`をソートするのではなく、以下のように[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/table/TableColumnModel.html#moveColumn-int-int- TableColumnModel#moveColumn(int, int)]メソッドなどを使用してソートする方法もある
+
+#en{{
+In the example above, the initial order is restored by directly sorting the `protected Vector<TableColumn> tableColumns` of the `DefaultTableColumnModel` by the model index of each `TableColumn` (obtained with the `TableColumn#getModelIndex()` method).
+
+- The `tableColumns` field is `protected`, so the sorting is performed in a class that extends `DefaultTableColumnModel`
+    - Overrides `JTable#createDefaultColumnModel()` to use this `TableColumnModel`
+    - After sorting, `fireColumnMoved(...)` must be called to notify listeners that the `TableColumn`s have moved and to trigger a repaint
+- Instead of sorting `tableColumns` directly, the columns can also be sorted with methods such as [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/table/TableColumnModel.html#moveColumn-int-int- TableColumnModel#moveColumn(int, int)], as shown below
+}}
 
 #code{{
 public static void sortTableColumn(TableColumnModel model) {

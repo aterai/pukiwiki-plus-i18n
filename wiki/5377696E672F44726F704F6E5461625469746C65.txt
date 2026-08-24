@@ -2,86 +2,104 @@
 category: swing
 folder: DropOnTabTitle
 title: JTabbedPaneのタブ上にリストアイテムをドロップ
+title-en: Drop list items onto tabs in a JTabbedPane
 tags: [JTabbedPane, JList, DragAndDrop]
 author: aterai
 pubdate: 2014-10-27T00:01:06+09:00
 description: JTabbedPaneのタブ上にドロップすることで、選択しているListItemをそのタブ内にあるJListへ移動します。
+summary-ja: JTabbedPaneのタブ上にドロップすることで、選択しているListItemをそのタブ内にあるJListへ移動します。
+summary-en: Dropping the selected ListItems onto a tab in the JTabbedPane moves them to the JList within that tab.
 image: https://lh5.googleusercontent.com/-oMjKQSnXvmM/VEzg70T1BQI/AAAAAAAANnU/Exu8u5wYyAw/s800/DropOnTabTitle.png
 ---
 * Summary [#summary]
 `JTabbedPane`のタブ上にドロップすることで、選択している`ListItem`をそのタブ内にある`JList`へ移動します。
 
+#en{{
+Dropping the selected `ListItem`s onto a tab in the `JTabbedPane` moves them to the `JList` within that tab.
+}}
+
 #download(https://lh5.googleusercontent.com/-oMjKQSnXvmM/VEzg70T1BQI/AAAAAAAANnU/Exu8u5wYyAw/s800/DropOnTabTitle.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-new DropTarget(jtp, DnDConstants.ACTION_MOVE, new DropTargetListener() {
-  private int targetTabIndex = -1;
-  @Override public void dropActionChanged(DropTargetDragEvent e) {
-    // repaint();
-  }
-
-  @Override public void dragExit(DropTargetEvent e) {
-    // repaint();
-  }
-
-  @Override public void dragEnter(DropTargetDragEvent e) {
-    // repaint();
-  }
-
+new DropTarget(tabs, DnDConstants.ACTION_MOVE, new TabTitleDropTargetListener(), true);
+// ...
+class TabTitleDropTargetListener extends DropTargetAdapter {
   @Override public void dragOver(DropTargetDragEvent e) {
-    if (isDropAcceptable(e)) {
+    // Reject data dragged from outside, such as files or text from other applications
+    boolean supported = e.isDataFlavorSupported(DnDList.FLAVOR);
+    if (supported && getDropTabIndex(e.getDropTargetContext(), e.getLocation()) >= 0) {
       e.acceptDrag(e.getDropAction());
     } else {
       e.rejectDrag();
     }
-    repaint();
+  }
+
+  @Override public void drop(DropTargetDropEvent e) {
+    DropTargetContext context = e.getDropTargetContext();
+    int index = getDropTabIndex(context, e.getLocation());
+    if (index >= 0 && e.isDataFlavorSupported(DnDList.FLAVOR)) {
+      e.acceptDrop(e.getDropAction());
+      JTabbedPane tabbedPane = (JTabbedPane) context.getComponent();
+      e.dropComplete(moveSelectedItems(e.getTransferable(), tabbedPane.getComponentAt(index)));
+    } else {
+      e.rejectDrop();
+    }
   }
 
   @SuppressWarnings("unchecked")
-  @Override public void drop(DropTargetDropEvent e) {
+  private static boolean moveSelectedItems(Transferable transferable, Component tabComponent) {
+    boolean moved;
     try {
-      Transferable t = e.getTransferable();
-      DataFlavor[] f = t.getTransferDataFlavors();
-      JList<String> sourceList = (JList<String>) t.getTransferData(f[0]);
-      JList<String> targetList = listArray.get(targetTabIndex);
-      DefaultListModel<String> tm =
-        (DefaultListModel<String>) targetList.getModel();
-      DefaultListModel<String> sm =
-        (DefaultListModel<String>) sourceList.getModel();
+      JList<String> sourceList = (JList<String>) transferable.getTransferData(DnDList.FLAVOR);
+      JViewport viewport = ((JScrollPane) tabComponent).getViewport();
+      JList<String> targetList = (JList<String>) SwingUtilities.getUnwrappedView(viewport);
+      DefaultListModel<String> sourceModel = (DefaultListModel<String>) sourceList.getModel();
+      DefaultListModel<String> targetModel = (DefaultListModel<String>) targetList.getModel();
 
+      // Remove from the end so that the remaining indices stay valid, and always
+      // insert at the same position so that the original order is preserved
+      int insertIndex = targetModel.getSize();
       int[] indices = sourceList.getSelectedIndices();
-      for (int j = indices.length - 1; j >= 0; j--) {
-        tm.addElement(sm.remove(indices[j]));
+      for (int i = indices.length - 1; i >= 0; i--) {
+        targetModel.add(insertIndex, sourceModel.remove(indices[i]));
       }
-      e.dropComplete(true);
-    } catch (UnsupportedFlavorException | IOException ie) {
-      e.dropComplete(false);
+      moved = true;
+    } catch (UnsupportedFlavorException | IOException ex) {
+      moved = false;
     }
+    return moved;
   }
 
-  private boolean isDropAcceptable(DropTargetDragEvent e) {
-    Transferable t = e.getTransferable();
-    DataFlavor[] f = t.getTransferDataFlavors();
-    Point pt = e.getLocation();
-    targetTabIndex = -1;
-    for (int i = 0; i < jtp.getTabCount(); i++) {
-      if (jtp.getBoundsAt(i).contains(pt)) {
-        targetTabIndex = i;
-        break;
-      }
-    }
-    return targetTabIndex >= 0
-      && targetTabIndex != jtp.getSelectedIndex()
-      && t.isDataFlavorSupported(f[0]);
+  // Returns the index of the tab at the point, or -1 if there is no tab or it is the selected tab
+  private static int getDropTabIndex(DropTargetContext context, Point pt) {
+    JTabbedPane tabbedPane = (JTabbedPane) context.getComponent();
+    int index = tabbedPane.indexAtLocation(pt.x, pt.y);
+    return index == tabbedPane.getSelectedIndex() ? -1 : index;
   }
-}, true);
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`DropTarget`として`JTabbedPane`を指定し`DropTargetListener#dragOver(...)`メソッドをオーバーライドしてマウスのドラッグポイントがそのタブ上(現在選択されているタブ以外)にある場合のみドロップ可能になるように設定しています。
+上記のサンプルでは、`DropTarget`に`JTabbedPane`と`DropTargetAdapter`を継承した`DropTargetListener`を設定し、マウスポインタがタブ上(現在選択されているタブ以外)にある場合のみドロップ可能にしています。
 
-- ドロップの可・不可は`DropTargetDragEvent#acceptDrag(...)`、`DropTargetDragEvent#rejectDrag()`メソッドで切り替え可能
+- ドロップの可・不可は`DropTargetListener#dragOver(...)`メソッド内で`DropTargetDragEvent#acceptDrag(...)`、`DropTargetDragEvent#rejectDrag()`メソッドを使用して切り替える
+-- マウスポインタの位置にあるタブは`JTabbedPane#indexAtLocation(...)`メソッドで取得
+-- `DropTargetDragEvent#isDataFlavorSupported(...)`メソッドで`JList`専用の`DataFlavor`かを確認し、他のアプリケーションからドラッグされたファイルやテキストなどは拒否する
+- ドロップ時は`DropTargetListener#drop(...)`メソッド内でドロップ位置のタブを再度確認し、`DropTargetDropEvent#acceptDrop(...)`メソッドを呼び出してからリストアイテムを移動する
+-- 選択アイテムは末尾から順に移動元の`DefaultListModel`から削除し、移動先の`DefaultListModel`の同じ位置に挿入することで元の並び順を維持する
+- アイテムが選択されていない場合はドラッグを開始しない
+
+#en{{
+In the sample above, a `DropTargetListener` that extends `DropTargetAdapter` is set on a `DropTarget` for the `JTabbedPane`, so that dropping is allowed only when the mouse pointer is over a tab other than the currently selected one.
+
+- Whether a drop is allowed is switched in the `DropTargetListener#dragOver(...)` method using the `DropTargetDragEvent#acceptDrag(...)` and `DropTargetDragEvent#rejectDrag()` methods
+    - The tab under the mouse pointer is obtained with the `JTabbedPane#indexAtLocation(...)` method
+    - The `DropTargetDragEvent#isDataFlavorSupported(...)` method checks for the `DataFlavor` dedicated to the `JList`, so files, text, and other data dragged from other applications are rejected
+- On drop, the `DropTargetListener#drop(...)` method checks the tab at the drop location again and calls the `DropTargetDropEvent#acceptDrop(...)` method before moving the list items
+    - The selected items are removed from the source `DefaultListModel` starting from the last one and inserted at the same position in the target `DefaultListModel`, which preserves their original order
+- A drag does not start if no items are selected
+}}
 
 * Reference [#reference]
 - [[JListの項目をドラッグ＆ドロップ>Swing/DnDList]]

@@ -152,6 +152,38 @@ pubdate: 2003-09-25
 </target>
 }}
 
+- Manifestタスク
+-- `example.jar`ファイルをダブルクリックで起動しない、または`java -jar example.jar`で以下のような`IllegalAccessError`が発生する場合は`java --add-opens=java.desktop/com.sun.java.swing.plaf.windows=ALL-UNNAMED -jar example.jar`のように`--add-opens`オプションを付けて実行する必要がある
+
+#code{{
+Exception in thread "AWT-EventQueue-0" java.lang.IllegalAccessError: superclass access check failed: class example.WindowsRoundedMenuItemUI (in unnamed module @0x3d7e64ad) cannot access class com.sun.java.swing.plaf.windows.WindowsMenuItemUI (in module java.desktop) because module java.desktop does not export com.sun.java.swing.plaf.windows to unnamed module @0x3d7e64ad
+}}
+
+- `example.jar`ファイルをダブルクリックで起動するようにする場合は`jar`ファイル内の`META-INF\MANIFEST.MF`に`Add-Opens`を付ける
+
+#code{{
+Manifest-Version: 1.0
+Ant-Version: Apache Ant 1.10.15
+Created-By: 21.0.12+8-LTS (Eclipse Adoptium)
+Main-Class: example.MainPanel
+Add-Opens: java.desktop/com.sun.java.swing.plaf.windows
+Class-Path: .
+}}
+
+#code{{
+<jar jarfile="${build.dir}/example.jar" basedir="${build.dest}">
+  <manifest>
+    <attribute name="Main-Class" value="${main.class}" />
+    <attribute name="Class-Path" value="${runtime.classpath}" />
+    <attribute name="Implementation-Title"   value="${Name}" />
+    <attribute name="Implementation-Version" value="${version}" />
+    <attribute name="Implementation-Vendor"  value="${vendor}" />
+    <attribute name="Build-Id" value="${ts} (${user.name} [${os.name} ${os.version} ${os.arch}])" />
+    <attribute name="Add-Opens" value="java.desktop/com.sun.java.swing.plaf.windows" />
+  </manifest>
+</jar>
+}}
+
 ** `buildfile`オプション [#buildfile]
 `build.xml`ファイルを作ってコマンドプロンプトから`ant.bat`を実行します。引数が無い場合、カレントフォルダにある`build.xml`が使用されます。
  ant

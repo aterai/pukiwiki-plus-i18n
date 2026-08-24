@@ -2,14 +2,21 @@
 category: swing
 folder: ScreenResolution
 title: ToolkitからScreenResolutionを取得し、コンポーネントで使用するフォントの倍率を変更する
+title-en: Get the ScreenResolution from the Toolkit and scale the fonts used by components
 tags: [Toolkit, UIManager, Font, JPanel, JTree, JTable, Fixed]
 author: aterai
 pubdate: 2015-03-09T09:59:02+09:00
 description: ディスプレイの解像度の設定によってパネルの初期サイズ、フォントサイズ、行の高さなどを変更するテストを行います。
+summary-ja: ディスプレイの解像度の設定によってパネルの初期サイズ、フォントサイズ、行の高さなどを変更するテストを行います。
+summary-en: Tests changing the initial panel size, font size, row height, and so on according to the display resolution setting.
 image: https://lh3.googleusercontent.com/-Ckc4ZMaD6-8/VPzorX2t8MI/AAAAAAAAN0A/XSE6tpiT92A/s800/ScreenResolution.png
 ---
 * Summary [#summary]
 ディスプレイの解像度の設定によってパネルの初期サイズ、フォントサイズ、行の高さなどを変更するテストを行います。
+
+#en{{
+Tests changing the initial panel size, font size, row height, and so on according to the display resolution setting.
+}}
 
 #download(https://lh3.googleusercontent.com/-Ckc4ZMaD6-8/VPzorX2t8MI/AAAAAAAAN0A/XSE6tpiT92A/s800/ScreenResolution.png)
 
@@ -24,10 +31,10 @@ public static float getDpiScaling() {
 }
 
 @Override public Dimension getPreferredSize() {
-  if (preferredSize == null) {
+  if (dpiPreferredSize == null) {
     float sot = getDpiScaling();
-    dpiPreferredSize= new Dimension((int) (defaultSize.width * sot),
-                                    (int) (defaultSize.height * sot));
+    dpiPreferredSize = new Dimension((int) (defaultSize.width * sot),
+                                     (int) (defaultSize.height * sot));
   }
   setPreferredSize(dpiPreferredSize);
   return dpiPreferredSize;
@@ -35,14 +42,26 @@ public static float getDpiScaling() {
 }}
 
 * Description [#description]
-上記のサンプルでは、`Windows`環境で`Smaller-100%`、`Medium-125%`、`Larger-150%`とディスプレイの設定を切り替えて、`ContentPane`のサイズ、`JTable`、`JTree`のフォントサイズや行の高さを変更するテストしています。
+上記のサンプルでは、`Windows`環境で`Smaller-100%`、`Medium-125%`、`Larger-150%`とディスプレイの設定を切り替えて、`ContentPane`のサイズ、`JTable`、`JTree`のフォントサイズや行の高さを変更するテストを行っています。
 
 - `Java 9`で修正済みで`JDK 1.8.0_102`にもバックポートされているためこのサンプルは無意味だが、解像度の取得方法のメモとして残しておく
 - 例: `Medium-125%`の場合
 -- `ContentPane`のサイズを`(320 * 1.25, 240 * 1.25)`の`(400, 300)`になるよう、`getPreferredSize()`をオーバーライド
 -- [[UIManagerで使用するFontを統一>Swing/FontChange]]で、すべてのコンポーネントのフォントサイズを元の`1.25`倍に変更
 -- `JTree`の行の高さは、`JTree#isFixedRowHeight()`の場合のみ、元の`1.25`倍に変更
--- `JTable`の行の高さは、`LookAndFeel`依存で一定で、フォントサイズを変更しても追従しないので、`table.setRowHeight( (int) (table.getRowHeight() * getSizeOfText() ) );`として、自前で`1.25`倍に変更
+-- `JTable`の行の高さは、`LookAndFeel`依存で一定で、フォントサイズを変更しても追従しないので、`table.setRowHeight((int) (table.getRowHeight() * getSizeOfText()));`として、自前で`1.25`倍に変更
+
+#en{{
+The example above tests changing the size of the `ContentPane` and the font size and row height of the `JTable` and `JTree` by switching the display setting between `Smaller-100%`, `Medium-125%`, and `Larger-150%` in a `Windows` environment.
+
+- This was fixed in `Java 9` and backported to `JDK 1.8.0_102`, so this example is no longer needed, but it is kept as a note on how to get the resolution
+- Example: `Medium-125%`
+    - Overrides `getPreferredSize()` so that the size of the `ContentPane` is `(400, 300)`, that is, `(320 * 1.25, 240 * 1.25)`
+    - Changes the font size of all components to `1.25` times the original as in [[UIManagerで使用するFontを統一>Swing/FontChange]]
+    - Changes the row height of the `JTree` to `1.25` times the original only if `JTree#isFixedRowHeight()` is true
+    - The row height of the `JTable` is a constant that depends on the `LookAndFeel` and does not follow changes in the font size, so it is changed manually to `1.25` times with `table.setRowHeight((int) (table.getRowHeight() * getSizeOfText()));`
+}}
+
 #code{{
 JTable table = new JTable(model) {
   @Override public void updateUI() {
@@ -65,6 +84,14 @@ JTable table = new JTable(model) {
 -- マルチディスプレイ環境で、解像度の異なる画面に移動する場合は考慮していない
 -- `Insets`などは変更していない
 -- `GraphicsConfiguration#getNormalizingTransform()`などは未調査
+
+#en{{
+- Notes:
+    - This has not been tested outside a `Windows` environment
+    - Moving a window between screens with different resolutions in a multi-display environment is not considered
+    - `Insets` and other values are not changed
+    - `GraphicsConfiguration#getNormalizingTransform()` and similar methods have not been investigated
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Toolkit.html#getScreenResolution-- Toolkit#getScreenResolution() (Java Platform SE 8)]

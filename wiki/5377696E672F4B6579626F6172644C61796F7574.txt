@@ -2,10 +2,13 @@
 category: swing
 folder: KeyboardLayout
 title: GridBagLayoutを使ってJButtonをキーボード状に配置する
+title-en: Arrange JButtons in a keyboard-like layout using GridBagLayout
 tags: [GridBagLayout, JButton, LayoutManager]
 author: aterai
 pubdate: 2019-04-08T15:13:08+09:00
 description: GridBagLayoutを使用してJButtonをキーボード状に配置します。
+summary-ja: GridBagLayoutを使用してJButtonをキーボード状に配置します。
+summary-en: Use GridBagLayout to arrange the JButtons in a keyboard-like layout.
 image: https://drive.google.com/uc?id=1U-lm1O1GYxe612eOeM5DwMWUdIUpD2JXnQ
 hreflang:
     href: https://java-swing-tips.blogspot.com/2019/04/use-gridbaglayout-to-layout-jbutton.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `GridBagLayout`を使用して`JButton`をキーボード状に配置します。
+
+#en{{
+Use `GridBagLayout` to arrange the `JButtons` in a keyboard-like layout.
+}}
 
 #download(https://drive.google.com/uc?id=1U-lm1O1GYxe612eOeM5DwMWUdIUpD2JXnQ)
 
@@ -23,53 +30,110 @@ private static final String[][] KEYS = {
   {"Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\", ""},
   {"Ctrl", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "Enter", ""},
   {"Shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "", "↑"},
-  {"Fn", "Alt", "                             ", "Alt", "←", "↓", "→"}
+  {"Fn", "Alt", "                           ", "Alt", "←", "↓", "→"},
 };
 
-private static Component makeKeyboardPanel() {
+private static Component createKeyboardPanel() {
   JPanel keyboard = new JPanel(new GridBagLayout());
-
   GridBagConstraints c = new GridBagConstraints();
   c.fill = GridBagConstraints.BOTH;
-  c.gridy = 50;
-  for (int i = 0; i < KEYS[0].length * 2; i++) {
-    c.gridx = i;
-    keyboard.add(Box.createHorizontalStrut(KeyButton.SIZE));
-  }
 
+  int columns = 0;
   for (int row = 0; row < KEYS.length; row++) {
     c.gridx = 0;
     c.gridy = row;
-    for (int col = 0; col < KEYS[row].length; col++) {
-      String key = KEYS[row][col];
-      int len = key.length();
-      c.gridwidth = len > 10 ? 14
-                  : len > 4  ? 4
-                  : len > 1  ? 3
-                  : len == 1 ? 2
-                  :            1;
+    for (String key : KEYS[row]) {
+      c.gridwidth = getGridWidth(key);
       if (key.isEmpty()) {
         keyboard.add(Box.createHorizontalStrut(KeyButton.SIZE), c);
       } else {
-        keyboard.add(new KeyButton(key, len <= 2), c);
+        keyboard.add(new KeyButton(key, key.length() <= 2), c);
       }
       c.gridx += c.gridwidth;
     }
+    columns = Math.max(columns, c.gridx);
   }
-  EventQueue.invokeLater(() -> SwingUtilities.updateComponentTreeUI(keyboard));
+
+  // Guide row: zero-height struts that fix the width of every grid column
+  c.gridy = KEYS.length;
+  c.gridwidth = 1;
+  for (int i = 0; i < columns; i++) {
+    c.gridx = i;
+    keyboard.add(Box.createHorizontalStrut(KeyButton.SIZE), c);
+  }
   return keyboard;
+}
+
+private static int getGridWidth(String key) {
+  int len = key.length();
+  int width;
+  if (len > 10) { // space bar
+    width = 14;
+  } else if (len > 4) { // Shift, Enter
+    width = 4;
+  } else if (len > 1) { // Tab, Ctrl, Alt, BS, Fn
+    width = 3;
+  } else if (len == 1) { // default keys
+    width = 2;
+  } else { // empty string: invisible spacer
+    width = 1;
+  }
+  return width;
+}
+
+// ...
+class KeyButton extends JButton {
+  public static final int SIZE = 10;
+  private final boolean square;
+
+  protected KeyButton(String text, boolean square) {
+    super(text);
+    this.square = square;
+  }
+
+  @Override public void updateUI() {
+    // The size variant must be set before the UI delegate is installed,
+    // otherwise it is not applied until the next updateUI() call
+    putClientProperty("JComponent.sizeVariant", "mini");
+    super.updateUI();
+    setFocusable(false);
+    setBorder(BorderFactory.createEmptyBorder());
+  }
+
+  @Override public Dimension getPreferredSize() {
+    return square ? new Dimension(SIZE * 2, SIZE * 2) : super.getPreferredSize();
+  }
 }
 }}
 
 * Description [#description]
 上記のサンプルでは、`GridBagLayout`を使用して高さ`0`で列幅のみの非表示セルを配置したガイド行を作成し、`1`文字のデフォルトキーはその`2`列分占有する`JButton`を配置してキーボード風のレイアウトを表現しています。
 
+- ガイド行は全キーを配置した後、最下行に各列`1`個ずつ固定幅の`Box.createHorizontalStrut(...)`を配置して作成
+-- 列数は各行のキーが占有する列数の最大値を使用
 - スペースキーは`14`列分占有する`JButton`を配置
 - KBD{Shift}、KBD{Enter}キーは`4`列分占有する`JButton`を配置
 - KBD{Tab}、KBD{Ctrl}、KBD{Alt}などは`3`列分占有する`JButton`を配置
 -- KBD{Ctrl}などは`JToggleButton`にしたほうが良さそう
 - 空文字列は`1`列分占有する不可視の固定幅コンポーネントを配置
+- `NimbusLookAndFeel`の`JComponent.sizeVariant`クライアントプロパティを`mini`に設定して`JButton`のフォントなどを縮小
+-- `KeyButton#updateUI()`内で`super.updateUI()`を実行する前にこのクライアントプロパティを設定しないと、次に`updateUI()`が実行されるまで反映されない
 - このサンプルの各`JButton`にはイベントを設定していないのでクリックしても無反応
+
+#en{{
+This example uses `GridBagLayout` to create a guide row of invisible zero-height cells that only define the column widths, and places a `JButton` occupying `2` of those columns for each default single-character key to create a keyboard-like layout.
+
+- The guide row is created after all keys are placed, by adding one fixed-width `Box.createHorizontalStrut(...)` per column to the bottom row
+    - The number of columns is the maximum number of columns occupied by the keys in any row
+- The space bar is a `JButton` occupying `14` columns
+- The KBD{Shift} and KBD{Enter} keys are `JButtons` occupying `4` columns
+- KBD{Tab}, KBD{Ctrl}, KBD{Alt}, etc. are `JButtons` occupying `3` columns
+    - KBD{Ctrl} and similar keys might be better implemented as `JToggleButton`
+- An empty string places an invisible fixed-width component occupying `1` column
+- The `JComponent.sizeVariant` client property of `NimbusLookAndFeel` is set to `mini` to reduce the font size and other dimensions of the `JButton`
+    - Unless this client property is set before calling `super.updateUI()` in `KeyButton#updateUI()`, it is not applied until the next `updateUI()` call
+- The `JButtons` in this example have no event handlers, so clicking them does nothing
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/24622279/laying-out-a-keyboard-in-swing java - Laying out a keyboard in Swing - Stack Overflow]

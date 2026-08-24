@@ -2,14 +2,21 @@
 category: swing
 folder: ComboBoxForceOpaque
 title: NimbusLookAndFeelでJComboBoxのセル選択色などを変更する
+title-en: Change the cell selection color of a JComboBox using NimbusLookAndFeel
 tags: [NimbusLookAndFeel, JComboBox, UIManager, UIDefaults, JList]
 author: aterai
 pubdate: 2023-12-18T01:53:08+09:00
 description: NimbusLookAndFeelでJComboBoxの背景色、セル選択色や選択文字色などを変更します。
+summary-ja: NimbusLookAndFeelでJComboBoxの背景色、セル選択色や選択文字色などを変更します。
+summary-en: Change the background color, cell selection color, and selected text color of a JComboBox in NimbusLookAndFeel.
 image: https://drive.google.com/uc?id=1JemJqu62MW3KY-ZTqk7XGk_JB7XjAWl3
 ---
 * Summary [#summary]
 `NimbusLookAndFeel`で`JComboBox`の背景色、セル選択色や選択文字色などを変更します。
+
+#en{{
+Change the background color, cell selection color, and selected text color of a `JComboBox` in `NimbusLookAndFeel`.
+}}
 
 #download(https://drive.google.com/uc?id=1JemJqu62MW3KY-ZTqk7XGk_JB7XjAWl3)
 
@@ -75,7 +82,7 @@ private static JComboBox<String> makeComboBox2() {
 --- `UIDefaults#put("ComboBox:\"ComboBox.listRenderer\".background", BACKGROUND)`
 --- `UIDefaults#put("ComboBox:\"ComboBox.listRenderer\".textForeground", Color.WHITE)`
 --- `UIDefaults#put("ComboBox:\"ComboBox.listRenderer\"[Selected].background", Color.LIGHT_GRAY)`
---- `UIDefaults#put("ComboBox:\"ComboBox.listRenderer\"[Selected].textForeground", Color.WHITE)`
+--- `UIDefaults#put("ComboBox:\"ComboBox.listRenderer\"[Selected].textForeground", Color.BLACK)`
 -- `UIManager.put("ComboBox.forceOpaque", Boolean.FALSE)`を設定しても`JComboBox`自体の描画は`JComboBox.setBackground(...)`で設定した色に変更されない？
 -- カーソルキーで選択状態を変更すれば先頭セル以外の選択背景色は変化する？
 -- マウスオーバーによる状態変化は下方向にのみ有効で上方向には反応しない？
@@ -89,6 +96,28 @@ private static JComboBox<String> makeComboBox2() {
 -- 上記の`DefaultListCellRenderer`同様、`UIManager.put("ComboBox.forceOpaque", Boolean.FALSE)`を設定、セルレンダラーは反対に`setOpaque(true)`で不透明化して`JComboBox`自体の背景色を`JComboBox.setBackground(...)`で設定した色に変更
 -- `(ComboPopup) JComboBox#getAccessibleContext().getAccessibleChild(0)`で`ComboPopup`を取得し、さらに`ComboPopup#getList()`でドロップダウンリストで使用する`JList`を取得してその背景色、文字色、選択背景色、選択文字色を変更
 -- 上記の`DefaultListCellRenderer`同様、`UIManager.put("ComboBox.padding", new Insets(3, 3, 3, 0))`を設定して右余白を除去しないと矢印ボタンとの間に設定した背景色で描画されない領域が生成されてしまう？
+
+#en{{
+- `UIDefaults`
+    - Sets the following colors for the cell renderer of the `JComboBox`
+        - `UIDefaults#put("ComboBox:\"ComboBox.listRenderer\".background", BACKGROUND)`
+        - `UIDefaults#put("ComboBox:\"ComboBox.listRenderer\".textForeground", Color.WHITE)`
+        - `UIDefaults#put("ComboBox:\"ComboBox.listRenderer\"[Selected].background", Color.LIGHT_GRAY)`
+        - `UIDefaults#put("ComboBox:\"ComboBox.listRenderer\"[Selected].textForeground", Color.BLACK)`
+    - Even if `UIManager.put("ComboBox.forceOpaque", Boolean.FALSE)` is set, the `JComboBox` itself does not seem to be painted in the color set with `JComboBox.setBackground(...)`
+    - When the selection is changed with the cursor keys, the selection background color seems to change for all cells except the first one
+    - The state change on mouseover seems to work only when moving downward, not upward
+    - The background color of the `JList` is painted along the bottom edge of the drop-down list
+        - This is because `UIManager.put("ComboBox.popupInsets", ...)` changes the outer margin of the drop-down list, not its inner padding
+- `DefaultListCellRenderer`
+    - Sets `UIManager.put("ComboBox.forceOpaque", Boolean.FALSE)` so that the background of the `JComboBox` itself is painted in the color set with `JComboBox.setBackground(...)`
+    - Overrides `DefaultListCellRenderer#getListCellRendererComponent(...)` to change the background, foreground, selection background, and selection foreground colors of the `JList`
+    - Unless the right padding is removed with `UIManager.put("ComboBox.padding", new Insets(3, 3, 3, 0))`, an area that is not painted in the specified background color seems to appear next to the arrow button
+- `ComboPopup`
+    - As with the `DefaultListCellRenderer` above, `UIManager.put("ComboBox.forceOpaque", Boolean.FALSE)` is set, while the cell renderer is conversely made opaque with `setOpaque(true)`, so that the background of the `JComboBox` itself is painted in the color set with `JComboBox.setBackground(...)`
+    - Gets the `ComboPopup` with `(ComboPopup) JComboBox#getAccessibleContext().getAccessibleChild(0)`, then gets the `JList` used in the drop-down list with `ComboPopup#getList()` and changes its background, foreground, selection background, and selection foreground colors
+    - As with the `DefaultListCellRenderer` above, unless the right padding is removed with `UIManager.put("ComboBox.padding", new Insets(3, 3, 3, 0))`, an area that is not painted in the specified background color seems to appear next to the arrow button
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/tutorial/uiswing/lookandfeel/_nimbusDefaults.html Nimbus Defaults (The Java™ Tutorials > Creating a GUI With Swing > Modifying the Look and Feel)]

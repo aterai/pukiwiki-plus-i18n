@@ -2,16 +2,23 @@
 category: swing
 folder: PopupLocationRelativeToCell
 title: JPopupMenuがキー入力で開く位置を選択セル基準に変更する
+title-en: Open a JPopupMenu relative to the selected cell when invoked by keyboard
 tags: [JPopupMenu, JTable, JTree]
 author: aterai
 pubdate: 2025-06-23T02:20:54+09:00
 description: JTableやJTreeに設定したJPopupMenuがキー入力で開く場合、その表示位置が選択セル基準になるよう設定します。
+summary-ja: JTableやJTreeに設定したJPopupMenuがキー入力で開く場合、その表示位置が選択セル基準になるよう設定します。
+summary-en: When a JPopupMenu set on a JTable or JTree is opened by keyboard input, positions it relative to the selected cell.
 image: https://drive.google.com/uc?id=1ygP91Udeh85p7GTZ7PWNL3brntM4FSPf
 ---
 * Summary [#summary]
 `JTable`や`JTree`に設定した`JPopupMenu`がキー入力で開く場合、その表示位置が選択セル基準になるよう設定します。
 
-#download(https://drive.google.com/uc?id=)
+#en{{
+When a `JPopupMenu` set on a `JTable` or `JTree` is opened by keyboard input, positions it relative to the selected cell.
+}}
+
+#download(https://drive.google.com/uc?id=1ygP91Udeh85p7GTZ7PWNL3brntM4FSPf)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
@@ -41,10 +48,10 @@ class PopupLocationTable extends JTable {
   }
 
   private Point getKeyPopupLocation(Rectangle r) {
-    double px = getCellSelectionEnabled()
-        ? r.getMaxX()
-        : getBounds().getCenterX();
-    return new Point((int) px, (int) r.getMaxY());
+    // getBounds() is in the parent (JViewport) coordinates and its x is negative
+    // when scrolled horizontally, so use the width to get the center in table coordinates
+    int px = getCellSelectionEnabled() ? r.x + r.width : getWidth() / 2;
+    return new Point(px, r.y + r.height);
   }
 
   private Rectangle getLeadSelectionCellRect() {
@@ -54,8 +61,7 @@ class PopupLocationTable extends JTable {
   }
 
   private static boolean isIgnoreKeys(EventObject e) {
-    return e instanceof KeyEvent &&
-           IGNORE_KEYS.contains(((KeyEvent) e).getKeyCode());
+    return e instanceof KeyEvent && IGNORE_KEYS.contains(((KeyEvent) e).getKeyCode());
   }
 }
 
@@ -105,16 +111,36 @@ final class TablePopupMenu extends JPopupMenu {
 -- `JTable#getPopupLocation(MouseEvent)`をオーバーライドしてKBD{ContextMenu}キー入力で`JPopupMenu`を開く場合はリード選択セルを基準になるよう設定
 --- [[JPopupMenuをキー入力で開く場合の表示位置を調整する>Swing/PopupLocation]]
 --- `JTable#getCellSelectionEnabled()`が`true`でセル選択可能の場合はリード選択セルの右下が`JPopupMenu`の左上となるよう配置
---- `JTable#getRowSelectionAllowed()`が`true`で行選択可能の場合はリード選択行の%%左下%%中央下が`JPopupMenu`の左上となるよう配置
+--- `JTable#getRowSelectionAllowed()`が`true`で行選択可能の場合はリード選択行の%%左下%%中央下が`JPopupMenu`の左上となるよう配置(水平スクロール時に位置がずれないよう、親の`JViewport`座標系の`JTable#getBounds()`ではなく`JTable#getWidth()`から中央の`x`座標を取得)
 --- リード選択セルが存在しない(`JTable#getCellRect(row, col, ...)`が空領域)場合はデフォルトの`JTable`の中央が`JPopupMenu`の左上となるよう配置
 -- `JTable#editCellAt(...)`をオーバーライドしてKBD{ContextMenu}キーやKBD{F1}～KBD{F12}キーなどでセルの編集を開始しないよう設定
 --- [[JTableでキー入力によるセル編集自動開始を一部禁止する>Swing/FunctionKeyStartEditing]]
 - `JTree`上:
--- デフォルトの`JTree`でKBD{ContextMenu}キー(アプリケーションキー)やKBD{Shift+F10}キー入力で`JPopupMenu`を開くと、セル選択状態に関係なく常に`JTree`の中央に`JPopupMenu`の左上となるよう配置される
+-- デフォルトの`JTree`でKBD{ContextMenu}キー(アプリケーションキー)やKBD{Shift+F10}キー入力で`JPopupMenu`を開くと、セル選択状態に関係なく常に`JTree`の中央が`JPopupMenu`の左上となるよう配置される
 - `JTree`下:
 -- `JTree#getPopupLocation(MouseEvent)`をオーバーライドしてKBD{ContextMenu}キー入力で`JPopupMenu`を開く場合はリード選択セルを基準になるよう設定
---- リード選択セルが存在する場合はその右下が`JPopupMenu`の左上となるよう配置
+--- リード選択セルが存在する場合はその左下が`JPopupMenu`の左上となるよう配置
 --- リード選択セルが存在しない場合はデフォルトの`JTree`の中央が`JPopupMenu`の左上となるよう配置
+
+#en{{
+- `JTable` top:
+    - When a `JPopupMenu` is opened in a default `JTable` with the KBD{ContextMenu} key (application key) or KBD{Shift+F10}, its upper-left corner is always placed at the center of the `JTable`, regardless of the cell selection
+    - If cells can be edited by key input, pressing the KBD{ContextMenu} key opens the `JPopupMenu` and starts cell editing at the same time
+- `JTable` bottom:
+    - Override `JTable#getPopupLocation(MouseEvent)` so that a `JPopupMenu` opened with the KBD{ContextMenu} key is positioned relative to the lead selection cell
+        - [[JPopupMenuをキー入力で開く場合の表示位置を調整する>Swing/PopupLocation]]
+        - If `JTable#getCellSelectionEnabled()` is `true` and cells can be selected, the upper-left corner of the `JPopupMenu` is placed at the lower-right corner of the lead selection cell
+        - If `JTable#getRowSelectionAllowed()` is `true` and rows can be selected, the upper-left corner of the `JPopupMenu` is placed at the %%lower-left corner%% bottom center of the lead selection row (to avoid misalignment when scrolled horizontally, the center `x` coordinate is obtained from `JTable#getWidth()` instead of `JTable#getBounds()`, which is in the parent `JViewport` coordinates)
+        - If there is no lead selection cell (`JTable#getCellRect(row, col, ...)` returns an empty rectangle), the upper-left corner of the `JPopupMenu` is placed at the center of the `JTable` as by default
+    - Override `JTable#editCellAt(...)` so that keys such as KBD{ContextMenu} and KBD{F1} to KBD{F12} do not start cell editing
+        - [[JTableでキー入力によるセル編集自動開始を一部禁止する>Swing/FunctionKeyStartEditing]]
+- `JTree` top:
+    - When a `JPopupMenu` is opened in a default `JTree` with the KBD{ContextMenu} key (application key) or KBD{Shift+F10}, its upper-left corner is always placed at the center of the `JTree`, regardless of the node selection
+- `JTree` bottom:
+    - Override `JTree#getPopupLocation(MouseEvent)` so that a `JPopupMenu` opened with the KBD{ContextMenu} key is positioned relative to the lead selection cell
+        - If a lead selection cell exists, the upper-left corner of the `JPopupMenu` is placed at its lower-left corner
+        - If there is no lead selection cell, the upper-left corner of the `JPopupMenu` is placed at the center of the `JTree` as by default
+}}
 
 * Reference [#reference]
 - [[JPopupMenuをキー入力で開く場合の表示位置を調整する>Swing/PopupLocation]]

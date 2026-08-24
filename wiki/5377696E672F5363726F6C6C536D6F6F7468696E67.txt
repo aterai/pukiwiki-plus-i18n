@@ -1,0 +1,267 @@
+---
+category: swing
+folder: ScrollSmoothing
+title: JScrollPaneのスクロールをアニメーションでなめらかにする
+title-en: Smooth out JScrollPane scrolling with an animation
+tags: [JScrollPane, JViewport, Animation, Timer, Graphics, JList]
+author: aterai
+pubdate: 2026-10-12T00:03:40+09:00
+description: JViewportを継承してスクロール位置の更新をアニメーションで補間したり、スクロール位置は即座に更新して描画だけをGraphics#translate(...)で遅延させたりすることで、JScrollPaneのスクロールをなめらかにします。
+summary-ja: JViewportを継承してスクロール位置の更新をアニメーションで補間したり、スクロール位置は即座に更新して描画だけをGraphics#translate(...)で遅延させたりすることで、JScrollPaneのスクロールをなめらかにします。
+summary-en: Extend JViewport to interpolate the view position update with an animation, or to update the view position immediately and delay only the painting with Graphics#translate(...), so that JScrollPane scrolls smoothly.
+image: https://drive.google.com/uc?id=1nTUECVesShY78omtppZayLMfZKklLadg
+---
+* Summary [#summary]
+`JViewport`を継承してスクロール位置の更新をアニメーションで補間したり、スクロール位置は即座に更新して描画だけを`Graphics#translate(...)`で遅延させたりすることで、`JScrollPane`のスクロールをなめらかにします。
+
+#en{{
+Extend `JViewport` to interpolate the view position update with an animation, or to update the view position immediately and delay only the painting with `Graphics#translate(...)`, so that `JScrollPane` scrolls smoothly.
+}}
+
+#download(https://drive.google.com/uc?id=1nTUECVesShY78omtppZayLMfZKklLadg)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+// Approach 1: delay the view position itself.
+class SmoothViewport extends JViewport {
+  private static final int DURATION_MS = 200;
+  private static final int FRAME_INTERVAL_MS = 1000 / 60;
+  // A position that JScrollPane never requests, so the
+  // first scroll is not mistaken for a repeat of the
+  // current target.
+  private static final int UNSET_XY = -100;
+  private final Timer animator = new Timer(FRAME_INTERVAL_MS, null);
+  private final Point from = new Point(UNSET_XY, UNSET_XY);
+  private final Point target = new Point(UNSET_XY, UNSET_XY);
+  private long startTime;
+  private boolean adjusting;
+
+  protected SmoothViewport() {
+    super();
+    animator.addActionListener(e -> animate());
+  }
+
+  @Override public void setViewPosition(Point p) {
+    // Ignore the echo of an intermediate position this
+    // viewport itself has just painted.
+    Point viewPosition = super.getViewPosition();
+    boolean echo = adjusting
+        || animator.isRunning() && viewPosition.equals(p);
+    if (!echo && !target.equals(p)) {
+      from.setLocation(viewPosition);
+      target.setLocation(p);
+      startTime = System.currentTimeMillis();
+      // Timer#start() is ignored while the Timer is running
+      animator.start();
+    }
+  }
+
+  private void animate() {
+    long time = System.currentTimeMillis() - startTime;
+    double t = Math.min(
+        Easing.COMPLETE, time / (double) DURATION_MS);
+    double e = Easing.easeOutCubic(t);
+    int x = (int) Math.round(
+        from.x + (target.x - from.x) * e);
+    int y = (int) Math.round(
+        from.y + (target.y - from.y) * e);
+    adjusting = true;
+    try {
+      super.setViewPosition(new Point(x, y));
+    } finally {
+      adjusting = false;
+    }
+    if (t >= Easing.COMPLETE) {
+      animator.stop();
+    }
+  }
+}
+
+// Approach 2: keep the view position always up to date
+// and delay only the painting.
+class PaintOffsetViewport extends JViewport {
+  private static final int DURATION_MS = 200;
+  private static final int FRAME_INTERVAL_MS = 1000 / 60;
+  private final Timer animator =
+      new Timer(FRAME_INTERVAL_MS, null);
+  private double offsetX;
+  private double offsetY;
+  private double startOffsetX;
+  private double startOffsetY;
+  private long startTime;
+
+  protected PaintOffsetViewport() {
+    super();
+    animator.addActionListener(e -> animate());
+  }
+
+  @Override public int getScrollMode() {
+    // BLIT_SCROLL_MODE and BACKINGSTORE_SCROLL_MODE copy
+    // pixels on the assumption that the view is painted
+    // without any offset.
+    return SIMPLE_SCROLL_MODE;
+  }
+
+  @Override protected boolean isPaintingOrigin() {
+    // While the offset is decaying, a repaint requested by
+    // the view itself (e.g. a selection change in the
+    // JList) must also go through paint(...) below,
+    // otherwise the view is painted directly without the
+    // offset.
+    return animator.isRunning() || super.isPaintingOrigin();
+  }
+
+  @Override public void setViewPosition(Point p) {
+    Point prev = getViewPosition();
+    super.setViewPosition(p);
+    Point next = getViewPosition();
+    int dx = next.x - prev.x;
+    int dy = next.y - prev.y;
+    if (dx != 0 || dy != 0) {
+      // Cancel out the jump that has just been applied to
+      // the logical position.
+      offsetX += dx;
+      offsetY += dy;
+      startOffsetX = offsetX;
+      startOffsetY = offsetY;
+      startTime = System.currentTimeMillis();
+      if (!animator.isRunning()) {
+        animator.start();
+      }
+      repaint();
+    }
+  }
+
+  private void animate() {
+    long time = System.currentTimeMillis() - startTime;
+    double t = Math.min(
+        Easing.COMPLETE, time / (double) DURATION_MS);
+    double e = Easing.COMPLETE - Easing.easeOutCubic(t);
+    offsetX = startOffsetX * e;
+    offsetY = startOffsetY * e;
+    if (t >= Easing.COMPLETE) {
+      offsetX = 0d;
+      offsetY = 0d;
+      animator.stop();
+    }
+    repaint();
+  }
+
+  @Override public void paint(Graphics g) {
+    int ox = (int) Math.round(offsetX);
+    int oy = (int) Math.round(offsetY);
+    if (ox == 0 && oy == 0) {
+      super.paint(g);
+    } else {
+      // Both ends of the view are shifted away from the
+      // viewport bounds, so the background must be filled
+      // before translating.
+      Component view = getView();
+      g.setColor(view == null
+          ? getBackground() : view.getBackground());
+      g.fillRect(0, 0, getWidth(), getHeight());
+      Graphics g2 = g.create();
+      g2.translate(ox, oy);
+      super.paint(g2);
+      g2.dispose();
+    }
+  }
+}
+
+final class Easing {
+  public static final double COMPLETE = 1d;
+
+  private Easing() {
+    /* HideUtilityClassConstructor */
+  }
+
+  public static double easeOutCubic(double t) {
+    double u = COMPLETE - t;
+    return COMPLETE - u * u * u;
+  }
+}
+}}
+
+* Description [#description]
+上記のサンプルでは、同じ`JList`を表示する`3`つの`JScrollPane`を並べ、マウスホイールやスクロールバーによるスクロールのなめらかさを比較しています。
+
+- 左: デフォルトの`JScrollPane`
+-- `JScrollPane`のデフォルトはスクロールバーなどでモデルの値が変化した瞬間、対応するスクロール位置へビューを移動して描画する
+
+- 中央(方法`1`): `SmoothViewport`
+-- スクロール位置そのものを遅らせることでなめらかにスクロール
+-- `JViewport#setViewPosition(Point)`をオーバーライドして、要求された位置をアニメーションの終点`target`として保存するだけで`super.setViewPosition(...)`は実行しない
+-- `javax.swing.Timer`が`1000/60ms`間隔で`from`から`target`までを補間した中間位置を`super.setViewPosition(...)`に渡す
+-- 問題: `JScrollPane`は`JViewport`の`ChangeEvent`を受けて`JScrollBar`の値を同期し、その`JScrollBar`から再び`JViewport#setViewPosition(...)`が呼び出される
+--- このためアニメーション中の中間位置が新しいスクロール要求として戻ってきて、`target`を上書きしてしまう
+--- 対策として、`super.setViewPosition(...)`実行中の再入を表す`adjusting`フラグと、「アニメーション中かつ現在の描画位置と等しい要求」をエコーとして無視する条件を追加
+-- `JViewport#getViewPosition()`が返す値もアニメーションで遅れるため、スクロールバーのつまみも内容と一緒に遅れて移動する
+
+- 右(方法`2`): `PaintOffsetViewport`
+-- 位置は即座に更新して描画だけを遅らせることでなめらかにスクロール
+-- `super.setViewPosition(...)`は即座に実行し、それによって発生した移動量`dx`, `dy`を`offsetX`, `offsetY`に加算して打ち消す
+-- `JViewport#paint(Graphics)`をオーバーライドして`Graphics#translate(ox, oy)`したグラフィックスコンテキストにビューを描画し、この`offset`を`easeOutCubic`で`0`に減衰させることで内容が追いついてくるように見せる
+-- `Swing`から見た`viewPosition`は常に最新なので、方法`1`のようなエコーのフィルタリングが不要になり、`setViewPosition(...)`の実装が単純になる
+-- `JViewport#getScrollMode()`は`JViewport.SIMPLE_SCROLL_MODE`を返すよう固定する必要がある
+--- デフォルトの`BLIT_SCROLL_MODE`や`BACKINGSTORE_SCROLL_MODE`は、ビューがオフセットなしで描画されていることを前提に前回の描画結果のピクセルをコピーするため、`Graphics#translate(...)`した描画と組み合わせると表示が乱れる
+-- `JViewport#isPaintingOrigin()`をオーバーライドしてアニメーション中は`true`を返すよう変更
+--- 選択変更など`JList`自身が要求した再描画は通常`JViewport`を経由せずに直接実行されるため、オフセットなしの位置に描画されて一瞬表示がずれる
+--- `JViewport`を描画の起点にすることで、このような再描画も`translate`した`JViewport#paint(...)`を経由するようになる
+-- `translate`によってビューの両端がビューポートの矩形からずれるので、`super.paint(...)`の前に`Graphics#fillRect(...)`で背景を塗りつぶしておく
+-- スクロールバーのつまみは要求どおり即座に移動し、内容だけが遅れて追いつく
+
+----
+- 注意点:
+-- `javax.swing.Timer#start()`は`Timer`が実行中の場合は無視されるため、アニメーション中に新しいスクロール要求が来ても`Timer`は再スタートせず、`startTime`と終点の更新だけが行われる
+-- イージング関数の終端値`1d`は`Easing.COMPLETE`として定数化
+-- 方法`1`、`2`ともに移動量を`easeOutCubic`のイージングで`200ms`かけて補間し、異なる点は「何を遅らせるか」のみ
+-- 方法`2`は`SIMPLE_SCROLL_MODE`に固定するため、ビューが広い場合はデフォルトの`BLIT_SCROLL_MODE`より描画コストが高くなる
+-- 方法`1`は`JViewport#getViewPosition()`が遅延した値を返すので、`scrollRectToVisible(...)`などスクロール位置に依存する処理と組み合わせる場合は注意が必要
+
+#en{{
+The above sample places three `JScrollPane`s showing the same `JList` side by side so that the smoothness of mouse wheel and scrollbar scrolling can be compared.
+
+- Left: the default `JScrollPane`
+    - By default, `JScrollPane` moves the view to the corresponding scroll position and paints it the moment the model value is changed by a scrollbar or the like
+
+- Center (approach `1`): `SmoothViewport`
+    - Scrolls smoothly by delaying the view position itself
+    - `JViewport#setViewPosition(Point)` is overridden to only store the requested position as the animation end point `target`, without calling `super.setViewPosition(...)`
+    - A `javax.swing.Timer` passes the intermediate positions interpolated from `from` to `target` to `super.setViewPosition(...)` every `1000/60ms`
+    - Problem: `JScrollPane` synchronizes the `JScrollBar` value with the `ChangeEvent` of the `JViewport`, and that `JScrollBar` then calls `JViewport#setViewPosition(...)` again
+        - As a result, an intermediate position painted during the animation comes back as a new scroll request and overwrites `target`
+        - To work around this, an `adjusting` flag that marks reentrance during `super.setViewPosition(...)` is added, together with a condition that ignores a request equal to the current painted position while the animation is running
+    - Since the value returned by `JViewport#getViewPosition()` is delayed as well, the scrollbar knob also moves with a delay, together with the content
+
+- Right (approach `2`): `PaintOffsetViewport`
+    - Scrolls smoothly by updating the position immediately and delaying only the painting
+    - `super.setViewPosition(...)` is called immediately, and the resulting movement `dx`, `dy` is added to `offsetX`, `offsetY` to cancel it out
+    - `JViewport#paint(Graphics)` is overridden to paint the view into a graphics context translated by `Graphics#translate(ox, oy)`, and this offset decays to `0` with `easeOutCubic` so that the content appears to catch up
+    - The `viewPosition` that `Swing` observes is always up to date, so no echo filtering like in approach `1` is needed and `setViewPosition(...)` stays simple
+    - `JViewport#getScrollMode()` must be fixed to return `JViewport.SIMPLE_SCROLL_MODE`
+        - The default `BLIT_SCROLL_MODE` and `BACKINGSTORE_SCROLL_MODE` copy pixels from the previous painting on the assumption that the view is painted without any offset, so they break when combined with a painting translated by `Graphics#translate(...)`
+    - `JViewport#isPaintingOrigin()` is overridden to return `true` while the animation is running
+        - A repaint requested by the `JList` itself, such as a selection change, is normally performed directly without going through the `JViewport`, so it is painted at the position without the offset and the display is momentarily misaligned
+        - By making the `JViewport` the painting origin, such repaints also go through the translated `JViewport#paint(...)`
+    - The translation shifts both ends of the view away from the viewport bounds, so the background is filled with `Graphics#fillRect(...)` before calling `super.paint(...)`
+    - The scrollbar knob moves immediately as requested, and only the content catches up with a delay
+
+----
+- Notes:
+    - `javax.swing.Timer#start()` is ignored while the `Timer` is running, so a new scroll request during the animation does not restart the `Timer`; it only updates `startTime` and the end point
+    - The end value `1d` of the easing function is extracted as the `Easing.COMPLETE` constant
+    - Both approach `1` and approach `2` interpolate the movement over `200ms` with an `easeOutCubic` easing, and the only difference is *what* is delayed
+    - Approach `2` is fixed to `SIMPLE_SCROLL_MODE`, so painting is more expensive than the default `BLIT_SCROLL_MODE` when the view is large
+    - In approach `1`, `JViewport#getViewPosition()` returns a delayed value, so care is needed when combining it with code that depends on the scroll position, such as `scrollRectToVisible(...)`
+}}
+
+* Reference [#reference]
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/JViewport.html JViewport (Java Platform SE 8)]
+- [[JTextAreaでSmoothScrollによる行移動>Swing/SmoothScroll]]
+- [[JScrollPaneでキネティックスクロール>Swing/KineticScrolling]]
+- [[JScrollPaneのスクロール量を変更>Swing/ScrollIncrement]]
+- [[JScrollPaneの範囲外へのマウスドラッグによるスクロールで半透明の楕円を描画する>Swing/OverscrollEdgeEffect]]
+
+* Comment [#comment]
+#comment
+#comment

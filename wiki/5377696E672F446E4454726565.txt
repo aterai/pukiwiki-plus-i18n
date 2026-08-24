@@ -2,64 +2,69 @@
 category: swing
 folder: DnDTree
 title: JTreeのノードをドラッグ＆ドロップ
+title-en: Drag and drop JTree nodes
 tags: [JTree, DragAndDrop, TreeNode]
 author: aterai
 pubdate: 2007-02-26T16:17:41+09:00
 description: JTreeのノードをドラッグ＆ドロップで移動します。
+summary-ja: JTreeのノードをドラッグ＆ドロップで移動します。
+summary-en: Move JTree nodes by dragging and dropping them.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTLofRhAtI/AAAAAAAAAX4/d1C6sFO5s4g/s800/DnDTree.png
 ---
 * Summary [#summary]
 `JTree`のノードをドラッグ＆ドロップで移動します。[https://www.oreilly.co.jp/books/4873112788/ Java Swing Hacks #26: DnD JTree]のソースコードを参考にしています。
 
+#en{{
+Move `JTree` nodes by dragging and dropping them. This example is based on the source code of [https://www.oreilly.co.jp/books/4873112788/ Java Swing Hacks #26: DnD JTree].
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTLofRhAtI/AAAAAAAAAX4/d1C6sFO5s4g/s800/DnDTree.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-@Override public void dragOver(DropTargetDragEvent dtde) {
-  DataFlavor[] f = dtde.getCurrentDataFlavors();
-  boolean isDataFlavorSupported = f[0].getHumanPresentableName().equals(NAME);
-  if (!isDataFlavorSupported) {
-    // サポートしないDataFlavor(例えばデスクトップからファイルなど)
-    rejectDrag(dtde);
-    return;
+private void setDropTargetNode(TreeNode node) {
+  // Repaint only when the drop target node changes, not on every dragOver
+  if (!Objects.equals(dropTargetNode, node)) {
+    dropTargetNode = node;
+    repaint();
   }
-  // figure out which cell it's over, no drag to self
-  Point pt = dtde.getLocation();
-  TreePath path = getPathForLocation(pt.x, pt.y);
-  if (path == null) {
-    // ノード以外の場所(例えばJTreeの余白など)
-    rejectDrag(dtde);
-    return;
-  }
-  // Object draggingObject;
-  // try {
-  //   draggingObject = dtde.getTransferable().getTransferData(localObjectFlavor);
-  // } catch (Exception ex) {
-  //   rejectDrag(dtde);
-  //   return;
-  // }
-  Object draggingObject = getSelectionPath().getLastPathComponent();
-  MutableTreeNode draggingNode = (MutableTreeNode) draggingObject;
-  DefaultMutableTreeNode targetNode = (DefaultMutableTreeNode) path.getLastPathComponent();
-  DefaultMutableTreeNode parentNode = (DefaultMutableTreeNode) targetNode.getParent();
-  while (parentNode != null) {
-    if (draggingNode.equals(parentNode)) {
-      // 親ノードを子ノードにドロップしようとしている
-      rejectDrag(dtde);
-      return;
-    }
-    parentNode = (DefaultMutableTreeNode) parentNode.getParent();
-  }
-  // dropTargetNodeは描画用(Rectangle2D、Line)のflag
-  dropTargetNode = targetNode;
-  dtde.acceptDrag(dtde.getDropAction());
-  repaint();
 }
 
-private void rejectDrag(DropTargetDragEvent dtde) {
-  dtde.rejectDrag();
-  dropTargetNode = null; // dropTargetNode(flag)をnullにして
-  repaint();             // Rectangle2D、Lineを消すためJTreeを再描画
+private boolean canDrop(TreePath path) {
+  // TreePath#isDescendant(...) is also true for the same path,
+  // so this prevents dropping a node onto itself or onto one of its descendants
+  return Objects.nonNull(draggedPath) && Objects.nonNull(path)
+      && path.getLastPathComponent() instanceof MutableTreeNode
+      && !draggedPath.isDescendant(path);
+}
+
+@Override public void dragOver(DropTargetDragEvent e) {
+  Point pt = e.getLocation();
+  TreePath path = getPathForLocation(pt.x, pt.y);
+  // Reject unsupported DataFlavors (e.g. files from the desktop),
+  // non-node locations (e.g. margin area of JTree),
+  // and dropping a parent node onto its child node
+  if (e.isDataFlavorSupported(TreeNodeTransferable.FLAVOR) && canDrop(path)) {
+    setDropTargetNode((TreeNode) path.getLastPathComponent());
+    e.acceptDrag(e.getDropAction());
+  } else {
+    e.rejectDrag();
+    setDropTargetNode(null);
+  }
+}
+
+@Override public void drop(DropTargetDropEvent e) {
+  Point pt = e.getLocation();
+  TreePath path = getPathForLocation(pt.x, pt.y);
+  if (e.isDataFlavorSupported(TreeNodeTransferable.FLAVOR) && canDrop(path)) {
+    e.acceptDrop(DnDConstants.ACTION_MOVE);
+    MutableTreeNode node = (MutableTreeNode) draggedPath.getLastPathComponent();
+    moveNode(node, (MutableTreeNode) path.getLastPathComponent());
+    e.dropComplete(true);
+  } else {
+    e.rejectDrop();
+  }
+  setDropTargetNode(null);
 }
 }}
 
@@ -71,12 +76,41 @@ private void rejectDrag(DropTargetDragEvent dtde) {
 -- ノードを自分と一つ上のノードとの間にドロップするとノードが消える
 - 親ノードを子ノードにドロップすることを禁止
 -- 親ノードを自分の子ノードにドロップすると親ノードが消えてしまう
+-- ドラッグ開始時の`TreePath`を保存し、`TreePath#isDescendant(TreePath)`でドロップ先が自ノード、またはその子孫ノードかどうかを判定
 - サポートされていない`DataFlavor`のドロップを禁止
 -- エクスプローラなどからファイルをドロップすると描画が乱れる
+-- `DropTargetDragEvent#isDataFlavorSupported(DataFlavor)`で判定
+- ドロップ位置を示す矩形、直線を`JTree`の外にカーソルが出た場合やドラッグ終了時に消去
+- `DragGestureRecognizer`と`DropTarget`は`updateUI()`ではなくコンストラクタで一度だけ登録
+-- `TransferHandler`が設定した`DropTarget`はこの`DropTarget`で置き換えられる
+-- `UIResource`ではない`DropTarget`なので、`Look&Feel`を変更しても置き換えられない
+
+#en{{
+The following behaviors are changed from [https://www.oreilly.co.jp/books/4873112788/ HACK #26: DnD JTree].
+
+- Dragging the root node is prohibited
+- Dragging and dropping a node onto itself is prohibited
+    - Dropping a node between itself and the node above it makes the node disappear
+- Dropping a parent node onto its child node is prohibited
+    - Dropping a parent node onto its own child node makes the parent node disappear
+    - The `TreePath` at the start of the drag is saved, and `TreePath#isDescendant(TreePath)` determines whether the drop target is the node itself or one of its descendants
+- Dropping an unsupported `DataFlavor` is prohibited
+    - Dropping files from Explorer, etc. corrupts the rendering
+    - This is determined by `DropTargetDragEvent#isDataFlavorSupported(DataFlavor)`
+- The rectangle and line indicating the drop location are erased when the cursor leaves the `JTree` or when the drag ends
+- The `DragGestureRecognizer` and the `DropTarget` are registered only once in the constructor, not in `updateUI()`
+    - This `DropTarget` replaces the one set by the `TransferHandler`
+    - Since this `DropTarget` is not a `UIResource`, it is not replaced even if the `Look&Feel` is changed
+}}
 
 ----
 - %%制限: 兄弟ノードの末尾に直接ドラッグ＆ドロップ不可で、それらの親ノードにドロップすると兄弟ノードの一番最後に追加される%% `Java 9`で修正済み
 -- [https://bugs.openjdk.org/browse/JDK-8129830 JDK-8129830 JTree drag/drop on lower half of last child of container incorrect - Java Bug System]
+
+#en{{
+- %%Limitation: A node cannot be dragged and dropped directly after the last sibling node; dropping it onto their parent node appends it as the last sibling%% Fixed in `Java 9`
+    - [https://bugs.openjdk.org/browse/JDK-8129830 JDK-8129830 JTree drag/drop on lower half of last child of container incorrect - Java Bug System]
+}}
 
 * Reference [#reference]
 - [https://www.oreilly.co.jp/books/4873112788/ HACK #26: DnD JTree]

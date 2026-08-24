@@ -2,14 +2,21 @@
 category: swing
 folder: LookAndFeelChangeListener
 title: LookAndFeelの変更を取得する
+title-en: Detect LookAndFeel changes
 tags: [LookAndFeel, UIManager, PropertyChangeListener, JComponent]
 author: aterai
 pubdate: 2014-06-23T01:04:57+09:00
 description: LookAndFeelの変更を取得するリスナーの作成などを行います。
+summary-ja: LookAndFeelの変更を取得するリスナーの作成などを行います。
+summary-en: Creates listeners and uses other methods to detect LookAndFeel changes.
 image: https://lh3.googleusercontent.com/-dbduLE1mbyM/U6b3UwtJj6I/AAAAAAAACH4/AUy3dSpgxMg/s800/LookAndFeelChangeListener.png
 ---
 * Summary [#summary]
 `LookAndFeel`の変更を取得するリスナーの作成などを行います。
+
+#en{{
+Creates listeners and uses other methods to detect `LookAndFeel` changes.
+}}
 
 #download(https://lh3.googleusercontent.com/-dbduLE1mbyM/U6b3UwtJj6I/AAAAAAAACH4/AUy3dSpgxMg/s800/LookAndFeelChangeListener.png)
 
@@ -37,6 +44,20 @@ UIManager.addPropertyChangeListener(new PropertyChangeListener() {
 - `JMenuItem`: `actionPerformed`
 -- このサンプルでは`JRadioButtonMenuItem`で`LookAndFeel`を切り替えているので各ボタンに`ActionListener`を追加してチェックされた時に`LookAndFeel`の変更を取得している
 -- アクションが実行された時点では`LookAndFeel`の変更が完了しておらず`UIManager`のプロパティ値も前の`LookAndFeel`のままなので、その値の取得は`EventQueue.invokeLater(...)`を使って一連の`UI`イベントの一番最後に実行する
+
+#en{{
+The example above tests detecting `LookAndFeel` changes in the following `3` ways.
+
+- `UIManager`: `propertyChange`
+    - Detects `LookAndFeel` changes using `UIManager.addPropertyChangeListener(PropertyChangeListener)`
+    - In this example, the `PropertyChangeListener` is set after the first call to `UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName())`, so it does not respond to that call
+- `JPanel`: `updateUI`
+    - Detects changes by overriding `JComponent.updateUI()`, which is always called when the `LookAndFeel` is changed (when `SwingUtilities.updateComponentTreeUI(...)` is called)
+    - This method may be called before the constructor of the component that overrides it is executed, so child components are updated at the very end of the series of `UI` events using `EventQueue.invokeLater(...)`
+- `JMenuItem`: `actionPerformed`
+    - In this example, the `LookAndFeel` is switched with `JRadioButtonMenuItem`s, so an `ActionListener` is added to each button to detect the `LookAndFeel` change when the button is selected
+    - When the action is performed, the `LookAndFeel` change is not yet complete and the property values of `UIManager` are still those of the previous `LookAndFeel`, so the values are read at the very end of the series of `UI` events using `EventQueue.invokeLater(...)`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/UIManager.html#addPropertyChangeListener-java.beans.PropertyChangeListener- UIManager#addPropertyChangeListener(...) (Java Platform SE 8)]

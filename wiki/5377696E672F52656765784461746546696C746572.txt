@@ -2,52 +2,89 @@
 category: swing
 folder: RegexDateFilter
 title: JTableのセルに設定した日付をRegexFilterでフィルタリングする
+title-en: Filter dates in JTable cells with RegexFilter
 tags: [JTable, RowFilter, Date]
 author: aterai
 pubdate: 2016-04-11T00:24:26+09:00
 description: JTableのセルに設定した日付をRegexFilterなどでフィルタリングするテストを行います。
+summary-ja: JTableのセルに設定した日付をRegexFilterなどでフィルタリングするテストを行います。
+summary-en: Tests filtering dates set in JTable cells using RegexFilter and other filters.
 image: https://lh3.googleusercontent.com/-yjS3rTYWgk0/VwprmN868uI/AAAAAAAAOSs/-HBZ7l1VimsTNtZo7FDk0wwasI3G4wirACCo/s800-Ic42/RegexDateFilter.png
 ---
 * Summary [#summary]
 `JTable`のセルに設定した日付を`RegexFilter`などでフィルタリングするテストを行います。
 
+#en{{
+Tests filtering dates set in `JTable` cells using `RegexFilter` and other filters.
+}}
+
 #download(https://lh3.googleusercontent.com/-yjS3rTYWgk0/VwprmN868uI/AAAAAAAAOSs/-HBZ7l1VimsTNtZo7FDk0wwasI3G4wirACCo/s800-Ic42/RegexDateFilter.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-ActionListener al = e -> {
-  Object o = e.getSource();
-  String txt = field.getText();
-  if (r1.equals(o)) {
-    sorter.setRowFilter(RowFilter.regexFilter(txt));
-  } else if (r2.equals(o)) {
-    sorter.setRowFilter(new RegexDateFilter(Pattern.compile(txt)));
-  } else {
+JRadioButton r0 = new JRadioButton("null", true);
+r0.addItemListener(e -> {
+  if (e.getStateChange() == ItemEvent.SELECTED) {
     sorter.setRowFilter(null);
   }
-};
+});
+
+JRadioButton r1 = new JRadioButton("RowFilter.regexFilter");
+r1.addItemListener(e -> {
+  if (e.getStateChange() == ItemEvent.SELECTED) {
+    sorter.setRowFilter(PatternUtils.getPattern(field, log)
+        .map(p -> RowFilter.<TableModel, Integer>regexFilter(p.pattern()))
+        .orElse(null));
+  }
+});
+
+JRadioButton r2 = new JRadioButton("new RowFilter()");
+r2.addItemListener(e -> {
+  if (e.getStateChange() == ItemEvent.SELECTED) {
+    sorter.setRowFilter(PatternUtils.getPattern(field, log)
+        .map(RegexDateFilter::new)
+        .orElse(null));
+  }
+});
+// ...
+
+final class PatternUtils {
+  private PatternUtils() {
+    /* Utility class */
+  }
+
+  // Returns empty if the input is not a valid regular expression, so that all rows are shown
+  public static Optional<Pattern> getPattern(JTextField field, JTextArea log) {
+    Optional<Pattern> pattern = Optional.empty();
+    try {
+      pattern = Optional.of(Pattern.compile(field.getText()));
+    } catch (PatternSyntaxException ex) {
+      UIManager.getLookAndFeel().provideErrorFeedback(field);
+      log.append(ex.getMessage() + "\n");
+    }
+    return pattern;
+  }
+}
 
 class RegexDateFilter extends RowFilter<TableModel, Integer> {
   private final Matcher matcher;
+
   protected RegexDateFilter(Pattern pattern) {
     super();
     this.matcher = pattern.matcher("");
   }
 
-  @Override public boolean include(
-      Entry<? extends TableModel, ? extends Integer> entry) {
-    for (int i = entry.getValueCount() - 1; i >= 0; i--) {
-      Object v = entry.getValue(i);
-      if (v instanceof Date) {
-        matcher.reset(DateFormat.getDateInstance().format(v));
-      } else {
-        matcher.reset(entry.getStringValue(i));
-      }
-      if (matcher.find()) {
-        return true;
-      }
-    }
-    return false;
+  @Override public boolean include(Entry<? extends TableModel, ? extends Integer> entry) {
+    return IntStream.range(0, entry.getValueCount())
+        .anyMatch(i -> {
+          Object v = entry.getValue(i);
+          if (v instanceof Date) {
+            matcher.reset(DateFormat.getDateInstance().format(v));
+          } else {
+            matcher.reset(entry.getStringValue(i));
+          }
+          return matcher.find();
+        });
   }
 }
 }}
@@ -56,8 +93,19 @@ class RegexDateFilter extends RowFilter<TableModel, Integer> {
 - `null`
 -- フィルタをクリア
 - `RowFilter.regexFilter`
--- `RowFilter.regexFilter(txt)`を設定
+-- `RowFilter.regexFilter(...)`を設定
+-- 正規表現が不正な場合はフィルタをクリアし、ログにエラー内容を表示する(`new RowFilter()`でも同様)
 -- 以下のように`RowFilter.regexFilter`では`Date#toString()`メソッドが使用されるため、セルに表示中の文字列ではフィルタリングされない
+
+#en{{
+- `null`
+    - Clears the filter
+- `RowFilter.regexFilter`
+    - Sets `RowFilter.regexFilter(...)`
+    - If the regular expression is invalid, the filter is cleared and the error is shown in the log (the same applies to `new RowFilter()`)
+    - As shown below, `RowFilter.regexFilter` uses the `Date#toString()` method, so the rows are not filtered by the text displayed in the cells
+}}
+
 #code{{
 // @see javax/swing/RowFilter.java
 public static abstract class Entry<M, I> {
@@ -68,10 +116,19 @@ public static abstract class Entry<M, I> {
   }
   // ...
 }}
+
 -- 例: `12`ではすべての行が非表示だが`Dec`では`2`行表示される
 - `new RowFilter()`
 -- `RowFilter<TableModel, Integer>`を継承するフィルタを作成して設定
 -- このフィルタでは以下のように`DateRenderer`が表示に使用しているデフォルトの`DateFormat`を使用して`Date`を文字列に変換してフィルタリングを行う
+
+#en{{
+- Example: `12` hides all rows, but `Dec` displays `2` rows
+- `new RowFilter()`
+    - Creates and sets a filter that extends `RowFilter<TableModel, Integer>`
+    - This filter converts each `Date` to a string using the default `DateFormat`, which `DateRenderer` also uses for display as shown below, and then filters the rows
+}}
+
 #code{{
 // @see javax/swing/JTable.java
 static class DateRenderer extends DefaultTableCellRenderer.UIResource {
@@ -85,6 +142,10 @@ static class DateRenderer extends DefaultTableCellRenderer.UIResource {
 
 ----
 - `JDK 1.8.0`以上の場合、`toString()`でロケールを無視する`Date`ではなく`LocalDateTime`を使用すれば`LocalDateTime#toString()`が`ISO-8601`形式の文字列を返すので面倒が少ない
+
+#en{{
+- In `JDK 1.8.0` or later, it is easier to use `LocalDateTime` instead of `Date`, whose `toString()` ignores the locale, because `LocalDateTime#toString()` returns a string in `ISO-8601` format
+}}
 
 #code{{
 LocalDateTime d = LocalDateTime.of(2002, 12, 31, 0, 0);

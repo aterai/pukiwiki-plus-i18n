@@ -2,58 +2,75 @@
 category: swing
 folder: SplitPaneResetToPreferredSizes
 title: JSplitPaneのDivider位置を推奨サイズでリセットする
+title-en: Reset the Divider position of a JSplitPane based on the preferred sizes
 tags: [JSplitPane]
 author: aterai
 pubdate: 2025-01-13T07:48:08+09:00
 description: JSplitPaneのDivider位置を子コンポーネントの推奨サイズに基づいた初期状態に戻します。
+summary-ja: JSplitPaneのDivider位置を子コンポーネントの推奨サイズに基づいた初期状態に戻します。
+summary-en: Resets the Divider position of a JSplitPane to its initial state based on the preferred sizes of the child components.
 image: https://drive.google.com/uc?id=1Hc0OMtVR8BJKRoCgCOtn7t-sEfZtLVI-
 ---
 * Summary [#summary]
 `JSplitPane`の`Divider`位置を子コンポーネントの推奨サイズに基づいた初期状態に戻します。
+
+#en{{
+Resets the `Divider` position of a `JSplitPane` to its initial state based on the preferred sizes of the child components.
+}}
 
 #download(https://drive.google.com/uc?id=1Hc0OMtVR8BJKRoCgCOtn7t-sEfZtLVI-)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 SpinnerNumberModel model1 = new SpinnerNumberModel(100, 10, 300, 10);
-JScrollPane scroll1 = makeScrollPane(new JTree(), model1);
+JScrollPane scroll1 = createScrollPane(new JTree(), model1);
 SpinnerNumberModel model2 = new SpinnerNumberModel(150, 10, 300, 10);
 JTextArea textArea = new JTextArea();
-JScrollPane scroll2 = makeScrollPane(textArea, model2);
+JScrollPane scroll2 = createScrollPane(textArea, model2);
 JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, scroll1, scroll2);
 split.setOneTouchExpandable(true);
 split.setContinuousLayout(true);
-JMenu menu1 = new JMenu("JSplitPane");
-menu1.add(makeSpinner("L: ", model1));
-menu1.add(makeSpinner("R: ", model2));
-menu1.addSeparator();
-menu1.add("resetToPreferredSizes").addActionListener(e -> {
+
+JMenu menu = new JMenu("JSplitPane");
+menu.add(createSpinner("L: ", model1));
+menu.add(createSpinner("R: ", model2));
+menu.addSeparator();
+menu.add("resetToPreferredSizes").addActionListener(e -> {
   split.resetToPreferredSizes();
-  info(split, textArea);
+  appendDividerInfo(split, textArea);
 });
-menu1.addSeparator();
 // ...
-JMenu menu2 = new JMenu("ResizeWeight");
-JRadioButtonMenuItem r0 = new JRadioButtonMenuItem("0.0", true);
-menu2.add(r0).addActionListener(e -> split.setResizeWeight(0d));
-JRadioButtonMenuItem r1 = new JRadioButtonMenuItem("0.5");
-menu2.add(r1).addActionListener(e -> split.setResizeWeight(.5));
-JRadioButtonMenuItem r2 = new JRadioButtonMenuItem("1.0");
-menu2.add(r2).addActionListener(e -> split.setResizeWeight(1d));
-ButtonGroup group = new ButtonGroup();
-for (AbstractButton r : Arrays.asList(r0, r1, r2)) {
-  group.add(r);
-}
 JMenuBar menuBar = new JMenuBar();
-menuBar.add(menu1);
-menuBar.add(menu2);
+menuBar.add(menu);
+menuBar.add(createResizeWeightMenu(split));
+// ...
+private static JMenu createResizeWeightMenu(JSplitPane split) {
+  JMenu menu = new JMenu("ResizeWeight");
+  ButtonGroup group = new ButtonGroup();
+  for (double weight : new double[] {0d, .5, 1d}) {
+    // Select the item that matches the current resize weight (default: 0.0)
+    boolean selected = Double.compare(weight, split.getResizeWeight()) == 0;
+    JMenuItem item = new JRadioButtonMenuItem(String.valueOf(weight), selected);
+    item.addActionListener(e -> split.setResizeWeight(weight));
+    group.add(item);
+    menu.add(item);
+  }
+  return menu;
+}
 }}
 
 * Description [#description]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JSplitPane.html#resetToPreferredSizes-- JSplitPane#resetToPreferredSizes()]を実行すれば、`Divider`の位置を左右の子コンポーネントの推奨サイズに基づいた初期位置にリセット可能
 - 左右の推奨サイズ(幅)の合計が`JSplitPane`の幅以下の場合はその余りスペースを[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JSplitPane.html#getResizeWeight-- JSplitPane#getResizeWeight()]の値で配分した位置にリセット
-- 左右の推奨サイズ(幅)の合計が`JSplitPane`の幅以上の場合は、その推奨サイズ(`getPreferredSize()`)ではなく最小サイズ(`getMinimumSizes()`)に基づいた余りスペースを計算し、[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JSplitPane.html#getResizeWeight-- JSplitPane#getResizeWeight()]の値でそれぞれ配分した位置にリセット
--- たとえばJSplitPaneの幅を`300px`、左コンポーネントの推奨サイズを`200px`、右を`250px`、リサイズウェイトを`0.0`とした状態で`JSplitPane#getResizeWeight()`を実行すると左コンポーネントの最小サイズ`23px`の位置に`Divider`は配置される
+- 左右の推奨サイズ(幅)の合計が`JSplitPane`の幅より大きい場合は、その推奨サイズ(`getPreferredSize()`)ではなく最小サイズ(`getMinimumSize()`)に基づいた余りスペースを計算し、[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JSplitPane.html#getResizeWeight-- JSplitPane#getResizeWeight()]の値でそれぞれ配分した位置にリセット
+-- たとえば`JSplitPane`の幅を`300px`、左コンポーネントの推奨サイズを`200px`、右を`250px`、リサイズウェイトを`0.0`とした状態で`JSplitPane#resetToPreferredSizes()`を実行すると左コンポーネントの最小サイズ`23px`の位置に`Divider`は配置される
+
+#en{{
+- Calling [https://docs.oracle.com/javase/8/docs/api/javax/swing/JSplitPane.html#resetToPreferredSizes-- JSplitPane#resetToPreferredSizes()] resets the `Divider` to its initial position based on the preferred sizes of the left and right child components
+- If the sum of the preferred sizes (widths) of the left and right components is less than or equal to the width of the `JSplitPane`, the `Divider` is reset to the position where the remaining space is distributed according to the value of [https://docs.oracle.com/javase/8/docs/api/javax/swing/JSplitPane.html#getResizeWeight-- JSplitPane#getResizeWeight()]
+- If the sum of the preferred sizes (widths) of the left and right components exceeds the width of the `JSplitPane`, the remaining space is calculated based on the minimum sizes (`getMinimumSize()`) instead of the preferred sizes (`getPreferredSize()`), and the `Divider` is reset to the position where that space is distributed according to the value of [https://docs.oracle.com/javase/8/docs/api/javax/swing/JSplitPane.html#getResizeWeight-- JSplitPane#getResizeWeight()]
+    - For example, if the width of the `JSplitPane` is `300px`, the preferred size of the left component is `200px`, that of the right is `250px`, and the resize weight is `0.0`, calling `JSplitPane#resetToPreferredSizes()` places the `Divider` at `23px`, the minimum size of the left component
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JSplitPane.html#getResizeWeight-- JSplitPane#getResizeWeight()]

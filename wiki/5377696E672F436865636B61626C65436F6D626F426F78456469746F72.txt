@@ -2,10 +2,13 @@
 category: swing
 folder: CheckableComboBoxEditor
 title: JComboBoxのComboBoxEditorに編集可能なJCheckBoxを追加する
+title-en: Add an editable JCheckBox to the ComboBoxEditor of a JComboBox
 tags: [JComboBox, ComboBoxEditor, JCheckBox]
 author: aterai
 pubdate: 2018-11-05T16:25:10+09:00
 description: JComboBoxを編集可能に設定し、ComboBoxEditorとして複数のJCheckBoxとJTextFieldを配置したJPanelを設定します。
+summary-ja: JComboBoxを編集可能に設定し、ComboBoxEditorとして複数のJCheckBoxとJTextFieldを配置したJPanelを設定します。
+summary-en: Makes the JComboBox editable and sets a JPanel containing multiple JCheckBoxes and a JTextField as its ComboBoxEditor.
 image: https://drive.google.com/uc?id=1f3vhPqkXg-Jg6AK0p01Pn7aGRTo-Wlv0pw
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/11/add-editable-jcheckbox-to.html
@@ -14,50 +17,56 @@ hreflang:
 * Summary [#summary]
 `JComboBox`を編集可能に設定し、`ComboBoxEditor`として複数の`JCheckBox`と`JTextField`を配置した`JPanel`を設定します。
 
+#en{{
+Makes the `JComboBox` editable and sets a `JPanel` containing multiple `JCheckBox`es and a `JTextField` as its `ComboBoxEditor`.
+}}
+
 #download(https://drive.google.com/uc?id=1f3vhPqkXg-Jg6AK0p01Pn7aGRTo-Wlv0pw)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class CheckComboBoxEditor implements ComboBoxEditor {
-  private final EditorPanel editor = new EditorPanel(new ComboItem());
+  private final EditorPanel editorPanel = new EditorPanel(new ComboItem());
+
   @Override public void selectAll() {
-    editor.selectAll();
+    editorPanel.selectAll();
   }
 
   @Override public Object getItem() {
-    return editor.getItem();
+    return editorPanel.getItem();
   }
 
   @Override public void setItem(Object anObject) {
-    EventQueue.invokeLater(() -> {
-      Container c = SwingUtilities.getAncestorOfClass(
-          JComboBox.class, getEditorComponent());
-      if (c instanceof JComboBox) {
-        JComboBox<?> combo = (JComboBox<?>) c;
-        int idx = combo.getSelectedIndex();
-        if (idx >= 0 && idx != editor.getEditingIndex()) {
-          System.out.println("setItem: " + idx);
-          editor.setEditingIndex(idx);
-        }
+    // The selected index is checked later because the editor might not
+    // have been added to the JComboBox yet when this method is called
+    EventQueue.invokeLater(this::updateEditingIndex);
+    editorPanel.setItem(
+        anObject instanceof ComboItem ? (ComboItem) anObject : new ComboItem());
+  }
+
+  private void updateEditingIndex() {
+    Container c = SwingUtilities.getAncestorOfClass(
+        JComboBox.class, getEditorComponent());
+    if (c instanceof JComboBox) {
+      // Keep the last valid index, since getSelectedIndex() returns -1
+      // while the text is being edited
+      int idx = ((JComboBox<?>) c).getSelectedIndex();
+      if (idx >= 0) {
+        editorPanel.setEditingIndex(idx);
       }
-    });
-    if (anObject instanceof ComboItem) {
-      editor.setItem((ComboItem) anObject);
-    } else {
-      editor.setItem(new ComboItem());
     }
   }
 
   @Override public Component getEditorComponent() {
-    return editor;
+    return editorPanel;
   }
 
   @Override public void addActionListener(ActionListener l) {
-    editor.addActionListener(l);
+    editorPanel.addActionListener(l);
   }
 
   @Override public void removeActionListener(ActionListener l) {
-    editor.removeActionListener(l);
+    editorPanel.removeActionListener(l);
   }
 }
 
@@ -68,47 +77,23 @@ final class EditorPanel extends JPanel {
   private final transient ComboItem data;
   private int editingIndex = -1;
 
-  protected EditorPanel(ComboItem data) {
+  /* default */ EditorPanel(ComboItem data) {
     super();
     this.data = data;
     setItem(data);
 
-    enabledCheck.addActionListener(e -> {
-      Container c = SwingUtilities.getAncestorOfClass(JComboBox.class, this);
-      if (c instanceof JComboBox) {
-        JComboBox<?> combo = (JComboBox<?>) c;
-        ComboItem item = (ComboItem) combo.getItemAt(editingIndex);
-        item.setEnabled(((JCheckBox) e.getSource()).isSelected());
-        editableCheck.setEnabled(item.isEnabled());
-        textField.setEnabled(item.isEnabled());
-        combo.setSelectedIndex(editingIndex);
-      }
-    });
+    enabledCheck.addActionListener(e -> updateEditingItem(
+        item -> item.setEnabled(enabledCheck.isSelected())));
     enabledCheck.setOpaque(false);
     enabledCheck.setFocusable(false);
 
-    editableCheck.addActionListener(e -> {
-      Container c = SwingUtilities.getAncestorOfClass(JComboBox.class, this);
-      if (c instanceof JComboBox) {
-        JComboBox<?> combo = (JComboBox<?>) c;
-        ComboItem item = (ComboItem) combo.getItemAt(editingIndex);
-        item.setEditable(((JCheckBox) e.getSource()).isSelected());
-        textField.setEditable(item.isEditable());
-        combo.setSelectedIndex(editingIndex);
-      }
-    });
+    editableCheck.addActionListener(e -> updateEditingItem(
+        item -> item.setEditable(editableCheck.isSelected())));
     editableCheck.setOpaque(false);
     editableCheck.setFocusable(false);
 
-    textField.addActionListener(e -> {
-      Container c = SwingUtilities.getAncestorOfClass(JComboBox.class, this);
-      if (c instanceof JComboBox) {
-        JComboBox<?> combo = (JComboBox<?>) c;
-        ComboItem item = (ComboItem) combo.getItemAt(editingIndex);
-        item.setText(((JTextField) e.getSource()).getText());
-        combo.setSelectedIndex(editingIndex);
-      }
-    });
+    textField.addActionListener(e -> updateEditingItem(
+        item -> item.setText(textField.getText())));
     textField.setBorder(BorderFactory.createEmptyBorder());
     textField.setOpaque(false);
 
@@ -120,8 +105,20 @@ final class EditorPanel extends JPanel {
     add(textField);
   }
 
-  public int getEditingIndex() {
-    return editingIndex;
+  // Applies the change to the model item being edited and reselects it
+  private void updateEditingItem(Consumer<ComboItem> updater) {
+    Container c = SwingUtilities.getAncestorOfClass(JComboBox.class, this);
+    if (c instanceof JComboBox) {
+      JComboBox<?> combo = (JComboBox<?>) c;
+      // getItemAt(...) returns null if the editing index is out of range
+      Object o = combo.getItemAt(editingIndex);
+      if (o instanceof ComboItem) {
+        ComboItem item = (ComboItem) o;
+        updater.accept(item);
+        setItem(item);
+        combo.setSelectedIndex(editingIndex);
+      }
+    }
   }
 
   public void setEditingIndex(int idx) {
@@ -169,22 +166,28 @@ final class EditorPanel extends JPanel {
 - `setEditable(false), setRenderer(...)`
 -- 編集不可の`JComboBox`にレンダラーとして複数の`JCheckBox`と`JTextField`を配置した`JPanel`を使用
 -- 編集不可の`JComboBox`やドロップダウンリストの描画にのみ(このためイベントなどは無効)レンダラーとして設定した`JPanel`が使用される
+-- ドロップダウンリスト内で選択されているセルのみ背景を不透明にして選択色で描画し、`JComboBox`本体に表示されるセル(`index`が`-1`)は透明のままにする
+
+#en{{
+- `setEditable(false), setRenderer(...)`
+    - A `JPanel` containing multiple `JCheckBox`es and a `JTextField` is used as the renderer of a non-editable `JComboBox`
+    - The `JPanel` set as the renderer is only used to paint the non-editable `JComboBox` and its drop-down list, so events such as mouse clicks are ignored
+    - Only the cell selected in the drop-down list is made opaque and painted with the selection color, while the cell displayed in the `JComboBox` itself (its `index` is `-1`) remains transparent
+}}
 
 #code{{
 class CheckComboBoxRenderer<E extends ComboItem> implements ListCellRenderer<E> {
-  private static final Color SBGC = new Color(100, 200, 255);
+  private static final Color SELECTION_BGC = new Color(0x64_C8_FF);
   private final EditorPanel renderer = new EditorPanel(new ComboItem());
+
   @Override public Component getListCellRendererComponent(
       JList<? extends E> list, E value, int index,
       boolean isSelected, boolean cellHasFocus) {
     renderer.setItem(value);
-    if (isSelected && index >= 0) {
-      renderer.setOpaque(true);
-      renderer.setBackground(SBGC);
-    } else {
-      renderer.setOpaque(false);
-      renderer.setBackground(Color.WHITE);
-    }
+    // index == -1: the cell is painted in the combo box itself, not in the drop-down list
+    boolean highlight = isSelected && index >= 0;
+    renderer.setOpaque(highlight);
+    renderer.setBackground(highlight ? SELECTION_BGC : list.getBackground());
     return renderer;
   }
 }
@@ -195,6 +198,24 @@ class CheckComboBoxRenderer<E extends ComboItem> implements ListCellRenderer<E> 
 -- 編集可能な`JComboBox`のエディタとして設定した`JPanel`がそのまま使用されるため`JCheckBox`などに設定した`ActionListener`なども有効
 --- 左`JCheckBox`: 右`JCheckBox`と`JTextField`の`setEnabled(...)`を切り替える
 --- 右`JCheckBox`: `JTextField`の`setEditable(...)`を切り替える
+--- `JTextField`: KBD{Enter}キーで編集中のアイテムの文字列を更新する
+-- `JTextField`の文字列を編集中は`JComboBox#getSelectedIndex()`が`-1`を返す場合があるため、`ComboBoxEditor#setItem(...)`が呼ばれたときに有効な選択インデックスを`editingIndex`として保存しておく
+--- `ComboBoxEditor#setItem(...)`が呼ばれた時点ではエディタがまだ`JComboBox`に追加されていない場合があるので、`EventQueue.invokeLater(...)`で後から選択インデックスを取得する
+-- `JCheckBox`や`JTextField`の`ActionListener`は、`editingIndex`のモデルアイテムを更新してエディタに反映し、`JComboBox#setSelectedIndex(editingIndex)`で選択し直す
+--- `editingIndex`が範囲外の場合は`JComboBox#getItemAt(...)`が`null`を返すので何も更新しない
+
+#en{{
+- `setEditable(true), setRenderer(...), setEditor(...)`
+    - A `JPanel` containing multiple `JCheckBox`es and a `JTextField` is used as both the renderer and the editor of an editable `JComboBox`
+    - The `JPanel` set as the editor of the editable `JComboBox` is used as is, so the `ActionListener`s added to the `JCheckBox`es and the `JTextField` also work
+        - Left `JCheckBox`: Toggles `setEnabled(...)` of the right `JCheckBox` and the `JTextField`
+        - Right `JCheckBox`: Toggles `setEditable(...)` of the `JTextField`
+        - `JTextField`: Updates the text of the item being edited when the KBD{Enter} key is pressed
+    - `JComboBox#getSelectedIndex()` may return `-1` while the text of the `JTextField` is being edited, so the valid selected index is saved as `editingIndex` when `ComboBoxEditor#setItem(...)` is called
+        - The editor might not have been added to the `JComboBox` yet when `ComboBoxEditor#setItem(...)` is called, so the selected index is retrieved later using `EventQueue.invokeLater(...)`
+    - The `ActionListener`s of the `JCheckBox`es and the `JTextField` update the model item at `editingIndex`, apply it to the editor, and reselect it with `JComboBox#setSelectedIndex(editingIndex)`
+        - If `editingIndex` is out of range, `JComboBox#getItemAt(...)` returns `null` and nothing is updated
+}}
 
 * Reference [#reference]
 - [[JComboBoxのEditorComponentにJButtonを配置>Swing/ButtonInComboEditor]]

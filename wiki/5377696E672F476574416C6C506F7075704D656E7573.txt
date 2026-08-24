@@ -2,14 +2,21 @@
 category: swing
 folder: GetAllPopupMenus
 title: MenuSelectionManagerですべてのJPopupMenuを取得する
+title-en: Get all JPopupMenus using MenuSelectionManager
 tags: [JPopupMenu, Focus]
 author: aterai
 pubdate: 2017-01-30T15:17:50+09:00
 description: MenuSelectionManagerですべてのJPopupMenuを取得し、任意のタイミングでそれらを非表示に切り替えます。
+summary-ja: MenuSelectionManagerですべてのJPopupMenuを取得し、任意のタイミングでそれらを非表示に切り替えます。
+summary-en: Gets all open JPopupMenus with MenuSelectionManager and hides them at any desired time.
 image: https://drive.google.com/uc?id=18mKH-3iW9D0-aw0doM7C-6-hFWoe-JMa7w
 ---
 * Summary [#summary]
 `MenuSelectionManager`ですべての`JPopupMenu`を取得し、任意のタイミングでそれらを非表示に切り替えます。
+
+#en{{
+Gets all open `JPopupMenu`s with `MenuSelectionManager` and hides them at any desired time.
+}}
 
 #download(https://drive.google.com/uc?id=18mKH-3iW9D0-aw0doM7C-6-hFWoe-JMa7w)
 
@@ -36,13 +43,29 @@ tabs.getActionMap().put("next2", new AbstractAction() {
 - KBD{Ctrl+2}: `next1`
 -- `JTable`に設定した`JPopupMenu`を開いた状態(`JPopupMenu`にフォーカスがある)の場合、`JTabbedPane`に設定したキー入力(`JComponent.WHEN_FOCUSED`)によるタブ切替アクションは実行不可
 - KBD{Ctrl+3}: `prev2`
--- `JTabbedPane`に設定したキー入力(`JComponent.WHEN_IN_FOCUSED_WINDOW`)によるタブ切替アクションを実行する場合、直前に自前のマウスプレスイベント発行してすべての`JPopupMenu`を閉じる
+-- `JTabbedPane`に設定したキー入力(`JComponent.WHEN_IN_FOCUSED_WINDOW`)によるタブ切替アクションを実行する場合、直前に自前のマウスプレスイベントを発行してすべての`JPopupMenu`を閉じる
 - KBD{Ctrl+4}: `next2`
 -- `JTabbedPane`に設定したキー入力(`JComponent.WHEN_IN_FOCUSED_WINDOW`)によるタブ切替アクションを実行する場合、`MenuSelectionManager#getSelectedPath()`ですべての`JPopupMenu`を取得して`JPopupMenu#setVisible(false)`で非表示にする
 -- 参考: `javax/swing/plaf/basic/BasicPopupMenuUI.java`の`List<JPopupMenu> getPopups()`メソッド
 
 ----
-- 以下のように`LayeredPane#getComponentsInLayer(JLayeredPane.POPUP_LAYER)`で表示中の`JPopupMenu`を取得する方法もあるが、親`JFrame`の外に表示される`HeavyWeightWindow`を使用した`JPopupMenu`が取得できない
+- 以下のように`JLayeredPane#getComponentsInLayer(JLayeredPane.POPUP_LAYER)`で表示中の`JPopupMenu`を取得する方法もあるが、親`JFrame`の外に表示される`HeavyWeightWindow`を使用した`JPopupMenu`が取得できない
+
+#en{{
+- KBD{Ctrl+1}: `prev1`
+    - If the tab switching action bound to a key on the `JTabbedPane` (`JComponent.WHEN_IN_FOCUSED_WINDOW`) is performed while the `JPopupMenu` set on the `JTable` is open, the previous tab is selected but the `JPopupMenu` stays open
+    - Moving the focus away from the `JTable` with `requestFocusInWindow()` or similar does not close the `JPopupMenu`
+- KBD{Ctrl+2}: `next1`
+    - While the `JPopupMenu` set on the `JTable` is open (the `JPopupMenu` has the focus), the tab switching action bound to a key on the `JTabbedPane` (`JComponent.WHEN_FOCUSED`) cannot be performed
+- KBD{Ctrl+3}: `prev2`
+    - When the tab switching action bound to a key on the `JTabbedPane` (`JComponent.WHEN_IN_FOCUSED_WINDOW`) is performed, a synthetic mouse press event is dispatched first to close all `JPopupMenu`s
+- KBD{Ctrl+4}: `next2`
+    - When the tab switching action bound to a key on the `JTabbedPane` (`JComponent.WHEN_IN_FOCUSED_WINDOW`) is performed, all `JPopupMenu`s are obtained with `MenuSelectionManager#getSelectedPath()` and hidden with `JPopupMenu#setVisible(false)`
+    - Reference: the `List<JPopupMenu> getPopups()` method in `javax/swing/plaf/basic/BasicPopupMenuUI.java`
+
+- The visible `JPopupMenu`s can also be obtained with `JLayeredPane#getComponentsInLayer(JLayeredPane.POPUP_LAYER)` as shown below, but this does not find a `JPopupMenu` that uses a `HeavyWeightWindow` displayed outside the parent `JFrame`
+}}
+
 #code{{
 JLayeredPane lp = ((JFrame) tabs.getTopLevelAncestor()).getLayeredPane();
 for (Component c: lp.getComponentsInLayer(JLayeredPane.POPUP_LAYER)) {

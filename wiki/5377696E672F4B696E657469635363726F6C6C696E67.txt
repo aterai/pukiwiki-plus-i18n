@@ -2,137 +2,265 @@
 category: swing
 folder: KineticScrolling
 title: JScrollPaneでキネティックスクロール
+title-en: Implement kinetic scrolling in a JScrollPane
 tags: [JScrollPane, Animation, MouseListener, JViewport]
 author: aterai
 pubdate: 2010-08-16T13:34:26+09:00
-description: JScrollPaneにキネティックスクロール(慣性スクロール)風の動作をするマウスリスナーを設定します。
+description: JScrollPaneに慣性スクロール風の動作を実行するマウスリスナーを設定します。
+summary-ja: JScrollPaneに慣性スクロール風の動作を実行するマウスリスナーを設定します。
+summary-en: Install a mouse listener on a JScrollPane that performs inertial (kinetic) scrolling.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTO32D08pI/AAAAAAAAAdE/TpuoGrYo-Q0/s800/KineticScrolling.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2010/08/kinetic-scrolling-jscrollpane.html
     lang: en
 ---
 * Summary [#summary]
-`JScrollPane`にキネティックスクロール(慣性スクロール)風の動作をするマウスリスナーを設定します。
+`JScrollPane`に慣性スクロール風の動作を実行するマウスリスナーを設定します。
+
+#en{{
+Install a mouse listener on a `JScrollPane` that performs inertial (kinetic) scrolling.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTO32D08pI/AAAAAAAAAdE/TpuoGrYo-Q0/s800/KineticScrolling.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class KineticScrollingListener2 extends MouseAdapter implements HierarchyListener {
+abstract class KineticScrollingListener extends MouseAdapter implements HierarchyListener {
   protected static final int SPEED = 4;
   protected static final int DELAY = 10;
-  protected static final double D = .8;
-  protected final JComponent label;
-  protected final Point startPt = new Point();
-  protected final Point delta = new Point();
-  protected final Cursor dc;
-  protected final Cursor hc = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR);
-  protected final Timer inside = new Timer(DELAY, null);
-  protected final Timer outside = new Timer(DELAY, null);
+  protected static final double DAMPING = .8;
+  // Velocity of the view position in pixels per timer tick
+  protected final Point velocity = new Point();
+  private final Cursor defaultCursor;
+  private final Cursor handCursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR);
+  private final JComponent view;
+  private final Point prevPt = new Point();
 
-  protected static boolean isInside(JViewport viewport, JComponent comp) {
-    Point vp = viewport.getViewPosition();
-    return vp.x >= 0 && vp.x + viewport.getWidth() - comp.getWidth() <= 0
-        && vp.y >= 0 && vp.y + viewport.getHeight() - comp.getHeight() <= 0;
-  }
-
-  protected KineticScrollingListener2(JComponent comp) {
+  protected KineticScrollingListener(JComponent view) {
     super();
-    this.label = comp;
-    this.dc = comp.getCursor();
-    inside.addActionListener(e -> dragInside());
-    outside.addActionListener(e -> dragOutside());
+    this.view = view;
+    this.defaultCursor = view.getCursor();
   }
 
-  private void dragInside() {
-    JViewport viewport = (JViewport) SwingUtilities.getUnwrappedParent(label);
-    Point vp = viewport.getViewPosition();
-    // System.out.format("s: %s, %s%n", delta, vp);
-    vp.translate(-delta.x, -delta.y);
-    viewport.setViewPosition(vp);
-    if (Math.abs(delta.x) > 0 || Math.abs(delta.y) > 0) {
-      delta.setLocation((int) (delta.x * D), (int) (delta.y * D));
-      // Outside
-      if (vp.x < 0 || vp.x + viewport.getWidth() - label.getWidth() > 0) {
-        delta.x = (int) (delta.x * D);
-      }
-      if (vp.y < 0 || vp.y + viewport.getHeight() - label.getHeight() > 0) {
-        delta.y = (int) (delta.y * D);
-      }
-    } else {
-      inside.stop();
-      if (!isInside(viewport, label)) {
-        outside.start();
-      }
-    }
+  public void install(JComponent c) {
+    c.addMouseListener(this);
+    c.addMouseMotionListener(this);
+    c.addHierarchyListener(this);
   }
 
-  private void dragOutside() {
-    JViewport viewport = (JViewport) SwingUtilities.getUnwrappedParent(label);
-    Point vp = viewport.getViewPosition();
-    // System.out.format("r: %s%n", vp);
-    if (vp.x < 0) {
-      vp.x = (int) (vp.x * D);
-    }
-    if (vp.y < 0) {
-      vp.y = (int) (vp.y * D);
-    }
-    if (vp.x + viewport.getWidth() - label.getWidth() > 0) {
-      vp.x = (int) (vp.x - (vp.x + viewport.getWidth() - label.getWidth()) * (1d - D));
-    }
-    if (vp.y + viewport.getHeight() > label.getHeight()) {
-      vp.y = (int) (vp.y - (vp.y + viewport.getHeight() - label.getHeight()) * (1d - D));
-    }
-    viewport.setViewPosition(vp);
-    if (isInside(viewport, label)) {
-      outside.stop();
-    }
+  public void uninstall(JComponent c) {
+    c.removeMouseListener(this);
+    c.removeMouseMotionListener(this);
+    c.removeHierarchyListener(this);
   }
+
+  protected JComponent getView() {
+    return view;
+  }
+
+  protected JViewport getViewport() {
+    return (JViewport) SwingUtilities.getUnwrappedParent(view);
+  }
+
+  // Returns true when the velocity has decayed to zero
+  protected boolean decelerate() {
+    velocity.setLocation((int) (velocity.x * DAMPING), (int) (velocity.y * DAMPING));
+    return velocity.x == 0 && velocity.y == 0;
+  }
+
+  protected abstract void drag(JViewport viewport, int dx, int dy);
+
+  protected abstract void startScrolling(JViewport viewport);
+
+  protected abstract void stopScrolling();
 
   @Override public void mousePressed(MouseEvent e) {
-    e.getComponent().setCursor(hc);
-    startPt.setLocation(e.getPoint());
-    inside.stop();
-    outside.stop();
+    e.getComponent().setCursor(handCursor);
+    prevPt.setLocation(e.getPoint());
+    velocity.setLocation(0, 0);
+    stopScrolling();
   }
 
   @Override public void mouseDragged(MouseEvent e) {
     Point pt = e.getPoint();
-    JViewport viewport = (JViewport) SwingUtilities.getUnwrappedParent(label);
-    Point vp = viewport.getViewPosition();
-    vp.translate(startPt.x - pt.x, startPt.y - pt.y);
-    viewport.setViewPosition(vp);
-    delta.setLocation(SPEED * (pt.x - startPt.x), SPEED * (pt.y - startPt.y));
-    startPt.setLocation(pt);
+    int dx = prevPt.x - pt.x;
+    int dy = prevPt.y - pt.y;
+    drag((JViewport) e.getComponent(), dx, dy);
+    velocity.setLocation(SPEED * dx, SPEED * dy);
+    prevPt.setLocation(pt);
   }
 
   @Override public void mouseReleased(MouseEvent e) {
-    e.getComponent().setCursor(dc);
-    JViewport viewport = (JViewport) SwingUtilities.getUnwrappedParent(label);
-    if (isInside(viewport, label)) {
-      inside.start();
-    } else {
-      outside.start();
-    }
+    e.getComponent().setCursor(defaultCursor);
+    startScrolling((JViewport) e.getComponent());
   }
 
   @Override public void hierarchyChanged(HierarchyEvent e) {
-    Component c = e.getComponent();
-    if ((e.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0
-        && !c.isDisplayable()) {
-      inside.stop();
-      outside.stop();
+    boolean b = (e.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0;
+    if (b && !e.getComponent().isDisplayable()) {
+      stopScrolling();
     }
+  }
+}
+
+class ScrollRectToVisibleListener extends KineticScrollingListener {
+  private final Timer scrollTimer = new Timer(DELAY, e -> scroll());
+
+  protected ScrollRectToVisibleListener(JComponent view) {
+    super(view);
+  }
+
+  private void scroll() {
+    drag(getViewport(), velocity.x, velocity.y);
+    if (decelerate()) {
+      scrollTimer.stop();
+    }
+  }
+
+  @Override protected void drag(JViewport viewport, int dx, int dy) {
+    Rectangle rect = viewport.getViewRect();
+    rect.translate(dx, dy);
+    getView().scrollRectToVisible(rect);
+  }
+
+  @Override protected void startScrolling(JViewport viewport) {
+    scrollTimer.start();
+  }
+
+  @Override protected void stopScrolling() {
+    scrollTimer.stop();
+  }
+}
+
+class SetViewPositionListener extends KineticScrollingListener {
+  private final Timer scrollTimer = new Timer(DELAY, e -> scroll());
+  private final Timer springBackTimer = new Timer(DELAY, e -> springBack());
+
+  protected SetViewPositionListener(JComponent view) {
+    super(view);
+  }
+
+  // Returns the view position nearest to vp that keeps the viewport
+  // within the view bounds
+  private Point getNearestInsidePosition(JViewport viewport, Point vp) {
+    int maxX = Math.max(0, getView().getWidth() - viewport.getWidth());
+    int maxY = Math.max(0, getView().getHeight() - viewport.getHeight());
+    int x = Math.max(0, Math.min(vp.x, maxX));
+    int y = Math.max(0, Math.min(vp.y, maxY));
+    return new Point(x, y);
+  }
+
+  private boolean isInside(JViewport viewport) {
+    Point vp = viewport.getViewPosition();
+    return vp.equals(getNearestInsidePosition(viewport, vp));
+  }
+
+  private void scroll() {
+    JViewport viewport = getViewport();
+    drag(viewport, velocity.x, velocity.y);
+    Point vp = viewport.getViewPosition();
+    Point inside = getNearestInsidePosition(viewport, vp);
+    // Decelerate faster while the viewport is outside the view bounds
+    if (vp.x != inside.x) {
+      velocity.x = (int) (velocity.x * DAMPING);
+    }
+    if (vp.y != inside.y) {
+      velocity.y = (int) (velocity.y * DAMPING);
+    }
+    if (decelerate()) {
+      scrollTimer.stop();
+      if (!vp.equals(inside)) {
+        springBackTimer.start();
+      }
+    }
+  }
+
+  private void springBack() {
+    JViewport viewport = getViewport();
+    Point vp = viewport.getViewPosition();
+    Point inside = getNearestInsidePosition(viewport, vp);
+    // Ease the view position back toward the nearest inside position;
+    // the int cast truncates toward zero, so it always reaches the target
+    vp.x = inside.x + (int) ((vp.x - inside.x) * DAMPING);
+    vp.y = inside.y + (int) ((vp.y - inside.y) * DAMPING);
+    viewport.setViewPosition(vp);
+    if (vp.equals(inside)) {
+      springBackTimer.stop();
+    }
+  }
+
+  @Override protected void drag(JViewport viewport, int dx, int dy) {
+    Point vp = viewport.getViewPosition();
+    vp.translate(dx, dy);
+    viewport.setViewPosition(vp);
+  }
+
+  @Override protected void startScrolling(JViewport viewport) {
+    if (isInside(viewport)) {
+      scrollTimer.start();
+    } else {
+      springBackTimer.start();
+    }
+  }
+
+  @Override protected void stopScrolling() {
+    scrollTimer.stop();
+    springBackTimer.stop();
   }
 }
 }}
 
 * Description [#description]
+- `KineticScrollingListener`
+-- マウスドラッグ中は前回のドラッグ位置との差分だけ表示位置を移動し、その差分に`SPEED`を掛けた値をリリース後の初速として保持
+-- マウスがリリースされたらタイマーを起動して初速ぶんの移動を繰り返し、タイマーの毎ティックごとに速度に`DAMPING`(`0.8`)を掛けて減速、速度が`0`になったらタイマーを停止
+-- マウスが押されたらタイマーを停止して速度を`0`にリセットし、`JViewport`が非表示になった場合も`HierarchyListener`でタイマーを停止
 - `scrollRectToVisible`
--- マウスがリリースされたらタイマーを起動し、`JComponent#scrollRectToVisible(Rectangle)`メソッドでスクロール
+-- `JComponent#scrollRectToVisible(Rectangle)`メソッドでスクロールするので、表示位置は`View`として設定した`JLabel`の範囲内に制限される
 - `setViewPosition`
--- マウスがリリースされたらタイマーを起動し、`JViewport#setViewPosition(Point)`メソッドでスクロール
--- `View`として設定されている`JLabel`の外で移動が止まった(またはマウスがリリースされた)場合は、別のタイマーで`JLabel`の縁まで戻る
+-- `JViewport#setViewPosition(Point)`メソッドでスクロールするので、`JLabel`の外まで移動可能
+-- `JLabel`の外にはみ出している間は`DAMPING`をさらに掛けて減速を強める
+-- `JLabel`の外で移動が止まった(またはマウスがリリースされた)場合は、別のタイマーで`JLabel`の縁まで戻る
+--- 縁との差分に`DAMPING`を掛けて残りの距離を縮めていき、`int`へのキャストで小数部が切り捨てられるので必ず縁に到達する
+--- `JLabel`が`JViewport`より小さい場合は原点(`0, 0`)に戻る
+- `JDK 1.7.0`以降の`JViewport#setViewPosition(Point)`は内部で`revalidate()`を呼び出し、`ViewportLayout`が表示位置を`JLabel`の範囲内に戻してしまうので、`JViewport#revalidate()`をオーバーライドしてこの`revalidate()`を無視する`OverscrollViewport`を使用
+-- [[JScrollPaneのViewportをマウスで掴んでスクロール>Swing/HandScroll]]
+
+#en{{
+- `KineticScrollingListener`
+    - While the mouse is dragged, the view position is moved by the difference from the previous drag position, and that difference multiplied by `SPEED` is kept as the initial velocity used after the release
+    - When the mouse is released, a timer is started that keeps moving the view by the velocity; on every tick the velocity is multiplied by `DAMPING` (`0.8`), and the timer stops once the velocity reaches `0`
+    - When the mouse is pressed, the timer is stopped and the velocity is reset to `0`; the timer is also stopped by a `HierarchyListener` when the `JViewport` becomes undisplayable
+- `scrollRectToVisible`
+    - Scrolls with `JComponent#scrollRectToVisible(Rectangle)`, so the view position is kept within the bounds of the `JLabel` set as the `View`
+- `setViewPosition`
+    - Scrolls with `JViewport#setViewPosition(Point)`, so the view can be moved beyond the `JLabel`
+    - While the viewport is outside the `JLabel`, the velocity is multiplied by `DAMPING` once more to decelerate faster
+    - If the movement stops (or the mouse is released) outside the `JLabel`, another timer eases the view back to the edge of the `JLabel`
+        - The remaining distance to the edge is multiplied by `DAMPING` every tick, and because the `int` cast truncates the fraction, the view always reaches the edge
+        - If the `JLabel` is smaller than the `JViewport`, the view returns to the origin (`0, 0`)
+- Since `JDK 1.7.0`, `JViewport#setViewPosition(Point)` calls `revalidate()` internally and the `ViewportLayout` moves the view position back inside the `JLabel`, so an `OverscrollViewport` that overrides `JViewport#revalidate()` to ignore that `revalidate()` is used
+    - [[Scroll a JScrollPane by dragging its Viewport with the mouse>Swing/HandScroll]]
+}}
+
+#code{{
+class OverscrollViewport extends JViewport {
+  private static final boolean WEIGHT_MIXING = false;
+  private boolean adjusting;
+
+  @Override public void revalidate() {
+    if (WEIGHT_MIXING || !adjusting) {
+      super.revalidate();
+    }
+  }
+
+  @Override public void setViewPosition(Point p) {
+    adjusting = true;
+    super.setViewPosition(p);
+    adjusting = false;
+  }
+}
+}}
 
 * Reference [#reference]
 - [[JScrollPaneのViewportをマウスで掴んでスクロール>Swing/HandScroll]]

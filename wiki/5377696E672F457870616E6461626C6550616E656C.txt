@@ -2,48 +2,53 @@
 category: swing
 folder: ExpandablePanel
 title: JPanelの展開と折り畳み
+title-en: Expand and collapse JPanels
 tags: [JPanel, BorderLayout]
 author: aterai
 pubdate: 2004-11-01T01:05:24+09:00
 description: JPanelにBorderLayoutを設定し、JButtonのクリックで子コンポーネントの配置を入れ替えることで、それらの展開と折り畳みを行います。
+summary-ja: JPanelにBorderLayoutを設定し、JButtonのクリックで子コンポーネントの配置を入れ替えることで、それらの展開と折り畳みを行います。
+summary-en: Set a BorderLayout on a JPanel and expand or collapse child panels by rearranging them each time a JButton is clicked.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMQbS7ipI/AAAAAAAAAY4/xXDc9VVk87A/s800/ExpandablePanel.png
 ---
 * Summary [#summary]
 `JPanel`に`BorderLayout`を設定し、`JButton`のクリックで子コンポーネントの配置を入れ替えることで、それらの展開と折り畳みを行います。
 
+#en{{
+Set a `BorderLayout` on a `JPanel` and expand or collapse child panels by rearranging them each time a `JButton` is clicked.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMQbS7ipI/AAAAAAAAAY4/xXDc9VVk87A/s800/ExpandablePanel.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private void initComps(
-    List<? extends AbstractExpansionPanel> list,
-    JComponent source) {
-  setVisible(false);
-  centerBox.removeAll();
-  northBox.removeAll();
-  southBox.removeAll();
-  boolean insertSouth = false;
-  for (AbstractExpansionPanel exp : list) {
-    if (source.equals(exp) && exp.isSelected()) {
-      centerBox.add(exp);
-      insertSouth = true;
-      continue;
-    }
-    exp.setSelected(false);
-    if (insertSouth) {
-      southBox.add(exp);
+private void rearrangePanels(Component source) {
+  Arrays.asList(northBox, centerBox, southBox).forEach(Container::removeAll);
+  Container target = northBox;
+  for (AbstractExpansionPanel p : panelList) {
+    if (Objects.equals(p, source) && p.isExpanded()) {
+      centerBox.add(p);
+      target = southBox;
     } else {
-      northBox.add(exp);
+      p.setExpanded(false);
+      target.add(p);
     }
   }
-  setVisible(true);
 }
 }}
 
 * Description [#description]
-- 各`JButton`が押されるたびに対象パネルの展開(子コンポーネントの追加)と折り畳み(子コンポーネントの削除)を実行
--- 同時に`BorderLayout`の`NORTH`、`CENTER`、`SOUTH`に各パネルを振り分け
--- 展開されるパネル一つだけが推奨サイズ(`PreferredSize`)が無視されて任意の高さに拡張される`CENTER`に配置
+- 各`JButton`が押されるたびに対象パネルの展開(`JScrollPane`で包んだ子コンポーネントの追加)と折り畳み(子コンポーネントの削除)を実行
+-- 同時に`BorderLayout`の`NORTH`、`CENTER`、`SOUTH`に配置した各`Box`にパネルを振り分け
+-- 展開されるパネル一つだけを推奨サイズ(`PreferredSize`)が無視されて任意の高さに拡張される`CENTER`に配置し、それより前のパネルは`NORTH`、後のパネルは`SOUTH`に配置
+-- 子コンポーネントの入れ替え後に`revalidate()`と`repaint()`を実行してレイアウトを更新
+
+#en{{
+- Each time a `JButton` is pressed, the target panel is expanded (adding a `JScrollPane`-wrapped child component) or collapsed (removing the child component)
+    - At the same time, the panels are distributed among the `Box`es placed at `NORTH`, `CENTER`, and `SOUTH` of the `BorderLayout`
+    - Only the single expanded panel is placed in `CENTER`, where the preferred size (`PreferredSize`) is ignored and it stretches to fill the remaining height; panels before it go to `NORTH` and panels after it go to `SOUTH`
+    - After rearranging the child components, `revalidate()` and `repaint()` are called to update the layout
+}}
 
 * Reference [#reference]
 - [[JPanelをアコーディオン風に展開>Swing/AccordionPanel]]

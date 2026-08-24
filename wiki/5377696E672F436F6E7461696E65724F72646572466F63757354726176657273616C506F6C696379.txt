@@ -2,14 +2,21 @@
 category: swing
 folder: ContainerOrderFocusTraversalPolicy
 title: ComponentのFocus移動をContainerに追加した順番に設定する
+title-en: Set the focus traversal order of Components to the order in which they were added to the Container
 tags: [Container, Component, Focus, FocusTraversalPolicy, LayoutManager]
 author: aterai
 pubdate: 2024-01-01T12:39:23+09:00
 description: ComponentのFocus移動を親Containerに追加した順番で循環するContainerOrderFocusTraversalPolicyを設定します。
+summary-ja: ComponentのFocus移動を親Containerに追加した順番で循環するContainerOrderFocusTraversalPolicyを設定します。
+summary-en: Sets a ContainerOrderFocusTraversalPolicy that cycles the Focus through Components in the order in which they were added to the parent Container.
 image: https://drive.google.com/uc?id=1lG6lBzr-HmSWdfylbxnJpFOe7x-0HfBZ
 ---
 * Summary [#summary]
 `Component`の`Focus`移動を親`Container`に追加した順番で循環する`ContainerOrderFocusTraversalPolicy`を設定します。
+
+#en{{
+Sets a `ContainerOrderFocusTraversalPolicy` that cycles the `Focus` through `Component`s in the order in which they were added to the parent `Container`.
+}}
 
 #download(https://drive.google.com/uc?id=1lG6lBzr-HmSWdfylbxnJpFOe7x-0HfBZ)
 
@@ -57,10 +64,25 @@ list.forEach(c -> p.add(new JTextField(), gbc));
 - `ContainerOrderFocusTraversalPolicy` + `ButtonGroupFocusTraversalPolicy`
 -- [[ButtonGroup内で最初にフォーカスを取得するJRadioButtonを変更する>Swing/ButtonGroupFocusTraversalPolicy]]同様、`ContainerOrderFocusTraversalPolicy#getDefaultComponent(...)`をオーバーライドして選択状態の`JRadioButton`に初期フォーカスを設定
 
+#en{{
+- `LayoutFocusTraversalPolicy`
+    - The default for `Swing` lightweight components
+        - `DefaultFocusTraversalPolicy`, which extends `ContainerOrderFocusTraversalPolicy`, is the default for `AWT` heavyweight components
+        - `DefaultFocusTraversalPolicy#accept(...)` is overridden to reject lightweight components, so setting `DefaultFocusTraversalPolicy` on a lightweight component such as a `JPanel` prevents moving the focus to its children with the Tab key
+    - The focus moves according to the laid-out coordinates and so on (see `SortingFocusTraversalPolicy` and `LayoutComparator`) instead of the order of addition, so for example, the next focus after the `JRadioButton` in this example is the `JTextField` to its right
+- `ContainerOrderFocusTraversalPolicy`
+    - A `FocusTraversalPolicy` that moves the focus in the order in which components were added (the `Z`-order index obtainable with `Container#getComponentZOrder(...)`)
+    - For example, the next focus after the `JRadioButton` in this example is the `JCheckBox`
+        - The focus does not move from one `JRadioButton` to the next `JRadioButton` with the Tab key because `BasicButtonUI` is set to skip buttons in the same `ButtonGroup`
+        - `LayoutFocusTraversalPolicy` automatically excludes components such as `JLabel` that have no `InputMap` for `JComponent.WHEN_FOCUSED` from focus traversal, but `ContainerOrderFocusTraversalPolicy` does not, so the `JLabel`s in this example are excluded from focus traversal with `setFocusable(false)`
+- `ContainerOrderFocusTraversalPolicy` + `ButtonGroupFocusTraversalPolicy`
+    - As in [[ButtonGroup内で最初にフォーカスを取得するJRadioButtonを変更する>Swing/ButtonGroupFocusTraversalPolicy]], override `ContainerOrderFocusTraversalPolicy#getDefaultComponent(...)` to set the initial focus on the selected `JRadioButton`
+}}
+
 * Reference [#reference]
 - [[Focusの移動>Swing/FocusTraversal]]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/doc-files/FocusSpec.html AWTフォーカス・サブシステム]
-- [[JRadioButtonの選択アイコンを除いたテキスト先頭をJLabelと揃える>Swing/RadioButtonsLabelAlignment]]
+- [[JRadioButtonのテキスト開始位置が垂直配置したJLabelと揃うよう配置する>Swing/RadioButtonsLabelAlignment]]
 -- `JColorChooser`の色選択パネルに`ContainerOrderFocusTraversalPolicy`が使用されている
 - [[ButtonGroup内で最初にフォーカスを取得するJRadioButtonを変更する>Swing/ButtonGroupFocusTraversalPolicy]]
 

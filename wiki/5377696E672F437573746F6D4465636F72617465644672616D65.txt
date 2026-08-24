@@ -2,10 +2,13 @@
 category: swing
 folder: CustomDecoratedFrame
 title: JFrameのタイトルバーなどの装飾を独自のものにカスタマイズする
+title-en: Customize the title bar and other decorations of a JFrame
 tags: [JFrame, MouseListener, MouseMotionListener, JPanel, JLabel, ContentPane, Transparent]
 author: aterai
 pubdate: 2010-01-18T11:27:29+09:00
 description: JFrameのタイトルバーなどを非表示にして独自に描画し、これに移動リサイズなどの機能も追加します。
+summary-ja: JFrameのタイトルバーなどを非表示にして独自に描画し、これに移動リサイズなどの機能も追加します。
+summary-en: Hides the title bar and other decorations of a JFrame, draws custom ones, and adds features such as moving and resizing to them.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTKV1P7mYI/AAAAAAAAAV0/u4qjd-ItBYU/s800/CustomDecoratedFrame.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2010/05/custom-decorated-titlebar-jframe.html
@@ -14,52 +17,147 @@ hreflang:
 * Summary [#summary]
 `JFrame`のタイトルバーなどを非表示にして独自に描画し、これに移動リサイズなどの機能も追加します。
 
+#en{{
+Hides the title bar and other decorations of a `JFrame`, draws custom ones, and adds features such as moving and resizing to them.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTKV1P7mYI/AAAAAAAAAV0/u4qjd-ItBYU/s800/CustomDecoratedFrame.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class ResizeWindowListener extends MouseAdapter {
-  private Rectangle startSide = null;
-  private final JFrame frame;
-  public ResizeWindowListener(JFrame frame) {
-    this.frame = frame;
+enum Side {
+  N(Cursor.N_RESIZE_CURSOR, 0, 4) {
+    @Override public Rectangle getBounds(Rectangle r, Point d) {
+      r.y += d.y;
+      r.height -= d.y;
+      return r;
+    }
+  },
+  W(Cursor.W_RESIZE_CURSOR, 4, 0) {
+    @Override public Rectangle getBounds(Rectangle r, Point d) {
+      r.x += d.x;
+      r.width -= d.x;
+      return r;
+    }
+  },
+  E(Cursor.E_RESIZE_CURSOR, 4, 0) {
+    @Override public Rectangle getBounds(Rectangle r, Point d) {
+      r.width += d.x;
+      return r;
+    }
+  },
+  S(Cursor.S_RESIZE_CURSOR, 0, 4) {
+    @Override public Rectangle getBounds(Rectangle r, Point d) {
+      r.height += d.y;
+      return r;
+    }
+  },
+  NW(Cursor.NW_RESIZE_CURSOR, 4, 4) {
+    @Override public Rectangle getBounds(Rectangle r, Point d) {
+      r.y += d.y;
+      r.height -= d.y;
+      r.x += d.x;
+      r.width -= d.x;
+      return r;
+    }
+  },
+  NE(Cursor.NE_RESIZE_CURSOR, 4, 4) {
+    @Override public Rectangle getBounds(Rectangle r, Point d) {
+      r.y += d.y;
+      r.height -= d.y;
+      r.width += d.x;
+      return r;
+    }
+  },
+  SW(Cursor.SW_RESIZE_CURSOR, 4, 4) {
+    @Override public Rectangle getBounds(Rectangle r, Point d) {
+      r.height += d.y;
+      r.x += d.x;
+      r.width -= d.x;
+      return r;
+    }
+  },
+  SE(Cursor.SE_RESIZE_CURSOR, 4, 4) {
+    @Override public Rectangle getBounds(Rectangle r, Point d) {
+      r.height += d.y;
+      r.width += d.x;
+      return r;
+    }
+  };
+
+  private final int cursor;
+  private final int width;
+  private final int height;
+
+  Side(int cursor, int width, int height) {
+    this.cursor = cursor;
+    this.width = width;
+    this.height = height;
   }
 
+  public Cursor getCursor() {
+    return Cursor.getPredefinedCursor(cursor);
+  }
+
+  public Dimension getSize() {
+    return new Dimension(width, height);
+  }
+
+  /* default */ abstract Rectangle getBounds(Rectangle rect, Point delta);
+}
+
+class ResizeWindowListener extends MouseInputAdapter {
+  private final Rectangle startRect = new Rectangle();
+  private final Point startPt = new Point();
+
   @Override public void mousePressed(MouseEvent e) {
-    startSide = frame.getBounds();
+    Component p = SwingUtilities.getRoot(e.getComponent());
+    if (p instanceof Window) {
+      startRect.setBounds(p.getBounds());
+      startPt.setLocation(e.getLocationOnScreen());
+      setDragCursor(p, e.getComponent().getCursor(), true);
+    }
   }
 
   @Override public void mouseDragged(MouseEvent e) {
-    if (startSide == null) return;
     Component c = e.getComponent();
-    if (c == topleft) {
-      startSide.y += e.getY();
-      startSide.height -= e.getY();
-      startSide.x += e.getX();
-      startSide.width -= e.getX();
-    } else if (c == top) {
-      startSide.y += e.getY();
-      startSide.height -= e.getY();
-    } else if (c == topright) {
-      startSide.y += e.getY();
-      startSide.height -= e.getY();
-      startSide.width += e.getX();
-    } else if (c == left) {
-      startSide.x += e.getX();
-      startSide.width -= e.getX();
-    } else if (c == right) {
-      startSide.width += e.getX();
-    } else if (c == bottomleft) {
-      startSide.height += e.getY();
-      startSide.x += e.getX();
-      startSide.width -= e.getX();
-    } else if (c == bottom) {
-      startSide.height += e.getY();
-    } else if (c == bottomright) {
-      startSide.height += e.getY();
-      startSide.width += e.getX();
+    Component p = SwingUtilities.getRoot(c);
+    if (!startRect.isEmpty() && c instanceof SideLabel && p instanceof Window) {
+      Side side = ((SideLabel) c).getSide();
+      // Use screen coordinates since the label itself moves while resizing
+      Point delta = e.getLocationOnScreen();
+      delta.translate(-startPt.x, -startPt.y);
+      Rectangle r = side.getBounds(new Rectangle(startRect), delta);
+      p.setBounds(ensureMinimumSize(r, p.getMinimumSize()));
     }
-    frame.setBounds(startSide);
+  }
+
+  @Override public void mouseReleased(MouseEvent e) {
+    Component p = SwingUtilities.getRoot(e.getComponent());
+    setDragCursor(p, Cursor.getDefaultCursor(), false);
+  }
+
+  // Cover the frame with the glass pane to keep the same cursor while dragging
+  private static void setDragCursor(Component root, Cursor cursor, boolean visible) {
+    if (root instanceof RootPaneContainer) {
+      Component glassPane = ((RootPaneContainer) root).getGlassPane();
+      glassPane.setCursor(cursor);
+      glassPane.setVisible(visible);
+    }
+  }
+
+  private Rectangle ensureMinimumSize(Rectangle r, Dimension min) {
+    int width = Math.max(r.width, min.width);
+    int height = Math.max(r.height, min.height);
+    // Keep the opposite edge fixed when dragging the left or top side
+    if (r.x != startRect.x) {
+      r.x += r.width - width;
+    }
+    if (r.y != startRect.y) {
+      r.y += r.height - height;
+    }
+    r.setSize(width, height);
+    return r;
   }
 }
 }}
@@ -68,8 +166,26 @@ class ResizeWindowListener extends MouseAdapter {
 上記のサンプルでは`JFrame`の元のタイトルバーを`setUndecorated(true)`で非表示にし、マウスドラッグで移動可能にした`JPanel`を追加してタイトルバーの代わりにしています。
 
 - マウスドラッグでのフレームのリサイズは[https://community.oracle.com/thread/1365156 Swing - Undecorated and resizable dialog]や`BasicInternalFrameUI.java`、`MetalRootPaneUI#MouseInputHandler`などを参考にして、周辺にそれぞれ対応するリサイズカーソルを設定した`JLabel`を配置して実行
-- `JDK 1.7.0`の場合`JFrame#setBackground(new Color(0x0, true))`で`JFrame`の背景色を透明化、かつ`ContentPane`の左右上の角をクリアして透明化
-- [[JRootPaneにリサイズのための装飾を設定する>Swing/WindowDecorationStyle]]のように`JRootPane#setWindowDecorationStyle(JRootPane.PLAIN_DIALOG)`を使用してリサイズする方法もある
+-- ドラッグ開始時のフレームの位置とサイズ、および画面座標でのマウスの移動量から新しい位置とサイズを計算し、`JLabel`自体の移動による誤差の蓄積を回避
+-- フレームの最小サイズより小さくなる場合は、ドラッグしている辺の反対側の辺を固定したまま最小サイズに制限
+-- ドラッグ中はリサイズカーソルを設定した`GlassPane`を表示し、マウスが別の辺や角の`JLabel`上に移動してもカーソルが変化しないよう設定
+--- [[JRootPaneにリサイズのための装飾を設定する>Swing/WindowDecorationStyle]]で使用している`MetalRootPaneUI#MouseInputHandler`とはこの動作が異なる
+--- `MetalRootPaneUI#MouseInputHandler`は`Window`自体にカーソルを設定し、ドラッグ中でも`mouseExited`で元のカーソルに戻し、`mouseEntered`でマウスの位置に応じたカーソルを再設定するため、たとえば右下隅のドラッグでフレームが最小サイズになった後、マウスをフレームの外から下辺に戻すとカーソルが下辺用に変化する
+- `JDK 1.7.0`以降で半透明が利用可能な環境の場合、`JFrame#setBackground(new Color(0x0, true))`で`JFrame`の背景色を透明化、かつ`ContentPane`の左右上の角をクリアして透明化
+- [[JRootPaneにリサイズのための装飾を設定する>Swing/WindowDecorationStyle]]のように`JRootPane#setWindowDecorationStyle(JRootPane.PLAIN_DIALOG)`を使用してリサイズする方法もある(以下のソースコードを参照)
+
+#en{{
+In the example above, the original title bar of the `JFrame` is hidden with `setUndecorated(true)`, and a `JPanel` that can be moved by dragging with the mouse is added in its place.
+
+- Resizing the frame by dragging with the mouse is implemented by placing `JLabel`s with the corresponding resize cursors around the edges, based on [https://community.oracle.com/thread/1365156 Swing - Undecorated and resizable dialog], `BasicInternalFrameUI.java`, `MetalRootPaneUI#MouseInputHandler`, and others
+    - The new location and size are calculated from the frame bounds at the start of the drag and the mouse movement in screen coordinates, which avoids accumulating errors caused by the movement of the `JLabel` itself
+    - If the frame would become smaller than its minimum size, it is limited to that size while the edge opposite the dragged one stays fixed
+    - While dragging, the `GlassPane` is displayed with the resize cursor set on it, so that the cursor does not change even when the mouse moves over the `JLabel` of another edge or corner
+        - This behavior differs from that of `MetalRootPaneUI#MouseInputHandler`, which is used in [[JRootPaneにリサイズのための装飾を設定する>Swing/WindowDecorationStyle]]
+        - `MetalRootPaneUI#MouseInputHandler` sets the cursor on the `Window` itself, and even during a drag it restores the original cursor on `mouseExited` and sets the cursor for the current mouse position again on `mouseEntered`. For example, if the frame reaches its minimum size while the bottom-right corner is being dragged, moving the mouse from outside the frame back to the bottom edge changes the cursor to the one for the bottom edge
+- In `JDK 1.7.0` or later, if the environment supports translucency, the background of the `JFrame` is made transparent with `JFrame#setBackground(new Color(0x0, true))`, and the upper left and right corners of the `ContentPane` are cleared to make them transparent
+- Another way to support resizing is to use `JRootPane#setWindowDecorationStyle(JRootPane.PLAIN_DIALOG)`, as in [[JRootPaneにリサイズのための装飾を設定する>Swing/WindowDecorationStyle]] (see the source code below)
+}}
 
 #code{{
 // package example;
@@ -80,7 +196,7 @@ import javax.swing.*;
 
 public class MainPanel {
   private static final Color BG_COLOR = Color.ORANGE;
-  public JComponent makeTitleBar() {
+  public JComponent createTitleBar() {
     JLabel label = new JLabel("Title", SwingConstants.CENTER);
     label.setOpaque(true);
     label.setForeground(Color.WHITE);
@@ -92,15 +208,15 @@ public class MainPanel {
     JPanel title = new JPanel(new BorderLayout());
     title.setBorder(BorderFactory.createMatteBorder(0, 2, 2, 2, BG_COLOR));
     title.add(label);
-    title.add(makeCloseButton(), BorderLayout.EAST);
+    title.add(createCloseButton(), BorderLayout.EAST);
     return title;
   }
 
-  public JComponent makeUI() {
+  public JComponent createUI() {
     return new JScrollPane(new JTree());
   }
 
-  private static JButton makeCloseButton() {
+  private static JButton createCloseButton() {
     JButton button = new JButton(new CloseIcon());
     button.setContentAreaFilled(false);
     button.setFocusPainted(false);
@@ -136,7 +252,7 @@ public class MainPanel {
       JComponent orgTitlePane = (JComponent) c;
       orgTitlePane.removeAll();
       orgTitlePane.setLayout(new BorderLayout());
-      orgTitlePane.add(demo.makeTitleBar());
+      orgTitlePane.add(demo.createTitleBar());
     }
     frame.setMinimumSize(new Dimension(300, 120));
     frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
@@ -148,7 +264,7 @@ public class MainPanel {
       Toolkit.getDefaultToolkit().beep();
     }
 
-    frame.getContentPane().add(demo.makeUI());
+    frame.getContentPane().add(demo.createUI());
     frame.setSize(320, 240);
     frame.setLocationRelativeTo(null);
     frame.setVisible(true);

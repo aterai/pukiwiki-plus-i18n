@@ -2,39 +2,50 @@
 category: swing
 folder: FloatableMenuBar
 title: JToolBar内にJMenuBarを配置して分離・移動可能に設定する
+title-en: Place a JMenuBar in a JToolBar to make it detachable and movable
 tags: [JToolBar, JMenuBar, JMenu, JPopupMenu]
 author: aterai
 pubdate: 2023-03-20T21:13:17+09:00
 description: JToolBar内にJMenuBarを配置することで分離・移動可能なメニューを作成します。
+summary-ja: JToolBar内にJMenuBarを配置することで分離・移動可能なメニューを作成します。
+summary-en: Create a detachable and movable menu by placing a JMenuBar in a JToolBar.
 image: https://drive.google.com/uc?id=1DbHuFYcf7KnhBIFnBfL2wvZSudJvLGgd
 ---
 * Summary [#summary]
 `JToolBar`内に`JMenuBar`を配置することで分離・移動可能なメニューを作成します。
+
+#en{{
+Create a detachable and movable menu by placing a `JMenuBar` in a `JToolBar`.
+}}
 
 #download(https://drive.google.com/uc?id=1DbHuFYcf7KnhBIFnBfL2wvZSudJvLGgd)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 JMenuBar menuBar = new JMenuBar();
-menuBar.add(makeMenu("JMenu 1"));
+menuBar.add(createMenu("JMenu 1"));
 
-JMenu menu2 = makeMenu("JMenu 2");
+JMenu menu2 = createMenu("JMenu 2");
 menu2.addMenuListener(new MenuListener() {
   private boolean isFloating(Component c) {
     Container p = SwingUtilities.getAncestorOfClass(JToolBar.class, c);
-    return p instanceof JToolBar &&
-        ((BasicToolBarUI) ((JToolBar) p).getUI()).isFloating();
+    // The ToolBarUI is not always a BasicToolBarUI, so check it before casting
+    return p instanceof JToolBar
+        && ((JToolBar) p).getUI() instanceof BasicToolBarUI
+        && ((BasicToolBarUI) ((JToolBar) p).getUI()).isFloating();
   }
 
   @Override public void menuSelected(MenuEvent e) {
     JMenu menu = (JMenu) e.getSource();
     if (menu.isTopLevelMenu() && !isFloating(menu)) {
-      Dimension d = menu.getPreferredSize();
-      Component cp = menu.getRootPane().getContentPane();
+      Container cp = menu.getRootPane().getContentPane();
+      // A point one menu height below the bottom of the JMenu,
+      // in content pane coordinates
       Point pt = SwingUtilities.convertPoint(
-          menu.getParent(), menu.getLocation(), cp);
-      pt.y += d.height * 2;
-      if (!cp.getBounds().contains(pt)) {
+          menu, 0, menu.getHeight() * 2, cp);
+      // Use Component#contains(Point) instead of getBounds().contains(...)
+      // because the bounds are in the parent (JLayeredPane) coordinate system
+      if (!cp.contains(pt)) {
         EventQueue.invokeLater(() -> {
           JPopupMenu popup = menu.getPopupMenu();
           Rectangle bounds = popup.getBounds();
@@ -75,6 +86,20 @@ add(toolBar, BorderLayout.NORTH);
 -- このサンプルでは垂直にしてもレイアウトの切り替えは実行しないのでパネルの左右に`JToolBar`を配置不可に設定
 - `MenuListener`を`JMenu`に追加して`BorderLayout.SOUTH`に`JToolBar`が配置されている場合は`JMenu`の上方に`JPopupMenu`を開くようその位置を変更
 -- `JMenu`がトップレベル(親が`JPopupMenu`ではなく`JMenuBar`)、かつ`JMenuBar`がフローティング状態ではない場合のみ、`JPopupMenu`を開く位置を変更するかどうかチェックしている
+-- `JMenu`の下端からさらに`JMenu`の高さ分下の位置が`ContentPane`の範囲外になる場合、`JToolBar`がパネルの下部に配置されていると判断して`JPopupMenu`を`JMenu`の上方に移動
+-- 範囲判定は`ContentPane`の座標系で行うため、親(`JLayeredPane`)の座標系である`getBounds()`ではなく`Component#contains(Point)`を使用
+
+#en{{
+- The layout of the `JToolBar` is changed to `BorderLayout` and a `JMenuBar` is added to it
+    - The default layout of `JToolBar` is a `BoxLayout` that switches between horizontal and vertical depending on its placement
+    - If this `BoxLayout` is left as is, the `JMenuBar` does not expand to the width of the `JToolBar`
+    - This can also be avoided while keeping the `BoxLayout` by setting a sufficiently large maximum size with `JMenuBar#setMaximumSize(...)`
+    - In this example, the layout is not switched when the toolbar becomes vertical, so the `JToolBar` is configured so that it cannot be placed on the left or right side of the panel
+- A `MenuListener` is added to the `JMenu` to change the position of the `JPopupMenu` so that it opens above the `JMenu` when the `JToolBar` is placed at `BorderLayout.SOUTH`
+    - Whether to change the position of the `JPopupMenu` is checked only when the `JMenu` is a top-level menu (its parent is a `JMenuBar`, not a `JPopupMenu`) and the `JMenuBar` is not floating
+    - If the point located one `JMenu` height below the bottom of the `JMenu` is outside the `ContentPane`, the `JToolBar` is considered to be placed at the bottom of the panel, and the `JPopupMenu` is moved above the `JMenu`
+    - Since this check is performed in the `ContentPane` coordinate system, `Component#contains(Point)` is used instead of `getBounds()`, which is in the coordinate system of the parent (`JLayeredPane`)
+}}
 
 * Reference [#reference]
 - [[JPopupMenuの表示を親コンポーネント領域内のみに制限する>Swing/AdjustPopupLocation]]

@@ -2,10 +2,13 @@
 category: swing
 folder: ReplaceUndoableEdit
 title: UndoManagerを使用した文字列選択ペーストの動作を変更する
+title-en: Change how UndoManager undoes pasting over selected text
 tags: [JTextField, UndoManager, PlainDocument, JTextComponent, CompoundEdit, DocumentFilter, UndoableEdit]
 author: aterai
 pubdate: 2012-10-15T14:31:20+09:00
 description: JTextFieldなどにUndoManagerを設定し、文字列を選択してペーストした後のUndoの動作を変更します。
+summary-ja: JTextFieldなどにUndoManagerを設定し、文字列を選択してペーストした後のUndoの動作を変更します。
+summary-en: Sets an UndoManager on a JTextField or similar component and changes the Undo behavior after pasting over selected text.
 image: https://lh5.googleusercontent.com/-GEc9R-QZvos/UKt2czK61tI/AAAAAAAABXk/vqH8TKxkqCM/s800/ReplaceUndoableEdit.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2014/06/merge-replaceeditremove-and.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTextField`などに`UndoManager`を設定し、文字列を選択してペーストした後の`Undo`の動作を変更します。
+
+#en{{
+Sets an `UndoManager` on a `JTextField` or similar component and changes the `Undo` behavior after pasting over selected text.
+}}
 
 #download(https://lh5.googleusercontent.com/-GEc9R-QZvos/UKt2czK61tI/AAAAAAAABXk/vqH8TKxkqCM/s800/ReplaceUndoableEdit.png)
 
@@ -56,6 +63,19 @@ class CustomUndoPlainDocument extends PlainDocument {
 -- メモ: このサンプルでは選択状態を復元していない
 - 下: `DocumentFilter#replace()+UndoableEditListener#undoableEditHappened()`
 -- `DocumentFilter#replace(...)`をオーバーライドし、文字列の置換で発生する削除と追加の`UndoableEdit`を別途用意した`CompoundEdit`にまとめてから`UndoManager#addEdit(...)`で追加
+
+#en{{
+- Top: `Default`
+    - When the `JTextComponent#setText(String)` method is used or text is pasted over a selection, the `Document#remove(...)` and `Document#insertString(...)` performed by `Document#replace(...)` are registered separately with the `UndoManager`, so `Undo` must be performed `2` times to return to the state before the paste
+- Center: `Document#replace()+AbstractDocument#fireUndoableEditUpdate()`
+    - Overrides `Document#replace(...)` and %%registers an undoable edit directly with `UndoManager#undoableEditHappened(...)`%% combines the deletion and insertion of text by `setText(...)` into a `CompoundEdit`
+    - %%The actual replacement is performed after temporarily removing the `UndoManager` with `removeUndoableEditListener(...)` (it is registered again immediately afterward with `addUndoableEditListener()`)%%
+    - %%The replacement on `Undo` and `Redo` in the registered `UndoableEdit` is also performed with the `UndoManager` temporarily removed%%
+    - Note: This example does not restore the selection state
+- Bottom: `DocumentFilter#replace()+UndoableEditListener#undoableEditHappened()`
+    - Overrides `DocumentFilter#replace(...)`, combines the `UndoableEdit`s for the deletion and insertion caused by replacing text into a separately prepared `CompoundEdit`, and adds it with `UndoManager#addEdit(...)`
+}}
+
 #code{{
 class DocumentFilterUndoManager extends UndoManager {
   private CompoundEdit compoundEdit;

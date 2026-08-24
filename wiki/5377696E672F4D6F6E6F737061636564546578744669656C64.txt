@@ -2,14 +2,21 @@
 category: swing
 folder: MonospacedTextField
 title: JFormattedTextFieldに等幅フォントを設定する
+title-en: Set a monospaced font for a JFormattedTextField
 tags: [JFormattedTextField, JTextField, Font]
 author: aterai
 pubdate: 2023-10-16T03:32:20+09:00
 description: JFormattedTextFieldやJTextFieldの推奨サイズを列数とフォントのサイズから計算します。
+summary-ja: JFormattedTextFieldやJTextFieldの推奨サイズを列数とフォントのサイズから計算します。
+summary-en: Calculate the preferred size of a JFormattedTextField or JTextField from its number of columns and font size.
 image: https://drive.google.com/uc?id=1zsVcOAr0GDuWKenXy9aBptvPnqJHd53b
 ---
 * Summary [#summary]
 `JFormattedTextField`や`JTextField`の推奨サイズを列数とフォントのサイズから計算します。
+
+#en{{
+Calculate the preferred size of a `JFormattedTextField` or `JTextField` from its number of columns and font size.
+}}
 
 #download(https://drive.google.com/uc?id=1zsVcOAr0GDuWKenXy9aBptvPnqJHd53b)
 
@@ -29,7 +36,7 @@ field1.setColumns(8);
 JFormattedTextField field2 = new JFormattedTextField(code);
 field2.setHorizontalAlignment(SwingConstants.RIGHT);
 Map<TextAttribute, Object> attr = new ConcurrentHashMap<>();
-attr.put(TextAttribute.TRACKING, -.021f);
+attr.put(TextAttribute.TRACKING, -.011f);
 field2.setFont(mono.deriveFont(attr));
 field2.setColumns(8);
 
@@ -55,6 +62,13 @@ field4.setColumns(9);
 -- 日本語`Windows`環境のデフォルトでは`12px`の`MS UI Gothic`が使用され、小文字`m`の幅が`9px`(`12/2=6px`にならない)となるので、余白を除いた推奨サイズ幅は`JFormattedTextField#setColumns(8)`で設定した`8`列を掛けて`72px`となる
 --- `Ubuntu`環境では`13px*8列=104px`
 -- `Font#getStringBounds("BC89FE5A", frc)`で計算される実際の文字列幅は`56.0`(`7px*8文字`？)となるので推奨サイズ幅に余りが発生してしまう
+
+#en{{
+- `Default`
+    - In a Japanese `Windows` environment, `MS UI Gothic` at `12px` is used by default and the width of the lowercase `m` is `9px` (not `12/2=6px`), so the preferred width excluding margins is `72px`, which is this width multiplied by the `8` columns set with `JFormattedTextField#setColumns(8)`
+        - In an `Ubuntu` environment, it is `13px*8 columns=104px`
+    - The actual string width calculated with `Font#getStringBounds("BC89FE5A", frc)` is `56.0` (probably `7px*8 characters`), so there is extra space in the preferred width
+}}
 
 #code{{
 // @see JTextField
@@ -91,6 +105,24 @@ public Dimension getPreferredSize() {
 - `Columns+1`
 -- `JFormattedTextField#setColumns(8+1)`と列を`1`文字分増加してスクロールの発生を防ぐよう設定
 -- [[JColorChooserのRGB色選択パネル内に表示される16進数カラーコードにAlpha値を追加する>Swing/ColorChooserRgbaHexCode]]のように`16`進数カラーコードを表示する`JFormattedTextField`をオーバーライドしたり、推奨サイズを参照しないレイアウトマネージャを使用することが難しい場合は`JFormattedTextField#setColumns(...)`で列数を`1`文字分増加する方法がスクロールの発生を防ぐ最も手軽な回避方法かもしれない
+
+#en{{
+- `MONOSPACED`
+    - With the monospaced font created by `new Font(Font.MONOSPACED, Font.PLAIN, field1.getFont().getSize())`, the width of the lowercase `m` is `7px`, so the preferred width excluding margins is `56px`, which is this width multiplied by the `8` columns set with `JFormattedTextField#setColumns(8)`
+    - The actual string width calculated with `Font#getStringBounds("BC89FE5A", frc)` is `56.0` (probably `7px*8 characters`), which is the same as the preferred width, so there seems to be not enough room for the `1px` caret, and scrolling occurs when selecting text, for example
+
+- `TRACKING-.011f`
+    - Changes the tracking of the `Font` to tighten the character spacing by `-1.1%`, making the string width `54.944px` to leave `1px` of room
+    - In a `Java 17` environment, `1px` of room does not seem to be enough, and scrolling occurs unless the spacing is tightened by `-2%` to leave `2px` of room
+
+- `PreferredSize+1`
+    - Overrides `JFormattedTextField#getPreferredSize()` to add `1px` to the preferred width excluding margins
+    - In a `Java 17` environment, `1px` of room does not seem to be enough, and scrolling occurs unless there is `2px` of room
+
+- `Columns+1`
+    - Prevents scrolling by increasing the number of columns by `1` character with `JFormattedTextField#setColumns(8+1)`
+    - When it is difficult to override the `JFormattedTextField` that displays the hexadecimal color code, as in [[JColorChooserのRGB色選択パネル内に表示される16進数カラーコードにAlpha値を追加する>Swing/ColorChooserRgbaHexCode]], or to use a layout manager that ignores the preferred size, increasing the number of columns by `1` character with `JFormattedTextField#setColumns(...)` may be the easiest workaround to prevent scrolling
+}}
 
 * Reference [#reference]
 - [[JComboBoxなどの幅をカラム数で指定>Swing/SetColumns]]

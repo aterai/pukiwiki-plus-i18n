@@ -2,14 +2,21 @@
 category: swing
 folder: CaretUpdatePolicy
 title: JTextAreaでドキュメント更新時のCaret移動をテストする
+title-en: Test Caret movement when the document of a JTextArea is updated
 tags: [JTextArea, DefaultCaret, JTextComponent, JScrollPane]
 author: aterai
 pubdate: 2016-09-19T15:50:56+09:00
 description: JTextAreaのドキュメントが更新された時、Caretのアップデートポリシーによって、その位置がどのように移動するかをテストします。
+summary-ja: JTextAreaのドキュメントが更新された時、Caretのアップデートポリシーによって、その位置がどのように移動するかをテストします。
+summary-en: Tests how the Caret position moves depending on the update policy of the Caret when the document of a JTextArea is updated.
 image: https://drive.google.com/uc?id=1lEAsdjscriBkK232QDUjR95IJEIuxvnTQg
 ---
 * Summary [#summary]
 `JTextArea`のドキュメントが更新された時、`Caret`のアップデートポリシーによって、その位置がどのように移動するかをテストします。
+
+#en{{
+Tests how the `Caret` position moves depending on the update policy of the `Caret` when the document of a `JTextArea` is updated.
+}}
 
 #download(https://drive.google.com/uc?id=1lEAsdjscriBkK232QDUjR95IJEIuxvnTQg)
 
@@ -33,6 +40,21 @@ image: https://drive.google.com/uc?id=1lEAsdjscriBkK232QDUjR95IJEIuxvnTQg
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/DefaultCaret.html#NEVER_UPDATE DefaultCaret.NEVER_UPDATE]
 -- ドキュメントが更新されてもドキュメント内のキャレットの絶対位置は移動しない
 --- テキストが削除されてドキュメントの長さが現在のキャレット位置よりも短くなる場合は除く
+
+#en{{
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/DefaultCaret.html#UPDATE_WHEN_ON_EDT DefaultCaret.UPDATE_WHEN_ON_EDT]
+    - Default
+    - The `Caret` position is updated only when the document is changed on the `EDT` (event dispatch thread)
+    - In this example, when `On EDT` is checked, the document is changed in `SwingWorker#process(...)`
+    - Therefore, if the `Caret` is at the end, its position moves, causing the left and center `JTextArea`s to scroll
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/DefaultCaret.html#ALWAYS_UPDATE DefaultCaret.ALWAYS_UPDATE]
+    - The `Caret` position is always updated, regardless of whether the document is updated on the `EDT`
+    - In this example, when `On EDT` is not checked, the document is changed in `SwingWorker#doInBackground(...)`
+    - Therefore, if the `Caret` is at the end, its position moves, causing only this `JTextArea` to scroll
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/DefaultCaret.html#NEVER_UPDATE DefaultCaret.NEVER_UPDATE]
+    - The absolute position of the caret in the document does not move even when the document is updated
+        - The exception is when text is removed and the document becomes shorter than the current caret position
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/DefaultCaret.html DefaultCaret (Java Platform SE 8)]

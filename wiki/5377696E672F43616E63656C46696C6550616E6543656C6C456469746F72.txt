@@ -2,20 +2,28 @@
 category: swing
 folder: CancelFilePaneCellEditor
 title: JFileChooserのリサイズでファイル名編集をキャンセルする
+title-en: Cancel file name editing when a JFileChooser is resized
 tags: [JFileChooser, JDialog, ComponentListener]
 author: aterai
 pubdate: 2025-06-02T06:33:17+09:00
 description: JFileChooserのFilePaneでCellEditorが表示中にJFileChooserのサイズ変更が発生した場合、そのリネームをキャンセルするComponentListenerを作成します。
+summary-ja: JFileChooserのFilePaneでCellEditorが表示中にJFileChooserのサイズ変更が発生した場合、そのリネームをキャンセルするComponentListenerを作成します。
+summary-en: Creates a ComponentListener that cancels renaming when the JFileChooser is resized while a CellEditor is displayed in its FilePane.
 image: https://drive.google.com/uc?id=1g0K3CSMMj_MdIGjzm1Ofd3_qWPQR_Exe
 ---
 * Summary [#summary]
 `JFileChooser`の`FilePane`で`CellEditor`が表示中に`JFileChooser`のサイズ変更が発生した場合、そのリネームをキャンセルする`ComponentListener`を作成します。
+
+#en{{
+Creates a `ComponentListener` that cancels renaming when the `JFileChooser` is resized while a `CellEditor` is displayed in its `FilePane`.
+}}
 
 #download(https://drive.google.com/uc?id=1g0K3CSMMj_MdIGjzm1Ofd3_qWPQR_Exe)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class CancelEditListener extends ComponentAdapter {
+  private static final String CANCEL_KEY = "cancelSelection";
   private final JFileChooser chooser;
 
   protected CancelEditListener(JFileChooser chooser) {
@@ -24,8 +32,40 @@ class CancelEditListener extends ComponentAdapter {
   }
 
   @Override public void componentResized(ComponentEvent e) {
-    // sun.swing.FilePane.cancelEdit();
-    chooser.setSelectedFile(null);
+    // sun.swing.FilePane#cancelEdit() is private, and
+    // JFileChooser#setSelectedFile(null) applies (renames) the edit instead of canceling it
+    descendants(chooser).forEach(c -> {
+      if (c instanceof JTable && ((JTable) c).isEditing()) {
+        // DetailsView: cancel the file name editor of the JTable
+        ((JTable) c).getCellEditor().cancelCellEditing();
+      } else if (c instanceof JTextField && c.getParent() instanceof JList) {
+        // ListView: the file name editor is a JTextField added to the JList
+        cancelListEdit(c);
+      }
+    });
+  }
+
+  private void cancelListEdit(Component editor) {
+    // The FilePane "cancelSelection" action calls FilePane#cancelEdit() while editing.
+    // Note: JFileChooser's own "cancelSelection" action closes the dialog,
+    // so search only the ancestors below the JFileChooser.
+    Container p = editor.getParent();
+    while (p != null && !Objects.equals(p, chooser)) {
+      if (p instanceof JComponent && ((JComponent) p).getActionMap().get(CANCEL_KEY) != null) {
+        break;
+      }
+      p = p.getParent();
+    }
+    if (p instanceof JComponent && !Objects.equals(p, chooser)) {
+      Action a = ((JComponent) p).getActionMap().get(CANCEL_KEY);
+      a.actionPerformed(new ActionEvent(p, ActionEvent.ACTION_PERFORMED, CANCEL_KEY));
+    }
+  }
+
+  private static Stream<Component> descendants(Container parent) {
+    return Stream.of(parent.getComponents())
+        .filter(Container.class::isInstance).map(Container.class::cast)
+        .flatMap(c -> Stream.concat(Stream.of(c), descendants(c)));
   }
 }
 }}
@@ -38,13 +78,41 @@ class CancelEditListener extends ComponentAdapter {
 -- `DetailsView`の`CellEditor`は`JFileChooser`のリサイズでセル位置は変化しない、またカラムのリサイズでもリネームはキャンセルされる
 - `JFileChooser`
 -- `ComponentListener#componentResized(...)`をオーバーライドしてリサイズイベントが発生したらリネームをキャンセルする`ComponentListener`を`JFileChooser`に追加
--- `sun.swing.FilePane.cancelEdit()`は直接実行できないので、`JFileChooser#setSelectedFile(null)`を実行することでリネームをキャンセルする
+-- `sun.swing.FilePane#cancelEdit()`は`private`メソッドで直接実行できないので、以下のように`CellEditor`を検索してリネームをキャンセルする
+--- `ListView`: `JList`に子として追加された`JTextField`が`CellEditor`なので、その親を辿って`FilePane`の`ActionMap`から`cancelSelection`アクションを取得して実行する
+--- `FilePane`の`cancelSelection`アクションは編集中なら`FilePane#cancelEdit()`を実行し、編集中でなければ`JFileChooser#cancelSelection()`を実行してダイアログを閉じるので、`CellEditor`が存在する場合のみ実行する
+--- `JFileChooser`自体の`ActionMap`にも同名の`cancelSelection`アクションが存在するがこちらはダイアログを閉じるので、`JFileChooser`より下の祖先のみ検索する
+--- `DetailsView`: 編集中の`JTable`を検索して`JTable#getCellEditor()#cancelCellEditing()`で編集をキャンセルする
 --- [[JFileChooserの詳細表示でファイル名が編集中の場合はそれをキャンセルする>Swing/FileChooserCancelEdit]]
---- `DetailsView`での`CellEditor`もこの`ComponentListener#componentResized(...)`でキャンセルされる
+-- `JFileChooser#setSelectedFile(null)`でもエディタは非表示になるが、内部で`FilePane#applyEdit()`が実行されるためリネームはキャンセルではなく確定(実際にファイル名が変更)されてしまう
+--- また、選択ファイルが`null`の場合はプロパティ変更イベントが発生しないため、エディタは非表示にならない
 -- `JFileChooser`のリサイズでリネームをキャンセルすると`CellEditor`の表示が一瞬チラつく場合がある？
 - `Dialog`
 -- `JFileChooser#createDialog()`をオーバーライドして親`JDialog`にリネームをキャンセルする`ComponentListener`を追加
 -- `JFileChooser`に`ComponentListener`を追加した場合とは異なり、マウスカーソルがリサイズカーソルの状態で`JDialog`のフチをプレスした時点でリサイズイベントが発生するため、上記のような表示の乱れは発生しない？
+
+#en{{
+- `Default`
+    - In the default `JFileChooser` of `MetalLookAndFeel` or `WindowsLookAndFeel`, resizing the `JFileChooser` while the `CellEditor` for editing a file name in the `ListView` is displayed keeps the `CellEditor` in the editing state
+    - Therefore, if the `JFileChooser` is resized while the `CellEditor` is displayed and the position of the cell being edited changes, the `CellEditor` may be misplaced as shown in the screenshot above
+    - In [[FileDialog>Swing/FileDialog]], resizing it cancels the renaming
+    - The cell position of the `CellEditor` in the `DetailsView` does not change when the `JFileChooser` is resized, and resizing a column also cancels the renaming
+- `JFileChooser`
+    - Add a `ComponentListener` to the `JFileChooser` that overrides `ComponentListener#componentResized(...)` to cancel the renaming when a resize event occurs
+    - `sun.swing.FilePane#cancelEdit()` is a `private` method and cannot be called directly, so the renaming is canceled by searching for the `CellEditor` as follows
+        - `ListView`: The `CellEditor` is a `JTextField` added as a child of the `JList`, so traverse its parents, get the `cancelSelection` action from the `ActionMap` of the `FilePane`, and execute it
+        - The `cancelSelection` action of the `FilePane` calls `FilePane#cancelEdit()` while editing, but otherwise calls `JFileChooser#cancelSelection()` and closes the dialog, so it is executed only when the `CellEditor` exists
+        - The `ActionMap` of the `JFileChooser` itself also has a `cancelSelection` action with the same name, but it closes the dialog, so only the ancestors below the `JFileChooser` are searched
+        - `DetailsView`: Find the `JTable` being edited and cancel the editing with `JTable#getCellEditor()#cancelCellEditing()`
+        - [[JFileChooserの詳細表示でファイル名が編集中の場合はそれをキャンセルする>Swing/FileChooserCancelEdit]]
+    - `JFileChooser#setSelectedFile(null)` also hides the editor, but since it internally calls `FilePane#applyEdit()`, the renaming is committed (the file is actually renamed) instead of canceled
+        - In addition, if the selected file is already `null`, no property change event is fired and the editor is not hidden
+    - Canceling the renaming when the `JFileChooser` is resized may cause the `CellEditor` to flicker for a moment?
+- `Dialog`
+    - Override `JFileChooser#createDialog()` to add a `ComponentListener` that cancels the renaming to the parent `JDialog`
+    - Unlike adding the `ComponentListener` to the `JFileChooser`, the resize event occurs as soon as the edge of the `JDialog` is pressed with the resize cursor, so the display glitch described above does not seem to occur?
+}}
+
 #code{{
 JFileChooser chooser = new JFileChooser() {
   @Override protected JDialog createDialog(Component parent) {

@@ -2,10 +2,13 @@
 category: swing
 folder: ShowOrHideWithoutClickingPopupMenu
 title: JPopupMenuをマウスクリックなしで自動的に開閉する
+title-en: Automatically open and close JPopupMenu without mouse clicks
 tags: [JPopupMenu, JButton, MouseListener, AWTEventListener]
 author: aterai
 pubdate: 2025-06-16T00:17:25+09:00
 description: JButton領域内にマウスカーソルが入ったら自動的にJPopupMenuを開き、JButtonやJPopupMenu領域外にマウスカーソルが出たら自動的にそれを閉じるようイベントリスナーを設定します。
+summary-ja: JButton領域内にマウスカーソルが入ったら自動的にJPopupMenuを開き、JButtonやJPopupMenu領域外にマウスカーソルが出たら自動的にそれを閉じるようイベントリスナーを設定します。
+summary-en: Sets up event listeners that automatically open a JPopupMenu when the mouse cursor enters a JButton, and automatically close it when the cursor leaves the JButton and JPopupMenu areas.
 image: https://drive.google.com/uc?id=1odXX2KrOXAp4sWUzbhLpi1bp4SxjIaaY
 hreflang:
     href: https://java-swing-tips.blogspot.com/2025/06/automatically-open-and-close-jpopupmenu.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JButton`領域内にマウスカーソルが入ったら自動的に`JPopupMenu`を開き、`JButton`や`JPopupMenu`領域外にマウスカーソルが出たら自動的にそれを閉じるようイベントリスナーを設定します。
+
+#en{{
+Sets up event listeners that automatically open a `JPopupMenu` when the mouse cursor enters a `JButton`, and automatically close it when the cursor leaves the `JButton` and `JPopupMenu` areas.
+}}
 
 #download(https://drive.google.com/uc?id=1odXX2KrOXAp4sWUzbhLpi1bp4SxjIaaY)
 
@@ -30,7 +37,11 @@ class AutoClosePopupMenu extends JPopupMenu {
 
   private void checkAutoClose(MouseEvent e) {
     Component c = e.getComponent();
-    Rectangle r = getBounds();
+    // The mouse point is converted to this popup's coordinate system,
+    // so compare it with the local bounds rather than getBounds(),
+    // which depends on the container created by the PopupFactory.
+    Rectangle r = new Rectangle(getSize());
+    // Allow a small vertical gap between the invoker and this popup
     r.grow(0, 5);
     Point pt = SwingUtilities.convertPoint(c, e.getPoint(), this);
     if (!r.contains(pt) && !(c instanceof JButton)) {
@@ -67,28 +78,33 @@ class AutoClosePopupMenu extends JPopupMenu {
 * Description [#description]
 - 左: `MouseListener`
 -- `JPopupMenu`に`MouseListener`を追加し、`mouseExited`イベントで`JPopupMenu`を閉じる
--- `JPopupMenu`から内部の`JMenuItem`にマウスカーソルが移動した際にも`mouseExited`イベントが発生するので、`mouseExited`イベントが発生かつエイム状態の`JMenuItem`が存在しない場合は`JPopupMenu`を閉じるよう設定
+-- `JPopupMenu`から内部の`JMenuItem`にマウスカーソルが移動した際にも`mouseExited`イベントが発生するので、`EventQueue.invokeLater(...)`で`JMenuItem`のアーム状態が更新されるのを待ってから、アーム状態の`JMenuItem`が存在しない場合のみ`JPopupMenu`を閉じるよう設定
 -- マウスカーソルを高速移動すると`mouseExited`イベントが発生せず、`JPopupMenu`が閉じない場合がある
 --- `JPopupMenu`の親`Window`を半透明化、サイズ拡張して`mouseExited`イベントが発生しやすくすれば回避が可能？
+
+#en{{
+- Left: `MouseListener`
+    - Adds a `MouseListener` to the `JPopupMenu` and closes the `JPopupMenu` on the `mouseExited` event.
+    - Because a `mouseExited` event is also fired when the mouse cursor moves from the `JPopupMenu` onto one of its `JMenuItem`s, the check is deferred with `EventQueue.invokeLater(...)` until the armed state of the `JMenuItem`s is updated, and the `JPopupMenu` is closed only if no `JMenuItem` is armed.
+    - If the mouse cursor moves quickly, the `mouseExited` event may not be fired and the `JPopupMenu` may stay open.
+        - This might be avoided by making the parent `Window` of the `JPopupMenu` translucent and enlarging it so that `mouseExited` events are fired more easily.
+}}
 
 #code{{
 JPopupMenu popup = new JPopupMenu();
 initPopupMenu(popup);
 popup.addMouseListener(new MouseAdapter() {
   @Override public void mouseExited(MouseEvent e) {
+    // mouseExited is also fired when the cursor moves onto a child JMenuItem,
+    // so wait until the armed state is updated and close only if no item is armed
     EventQueue.invokeLater(() -> {
-    popup.addMouseListener(new MouseAdapter() {
-      @Override public void mouseExited(MouseEvent e) {
-        EventQueue.invokeLater(() -> {
-          boolean isArmed = Stream.of(popup.getSubElements())
-              .filter(AbstractButton.class::isInstance)
-              .map(AbstractButton.class::cast)
-              .map(AbstractButton::getModel)
-              .anyMatch(ButtonModel::isArmed);
-          if (!isArmed) {
-            popup.setVisible(false);
-          }
-        });
+      boolean isArmed = Stream.of(popup.getSubElements())
+          .filter(AbstractButton.class::isInstance)
+          .map(AbstractButton.class::cast)
+          .map(AbstractButton::getModel)
+          .anyMatch(ButtonModel::isArmed);
+      if (!isArmed) {
+        popup.setVisible(false);
       }
     });
   }
@@ -101,7 +117,7 @@ button.addActionListener(e -> {
 });
 button.addMouseListener(new MouseAdapter() {
   @Override public void mouseEntered(MouseEvent e) {
-    ((AbstractButton) e.getComponent()).doClick();
+    button.doClick();
   }
 });
 }}
@@ -111,7 +127,20 @@ button.addMouseListener(new MouseAdapter() {
 --- この`AWTEventListener`は`popupMenuWillBecomeInvisible`イベントで削除する
 -- %%`JToolTip`%% `JMenu`から開くサブ`JPopupMenu`と同じ手法？
 -- `AWTEventListener#eventDispatched(...)`イベントで`JButton`や`JPopupMenu`領域外にマウスカーソルが移動したら`JPopupMenu`を閉じる
+--- マウス位置は`SwingUtilities.convertPoint(...)`で`JPopupMenu`の座標系に変換するので、比較する領域も親コンテナ基準の`getBounds()`ではなく`new Rectangle(getSize())`で`JPopupMenu`自身の座標系で作成する
+--- `JButton`と`JPopupMenu`の間の隙間でポップアップが閉じないよう、領域は上下に`5px`拡張している
 -- `JPopupMenu`が`JButton`の親`JFrame`外にはみ出して`HeavyWeightWindow`で表示されている状態で`JPopupMenu`領域から直接アプリケーション領域外にマウスカーソルを移動すると`MouseEvent.MOUSE_MOVED`イベントが発生しないため、代わりに`MouseEvent.MOUSE_EXITED`イベントでアプリケーション領域外にマウスカーソルが存在するかを調査している
+
+#en{{
+- Right: `AWTEventListener`
+    - Adds a `PopupMenuListener` to the `JPopupMenu`, and on the `popupMenuWillBecomeVisible` event registers an `AWTEventListener` with `Toolkit.getDefaultToolkit().addAWTEventListener(...)` to receive mouse events from the whole application.
+        - This `AWTEventListener` is removed on the `popupMenuWillBecomeInvisible` event.
+    - Probably the same technique as the sub `JPopupMenu` opened from a `JMenu`.
+    - In `AWTEventListener#eventDispatched(...)`, the `JPopupMenu` is closed when the mouse cursor moves outside the `JButton` and `JPopupMenu` areas.
+        - Since the mouse location is converted to the coordinate system of the `JPopupMenu` with `SwingUtilities.convertPoint(...)`, the area to compare is also created in the popup's own coordinate system with `new Rectangle(getSize())`, not with `getBounds()`, which is relative to the parent container.
+        - The area is extended by `5px` above and below so that the popup does not close in the gap between the `JButton` and the `JPopupMenu`.
+    - When the `JPopupMenu` extends beyond the parent `JFrame` of the `JButton` and is displayed in a `HeavyWeightWindow`, moving the mouse cursor directly from the `JPopupMenu` to outside the application does not fire a `MouseEvent.MOUSE_MOVED` event, so the `MouseEvent.MOUSE_EXITED` event is used instead to check whether the mouse cursor is outside the application.
+}}
 
 * Reference [#reference]
 - [[AWTEventを取得して入力イベントを監視>Swing/DispatchEvent]]

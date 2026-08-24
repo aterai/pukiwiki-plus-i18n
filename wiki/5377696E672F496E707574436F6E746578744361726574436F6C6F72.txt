@@ -2,14 +2,21 @@
 category: swing
 folder: InputContextCaretColor
 title: InputContextが使用可能な状態でCaretの色を変更
+title-en: Change the Caret color while the InputContext is enabled for composition
 tags: [Caret, InputContext, JTextComponent, DefaultCaret]
 author: aterai
 pubdate: 2025-08-25T04:55:51+09:00
 description: JTextComponentなどで使用中のインプット・メソッドが変換のために使用可能な場合はCaretの色を変更するよう設定します。
+summary-ja: JTextComponentなどで使用中のインプット・メソッドが変換のために使用可能な場合はCaretの色を変更するよう設定します。
+summary-en: Changes the color of the Caret when the current input method of a JTextComponent or other component is enabled for composition.
 image: https://drive.google.com/uc?id=1QlI0riqRCNwR88VEVcdO-beHF0MhWHIO
 ---
 * Summary [#summary]
 `JTextComponent`などで使用中のインプット・メソッドが変換のために使用可能な場合は`Caret`の色を変更するよう設定します。
+
+#en{{
+Changes the color of the `Caret` when the current input method of a `JTextComponent` or other component is enabled for composition.
+}}
 
 #download(https://drive.google.com/uc?id=1QlI0riqRCNwR88VEVcdO-beHF0MhWHIO)
 
@@ -24,29 +31,55 @@ JTextArea textArea = new JTextArea() {
   }
 };
 
-//...
+// ...
 class InputContextCaret extends DefaultCaret {
-  private final Color caretFg = UIManager.getColor("TextArea.caretForeground");
+  private final Color caretForeground = UIManager.getColor("TextArea.caretForeground");
 
   @Override public void paint(Graphics g) {
     if (isVisible()) {
       JTextComponent c = getComponent();
-      boolean b = c.getInputContext().isCompositionEnabled();
-      c.setCaretColor(b ? Color.RED : caretFg);
+      boolean enabled = isCompositionEnabled(c.getInputContext());
+      c.setCaretColor(enabled ? Color.RED : caretForeground);
     }
     super.paint(g);
+  }
+
+  private static boolean isCompositionEnabled(InputContext context) {
+    boolean enabled;
+    try {
+      // The context is null while the component is not in a window
+      enabled = context != null && context.isCompositionEnabled();
+    } catch (UnsupportedOperationException ex) {
+      // No input method is available, or it cannot report its composition state
+      enabled = false;
+    }
+    return enabled;
   }
 }
 }}
 
 * Description [#description]
 - `DefaultCaret#paint(...)`をオーバーライドして、`JTextComponent#getInputContext()`で`InputContext`を取得
+-- コンポーネントがウィンドウに追加されていない場合は`null`が返されるため、使用不可として扱う
 - 取得した`InputContext`で現在のインプット・メソッドが変換のために使用可能かを[https://docs.oracle.com/javase/jp/8/docs/api/java/awt/im/InputContext.html#isCompositionEnabled-- InputContext#isCompositionEnabled()]で判別
--- `ON`: 使用可能の場合は`Caret`の色を`Caret#setCaretColor(Color.RED)`で変更
+-- `ON`: 使用可能の場合は`Caret`の色を`JTextComponent#setCaretColor(Color.RED)`で変更
 --- 入力途中の`Caret`色や下点線の変更方法が見つからない → 調査中
--- `OFF`: 使用可能の場合は`Caret`の色を`Caret#setCaretColor(UIManager.getColor("TextArea.caretForeground"))`で戻す
+-- `OFF`: 使用不可の場合は`Caret`の色を`JTextComponent#setCaretColor(UIManager.getColor("TextArea.caretForeground"))`で戻す
 --- `TextField.caretForeground`、`PasswordField.caretForeground`、`TextPane.caretForeground`、`EditorPane.caretForeground`などで他の`JTextComponent`の`Caret`デフォルト色を個別に取得可能
-- [https://docs.oracle.com/javase/jp/8/docs/api//java/awt/event/InputMethodListener.html InputMethodListener (Java Platform SE 8)]では現在のインプット・メソッドの使用可・不可の切り替えを取得できない？
+-- 使用可能なインプット・メソッドが存在しない、または状態の取得をサポートしていない環境では`UnsupportedOperationException`が発生するため、これをキャッチして使用不可として扱う
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/InputMethodListener.html InputMethodListener (Java Platform SE 8)]では現在のインプット・メソッドの使用可・不可の切り替えを取得できない？
+
+#en{{
+- Override `DefaultCaret#paint(...)` and get the `InputContext` with `JTextComponent#getInputContext()`
+    - `null` is returned while the component is not in a window, so this case is treated as disabled
+- Use [https://docs.oracle.com/javase/8/docs/api/java/awt/im/InputContext.html#isCompositionEnabled-- InputContext#isCompositionEnabled()] on the obtained `InputContext` to determine whether the current input method is enabled for composition
+    - `ON`: If it is enabled, change the `Caret` color with `JTextComponent#setCaretColor(Color.RED)`
+        - No way has been found to change the `Caret` color or the dotted underline during composition -> under investigation
+    - `OFF`: If it is disabled, restore the `Caret` color with `JTextComponent#setCaretColor(UIManager.getColor("TextArea.caretForeground"))`
+        - The default `Caret` colors of other `JTextComponent`s can be obtained individually with keys such as `TextField.caretForeground`, `PasswordField.caretForeground`, `TextPane.caretForeground`, and `EditorPane.caretForeground`
+    - An `UnsupportedOperationException` is thrown if no input method is available or if it does not support reporting this state, so the exception is caught and treated as disabled
+- [https://docs.oracle.com/javase/8/docs/api/java/awt/event/InputMethodListener.html InputMethodListener (Java Platform SE 8)] does not seem to provide a way to detect when the current input method is enabled or disabled
+}}
 
 * Reference [#reference]
 - [[JTableのセル編集を文字入力変換中からでも可能にする>Swing/CompositionEnabled]]

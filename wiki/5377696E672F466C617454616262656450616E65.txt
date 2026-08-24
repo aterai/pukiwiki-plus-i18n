@@ -2,10 +2,13 @@
 category: swing
 folder: FlatTabbedPane
 title: JTabbedPaneのタブ描画をフラットデザイン風に変更する
+title-en: Change the tab rendering of JTabbedPane to a flat design style
 tags: [JTabbedPane, BasicLookAndFeel]
 author: aterai
 pubdate: 2018-08-20T16:17:33+09:00
 description: JTabbedPaneのタブに描画される縁やテキストシフトなどを無効にしてフラットデザイン風に変更します。
+summary-ja: JTabbedPaneのタブに描画される縁やテキストシフトなどを無効にしてフラットデザイン風に変更します。
+summary-en: This disables the borders, text shifts, and other decorations drawn on JTabbedPane tabs to give them a flat design look.
 image: https://drive.google.com/uc?id=1HQCaLqj1ikLRJCljsjabjF2MS_a-UDhuNw
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/08/change-tab-of-jtabbedpane-to-flat.html
@@ -14,49 +17,86 @@ hreflang:
 * Summary [#summary]
 `JTabbedPane`のタブに描画される縁やテキストシフトなどを無効にしてフラットデザイン風に変更します。
 
+#en{{
+This disables the borders, text shifts, and other decorations drawn on `JTabbedPane` tabs to give them a flat design look.
+}}
+
 #download(https://drive.google.com/uc?id=1HQCaLqj1ikLRJCljsjabjF2MS_a-UDhuNw)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 UIManager.put("TabbedPane.tabInsets", new Insets(5, 10, 5, 10));
+// UIManager.put("TabbedPane.selectedTabPadInsets", new Insets(2, 3, 2, 2));
+UIManager.put("TabbedPane.contentBorderInsets", new Insets(5, 5, 5, 5));
 UIManager.put("TabbedPane.tabAreaInsets", new Insets(0, 0, 0, 0));
+
 UIManager.put("TabbedPane.selectedLabelShift", 0);
 UIManager.put("TabbedPane.labelShift", 0);
 
 // UIManager.put("TabbedPane.foreground", Color.WHITE);
 // UIManager.put("TabbedPane.selectedForeground", Color.WHITE);
 // UIManager.put("TabbedPane.unselectedBackground", UNSELECTED_BG);
-UIManager.put("TabbedPane.tabAreaBackground", UNSELECTED_BG);
+// UIManager.put("TabbedPane.tabAreaBackground", UNSELECTED_BG);
 
 JTabbedPane tabs = new JTabbedPane() {
   @Override public void updateUI() {
     super.updateUI();
-    setUI(new BasicTabbedPaneUI() {
-      @Override protected void paintFocusIndicator(
-          Graphics g, int tabPlacement, Rectangle[] rects, int tabIndex,
-          Rectangle iconRect, Rectangle textRect, boolean isSelected) {
-        // Do not paint anything
-      }
-
-      @Override protected void paintTabBorder(
-          Graphics g, int tabPlacement, int tabIndex,
-          int x, int y, int w, int h, boolean isSelected) {
-        // Do not paint anything
-      }
-
-      @Override  protected void paintTabBackground(
-          Graphics g, int tabPlacement, int tabIndex,
-          int x, int y, int w, int h, boolean isSelected) {
-        g.setColor(isSelected ? SELECTED_BG : UNSELECTED_BG);
-        g.fillRect(x, y, w, h);
-      }
-    });
+    setUI(new FlatTabbedPaneUI());
     setOpaque(true);
     setForeground(Color.WHITE);
-    setTabPlacement(SwingConstants.LEFT);
-    setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+    setBackground(FlatTabbedPaneUI.UNSELECTED_BG);
+    setTabPlacement(LEFT);
+    setTabLayoutPolicy(SCROLL_TAB_LAYOUT);
   }
 };
+
+// ...
+class FlatTabbedPaneUI extends BasicTabbedPaneUI {
+  public static final Color SELECTED_BG = new Color(0xFF_96_00);
+  public static final Color UNSELECTED_BG = new Color(0xFF_32_00);
+
+  @Override protected void paintFocusIndicator(
+      Graphics g, int tabPlacement, Rectangle[] rects, int tabIndex,
+      Rectangle iconRect, Rectangle textRect, boolean isSelected) {
+    // Do not paint anything
+  }
+
+  @Override protected void paintTabBorder(
+      Graphics g, int tabPlacement, int tabIndex, int x, int y, int w, int h,
+      boolean isSelected) {
+    // Do not paint anything
+  }
+
+  @Override protected void paintTabBackground(
+      Graphics g, int tabPlacement, int tabIndex, int x, int y, int w, int h,
+      boolean isSelected) {
+    g.setColor(isSelected ? SELECTED_BG : UNSELECTED_BG);
+    g.fillRect(x, y, w, h);
+  }
+
+  @Override protected void paintContentBorderTopEdge(
+      Graphics g, int tabPlacement, int selectedIndex, int x, int y, int w, int h) {
+    // BasicTabbedPaneUI#paintContentBorder(...) passes the same content area bounds
+    // to all four edge methods, so it is enough to fill the whole area only once here
+    g.setColor(SELECTED_BG);
+    g.fillRect(x, y, w, h);
+  }
+
+  @Override protected void paintContentBorderRightEdge(
+      Graphics g, int tabPlacement, int selectedIndex, int x, int y, int w, int h) {
+    // Already filled in paintContentBorderTopEdge(...)
+  }
+
+  @Override protected void paintContentBorderBottomEdge(
+      Graphics g, int tabPlacement, int selectedIndex, int x, int y, int w, int h) {
+    // Already filled in paintContentBorderTopEdge(...)
+  }
+
+  @Override protected void paintContentBorderLeftEdge(
+      Graphics g, int tabPlacement, int selectedIndex, int x, int y, int w, int h) {
+    // Already filled in paintContentBorderTopEdge(...)
+  }
+}
 }}
 
 * Description [#description]
@@ -64,17 +104,33 @@ JTabbedPane tabs = new JTabbedPane() {
 
 - `TabbedPane.selectedLabelShift`と`TabbedPane.labelShift`を`0`にして選択時の文字列シフトを無効化
 -- [https://bugs.openjdk.org/browse/JDK-7010561 JDK-7010561 Tab text position with Synth based LaF is different to Java 5/6 - Java Bug System]
-- `JTabbedPane#setOpaque(true)`と`TabbedPane.tabAreaBackground`を設定してタブエリアの背景色を変更
+- `JTabbedPane#setOpaque(true)`と`JTabbedPane#setBackground(...)`でタブエリアの背景色を変更
+-- `TabbedPane.tabAreaBackground`が設定されている場合はそちらの色がタブエリアの背景色として優先される
 - `BasicTabbedPaneUI#paintFocusIndicator(...)`メソッドをオーバーライドしてフォーカスの点線を非表示
 - `BasicTabbedPaneUI#paintTabBorder(...)`メソッドをオーバーライドしてタブの縁を非表示
 - `BasicTabbedPaneUI#paintTabBackground(...)`メソッドをオーバーライドしてタブの背景を塗りつぶす
--- %%例えば`JTabbedPane#setTabPlacement(SwingConstants.LEFT)`でタブエリアが左にある場合、タブの左側に`1px`の隙間ができる%%
--- `UIManager.put("TabbedPane.tabAreaInsets", new Insets(0, 0, 0, 0))`で除去可能
--- %%`TabbedPane.selectedLabelShift`または`TabbedPane.labelShift`のデフォルト値が決め打ちで入っている？%%
--- %%このサンプルでは左に`1px`タブ領域を拡大して対応%%
-- タブコンテンツの縁飾りを無くす場合は、`UIManager.put("TabbedPane.contentBorderInsets", new Insets(0, 0, 0, 0))`などが使用可能
--- 縁飾りを選択背景色でベタ塗りする場合は、`BasicTabbedPaneUI#paintContentBorderLeftEdge(...)`メソッドなどをオーバーライドすることで対応可能
+-- `JTabbedPane#setTabPlacement(SwingConstants.LEFT)`でタブエリアが左にある場合、タブの左側に`1px`の隙間ができるが、`UIManager.put("TabbedPane.tabAreaInsets", new Insets(0, 0, 0, 0))`で除去可能
+- `UIManager.put("TabbedPane.contentBorderInsets", new Insets(5, 5, 5, 5))`でタブコンテンツの縁飾りの幅を設定し、その領域を選択タブの背景色でベタ塗り
+-- `BasicTabbedPaneUI#paintContentBorder(...)`メソッドは同じコンテンツ領域を引数にして`paintContentBorderTopEdge(...)`などの4つのメソッドを呼び出すので、`paintContentBorderTopEdge(...)`メソッドでコンテンツ領域全体を一度だけ塗りつぶし、残りの3つのメソッドは何も描画しないようオーバーライド
+-- 縁飾り自体を無くす場合は、`UIManager.put("TabbedPane.contentBorderInsets", new Insets(0, 0, 0, 0))`などが使用可能
 --- 参考: [https://stackoverflow.com/questions/51944426/java-jtabbedpane-border-of-stacked-tabs-removal swing - JAVA JTabbedPane - border of stacked tabs removal - Stack Overflow]
+
+#en{{
+The sample above creates a `BasicTabbedPaneUI` that disables painting of the tab borders, focus indicator, and so on, and sets it to a `JTabbedPane` to achieve a flat design style `JTabbedPane`.
+
+- Set `TabbedPane.selectedLabelShift` and `TabbedPane.labelShift` to `0` to disable the text shift of the selected tab.
+    - [https://bugs.openjdk.org/browse/JDK-7010561 JDK-7010561 Tab text position with Synth based LaF is different to Java 5/6 - Java Bug System]
+- Change the background color of the tab area with `JTabbedPane#setOpaque(true)` and `JTabbedPane#setBackground(...)`.
+    - If `TabbedPane.tabAreaBackground` is set, that color takes precedence as the background color of the tab area.
+- Override `BasicTabbedPaneUI#paintFocusIndicator(...)` to hide the dotted focus rectangle.
+- Override `BasicTabbedPaneUI#paintTabBorder(...)` to hide the tab borders.
+- Override `BasicTabbedPaneUI#paintTabBackground(...)` to fill the tab background.
+    - When the tab area is on the left with `JTabbedPane#setTabPlacement(SwingConstants.LEFT)`, a `1px` gap appears on the left side of the tabs, which can be removed with `UIManager.put("TabbedPane.tabAreaInsets", new Insets(0, 0, 0, 0))`.
+- Set the width of the tab content border with `UIManager.put("TabbedPane.contentBorderInsets", new Insets(5, 5, 5, 5))` and fill that area with the background color of the selected tab.
+    - `BasicTabbedPaneUI#paintContentBorder(...)` calls the four methods such as `paintContentBorderTopEdge(...)` with the same content area bounds, so `paintContentBorderTopEdge(...)` fills the whole content area only once and the other three methods are overridden to paint nothing.
+    - To remove the content border itself, `UIManager.put("TabbedPane.contentBorderInsets", new Insets(0, 0, 0, 0))` or similar can be used.
+        - Reference: [https://stackoverflow.com/questions/51944426/java-jtabbedpane-border-of-stacked-tabs-removal swing - JAVA JTabbedPane - border of stacked tabs removal - Stack Overflow]
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブエリア背景色などをテスト>Swing/TabAreaBackground]]

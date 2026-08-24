@@ -1,0 +1,66 @@
+---
+category: swing
+folder: NonEditableSpinnerText
+title: JSpinnerを直接入力不可にする
+title-en: Disable direct text input in JSpinner
+tags: [JSpinner]
+author: aterai
+pubdate: 2004-07-19T11:14:52+09:00
+description: JSpinnerのエディタを編集不可にして、ボタンでしか値を変更できないようにします。
+summary-ja: JSpinnerのエディタを編集不可にして、ボタンでしか値を変更できないようにします。
+summary-en: Make the JSpinner editor non-editable so that the value can only be changed with the arrow buttons.
+image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTTojxcMLI/AAAAAAAAAkw/BznS8i5Xfp4/s800/SpinnerEditor.png
+---
+* Summary [#summary]
+`JSpinner`のエディタを編集不可にして、ボタンでしか値を変更できないようにします。
+
+#en{{
+Make the `JSpinner` editor non-editable so that the value can only be changed with the arrow buttons.
+}}
+
+#download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTTojxcMLI/AAAAAAAAAkw/BznS8i5Xfp4/s800/SpinnerEditor.png)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+SpinnerModel model = new SpinnerNumberModel(10, 0, 1000, 1);
+
+JSpinner disabledSpinner = new JSpinner(model);
+disabledSpinner.setEnabled(false);
+
+JSpinner readOnlySpinner = new JSpinner(model);
+JTextField field = ((JSpinner.DefaultEditor) readOnlySpinner.getEditor()).getTextField();
+field.setEditable(false);
+// A non-editable text field is painted with the inactive background color,
+// so restore the normal background to look the same as the editable one
+field.setBackground(UIManager.getColor("FormattedTextField.background"));
+}}
+
+* Description [#description]
+- `Default`
+-- デフォルトの`JSpinner`
+- `spinner.setEnabled(false)`
+-- `JSpinner#setEnabled(false)`メソッドで`JSpinner`全体を無効化するため、増減ボタンでも値を変更できない
+- `field.setEditable(false)`
+-- `((JSpinner.DefaultEditor) spinner.getEditor()).getTextField()`で`JSpinner`のテキスト入力欄を取得し、これを`JTextComponent#setEditable(false)`で編集不可に設定
+-- 増減ボタンや矢印キーで値を変更可能だが、キーボードでの文字列の直接入力は不可
+-- 編集不可のテキストフィールドは非アクティブ時の背景色で描画されるため、`UIManager.getColor("FormattedTextField.background")`で通常の背景色に戻している
+- このサンプルでは3つの`JSpinner`で同一の`SpinnerNumberModel`を共有しているため、どれかの値を変更すると他の`JSpinner`の値も連動して変化する
+
+#en{{
+- `Default`
+    - The default `JSpinner`
+- `spinner.setEnabled(false)`
+    - `JSpinner#setEnabled(false)` disables the entire `JSpinner`, so the value cannot be changed even with the arrow buttons
+- `field.setEditable(false)`
+    - Get the text field of the `JSpinner` with `((JSpinner.DefaultEditor) spinner.getEditor()).getTextField()` and make it non-editable with `JTextComponent#setEditable(false)`
+    - The value can be changed with the arrow buttons or the arrow keys, but text cannot be typed in directly from the keyboard
+    - A non-editable text field is painted with the inactive background color, so the normal background color is restored with `UIManager.getColor("FormattedTextField.background")`
+- In this example, the three `JSpinner`s share the same `SpinnerNumberModel`, so changing the value of one also changes the values of the others
+}}
+
+* Reference [#reference]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JSpinner.html#getEditor-- JSpinner#getEditor() (Java Platform SE 8)]
+
+* Comment [#comment]
+#comment
+#comment

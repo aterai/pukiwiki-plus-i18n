@@ -2,10 +2,13 @@
 category: swing
 folder: MenuAndToolBarSwitching
 title: JToolBarとJMenuBarを切り替える
+title-en: Switch between JToolBar and JMenuBar
 tags: [JToolBar, JMenuBar, JMenu, JPopupMenu, PopupMenuListener]
 author: aterai
 pubdate: 2024-03-18T03:12:18+09:00
 description: JToolBarに配置したハンバーガーメニュー風のJButtonをクリックしてこれをJMenuBarと切り替えます。
+summary-ja: JToolBarに配置したハンバーガーメニュー風のJButtonをクリックしてこれをJMenuBarと切り替えます。
+summary-en: Clicking a hamburger-menu-like JButton placed in a JToolBar switches between the JToolBar and a JMenuBar.
 image: https://drive.google.com/uc?id=1Qpanq4RDxRa_VHcMRdzG0OxBomIumTwl
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/03/switching-between-jtoolbar-and-jmenubar.html
@@ -14,38 +17,80 @@ hreflang:
 * Summary [#summary]
 `JToolBar`に配置したハンバーガーメニュー風の`JButton`をクリックしてこれを`JMenuBar`と切り替えます。
 
+#en{{
+Clicking a hamburger-menu-like `JButton` placed in a `JToolBar` switches between the `JToolBar` and a `JMenuBar`.
+}}
+
 #download(https://drive.google.com/uc?id=1Qpanq4RDxRa_VHcMRdzG0OxBomIumTwl)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JMenuBar mainMenuBar = makeMenuBar();
-JButton button = makeHamburgerMenuButton(mainMenuBar);
-JMenuBar wrappingMenuBar = new JMenuBar();
-wrappingMenuBar.add(makeToolBar(button));
-EventQueue.invokeLater(() -> getRootPane().setJMenuBar(wrappingMenuBar));
+private final JMenuBar mainMenuBar = createMenuBar();
+private final JMenuBar wrappingMenuBar = new JMenuBar();
+// ...
+JButton button = createHamburgerMenuButton(mainMenuBar);
+wrappingMenuBar.add(createToolBar(button));
+EventQueue.invokeLater(() -> switchMenuBar(wrappingMenuBar));
 
-PopupMenuListener handler = new PopupMenuListener() {
+PopupMenuListener switchHandler = new PopupMenuListener() {
   @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
-    // not need
+    // not needed
   }
 
   @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
     EventQueue.invokeLater(() -> {
       if (MenuSelectionManager.defaultManager().getSelectedPath().length == 0) {
-        getRootPane().setJMenuBar(wrappingMenuBar);
+        switchMenuBar(wrappingMenuBar);
       }
     });
   }
 
   @Override public void popupMenuCanceled(PopupMenuEvent e) {
-    EventQueue.invokeLater(() -> getRootPane().setJMenuBar(wrappingMenuBar));
+    EventQueue.invokeLater(() -> switchMenuBar(wrappingMenuBar));
+  }
+};
+// Keep the JPopupMenu open when its top-level JMenu is pressed again
+MouseAdapter popupKeeper = new MouseAdapter() {
+  @Override public void mousePressed(MouseEvent e) {
+    Component c = e.getComponent();
+    if (c instanceof JMenu) {
+      ((JMenu) c).doClick();
+    }
   }
 };
 for (int i = 0; i < mainMenuBar.getMenuCount(); i++) {
-  mainMenuBar.getMenu(i).getPopupMenu().addPopupMenuListener(handler);
+  JMenu menu = mainMenuBar.getMenu(i);
+  menu.addMouseListener(popupKeeper);
+  menu.getPopupMenu().addPopupMenuListener(switchHandler);
 }
 // ...
-private JButton makeHamburgerMenuButton(JMenuBar menuBar) {
+@Override public void updateUI() {
+  super.updateUI();
+  // The JMenuBar that is not currently set on the JRootPane is outside the
+  // component tree, so SwingUtilities.updateComponentTreeUI(...) does not reach it.
+  // JRootPane#setJMenuBar(...) only calls JMenuBar#updateUI() and does not update
+  // its JMenus and their JPopupMenus, so update the detached JMenuBar here.
+  // These fields are still null when called from the JPanel constructor.
+  updateDetachedMenuBarUI(mainMenuBar);
+  updateDetachedMenuBarUI(wrappingMenuBar);
+}
+
+private static void updateDetachedMenuBarUI(JMenuBar menuBar) {
+  if (menuBar != null && menuBar.getParent() == null) {
+    SwingUtilities.updateComponentTreeUI(menuBar);
+  }
+}
+
+private void switchMenuBar(JMenuBar menuBar) {
+  JRootPane rootPane = getRootPane();
+  rootPane.setJMenuBar(menuBar);
+  // JRootPane#setJMenuBar(...) only replaces the child component,
+  // so the layout must be revalidated to resize the new JMenuBar
+  rootPane.revalidate();
+  rootPane.repaint();
+}
+
+private JButton createHamburgerMenuButton(JMenuBar menuBar) {
   JButton button = new JButton("Ξ") {
     @Override public Dimension getPreferredSize() {
       Dimension d = super.getPreferredSize();
@@ -61,8 +106,7 @@ private JButton makeHamburgerMenuButton(JMenuBar menuBar) {
     }
   };
   button.addActionListener(e -> {
-    getRootPane().setJMenuBar(menuBar);
-    getRootPane().revalidate();
+    switchMenuBar(menuBar);
     EventQueue.invokeLater(() -> menuBar.getMenu(0).doClick());
   });
   button.setMnemonic('\\');
@@ -74,13 +118,39 @@ private JButton makeHamburgerMenuButton(JMenuBar menuBar) {
 * Description [#description]
 - 移動不可に設定したメイン`JToolBar`をラップする`JMenuBar`を作成し、`JRootPane#setJMenuBar(wrappingMenuBar)`で`JRootPane`上部に配置
 - メイン`JToolBar`に高さを`JMenuBar`と同じになるよう揃えた`JButton`を追加
--- `JButton`に`ActionListener`を追加し、クリックで`JRootPane#setJMenuBar(mainMenuBar)`でのメイン`JMenuBar`表示への切り替えと`mainMenuBar.getMenu(0).doClick()`で先頭`JMenu`の`JPopupMenu`を自動的オープンを実行するよう設定
+-- この`JButton`に`ActionListener`を追加し、クリックで以下の2つのアクションを実行する
+--- `JRootPane#setJMenuBar(mainMenuBar)`でのメイン`JMenuBar`表示への切り替え
+--- 先頭に配置されている`JMenu`の`JPopupMenu`が自動的に開くよう`mainMenuBar.getMenu(0).doClick()`を実行
 -- `JButton#setMnemonic('\\')`でニーモニックを設定し、KBD{Alt+\}キー入力でメイン`JMenuBar`表示への切り替えを可能にする
 -- `JButton#setToolTipText("Main Menu(Alt+\\)")`で`ToolTipText`を設定
 - メイン`JMenuBar`を作成し、その直接の子`JMenu`(`JMenu#isTopLevelMenu()==true`)から取得した`JPopupMenu`に以下のような`PopupMenuListener`を追加
 -- `JMenuItem`クリックなどで`PopupMenuListener#popupMenuWillBecomeInvisible(...)`が実行されたとき、選択された`MenuElement`がひとつもない場合(`MenuSelectionManager.defaultManager().getSelectedPath().length == 0`)は表示をメイン`JToolBar`に戻す
 -- KBD{ESC}キーや`JPopupMenu`外がクリックされて`PopupMenuListener#popupMenuCanceled(...)`が実行されたときは無条件で表示をメイン`JToolBar`に戻す
--- `TopLevel-JMenu`をクリックしてもその`JPopupMenu`が開いた状態を維持するため`MouseListener`を`JMenu`に追加
+- `JRootPane#setJMenuBar(...)`は`JMenuBar`を入れ替えるだけでレイアウトの再計算は行わないので、切り替え後に`JRootPane#revalidate()`と`JRootPane#repaint()`を実行する
+- `JRootPane`から外れている側の`JMenuBar`はコンポーネントツリーに含まれないため、`LookAndFeel`変更時に`SwingUtilities.updateComponentTreeUI(...)`で更新されない
+-- `JRootPane#setJMenuBar(...)`は`JMenuBar#updateUI()`を実行するが、子の`JMenu`やその`JPopupMenu`は更新されないので、切り替え後に開いた`JPopupMenu`の背景色などが以前の`LookAndFeel`のままになる
+-- `MainPanel#updateUI()`をオーバーライドし、`JRootPane`から外れている`JMenuBar`に対して`SwingUtilities.updateComponentTreeUI(...)`を実行して修正
+- メイン`JMenuBar`の直接の子`JMenu`に`MouseListener`を追加し、開いている`JPopupMenu`のトップレベル`JMenu`を再度クリックしても`JPopupMenu`が閉じずに開いた状態を維持するよう設定
+-- `MouseListener#mousePressed(...)`で`JMenu#doClick()`を実行して閉じかけた`JPopupMenu`を再度開く
+
+#en{{
+- Create a `JMenuBar` that wraps the main `JToolBar`, which is set to be non-floatable, and place it at the top of the `JRootPane` with `JRootPane#setJMenuBar(wrappingMenuBar)`
+- Add a `JButton` whose height matches that of the `JMenuBar` to the main `JToolBar`
+    - Add an `ActionListener` to this `JButton` that performs the following 2 actions when clicked
+        - Switch to the main `JMenuBar` with `JRootPane#setJMenuBar(mainMenuBar)`
+        - Call `mainMenuBar.getMenu(0).doClick()` so that the `JPopupMenu` of the first `JMenu` opens automatically
+    - Set a mnemonic with `JButton#setMnemonic('\\')` so that pressing KBD{Alt+\} switches to the main `JMenuBar`
+    - Set the `ToolTipText` with `JButton#setToolTipText("Main Menu(Alt+\\)")`
+- Create the main `JMenuBar` and add the following `PopupMenuListener` to the `JPopupMenu`s obtained from its direct child `JMenu`s (`JMenu#isTopLevelMenu()==true`)
+    - When `PopupMenuListener#popupMenuWillBecomeInvisible(...)` is called, for example by clicking a `JMenuItem`, and no `MenuElement` is selected (`MenuSelectionManager.defaultManager().getSelectedPath().length == 0`), switch back to the main `JToolBar`
+    - When `PopupMenuListener#popupMenuCanceled(...)` is called by the KBD{ESC} key or a click outside the `JPopupMenu`, always switch back to the main `JToolBar`
+- `JRootPane#setJMenuBar(...)` only replaces the `JMenuBar` and does not recalculate the layout, so call `JRootPane#revalidate()` and `JRootPane#repaint()` after switching
+- The `JMenuBar` that is not set on the `JRootPane` is not part of the component tree, so it is not updated by `SwingUtilities.updateComponentTreeUI(...)` when the `LookAndFeel` changes
+    - `JRootPane#setJMenuBar(...)` calls `JMenuBar#updateUI()`, but does not update its child `JMenu`s and their `JPopupMenu`s, so the `JPopupMenu` opened after switching keeps the background color and other properties of the previous `LookAndFeel`
+    - Override `MainPanel#updateUI()` to call `SwingUtilities.updateComponentTreeUI(...)` on the `JMenuBar` that is detached from the `JRootPane`
+- Add a `MouseListener` to each direct child `JMenu` of the main `JMenuBar` so that its open `JPopupMenu` stays open even when the top-level `JMenu` is clicked again
+    - Call `JMenu#doClick()` in `MouseListener#mousePressed(...)` to reopen the `JPopupMenu` that is about to close
+}}
 
 * Reference [#reference]
 - [[JToolBar内にJMenuBarを配置して分離・移動可能に設定する>Swing/FloatableMenuBar]]

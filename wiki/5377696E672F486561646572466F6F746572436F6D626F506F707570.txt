@@ -2,10 +2,13 @@
 category: swing
 folder: HeaderFooterComboPopup
 title: JComboBoxのドロップダウンリストにヘッダ・フッタを追加する
+title-en: Add a header and a footer to the JComboBox dropdown list
 tags: [JComboBox, BasicComboPopup, JMenuItem]
 author: aterai
 pubdate: 2021-02-08T00:33:27+09:00
 description: JComboBoxのドロップダウンリストにJLabelのヘッダとJMenuItemのフッタを追加します。
+summary-ja: JComboBoxのドロップダウンリストにJLabelのヘッダとJMenuItemのフッタを追加します。
+summary-en: Add a JLabel header and a JMenuItem footer to the JComboBox dropdown list.
 image: https://drive.google.com/uc?id=1EnxytV3-0UkzPYBy4iSqtRw6thFCOI5B
 hreflang:
     href: https://java-swing-tips.blogspot.com/2021/03/add-header-and-footer-in-jcombobox.html
@@ -14,41 +17,49 @@ hreflang:
 * Summary [#summary]
 `JComboBox`のドロップダウンリストに`JLabel`のヘッダと`JMenuItem`のフッタを追加します。
 
+#en{{
+This example adds a `JLabel` header and a `JMenuItem` footer to the `JComboBox` dropdown list.
+}}
+
 #download(https://drive.google.com/uc?id=1EnxytV3-0UkzPYBy4iSqtRw6thFCOI5B)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class HeaderFooterComboPopup extends BasicComboPopup {
-  protected transient JLabel header;
-  protected transient JMenuItem footer;
-
-  public HeaderFooterComboPopup(JComboBox combo) {
+  protected HeaderFooterComboPopup(JComboBox combo) {
     super(combo);
   }
 
   @Override protected void configurePopup() {
+    // BasicComboPopup#configurePopup() sets a vertical BoxLayout
+    // and adds the scroller that wraps the list.
     super.configurePopup();
-    configureHeader();
-    configureFooter();
-    add(header, 0);
-    add(footer);
+    add(createHeader(), 0);
+    add(createFooter());
   }
 
-  protected void configureHeader() {
-    header = new JLabel("History");
-    header.setBorder(BorderFactory.createEmptyBorder(4, 5, 4, 0));
-    header.setMaximumSize(new Dimension(Short.MAX_VALUE, 20));
-    header.setAlignmentX(1f);
+  protected JComponent createHeader() {
+    JLabel header = new JLabel("History", SwingConstants.CENTER);
+    header.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
+    // The JLabel constructor sets LEFT_ALIGNMENT; match the CENTER_ALIGNMENT
+    // of the scroller and the footer so the BoxLayout does not shift it.
+    header.setAlignmentX(CENTER_ALIGNMENT);
+    // A JLabel does not stretch in a BoxLayout unless its maximum
+    // width is unbounded.
+    int height = header.getPreferredSize().height;
+    header.setMaximumSize(new Dimension(Short.MAX_VALUE, height));
+    return header;
   }
 
-  protected void configureFooter() {
+  protected JComponent createFooter() {
     int modifiers = InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK;
-    footer = new JMenuItem("Show All Bookmarks");
+    JMenuItem footer = new JMenuItem("Show All Bookmarks");
     footer.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_B, modifiers));
     footer.addActionListener(e -> {
-      Window w = SwingUtilities.getWindowAncestor(getInvoker());
+      Window w = SwingUtilities.getWindowAncestor(comboBox);
       JOptionPane.showMessageDialog(w, "Bookmarks");
     });
+    return footer;
   }
 }
 }}
@@ -56,12 +67,31 @@ class HeaderFooterComboPopup extends BasicComboPopup {
 * Description [#description]
 - `BasicComboPopup`のデフォルトレイアウトマネージャーは垂直`BoxLayout`
 -- `BasicComboPopup#configurePopup()`をオーバーライドしてドロップダウンリストとして使用される`JScrollPane`のほかにコンポーネントを追加可能
+-- ドロップダウンリストの幅は`JComboBox`の幅、高さは`JComboBox#setMaximumRowCount(...)`で指定した行数から計算され、`BoxLayout`に追加したヘッダとフッタの推奨サイズ分だけ高くなる
 - ヘッダとして`JLabel`を`Container#add(label, 0)`で`BasicComboPopup`の先頭に追加
--- `JLabel`を`BoxLayout`に左揃えで追加する場合`JComponent#setMaximumSize(...)`での最大サイズ、`JComponent#setAlignmentX(...)`で`x`軸揃えの設定が必要
+-- `JLabel`のコンストラクタは`x`軸揃えを`LEFT_ALIGNMENT`に設定するため、`JScrollPane`や`JMenuItem`のデフォルトである`CENTER_ALIGNMENT`と揃わず`BoxLayout`内で右にずれて配置される
+-- `JComponent#setAlignmentX(CENTER_ALIGNMENT)`で`x`軸揃えを他のコンポーネントと一致させ、`JComponent#setMaximumSize(...)`で最大幅を無制限にしてドロップダウンリストの幅いっぱいに引き伸ばし
+--- `JLabel`の最大サイズはデフォルトで推奨サイズと同じなので、最大幅を変更しない場合は文字列の幅までしか広がらない
 -- 参考: [[BoxLayoutでリスト状に並べる>Swing/ComponentList]]
 - フッタとして`JMenuItem`を`BasicComboPopup`の末尾に追加
 -- `JButton`を使用する場合マウスクリックでイベントが実行できない
 -- `JMenuItem`を使用すればマウスクリック後にイベントが実行され、`Accelerator`などの設定も可能
+-- ドロップダウンリストは`MenuSelectionManager`の選択パスに登録されているため、`JMenuItem`のクリックで`MenuSelectionManager#clearSelectedPath()`が実行されてドロップダウンリストは自動的に閉じる
+
+#en{{
+- The default layout manager of `BasicComboPopup` is a vertical `BoxLayout`.
+    - Override `BasicComboPopup#configurePopup()` to add components other than the `JScrollPane` used as the dropdown list.
+    - The width of the dropdown list is the width of the `JComboBox`, and its height is calculated from the row count set with `JComboBox#setMaximumRowCount(...)`, plus the preferred heights of the header and the footer added to the `BoxLayout`.
+- A `JLabel` is added to the top of the `BasicComboPopup` as the header with `Container#add(label, 0)`.
+    - The `JLabel` constructor sets its `x` alignment to `LEFT_ALIGNMENT`, which does not match the default `CENTER_ALIGNMENT` of the `JScrollPane` and the `JMenuItem`, so the `BoxLayout` shifts the label to the right.
+    - `JComponent#setAlignmentX(CENTER_ALIGNMENT)` matches the `x` alignment with the other components, and `JComponent#setMaximumSize(...)` makes the maximum width unbounded so the label stretches to the full width of the dropdown list.
+        - The maximum size of a `JLabel` is the same as its preferred size by default, so it only grows to the width of its text unless the maximum width is changed.
+    - See also: [[BoxLayoutでリスト状に並べる>Swing/ComponentList]]
+- A `JMenuItem` is added to the bottom of the `BasicComboPopup` as the footer.
+    - A `JButton` cannot fire its event with a mouse click there.
+    - A `JMenuItem` fires its event after a mouse click, and an `Accelerator` can also be set.
+    - Since the dropdown list is registered in the selected path of the `MenuSelectionManager`, clicking the `JMenuItem` calls `MenuSelectionManager#clearSelectedPath()` and the dropdown list closes automatically.
+}}
 
 * Reference [#reference]
 - [[JPopupMenuのレイアウトを変更して上部にメニューボタンを追加する>Swing/PopupMenuLayout]]

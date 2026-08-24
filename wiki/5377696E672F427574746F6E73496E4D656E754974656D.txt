@@ -2,10 +2,13 @@
 category: swing
 folder: ButtonsInMenuItem
 title: JMenuItemの内部にJButtonを配置する
+title-en: Place a JButton inside a JMenuItem
 tags: [JMenuItem, JButton, GridBagLayout, JLayer]
 author: aterai
 pubdate: 2013-11-25T00:04:55+09:00
 description: JMenuItemの内部に切り取り、コピー、貼り付けを行うJButtonを配置します。
+summary-ja: JMenuItemの内部に切り取り、コピー、貼り付けを行うJButtonを配置します。
+summary-en: Place a JButton inside the JMenuItem to perform cut, copy, and paste operations.
 image: https://lh6.googleusercontent.com/-aY1o9VhHFWI/UpHzycRD8gI/AAAAAAAAB64/jaFbU_zn7hI/s800/ButtonsInMenuItem.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2013/11/cut-copy-paste-buttuns-in-jmenuitem.html
@@ -14,77 +17,93 @@ hreflang:
 * Summary [#summary]
 `JMenuItem`の内部に切り取り、コピー、貼り付けを行う`JButton`を配置します。
 
+#en{{
+Place a `JButton` inside the `JMenuItem` to perform cut, copy, and paste operations.
+}}
+
 #download(https://lh6.googleusercontent.com/-aY1o9VhHFWI/UpHzycRD8gI/AAAAAAAAB64/jaFbU_zn7hI/s800/ButtonsInMenuItem.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static JMenuItem makeEditMenuItem(final JComponent edit) {
-  JMenuItem item = new JMenuItem("Edit") {
-    @Override public Dimension getPreferredSize() {
-      Dimension d = super.getPreferredSize();
-      d.width += edit.getPreferredSize().width;
-      d.height = Math.max(edit.getPreferredSize().height, d.height);
-      return d;
-    }
-
-    @Override protected void fireStateChanged() {
-      setForeground(Color.BLACK);
-      super.fireStateChanged();
-    }
-  };
-  item.setEnabled(false);
-
-  GridBagConstraints c = new GridBagConstraints();
-  item.setLayout(new GridBagLayout());
-  c.anchor  = GridBagConstraints.LINE_END;
-  c.weightx = 1d;
-
-  c.fill = GridBagConstraints.HORIZONTAL;
-  item.add(Box.createHorizontalGlue(), c);
-  c.fill = GridBagConstraints.NONE;
-  item.add(edit, c);
-
-  return item;
-}
-
-private static JPanel makeEditButtonBar(List<AbstractButton> list) {
-  int size = list.size();
-  JPanel p = new JPanel(new GridLayout(1, size, 0, 0)) {
-    @Override public Dimension getMaximumSize() {
-      return super.getPreferredSize();
-    }
-  };
-  for (AbstractButton b: list) {
-    b.setIcon(new ToggleButtonBarCellIcon());
-    p.add(b);
+final class MenuBarUtils {
+  private MenuBarUtils() {
+    /* Singleton */
   }
-  p.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
-  p.setOpaque(false);
-  return p;
-}
 
-private static AbstractButton makeButton(String title, Action action) {
-  JButton b = new JButton(action);
-  b.addActionListener(new ActionListener() {
-    @Override public void actionPerformed(ActionEvent e) {
-      JButton b = (JButton) e.getSource();
-      Container c = SwingUtilities.getAncestorOfClass(JPopupMenu.class, b);
-      if (c instanceof JPopupMenu) {
-        ((JPopupMenu) c).setVisible(false);
+  // Wraps a disabled "Edit" JMenuItem around comp so the button bar
+  // renders inline in the menu.
+  public static JMenuItem createGridBagMenuItem(Component comp) {
+    JMenuItem item = new JMenuItem("Edit") {
+      @Override public Dimension getPreferredSize() {
+        Dimension dim = super.getPreferredSize();
+        dim.width += comp.getPreferredSize().width;
+        dim.height = Math.max(comp.getPreferredSize().height, dim.height);
+        return dim;
       }
-    }
-  });
-  b.setText(title);
-  b.setVerticalAlignment(SwingConstants.CENTER);
-  b.setVerticalTextPosition(SwingConstants.CENTER);
-  b.setHorizontalAlignment(SwingConstants.CENTER);
-  b.setHorizontalTextPosition(SwingConstants.CENTER);
-  b.setBorder(BorderFactory.createEmptyBorder());
-  b.setContentAreaFilled(false);
-  b.setFocusPainted(false);
-  b.setOpaque(false);
-  b.setBorder(BorderFactory.createEmptyBorder());
-  return b;
+
+      // Keep the label black even while disabled/rollover/pressed.
+      @Override protected void fireStateChanged() {
+        setForeground(Color.BLACK);
+        super.fireStateChanged();
+      }
+    };
+    item.setEnabled(false);
+
+    GridBagConstraints c = new GridBagConstraints();
+    item.setLayout(new GridBagLayout());
+    c.anchor = GridBagConstraints.LINE_END;
+    // c.gridx = GridBagConstraints.RELATIVE;
+    c.weightx = 1d;
+
+    // Push comp to the right edge of the menu item with a stretching glue component.
+    c.fill = GridBagConstraints.HORIZONTAL;
+    item.add(Box.createHorizontalGlue(), c);
+    c.fill = GridBagConstraints.NONE;
+    item.add(comp, c);
+
+    return item;
+  }
+
+  // Lays out buttons in a single row, wrapped in a JLayer
+  // that draws a separator on hover.
+  public static Component createButtonBar(List<AbstractButton> buttons) {
+    int size = buttons.size();
+    JPanel p = new JPanel(new GridLayout(1, size, 0, 0)) {
+      @Override public Dimension getMaximumSize() {
+        return super.getPreferredSize();
+      }
+    };
+    buttons.forEach(button -> {
+      button.setIcon(new ToggleButtonBarCellIcon());
+      p.add(button);
+    });
+    p.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+    p.setOpaque(false);
+
+    return new JLayer<>(p, new EditMenuLayerUI<>(buttons.get(size - 1)));
+  }
+
+  public static AbstractButton createButton(String title, Action action) {
+    AbstractButton b = new JButton(action);
+    // Close the enclosing popup menu once the action has been triggered.
+    b.addActionListener(e -> {
+      Component src = (Component) e.getSource();
+      Container popup = SwingUtilities.getAncestorOfClass(JPopupMenu.class, src);
+      if (popup instanceof JPopupMenu) {
+        popup.setVisible(false);
+      }
+    });
+    b.setText(title);
+    // b.setVerticalAlignment(SwingConstants.CENTER);
+    // b.setVerticalTextPosition(SwingConstants.CENTER);
+    // b.setHorizontalAlignment(SwingConstants.CENTER);
+    b.setHorizontalTextPosition(SwingConstants.CENTER);
+    b.setBorder(BorderFactory.createEmptyBorder());
+    b.setContentAreaFilled(false);
+    b.setFocusPainted(false);
+    b.setOpaque(false);
+    return b;
+  }
 }
 }}
 
@@ -106,6 +125,26 @@ private static AbstractButton makeButton(String title, Action action) {
 -- `DefaultEditorKit.CopyAction()`などで`Action`を設定
 -- 左右両端に配置された`JButton`のフチのラウンドなどは`Icon`を生成して描画
 --- [[JRadioButtonを使ってToggleButtonBarを作成>Swing/ToggleButtonBar]]
+
+#en{{
+- `JMenuItem`
+    - Override `JMenuItem#getPreferredSize()` to return a size that also accounts for the embedded `JButton`
+    - Set `JMenuItem#setEnabled(false)` so the `JMenuItem` itself cannot be selected
+        - Override `JMenuItem#fireStateChanged` to call `setForeground(Color.BLACK);` so the text color stays black even while `JMenuItem#setEnabled(false)`
+        - [Change the text color of the JRadioButton](RadioButtonTextColor.html)
+    - Set a layout on the `JMenuItem` and add a `JPanel` holding the `JButton`(s) with `JMenuItem#add(...)`
+        - [Using OverlayLayout](OverlayLayout.html)
+        - Use `GridBagLayout` as the layout manager, and configure the added `JButton` so it is anchored to the right edge horizontally and centered vertically
+        - [Using GridBagLayout](GridBagLayout.html)
+- `JPanel` (right-aligned inside the `JMenuItem`)
+    - Change the layout to `GridLayout` to arrange multiple equally-sized `JButton`s
+    - Override `JPanel#getMaximumSize()` to return the same size as `JPanel#getPreferredSize()`
+    - [Specify the width without changing the height of a JButton, etc](ButtonWidth.html)
+- `JButton` (three equally-sized buttons arranged inside the `JPanel`)
+    - Configure the `Action` with e.g. `DefaultEditorKit.CopyAction()`
+    - The rounded corners on the leftmost and rightmost `JButton`s are drawn by generating an `Icon`
+        - [Create a ToggleButtonBar using JRadioButton](ToggleButtonBar.html)
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/5972368/custom-jmenuitems-in-java Custom JMenuItems in Java]

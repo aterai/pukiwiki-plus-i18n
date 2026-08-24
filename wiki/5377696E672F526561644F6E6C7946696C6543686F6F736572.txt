@@ -1,0 +1,63 @@
+---
+category: swing
+folder: ReadOnlyFileChooser
+title: JFileChooserを編集不可にする
+title-en: Make JFileChooser uneditable
+tags: [JFileChooser, UIManager]
+author: aterai
+pubdate: 2005-05-16T06:02:26+09:00
+description: JFileChooser内でのファイル名変更や新規フォルダ作成などの編集を不可にします。
+summary-ja: JFileChooser内でのファイル名変更や新規フォルダ作成などの編集を不可にします。
+summary-en: This disables editing functions such as renaming files and creating new folders within JFileChooser.
+image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTR_zuU1UI/AAAAAAAAAiE/nZgj97xKO24/s800/ReadOnlyFileChooser.png
+---
+* Summary [#summary]
+`JFileChooser`内でのファイル名変更や新規フォルダ作成などの編集を不可にします。
+
+#en{{
+This disables editing functions such as renaming files and creating new folders within `JFileChooser`.
+}}
+
+#download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTR_zuU1UI/AAAAAAAAAiE/nZgj97xKO24/s800/ReadOnlyFileChooser.png)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+JButton readOnlyButton = new JButton("readOnly");
+readOnlyButton.addActionListener(e -> showOpenDialog(true));
+
+JButton defaultButton = new JButton("Default");
+defaultButton.addActionListener(e -> showOpenDialog(false));
+// ...
+private void showOpenDialog(boolean readOnly) {
+  // The FileChooserUI reads "FileChooser.readOnly" when it is installed,
+  // so the value must be set before the JFileChooser is created.
+  UIManager.put("FileChooser.readOnly", readOnly);
+  JFileChooser fileChooser = new JFileChooser();
+  int retValue = fileChooser.showOpenDialog(getRootPane());
+  if (retValue == JFileChooser.APPROVE_OPTION) {
+    log.setText(fileChooser.getSelectedFile().getAbsolutePath());
+  }
+}
+}}
+
+* Description [#description]
+- `UIManager.put("FileChooser.readOnly", true)`を設定すると`JFileChooser`がリードオンリーになり、ファイル名の変更や新規フォルダの作成などが禁止される
+- `FileChooser.readOnly`の値は`FileChooserUI`がインストールされるときに読み込まれるため、`JFileChooser`を生成する前に設定する必要がある
+-- このサンプルでは`JFileChooser`を開くたびに`UIManager.put("FileChooser.readOnly", readOnly)`で設定を切り替えている
+
+#en{{
+- Setting `UIManager.put("FileChooser.readOnly", true)` makes `JFileChooser` read-only, preventing operations such as renaming files and creating new folders
+- The value of `FileChooser.readOnly` is read when the `FileChooserUI` is installed, so it must be set before the `JFileChooser` is created
+    - In this example, the setting is switched with `UIManager.put("FileChooser.readOnly", readOnly)` each time a `JFileChooser` is opened
+}}
+
+* Reference [#reference]
+- [https://community.oracle.com/thread/1377535 Swing - disabling "rename" on JFileChooser]
+- [[JFileChooserで読み取り専用ファイルのリネームを禁止>Swing/RenameIfCanWriteFileChooser]]
+- [https://bugs.openjdk.org/browse/JDK-8021379 &#91;JDK-8021379&#93; JFileChooser Create New Folder button enabled in write proteced directory - Java Bug System]
+-- `Java 8`で修正済み
+- [[JFileChooserで新規フォルダ作成を無効化する>Swing/DisableNewFolderAction]]
+
+* Comment [#comment]
+#comment
+#comment

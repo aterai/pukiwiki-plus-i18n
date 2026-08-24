@@ -2,35 +2,51 @@
 category: swing
 folder: OptionPaneSeparatorPadding
 title: JOptionPaneのメッセージエリアとボタンエリアの間の内余白を変更する
+title-en: Change the padding between the message area and the button area of a JOptionPane
 tags: [JOptionPane, NimbusLookAndFeel]
 author: aterai
 pubdate: 2024-12-16T01:54:36+09:00
 description: NimbusLookAndFeelのJOptionPaneでそのメッセージエリアとボタンエリアの間の内余白や全体の外余白を変更します。
+summary-ja: NimbusLookAndFeelのJOptionPaneでそのメッセージエリアとボタンエリアの間の内余白や全体の外余白を変更します。
+summary-en: Changes the padding between the message area and the button area, as well as the overall outer margin, of a JOptionPane in NimbusLookAndFeel.
 image: https://drive.google.com/uc?id=1EIQNyh8JYazie0dhndQG2Qc-oZyfFzZH
 ---
 * Summary [#summary]
 `NimbusLookAndFeel`の`JOptionPane`でそのメッセージエリアとボタンエリアの間の内余白や全体の外余白を変更します。
 
+#en{{
+Changes the padding between the message area and the button area, as well as the overall outer margin, of a `JOptionPane` in `NimbusLookAndFeel`.
+}}
+
 #download(https://drive.google.com/uc?id=1EIQNyh8JYazie0dhndQG2Qc-oZyfFzZH)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JOptionPane op = makeOptionPane();
-JButton button = new JButton("separatorPadding");
-button.addActionListener(e -> {
+private JButton createCustomButton() {
+  JButton button = new JButton("separatorPadding");
+  button.addActionListener(e -> {
+    JDialog dialog = createCustomDialog();
+    dialog.setVisible(true);
+    // The dialog is modal, so it is already closed here
+    dialog.dispose();
+  });
+  return button;
+}
+
+private JDialog createCustomDialog() {
+  JOptionPane op = createOptionPane();
   UIDefaults d = new UIDefaults();
   int p = padding.getNumber().intValue();
   d.put("OptionPane.separatorPadding", p);
   int m = margin.getNumber().intValue();
   d.put("OptionPane.contentMargins", new InsetsUIResource(m, m, m, m));
   op.putClientProperty("Nimbus.Overrides", d);
-  op.putClientProperty("Nimbus.Overrides.InheritDefaults", Boolean.TRUE);
+  op.putClientProperty("Nimbus.Overrides.InheritDefaults", true);
   SwingUtilities.updateComponentTreeUI(op);
   String t1 = "separatorPadding: " + p;
   String t2 = "contentMargins: " + m;
-  JDialog dialog = op.createDialog(getRootPane(), t1 + " / " + t2);
-  dialog.setVisible(true);
-});
+  return op.createDialog(getRootPane(), t1 + " / " + t2);
+}
 }}
 
 * Description [#description]
@@ -39,8 +55,18 @@ button.addActionListener(e -> {
 -- `NimbusLookAndFeel`(`SynthLookAndFeel`)でのみ有効
 -- `NimbusLookAndFeel`での初期値は`0`
 -- 以下のように`Box.createVerticalStrut(UIManager.getInt("OptionPane.separatorPadding"))`で不可視の高さ固定コンポーネントが作成される
--- 名前が`setName("OptionPane.separator")`の`JSeparator`もこの`VerticalStrut`の上に挿入される？
+-- この`VerticalStrut`の上には`SynthOptionPaneUI#createSeparator()`で作成された名前が`OptionPane.separator`の`JSeparator`も挿入される
 -- `JOptionPane`のアイコンとメッセージエリアの間に同名`setName("OptionPane.separator")`の`JPanel`が挿入されるがその幅は固定`new Dimension(15, 1)`で`OptionPane.separatorPadding`の設定とは無関係
+
+#en{{
+- `OptionPane.separatorPadding`
+    - Sets the padding between the message area and the button area of a `JOptionPane`
+    - Effective only in `NimbusLookAndFeel` (`SynthLookAndFeel`)
+    - The initial value in `NimbusLookAndFeel` is `0`
+    - As shown below, an invisible fixed-height component is created with `Box.createVerticalStrut(UIManager.getInt("OptionPane.separatorPadding"))`
+    - A `JSeparator` named `OptionPane.separator`, created by `SynthOptionPaneUI#createSeparator()`, is also inserted above this `VerticalStrut`
+    - A `JPanel` with the same name `setName("OptionPane.separator")` is inserted between the icon and the message area of the `JOptionPane`, but its width is fixed at `new Dimension(15, 1)` and is not related to the `OptionPane.separatorPadding` setting
+}}
 
 #code{{
 // javax/swing/plaf/synth/SynthOptionPaneUI.java
@@ -60,11 +86,23 @@ button.addActionListener(e -> {
 
 - `OptionPane.contentMargins`
 -- `JOptionPane`本体の外余白を設定
--- `NimbusLookAndFeel`(`SynthLookAndFeel`)でのみ有効、その他の`LookAndFeel`では`JOptionPane#setBorder(BorderFactory.createEmptyBorder(...))`などで変更？
+-- `NimbusLookAndFeel`(`SynthLookAndFeel`)でのみ有効、その他の`LookAndFeel`では`OptionPane.border`や`JOptionPane#setBorder(BorderFactory.createEmptyBorder(...))`などで変更する
 -- `NimbusLookAndFeel`での初期値は`new InsetsUIResource(15, 15, 15, 15)`
--- `NimbusDefaults`で設定されている`OptionPane:\"OptionPane.separator\".contentMargins`は変更しても効果がない？
---- 同名のコンポーネントが`2`つ存在するから？
--- 同じく`OptionPane:\"OptionPane.messageArea\".contentMargins`や`OptionPane:\"OptionPane.messageArea\":\"OptionPane.label\".contentMargins`を変更しても初期値から変更不可能？
+- `OptionPane:"OptionPane.separator".contentMargins`、`OptionPane:"OptionPane.messageArea".contentMargins`
+-- `NimbusDefaults`で設定されている`JSeparator`とメッセージエリアの余白で、`JOptionPane`の`Nimbus.Overrides`で変更しても効果がない
+--- `Nimbus.Overrides`はそれを設定したコンポーネント自身のスタイルにのみ適用され、子コンポーネントには適用されないため
+-- `JOptionPane`を作成する前に`UIManager.getLookAndFeelDefaults().put(...)`で変更しておけば、`JOptionPane#createDialog(...)`などでダイアログに追加されたときに反映される
+
+#en{{
+- `OptionPane.contentMargins`
+    - Sets the outer margin of the `JOptionPane` itself
+    - Effective only in `NimbusLookAndFeel` (`SynthLookAndFeel`); in other `LookAndFeel`s, change it with `OptionPane.border`, `JOptionPane#setBorder(BorderFactory.createEmptyBorder(...))`, or similar
+    - The initial value in `NimbusLookAndFeel` is `new InsetsUIResource(15, 15, 15, 15)`
+- `OptionPane:"OptionPane.separator".contentMargins`, `OptionPane:"OptionPane.messageArea".contentMargins`
+    - The margins of the `JSeparator` and the message area set in `NimbusDefaults`; changing them with the `Nimbus.Overrides` of the `JOptionPane` has no effect
+        - This is because `Nimbus.Overrides` is applied only to the style of the component on which it is set, not to its child components
+    - If they are changed with `UIManager.getLookAndFeelDefaults().put(...)` before the `JOptionPane` is created, they take effect when it is added to a dialog with `JOptionPane#createDialog(...)` or similar
+}}
 
 * Reference [#reference]
 - [[JOptionPaneで使用するボタンのサイズを揃える>Swing/SameSizeButtons]]

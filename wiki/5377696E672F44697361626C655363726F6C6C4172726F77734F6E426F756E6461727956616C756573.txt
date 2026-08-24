@@ -2,10 +2,13 @@
 category: swing
 folder: DisableScrollArrowsOnBoundaryValues
 title: JScrollBarのノブ位置が境界上かどうかでその矢印ボタンの有効・無効を切り替える
+title-en: Enable or disable the JScrollBar arrow buttons depending on whether the knob is on a boundary
 tags: [JScrollBar, ArrowButton]
 author: aterai
 pubdate: 2022-03-21T04:17:26+09:00
 description: JScrollBarのノブ位置が境界値まで到達したとき、対応する増加、減少矢印ボタンを無効化します。
+summary-ja: JScrollBarのノブ位置が境界値まで到達したとき、対応する増加、減少矢印ボタンを無効化します。
+summary-en: When the JScrollBar knob reaches a boundary value, the corresponding increase or decrease arrow button is disabled.
 image: https://drive.google.com/uc?id=1niEozeo_RPCr9KOxa4kN_gObARcoOl3o
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/04/disable-arrow-button-when-knob-position.html
@@ -14,6 +17,10 @@ hreflang:
 * Summary [#summary]
 `JScrollBar`のノブ位置が境界値まで到達したとき、対応する増加、減少矢印ボタンを無効化します。
 
+#en{{
+When the `JScrollBar` knob reaches a boundary value, the corresponding increase or decrease arrow button is disabled.
+}}
+
 #download(https://drive.google.com/uc?id=1niEozeo_RPCr9KOxa4kN_gObARcoOl3o)
 
 * Source Code Examples [#sourcecode]
@@ -21,15 +28,21 @@ hreflang:
 // UIManager.put("ScrollBar.alwaysShowThumb", Boolean.TRUE);
 JScrollPane scroll = new JScrollPane(new JTable(24, 3));
 // scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
-scroll.getVerticalScrollBar().addAdjustmentListener(e -> {
-  JScrollBar scrollBar = (JScrollBar) e.getAdjustable();
+scroll.getVerticalScrollBar().addAdjustmentListener(
+    e -> updateArrowButtons((JScrollBar) e.getAdjustable()));
+
+@SuppressWarnings("PMD.AvoidLiteralsInIfCondition")
+private static void updateArrowButtons(JScrollBar scrollBar) {
   BoundedRangeModel m = scrollBar.getModel();
   int value = m.getValue();
-  boolean max = value == m.getMaximum() - m.getExtent();
-  Optional.ofNullable(scrollBar.getComponent(0)).ifPresent(b -> b.setEnabled(!max));
-  boolean min = value == m.getMinimum();
-  Optional.ofNullable(scrollBar.getComponent(1)).ifPresent(b -> b.setEnabled(!min));
-});
+  // BasicScrollBarUI adds incrButton first and decrButton second.
+  // Container#getComponent(int) throws an exception instead of returning null,
+  // so check the component count before accessing the arrow buttons.
+  if (scrollBar.getComponentCount() >= 2) {
+    scrollBar.getComponent(0).setEnabled(value < m.getMaximum() - m.getExtent());
+    scrollBar.getComponent(1).setEnabled(value > m.getMinimum());
+  }
+}
 }}
 
 * Description [#description]
@@ -40,8 +53,21 @@ scroll.getVerticalScrollBar().addAdjustmentListener(e -> {
 --- [[JScrollBarが最後までスクロールしたことを確認する>Swing/DetectScrollToBottom]]のように縦`JScrollBar`から取得した`BoundedRangeModel`に`ChangeListener`を追加して同様の切り替えを実行する方法もある
 -- 縦`JScrollBar`自体が無効化されている場合は考慮していない
 -- `JSpinner`は[[JSpinnerの値が境界値になった場合、ArrowButtonを無効にする>Swing/DisableOnBoundaryValues]]のように`UIManager.put("Spinner.disableOnBoundaryValues", Boolean.TRUE)`で実現可能(`BasicSpinnerUI#updateEnabledState(...)`を参照)だが、`JScrollBar`は`AdjustmentListener`などを追加して実装する必要がある
---- `JSpinner`の`ArrowButton`は`Spinner.nextButton`、`Spinner.previousButton`と`setName(...)`で名前が付いているのでこれを検索して有効・無効を切り替えているが、`JScrollBar`の`ArrowButton`はデフォルトでは未設定なので`Component#getComponent(0)`で`incrButton`、`Component#getComponent(1)`で`decrButton`を取得している
+--- `JSpinner`の`ArrowButton`は`Spinner.nextButton`、`Spinner.previousButton`と`setName(...)`で名前が付いているのでこれを検索して有効・無効を切り替えているが、`JScrollBar`の`ArrowButton`はデフォルトでは未設定なので`Container#getComponent(0)`で`incrButton`、`Container#getComponent(1)`で`decrButton`を取得している
+--- `Container#getComponent(int)`は該当する子コンポーネントが存在しない場合`null`ではなく例外を投げるので、事前に`Container#getComponentCount()`で子コンポーネント数を確認している
 -- [[JScrollBarのノブを常に表示する>Swing/AlwaysShowThumb]]や`JFrame`をリサイズしてノブが表示状態になった場合、矢印ボタンの有効・無効が不正になるバグを修正
+#en{{
+- Left: Default
+    - The state of the arrow buttons does not change even when the knob of the vertical `JScrollBar` is at the upper or lower limit
+- Right: `addAdjustmentListener`
+    - Add an `AdjustmentListener` to the vertical `JScrollBar` and toggle the enabled state of the corresponding arrow button when the knob reaches a boundary
+        - Alternatively, as in [[JScrollBarが最後までスクロールしたことを確認する>Swing/DetectScrollToBottom]], the same toggling can be done by adding a `ChangeListener` to the `BoundedRangeModel` obtained from the vertical `JScrollBar`
+    - The case where the vertical `JScrollBar` itself is disabled is not taken into account
+    - For `JSpinner`, this can be achieved with `UIManager.put("Spinner.disableOnBoundaryValues", Boolean.TRUE)` as in [[JSpinnerの値が境界値になった場合、ArrowButtonを無効にする>Swing/DisableOnBoundaryValues]] (see `BasicSpinnerUI#updateEnabledState(...)`), but for `JScrollBar` it must be implemented by adding an `AdjustmentListener` or similar
+        - The `ArrowButton`s of `JSpinner` are named `Spinner.nextButton` and `Spinner.previousButton` with `setName(...)`, so they can be searched for and toggled, but the `ArrowButton`s of `JScrollBar` have no names by default, so `incrButton` is obtained with `Container#getComponent(0)` and `decrButton` with `Container#getComponent(1)`
+        - `Container#getComponent(int)` throws an exception instead of returning `null` when the child component does not exist, so the number of child components is checked beforehand with `Container#getComponentCount()`
+    - Fixed a bug where the enabled state of the arrow buttons became incorrect when the knob became visible, as in [[JScrollBarのノブを常に表示する>Swing/AlwaysShowThumb]] or by resizing the `JFrame`
+}}
 
 * Reference [#reference]
 - [[JScrollBarが最後までスクロールしたことを確認する>Swing/DetectScrollToBottom]]

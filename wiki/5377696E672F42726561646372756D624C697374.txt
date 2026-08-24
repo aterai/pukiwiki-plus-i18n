@@ -2,10 +2,13 @@
 category: swing
 folder: BreadcrumbList
 title: FlowLayoutでボタンを重ねてパンくずリストを作成する
+title-en: Create a breadcrumb trail by layering buttons in FlowLayout
 tags: [FlowLayout, JRadioButton, JPanel, Shape, Icon]
 author: aterai
 pubdate: 2013-12-02T00:03:12+09:00
 description: FlowLayoutの水平間隔をマイナスにして、JRadioButtonを重ねて表示し、パンくずリスト風のコンポーネントを作成します。
+summary-ja: FlowLayoutの水平間隔をマイナスにして、JRadioButtonを重ねて表示し、パンくずリスト風のコンポーネントを作成します。
+summary-en: Sets a negative horizontal gap in a FlowLayout to display JRadioButtons overlapping each other and creates a breadcrumb-like component.
 image: https://lh5.googleusercontent.com/-aKK_2LaPfVQ/UpsqWSS4lUI/AAAAAAAAB7c/VSzPRuRu3IY/s800/BreadcrumbList.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2013/12/breadcrumb-navigation-with-jradiobutton.html
@@ -14,21 +17,59 @@ hreflang:
 * Summary [#summary]
 `FlowLayout`の水平間隔をマイナスにして、`JRadioButton`を重ねて表示し、パンくずリスト風のコンポーネントを作成します。
 
+#en{{
+Sets a negative horizontal gap in a `FlowLayout` to display `JRadioButton`s overlapping each other and creates a breadcrumb-like component.
+}}
+
 #download(https://lh5.googleusercontent.com/-aKK_2LaPfVQ/UpsqWSS4lUI/AAAAAAAAB7c/VSzPRuRu3IY/s800/BreadcrumbList.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static JComponent makeBreadcrumbList(int overlap, List<String> list) {
-  JPanel p = new JPanel(new FlowLayout(FlowLayout.LEADING, -overlap, 0));
+private static Container createContainer(int overlap) {
+  JPanel p = new JPanel(new FlowLayout(FlowLayout.LEADING, -overlap, 0)) {
+    @Override public boolean isOptimizedDrawingEnabled() {
+      // The child buttons overlap each other
+      return false;
+    }
+  };
   p.setBorder(BorderFactory.createEmptyBorder(4, overlap + 4, 4, 4));
   p.setOpaque(false);
+  return p;
+}
+
+private static Component createBreadcrumbList(List<String> list) {
+  Container p = createContainer(5 + 1);
   ButtonGroup bg = new ButtonGroup();
-  for (String title: list) {
-    AbstractButton b = makeButton(title, Color.PINK);
+  list.forEach(title -> {
+    AbstractButton b = createButton(title, Color.PINK);
     p.add(b);
     bg.add(b);
-  }
+  });
   return p;
+}
+
+private static AbstractButton createButton(String title, Color color) {
+  AbstractButton b = new JRadioButton(title) {
+    @Override public boolean contains(int x, int y) {
+      // Respond to the mouse only inside the arrow shape of the icon
+      return Optional.ofNullable(getIcon())
+          .filter(ArrowToggleButtonBarCellIcon.class::isInstance)
+          .map(i -> ((ArrowToggleButtonBarCellIcon) i).getShape())
+          .map(s -> s.contains(x, y))
+          .orElseGet(() -> super.contains(x, y));
+    }
+  };
+  b.setIcon(new ArrowToggleButtonBarCellIcon());
+  b.setContentAreaFilled(false);
+  b.setBorder(BorderFactory.createEmptyBorder());
+  b.setVerticalAlignment(SwingConstants.CENTER);
+  b.setVerticalTextPosition(SwingConstants.CENTER);
+  b.setHorizontalAlignment(SwingConstants.CENTER);
+  b.setHorizontalTextPosition(SwingConstants.CENTER);
+  b.setFocusPainted(false);
+  b.setOpaque(false);
+  b.setBackground(color);
+  return b;
 }
 }}
 
@@ -37,8 +78,29 @@ private static JComponent makeBreadcrumbList(int overlap, List<String> list) {
 
 - 描画
 -- 矢羽型のアイコンを設定しこのアイコン以外は`setContentAreaFilled(false);`などで透明化
+-- 子コンポーネントが重なるので、親`JPanel`の`isOptimizedDrawingEnabled()`をオーバーライドして`false`を返すよう設定
 - マウスクリック
 -- `JRadioButton#contains(...)`をオーバーライドして上記の矢羽図形の外では反応しないよう設定
+- 上部のパンくずリスト
+-- `JTree`で選択されたノードまでのパスから`JRadioButton`を生成し、最後のノードのボタンを選択状態に設定
+-- ボタンをクリックすると対応するノードを`JTree`で選択し、パンくずリストをそのパスで再作成
+-- 葉ノードを選択した場合はパンくずリストを更新しない
+-- `JLayer`を使用してマウスカーソル下のボタンの矢羽図形の縁を描画
+
+#en{{
+The sample above specifies a negative value (`px`) as the horizontal gap of the `FlowLayout` so that the components overlap by that amount. As a result, each `JRadioButton` on the right is placed under the `JRadioButton` on its left. Although the `JRadioButton`s themselves overlap, the following settings keep their painting and mouse clicks from overlapping.
+
+- Painting
+    - An arrow-shaped icon is set, and everything other than the icon is made transparent with `setContentAreaFilled(false);` and so on.
+    - Since the child components overlap, `isOptimizedDrawingEnabled()` of the parent `JPanel` is overridden to return `false`.
+- Mouse clicks
+    - `JRadioButton#contains(...)` is overridden so that the button does not respond outside the arrow shape above.
+- Breadcrumb trail at the top
+    - `JRadioButton`s are created from the path to the node selected in the `JTree`, and the button of the last node is set to the selected state.
+    - Clicking a button selects the corresponding node in the `JTree` and rebuilds the breadcrumb trail with that path.
+    - The breadcrumb trail is not updated when a leaf node is selected.
+    - A `JLayer` is used to paint the outline of the arrow shape of the button under the mouse cursor.
+}}
 
 * Reference [#reference]
 - [[JRadioButtonを使ってToggleButtonBarを作成>Swing/ToggleButtonBar]]

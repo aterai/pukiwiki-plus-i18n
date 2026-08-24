@@ -1,0 +1,124 @@
+---
+category: swing
+folder: HtmlLabelText
+title: Htmlタグで文字列を修飾
+title-en: String formatting with HTML tags
+tags: [HTML, JLabel]
+author: aterai
+pubdate: 2004-07-05T10:15:47+09:00
+description: Htmlタグを使ってSwingコンポーネントで使用する文字列を修飾します。
+summary-ja: Htmlタグを使ってSwingコンポーネントで使用する文字列を修飾します。
+summary-en: Use HTML tags to format the text displayed in Swing components.
+image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTOA5i9OdI/AAAAAAAAAbs/1c_xZ6W4mdo/s800/HtmlLabelText.png
+---
+* Summary [#summary]
+`Html`タグを使って`Swing`コンポーネントで使用する文字列を修飾します。
+
+#en{{
+Use `HTML` tags to format the text displayed in `Swing` components.
+}}
+
+#download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTOA5i9OdI/AAAAAAAAAbs/1c_xZ6W4mdo/s800/HtmlLabelText.png)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+private static final Pattern HTML_TAG = Pattern.compile("<[^>]*>");
+
+private MainPanel() {
+  super(new BorderLayout());
+  JTabbedPane tabbedPane = new JTabbedPane();
+  tabbedPane.addTab("<html>Test<p>Test</p></html>", new JLabel("Test1"));
+  // The tags do not have to be well-formed
+  tabbedPane.addTab("<html>Test<p>test", new JLabel("Test2"));
+
+  TableModel model = makeModel();
+  TableRowSorter<TableModel> sorter = new TableRowSorter<>(model);
+  // Sort by the displayed text instead of the raw "<html>..." markup
+  Collator collator = Collator.getInstance();
+  sorter.setComparator(0, Comparator.comparing(MainPanel::removeHtmlTags, collator));
+  JTable table = new JTable(model);
+  table.setRowSorter(sorter);
+  // ...
+}
+
+private static TableModel makeModel() {
+  String[] columnNames = {"String", "<html><span style='color:red'>Integer", "Boolean"};
+  Object[][] data = {
+      {"aaa", 12, true}, {"<html><span style='color:blue'>bbb", 5, false},
+      {"CCC", 92, true}, {"<html><span style='color:green'>DDD", 0, false},
+  };
+  // ...
+}
+
+private static String removeHtmlTags(String text) {
+  return HTML_TAG.matcher(text).replaceAll("");
+}
+}}
+
+* Description [#description]
+上記のサンプルでは、`JTabbedPane`のタブタイトル、`JTable`のヘッダとセルの文字列に`html`タグを使用しています。
+
+- `<p>`や`<br>`タグなどで簡単に改行可能
+- タグは整形式になっていなくてもある程度なら認識可能
+-- 例: `<html>Test<p>test`のように閉じタグを省略しても描画される
+- 属性値はエスケープした`"`や`'`で囲まなくても認識可能
+- `<html>`で始まる文字列は`<html>`タグを含んだまま`JTable`のモデルに保存されるため、デフォルトの`TableRowSorter`ではタグも含めて比較される
+-- このサンプルでは`TableRowSorter#setComparator(...)`でタグを除去した文字列を`Collator`で比較する`Comparator`を設定して、表示されている文字列でソート
+
+#en{{
+In the above example, `HTML` tags are used in the tab titles of `JTabbedPane`, and in the header and cell text of `JTable`.
+
+- Line breaks can be easily inserted with tags such as `<p>` and `<br>`
+- Tags are recognized to some extent even if they are not well-formed
+    - For example, `<html>Test<p>test` is rendered even though the closing tags are omitted
+- Attribute values are recognized even if they are not enclosed in escaped `"` or `'`
+- Strings starting with `<html>` are stored in the `JTable` model with the tags included, so the default `TableRowSorter` compares them including the tags
+    - In this example, `TableRowSorter#setComparator(...)` sets a `Comparator` that strips the tags and compares the remaining text with a `Collator`, so the rows are sorted by the displayed text
+}}
+
+* Reference [#reference]
+- [https://docs.oracle.com/javase/tutorial/uiswing/components/label.html How to Use Labels]
+- [http://web.archive.org/web/20090608140218/http://java.sun.com/developer/JDCTechTips/2003/tt1210.html More About Handling Exceptions and Using HTML in Swing Components Tech Tips]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/html/HTML.Tag.html HTML.Tag (Java Platform SE 8)]
+
+* Comment [#comment]
+#comment
+- メモ: [https://bugs.openjdk.org/browse/JDK-6670274 Bug ID: 6670274 Incorrect tab titles for JTabbedPane if using HTML (BasicTabbedPanelUI problem)] -- &user(aterai); &new{2010-01-04 (月) 22:49:01};
+-- `JDK 1.6.0_18`, `JDK 1.7.0`で修正済: [https://hg.openjdk.java.net/jdk7/jdk7/jdk/rev/82524b068f77 6670274: Incorrect tab titles for JTabbedPane if using HTML (BasicTabbedPanelUI problem)] -- &user(aterai); &new{2010-05-30 (日) 00:26:16};
+
+#code{{
+import java.awt.*;
+import java.awt.event.*;
+import javax.swing.*;
+public class bug6670274x {
+  private static void createGui() {
+    JFrame frame = new JFrame();
+    frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+    final JTabbedPane pane = new JTabbedPane();
+    pane.add("one", new JLabel("1"));
+    pane.add("<html>Title broken<BR>across 2 lines</html>", new JLabel("2"));
+    pane.add("three", new JLabel("3"));
+    JPanel p = new JPanel(new BorderLayout());
+    p.add(pane);
+    p.add(new JButton(new AbstractAction("setTitleAt: 0") {
+      @Override public void actionPerformed(ActionEvent e) {
+        pane.setTitleAt(0, "<html>setTitleAt:0<BR>xxxxx</html>");
+      }
+    }), BorderLayout.NORTH);
+    frame.add(p);
+    frame.setSize(640, 200);
+    frame.setLocationRelativeTo(null);
+    frame.setVisible(true);
+  }
+
+  public static void main(String[] args) throws Exception {
+    EventQueue.invokeLater(new Runnable() {
+      @Override public void run() {
+        bug6670274x.createGui();
+      }
+    });
+  }
+}
+}}
+
+#comment

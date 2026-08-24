@@ -1,0 +1,187 @@
+---
+category: swing
+folder: MasonryLayout
+title: LayoutManagerでPinterest風のMasonryレイアウトを作成
+title-en: Creating a Pinterest-Style Masonry Layout with LayoutManager
+tags: [LayoutManager, JPanel, JLabel]
+author: aterai
+pubdate: 2026-08-03T00:29:46+09:00
+description: LayoutManagerを実装したMasonryLayoutで、カードの高さに応じて最も低い列に詰めて配置するPinterest風のレイアウトを作成します。
+summary-ja: LayoutManagerを実装したMasonryLayoutで、カードの高さに応じて最も低い列に詰めて配置するPinterest風のレイアウトを作成します。
+summary-en: Create a Pinterest-style layout using a LayoutManager implementation called MasonryLayout, where items are packed into the shortest column based on their height.
+image: https://drive.google.com/uc?id=1PgH8A5amjf36bjmJVtc6OUnn2chhHDME
+---
+* Summary [#summary]
+`LayoutManager`を実装した`MasonryLayout`で、カードの高さに応じて最も低い列に詰めて配置する`Pinterest`風のレイアウトを作成します。
+
+#en{{
+Create a Pinterest-style layout using a `LayoutManager` implementation called `MasonryLayout`, where items are packed into the shortest column based on their height.
+}}
+
+#download(https://drive.google.com/uc?id=1PgH8A5amjf36bjmJVtc6OUnn2chhHDME)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+/**
+ * Card that displays a close button at the top right only while hovering.
+ *
+ * <p>The close button is a child component of this {@link JLabel}, so the
+ * position of the number text does not change even if it is shown or hidden.
+ * Since this card itself does not have a {@code MouseListener}, the mouse event
+ * is delivered to the parent {@link MasonryPanel} and hover detection is
+ * performed collectively there. </p>
+ */
+final class MasonryCard extends JLabel {
+  private static final int PADDING = 2;
+  private final JButton closeButton = new JButton(new CloseIcon()) {
+    @Override public void updateUI() {
+      super.updateUI();
+      setBorder(BorderFactory.createEmptyBorder());
+      setBorderPainted(false);
+      setContentAreaFilled(false);
+      setFocusPainted(false);
+      setFocusable(false);
+      setToolTipText("Delete this card");
+      setVisible(false);
+    }
+  };
+
+  /* default */ MasonryCard(String title) {
+    super(title, CENTER);
+    setOpaque(true);
+    setLayout(new FlowLayout(FlowLayout.RIGHT, PADDING, PADDING));
+    add(closeButton);
+  }
+
+  public void setCloseButtonVisible(boolean flag) {
+    closeButton.setVisible(flag);
+  }
+
+  public void addCloseActionListener(ActionListener listener) {
+    closeButton.addActionListener(listener);
+  }
+}
+
+// ...
+private JScrollPane createScrollPane() {
+  masonryPanel.setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
+  // The card itself has no mouse listener, so the mouse event is delivered
+  // to this panel even if the mouse cursor is on the card.
+  MouseAdapter hoverHandler = new MouseAdapter() {
+    @Override public void mouseMoved(MouseEvent e) {
+      setHoveredCard(masonryPanel.getComponentAt(e.getPoint()));
+    }
+
+    @Override public void mouseExited(MouseEvent e) {
+      // Since mouseExited is also called when the mouse cursor moves to the
+      // close button in the card, test whether it is out of the panel or not.
+      if (!e.getComponent().contains(e.getPoint())) {
+        setHoveredCard(null);
+      }
+    }
+  };
+  masonryPanel.addMouseListener(hoverHandler);
+  masonryPanel.addMouseMotionListener(hoverHandler);
+
+  JScrollPane scrollPane = new JScrollPane(masonryPanel);
+  scrollPane.setBorder(null);
+  scrollPane.getVerticalScrollBar().setUnitIncrement(GAP * 5);
+  return scrollPane;
+}
+
+// Display the close button only on the card under the mouse cursor.
+private void setHoveredCard(Component hovered) {
+  Arrays.stream(masonryPanel.getComponents())
+      .filter(MasonryCard.class::isInstance)
+      .map(MasonryCard.class::cast)
+      .forEach(c -> c.setCloseButtonVisible(c.equals(hovered)));
+}
+
+// ...
+/**
+ * Calculate masonry placement. Only if {@code apply} is {@code true},
+ * Actually set {@code bounds} of the component.
+ *
+ * @return Height of each column after placement (value excluding extra gap at the end)
+ */
+private int[] placeComponents(Container parent, boolean apply) {
+  Insets insets = parent.getInsets();
+  int availableWidth = resolveAvailableWidth(parent);
+  int resolvedColCnt = resolveColumnCount(parent, availableWidth);
+  int cw = (availableWidth - gap * (resolvedColCnt - 1)) / resolvedColCnt;
+  int columnWidth = Math.max(0, cw);
+  if (isAutoFill()) {
+    // If the equal division width exceeds the maximum width of each card,
+    // it will be capped at that upper limit.
+    // (The excess amount is not used and remains as a margin on the right side.)
+    columnWidth = Math.min(columnWidth, resolveMaxColumnWidth(parent));
+  }
+
+  int[] columnHeights = new int[resolvedColCnt];
+
+  for (Component comp : parent.getComponents()) {
+    if (!comp.isVisible()) {
+      continue;
+    }
+    int col = shortestColumn(columnHeights);
+    int x = insets.left + col * (columnWidth + gap);
+    int y = insets.top + columnHeights[col];
+    int height = comp.getPreferredSize().height;
+
+    if (apply) {
+      comp.setBounds(x, y, columnWidth, height);
+    }
+    columnHeights[col] += height + gap;
+  }
+
+  for (int i = 0; i < columnHeights.length; i++) {
+    if (columnHeights[i] > 0) {
+      columnHeights[i] -= gap;
+    }
+  }
+  return columnHeights;
+}
+}}
+
+* Description [#description]
+`LayoutManager`を実装した`MasonryLayout`で、各カード(`JLabel`)をその時点で最も低い列の下に詰めて配置する`Pinterest`風(`Masonry`)レイアウトを作成します。固定列数モードと、カードの`getMinimumSize()`/`getMaximumSize()`から列数・列幅を自動計算する`Auto-fill`モード(`CSS`の`repeat(auto-fill, minmax(min, max))`相当)を切り替え可能になっています。
+
+- `MasonryLayout`を`columnCount`と`gap`を`final`フィールドに持つイミュータブルなクラスとして作成
+-- `columnCount`に`1`以上を指定すると固定列数モード、`0`(`AUTO_FILL`)を指定すると`Auto-fill`モードになる
+-- モードを切り替える際は、フィールドを書き換えるのではなく`masonryPanel.setLayout(new MasonryLayout(...))`のように新しいインスタンスを`setLayout(...)`にセットし直す必要がある
+- `placeComponents(parent, apply)`メソッドでカード(子コンポーネント)の配置座標を計算する
+-- 各列の現在の高さを保持する`columnHeights`配列を用意し、子コンポーネントを追加するたびに`shortestColumn(...)`で最も高さの低い列を選んで、その列の下に敷き詰める
+-- `apply`が`true`のときだけ実際に`setBounds(...)`を呼び出し、`false`のときは`preferredLayoutSize(...)`/`minimumLayoutSize(...)`から高さだけを求めるのに使う(`2`回呼び出すことで座標確定前のサイズ計算に対応)
+- `Auto-fill`モードでは、`resolveColumnCount(...)`が可視の子コンポーネントの`getMinimumSize().width`の最大値を「カードがこれより狭くならない幅」として、`availableWidth`に収まる最大列数を計算する
+-- 列幅は`resolveMaxColumnWidth(...)`が返す子コンポーネントの`getMaximumSize().width`の最小値を上限とし、余った幅は右側の余白として残る(`CSS Grid`の`repeat(auto-fill, minmax(min, max))`と同じ考え方)
+- カード(`MasonryCard`)は閉じるボタン(`JButton`)を`FlowLayout(FlowLayout.RIGHT)`で右上に配置した子コンポーネントとして持つ
+-- [[HoverCloseButton>Swing/HoverCloseButton]]の`JTabbedPane`のタブに閉じるボタンを表示する方法と同じ
+-- ボタンを`setVisible(...)`で表示/非表示にしても`FlowLayout`が詰めるだけなので、番号のテキスト位置がずれない
+-- カード自身は`MouseListener`を持たず、ホバー判定は親の`MasonryPanel`にまとめて登録した`1`つの`MouseAdapter`が`getComponentAt(e.getPoint())`でカーソル直下のカードを判定して行う
+-- `mouseExited`はカーソルが子の閉じるボタンに移動したときにも発生するため、`e.getComponent().contains(e.getPoint())`でパネルの外に本当に出たかどうかを判定している
+
+#en{{
+This `MasonryLayout` implements `LayoutManager` to arrange cards (`JLabel`) in a Pinterest-style (masonry) layout, always adding each card to the bottom of the currently shortest column. It supports switching between a fixed column count mode and an Auto-fill mode (equivalent to CSS's `repeat(auto-fill, minmax(min, max))`), which automatically calculates the column count and column width based on the cards' `getMinimumSize()` / `getMaximumSize()`.
+
+- Create `MasonryLayout` as an immutable class with `columnCount` and `gap` as `final` fields.
+    - Specifying `1` or greater for `columnCount` activates fixed column count mode, while specifying `0` (`AUTO_FILL`) activates Auto-fill mode.
+    - To switch modes, instead of modifying the fields, set a new instance via `setLayout(...)`, such as `masonryPanel.setLayout(new MasonryLayout(...))`.
+- Calculate the placement coordinates for the cards (child components) using the `placeComponents(parent, apply)` method.
+    - Prepare a `columnHeights` array to track the current height of each column. Every time a child component is added, select the column with the shortest height using `shortestColumn(...)` and pack the component beneath it.
+    - Call `setBounds(...)` only when `apply` is `true`. When `false`, use it solely to determine the total height for `preferredLayoutSize(...)` / `minimumLayoutSize(...)` (calling it twice accommodates size calculations prior to finalizing coordinates).
+- In Auto-fill mode, `resolveColumnCount(...)` treats the maximum `getMinimumSize().width` among the visible children as "the width a card must not go below," and computes the largest number of columns that still fits within `availableWidth`
+    - The column width is capped at the minimum `getMaximumSize().width` among the children, as returned by `resolveMaxColumnWidth(...)`, and any leftover width remains as a margin on the right (the same idea as CSS Grid's `repeat(auto-fill, minmax(min, max))`)
+- Each card (`MasonryCard`) contains a close button (`JButton`) placed in its top-right corner using `FlowLayout(FlowLayout.RIGHT)`.
+    - This follows the same method as displaying a close button on a `JTabbedPane` tab in [[HoverCloseButton>Swing/HoverCloseButton]].
+    - Showing or hiding the button with `setVisible(...)` only changes what `FlowLayout` packs, so the position of the number text never shifts (placing the button in, say, `BorderLayout.NORTH` instead would make the text jump up and down as the button appears and disappears)
+    - The cards themselves do not carry a `MouseListener`. Instead, hover state is handled centrally by a single `MouseAdapter` registered on the parent `MasonryPanel`, which uses `getComponentAt(e.getPoint())` to detect the card directly beneath the cursor.
+    - `mouseExited` also fires when the cursor moves onto the child close button, so `e.getComponent().contains(e.getPoint())` is used to check whether the cursor has truly left the panel
+}}
+
+* Reference [#reference]
+- [https://ics.media/entry/260611/ CSSだけでメイソンリーレイアウト - display: grid-lanesの使い方 - ICS MEDIA]
+- [[HoverCloseButton>Swing/HoverCloseButton]]
+
+* Comment [#comment]
+#comment
+#comment

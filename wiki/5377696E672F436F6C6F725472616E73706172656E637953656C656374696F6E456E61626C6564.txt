@@ -2,14 +2,21 @@
 category: swing
 folder: ColorTransparencySelectionEnabled
 title: JColorChooserのRGB色選択パネルでアルファ設定用のJSliderとJSpinnerを無効化する
+title-en: Disable the alpha JSlider and JSpinner in the RGB color selection panel of a JColorChooser
 tags: [JColorChooser]
 author: aterai
 pubdate: 2022-11-14T00:20:01+09:00
 description: JColorChooserのRGB色選択パネルでアルファ設定用のJSliderとJSpinnerを無効化、または非表示に変更します。
+summary-ja: JColorChooserのRGB色選択パネルでアルファ設定用のJSliderとJSpinnerを無効化、または非表示に変更します。
+summary-en: Disable or hide the JSlider and JSpinner for setting alpha in the RGB color selection panel of a JColorChooser.
 image: https://drive.google.com/uc?id=1nww921FRgkdq2p5cjnEw1g7CBSXvt54I
 ---
 * Summary [#summary]
 `JColorChooser`の`RGB`色選択パネルでアルファ設定用の`JSlider`と`JSpinner`を無効化、または非表示に変更します。
+
+#en{{
+Disable or hide the `JSlider` and `JSpinner` for setting alpha in the `RGB` color selection panel of a `JColorChooser`.
+}}
 
 #download(https://drive.google.com/uc?id=1nww921FRgkdq2p5cjnEw1g7CBSXvt54I)
 
@@ -67,6 +74,26 @@ private void setEnabledOrVisible(Component c) {
 ----
 - `Java 9`から`JColorChooser.showDialog(...)`の引数が追加されて、`RGB`色選択パネルのアルファや`HSV`色選択パネルで透明度を非表示にして`JColorChooser`を開くことが可能になった
 -- [[[JDK-8051548] JColorChooser should have a way to disable transparency controls - Java Bug System>https://bugs.openjdk.org/browse/JDK-8051548]]
+
+#en{{
+The example above gets all the child components of the `RGB` color selection panel and, assuming that the components for red, green, blue, and alpha appear at indices `0`, `1`, `2`, and `3` respectively, disables or hides the `JSlider` and the `JSpinner` that appear at index `3`.
+
+- `Default`
+    - In the default `JColorChooser`, transparency can be changed with the alpha in the `RGB` color selection panel or in the `HSV` color selection panel
+    - The default `JColorChooser` in `GTKLookAndFeel` has no `RGB` color selection panel and does not seem to support setting alpha or transparency, so `JColorChooser#setUI(new BasicColorChooserUI())` or similar needs to be set to avoid errors
+- `setEnabled(false)`
+    - Disables the `JLabel` whose text matches `UIManager.getString("ColorChooser.rgbAlphaText", getLocale())` with `setEnabled(false)`
+    - Disables the alpha `JSlider` at index `3` with `setEnabled(false)`
+    - Disables the alpha `JSpinner` at index `3` with `setEnabled(false)`
+- `setVisible(false)`
+    - Hides the `JLabel` whose text matches `UIManager.getString("ColorChooser.rgbAlphaText", getLocale())` with `c.setVisible(false)`
+    - Hides the alpha `JSlider` at index `3` with `setVisible(false)`
+    - Hides the alpha `JSpinner` at index `3` with `setVisible(false)`
+
+- Since `Java 9`, an argument has been added to `JColorChooser.showDialog(...)` that makes it possible to open a `JColorChooser` with the alpha in the `RGB` color selection panel and the transparency in the `HSV` color selection panel hidden
+    - [https://bugs.openjdk.org/browse/JDK-8051548 &#91;JDK-8051548&#93; JColorChooser should have a way to disable transparency controls - Java Bug System]
+}}
+
 #code{{
 JButton button2 = new JButton("JColorChooser");
 button2.addActionListener(e -> {

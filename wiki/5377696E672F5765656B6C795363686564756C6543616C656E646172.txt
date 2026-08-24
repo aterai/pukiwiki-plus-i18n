@@ -1,0 +1,139 @@
+---
+category: swing
+folder: WeeklyScheduleCalendar
+title: JTabbedPaneで週間予定カレンダーを作成する
+title-en: Create a weekly schedule calendar with JTabbedPane
+tags: [JTabbedPane, Calendar]
+author: aterai
+pubdate: 2026-03-23T00:37:51+09:00
+description: JTabbedPaneのタブで一週間分の日付と曜日を表示し、それを選択可能な週間予定カレンダーを作成します。
+summary-ja: JTabbedPaneのタブで一週間分の日付と曜日を表示し、それを選択可能な週間予定カレンダーを作成します。
+summary-en: Display the dates and days of the week for one week in the tabs of a JTabbedPane, and create a weekly schedule calendar in which they can be selected.
+image: https://drive.google.com/uc?id=1plUBZ-4brv2IUHWM7wNkV2mat5e8IW_w
+---
+* Summary [#summary]
+`JTabbedPane`のタブで一週間分の日付と曜日を表示し、それを選択可能な週間予定カレンダーを作成します。
+
+#en{{
+Display the dates and days of the week for one week in the tabs of a `JTabbedPane`, and create a weekly schedule calendar in which they can be selected.
+}}
+
+#download(https://drive.google.com/uc?id=1plUBZ-4brv2IUHWM7wNkV2mat5e8IW_w)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+JTabbedPane tabs = new DayScheduleTabbedPane();
+updateCalendar(tabs, true);
+// ...
+private static void updateCalendar(JTabbedPane tabs, boolean centerToday) {
+  tabs.removeAll();
+  Locale locale = Locale.getDefault();
+  LocalDate today = LocalDate.now(ZoneId.systemDefault());
+  LocalDate startDay = getStartDay(today, locale, centerToday);
+  int todayIndex = 0;
+  for (int i = 0; i < DayOfWeek.values().length; i++) {
+    LocalDate date = startDay.plusDays(i);
+    tabs.addTab("", createTabContent(date));
+    tabs.setTabComponentAt(i, createDayTab(date, today, locale));
+    if (date.equals(today)) {
+      todayIndex = i;
+    }
+  }
+  tabs.setSelectedIndex(todayIndex);
+}
+
+private static LocalDate getStartDay(LocalDate today, Locale locale, boolean centerToday) {
+  DayOfWeek firstDay = WeekFields.of(locale).getFirstDayOfWeek();
+  return centerToday
+      ? today.minusDays(DayOfWeek.values().length / 2)
+      : today.with(TemporalAdjusters.previousOrSame(firstDay));
+}
+
+private static JPanel createDayTab(LocalDate date, LocalDate today, Locale locale) {
+  String dayName = date.getDayOfWeek().getDisplayName(TextStyle.SHORT, locale);
+  JLabel dayLabel = new JLabel(dayName, SwingConstants.CENTER);
+  dayLabel.setFont(dayLabel.getFont().deriveFont(11f));
+  dayLabel.setForeground(ModernTabbedPaneUI.TEXT_PRIMARY);
+
+  String dayOfMonth = String.valueOf(date.getDayOfMonth());
+  JLabel dateLabel = new JLabel(dayOfMonth, SwingConstants.CENTER);
+  dateLabel.setFont(dateLabel.getFont().deriveFont(Font.BOLD, 18f));
+  dateLabel.setForeground(ModernTabbedPaneUI.TEXT_PRIMARY);
+
+  JPanel panel = new JPanel(new BorderLayout(0, 2));
+  panel.setOpaque(false);
+  panel.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
+  panel.add(dayLabel, BorderLayout.NORTH);
+  panel.add(dateLabel);
+  panel.add(createIndicator(date, today), BorderLayout.SOUTH);
+  return panel;
+}
+// ...
+@Override protected int calculateTabWidth(int tabPlacement, int tabIndex, FontMetrics metrics) {
+  boolean isTopBottom = tabPlacement == TOP || tabPlacement == BOTTOM;
+  return isTopBottom && tabPane.getWidth() > 0
+      ? calculateEvenTabWidth(tabPlacement, tabIndex)
+      : super.calculateTabWidth(tabPlacement, tabIndex, metrics);
+}
+
+private int calculateEvenTabWidth(int tabPlacement, int tabIndex) {
+  Insets insets = tabPane.getInsets();
+  Insets areaInsets = getTabAreaInsets(tabPlacement);
+  int horizontalInsets = insets.left + insets.right + areaInsets.left + areaInsets.right;
+  int areaWidth = tabPane.getWidth() - horizontalInsets;
+  int tabCount = tabPane.getTabCount();
+  // Integer pixel distribution: the leading tabs take one pixel each of the remainder
+  int extraPixel = tabIndex < areaWidth % tabCount ? 1 : 0;
+  return areaWidth / tabCount + extraPixel;
+}
+}}
+
+* Description [#description]
+- ロケールに基づいた週の開始曜日から一週間分のカレンダーを`JTabbedPane`のタブに配置
+- `JPanel`でタブコンポーネントを作成し、その上部に曜日、中央に日付、下部に本日インジケーターを表示
+- 本日以前で最も近い週の開始曜日の日付を`today.with(TemporalAdjusters.previousOrSame(firstDay))`で取得
+-- 以下のように本日との曜日の差分から計算しても同じ日付を取得可能
+
+#en{{
+- A one-week calendar starting from the first day of the week of the locale is placed in the tabs of a `JTabbedPane`
+- The tab component is created with a `JPanel` that shows the day of the week at the top, the date in the center, and the today indicator at the bottom
+- The date of the nearest first day of the week on or before today is obtained with `today.with(TemporalAdjusters.previousOrSame(firstDay))`
+    - The same date can also be calculated from the difference between the days of the week, as in the code shown above
+}}
+
+#code{{
+DayOfWeek firstDay = WeekFields.of(locale).getFirstDayOfWeek();
+int diff = today.getDayOfWeek().getValue() - firstDay.getValue();
+if (diff < 0) {
+  diff += DayOfWeek.values().length;
+}
+LocalDate startOfWeek = today.minusDays(diff);
+}}
+
+- 週の開始曜日が最初のタブになるレイアウトではなく、本日が中央のタブになるレイアウトを追加してデフォルトに設定
+-- `Center Today`チェックボックスで切り替え可能
+- `BasicTabbedPaneUI#calculateTabWidth(...)`をオーバーライドして、`JTabbedPane`の幅に収まる範囲で各タブの幅が均等かつ最大になるよう調整
+-- 整数均等配分、`Integer pixel distribution`: 割り切れない余りのピクセルは先頭のタブから`1`ピクセルずつ配分
+-- [[JTabbedPaneのタブアイコンとタイトルの位置>Swing/TabTitleTextPosition]]
+- `JTabbedPane`の見た目はタブの縁やフォーカスなどの描画を無効にした`BasicTabbedPaneUI`を作成して変更
+-- `NimbusLookAndFeel`などではタブ背景が描画されないため`UIManager.put("TabbedPane.tabsOpaque", true)`を設定
+-- [[JTabbedPaneのタブ描画をフラットデザイン風に変更する>Swing/FlatTabbedPane]]
+
+#en{{
+- In addition to the layout with the first day of the week in the first tab, a layout with today in the center tab is added and set as the default
+    - The `Center Today` check box switches between them
+- `BasicTabbedPaneUI#calculateTabWidth(...)` is overridden so that all tabs have the same, largest possible width that fits in the width of the `JTabbedPane`
+    - Integer pixel distribution: the remaining pixels are distributed one by one starting from the first tab
+    - JTabbedPane tab icon and title position
+- The appearance of the `JTabbedPane` is changed by creating a `BasicTabbedPaneUI` that disables the painting of the tab borders, focus, and so on
+    - `UIManager.put("TabbedPane.tabsOpaque", true)` is set because the tab background is not painted in `NimbusLookAndFeel` and similar LookAndFeels
+    - Change the tab rendering of JTabbedPane to a flat design style
+}}
+
+* Reference [#reference]
+- [[JTabbedPaneのタブアイコンとタイトルの位置>Swing/TabTitleTextPosition]]
+- [[JTabbedPaneのタブ描画をフラットデザイン風に変更する>Swing/FlatTabbedPane]]
+
+* Comment [#comment]
+#comment
+#comment

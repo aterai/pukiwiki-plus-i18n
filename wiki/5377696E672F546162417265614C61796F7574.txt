@@ -2,63 +2,96 @@
 category: swing
 folder: TabAreaLayout
 title: JTabbedPaneのタブエリアレイアウトを変更して一覧表示ボタンなどを追加する
+title-en: Modify the tab area layout of JTabbedPane to add a tab list button
 tags: [JTabbedPane, CardLayout, OverlayLayout, FlowLayout, JPopupMenu]
 author: aterai
 pubdate: 2022-01-10T02:47:34+09:00
 description: JTabbedPaneのタブエリアレイアウトを変更して余白や右端にタブの一覧表示ボタンなどを追加します。
+summary-ja: JTabbedPaneのタブエリアレイアウトを変更して余白や右端にタブの一覧表示ボタンなどを追加します。
+summary-en: Modify the tab area layout of JTabbedPane to add a margin and a tab list button at its right edge.
 image: https://drive.google.com/uc?id=1J3-SXZfSQEEuctw_T-zb8dsSiSDeoIeJ
 ---
 * Summary [#summary]
 `JTabbedPane`のタブエリアレイアウトを変更して余白や右端にタブの一覧表示ボタンなどを追加します。
 
+#en{{
+Modify the tab area layout of `JTabbedPane` to add a margin and a tab list button at its right edge.
+}}
+
 #download(https://drive.google.com/uc?id=1J3-SXZfSQEEuctw_T-zb8dsSiSDeoIeJ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-protected CardLayoutTabbedPane() {
-  super(new BorderLayout());
-  setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
-  setBackground(new Color(16, 16, 16));
-  tabPanel.setInheritsPopupMenu(true);
-  hiddenTabs.addActionListener(e -> {
-    JButton b = (JButton) e.getSource();
-    Point p = b.getLocation();
-    JPopupMenu popup = new JPopupMenu();
-    for (int i = 0; i < tabPanel.getComponentCount(); i++) {
-      JMenuItem mi = makeRadioMenuItem(tabPanel, i);
-      if (mi != null) {
-        popup.add(mi);
-      }
-    }
-    p.x += b.getWidth() - popup.getPreferredSize().width - 1;
-    p.y += b.getHeight();
-    popup.show(b.getParent(), p.x, p.y);
-  });
-  JPanel buttons = new JPanel(new GridBagLayout());
-  buttons.add(hiddenTabs);
-  JPanel header = new JPanel(new BorderLayout());
-  header.add(new JLayer<>(tabArea, new HorizontalScrollLayerUI()));
-  header.add(buttons, BorderLayout.EAST);
-  add(header, BorderLayout.NORTH);
-  add(contentsPanel);
-}
+class CardLayoutTabbedPane extends JPanel {
+  private final CardLayout cardLayout = new CardLayout();
+  private final JPanel tabPanel = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+  private final JPanel contentsPanel = new JPanel(cardLayout);
+  private final JButton hiddenTabsButton = new CardDropdownButton("⊽", this);
+  private final ButtonGroup group = new ButtonGroup();
+  private final JScrollPane tabArea = new ScrollableTabArea(tabPanel);
 
-private JMenuItem makeRadioMenuItem(Container c, int i) {
-  JToggleButton tab = (JToggleButton) c.getComponent(i);
-  JViewport viewport = tabArea.getViewport();
-  Rectangle r = tab.getBounds();
-  if (viewport.getViewRect().contains(r)) {
-    return null;
+  protected CardLayoutTabbedPane() {
+    super(new BorderLayout());
+    tabPanel.setInheritsPopupMenu(true);
+    JPanel buttons = new JPanel(new GridBagLayout());
+    buttons.add(hiddenTabsButton);
+    JPanel header = new JPanel(new BorderLayout());
+    header.add(new JLayer<>(tabArea, new HorizontalScrollLayerUI()));
+    header.add(buttons, BorderLayout.EAST);
+    add(header, BorderLayout.NORTH);
+    add(contentsPanel);
   }
-  JLabel label = (JLabel) tab.getComponent(0);
-  String title = label.getText();
-  JMenuItem mi = new JRadioButtonMenuItem(title);
-  mi.addActionListener(e -> {
+
+  @Override public void doLayout() {
+    BoundedRangeModel m = tabArea.getHorizontalScrollBar().getModel();
+    hiddenTabsButton.setVisible(m.getMaximum() - m.getExtent() > 0);
+    super.doLayout();
+  }
+
+  public void selectTab(AbstractButton tab, String title) {
     tab.setSelected(true);
     cardLayout.show(contentsPanel, title);
-    viewport.scrollRectToVisible(SwingUtilities.convertRectangle(c, r, viewport));
-  });
-  return mi;
+    tabPanel.scrollRectToVisible(tab.getBounds());
+  }
+  // ...
+}
+
+class CardDropdownButton extends DropdownButton {
+  private final CardLayoutTabbedPane tabs;
+  private transient ActionListener popupListener;
+
+  protected CardDropdownButton(String text, CardLayoutTabbedPane tabs) {
+    super(text);
+    this.tabs = tabs;
+  }
+
+  @Override public void updateUI() {
+    removeActionListener(popupListener);
+    super.updateUI();
+    popupListener = e -> showPopup(createHiddenTabsPopup());
+    addActionListener(popupListener);
+  }
+
+  private JPopupMenu createHiddenTabsPopup() {
+    JPopupMenu popup = new JPopupMenu();
+    // The tab panel is the view of the viewport, so the tab bounds and
+    // the view rectangle share the same coordinate system
+    Rectangle viewRect = tabs.getTabArea().getViewport().getViewRect();
+    for (Component c : tabs.getTabPanel().getComponents()) {
+      if (c instanceof AbstractButton && !viewRect.contains(c.getBounds())) {
+        popup.add(createHiddenTabMenuItem((AbstractButton) c));
+      }
+    }
+    return popup;
+  }
+
+  private JMenuItem createHiddenTabMenuItem(AbstractButton tab) {
+    Component c = tab.getComponent(0);
+    String title = c instanceof JLabel ? ((JLabel) c).getText() : "";
+    JMenuItem item = new JRadioButtonMenuItem(title);
+    item.addActionListener(e -> tabs.selectTab(tab, title));
+    return item;
+  }
 }
 }}
 
@@ -66,13 +99,36 @@ private JMenuItem makeRadioMenuItem(Container c, int i) {
 - 上: `JTabbedPane` + `Box` + `OverlayLayout`
 -- タブエリアの右端に余白を設定した`JTabbedPane`と、右端に`JButton`を配置した透明な`Box`を`OverlayLayout`で同じサイズで重ねて表示
 --- [[JTabbedPaneの余白にJButtonを配置>Swing/TabbedPaneWithButton]]の余白と配置を右端に変更
+--- `TabbedPane.tabAreaInsets`の右余白にボタン幅を加算し、上余白はタブエリアの高さがボタンの高さ以上になるよう調整
 -- 右端に追加した`JButton`をクリックするとタブ選択状態を変更可能な`JPopupMenu`が開く
 -- `JTabbedPane`のタブレイアウトポリシーが`SCROLL_TAB_LAYOUT`の場合、`UIManager.put("TabbedPane.tabAreaInsets", new Insets(...))`などで設定した余白はスクロールボタンなどで無視される仕様？ため、このサンプルのポップアップボタンと重なってしまう
 --- `SCROLL_TAB_LAYOUT`で使用する場合はこの仕様を回避するより`Box`を不透明にして各タブを表示する`JScrollPane`を追加するほうが簡単かもしれない
+
+#en{{
+- Top: `JTabbedPane` + `Box` + `OverlayLayout`
+    - A `JTabbedPane` with a margin at the right edge of the tab area and a transparent `Box` with a `JButton` at its right edge are overlaid at the same size using `OverlayLayout`
+        - The margin and button placement of [[JTabbedPaneの余白にJButtonを配置>Swing/TabbedPaneWithButton]] are moved to the right edge
+        - The button width is added to the right inset of `TabbedPane.tabAreaInsets`, and the top inset is adjusted so that the tab area is at least as tall as the button
+    - Clicking the `JButton` at the right edge opens a `JPopupMenu` that can change the selected tab
+    - When the tab layout policy of the `JTabbedPane` is `SCROLL_TAB_LAYOUT`, the margin set with `UIManager.put("TabbedPane.tabAreaInsets", new Insets(...))` seems to be ignored by the scroll buttons, so they overlap the popup button in this example
+        - For `SCROLL_TAB_LAYOUT`, it may be easier to make the `Box` opaque and add a `JScrollPane` that displays the tabs rather than working around this behavior
+}}
+
 - 下: `JPanel` + `CardLayout` + `JScrollPane` + `FlowLayout` + `BorderLayout`
 -- `CardLayout`で`JTabbedPane`風のコンポーネントを作成し、そのタブエリアの中央に`JScrollPane`と右端に`JButton`を追加
 --- [[CardLayoutで作成したJTabbedPane風コンポーネントのタブエリアに水平JScrollBarを表示する>Swing/TabAreaScrollBar]]
+-- 右端の`JButton`はタブエリアが水平スクロール可能な場合のみ表示
 -- 右端に追加した`JButton`をクリックすると`JViewport`外のタブを選択し`scrollRectToVisible(...)`メソッドを実行してスクロール表示可能な`JPopupMenu`が開く
+-- タブの閉じるボタンで選択中のタブを閉じた場合は先頭のタブを選択する
+
+#en{{
+- Bottom: `JPanel` + `CardLayout` + `JScrollPane` + `FlowLayout` + `BorderLayout`
+    - A `JTabbedPane`-like component is created with `CardLayout`, and a `JScrollPane` is placed in the center of its tab area and a `JButton` at the right edge
+        - [[CardLayoutで作成したJTabbedPane風コンポーネントのタブエリアに水平JScrollBarを表示する>Swing/TabAreaScrollBar]]
+    - The `JButton` at the right edge is visible only when the tab area can be scrolled horizontally
+    - Clicking the `JButton` at the right edge opens a `JPopupMenu` that lists the tabs outside the `JViewport`; selecting one selects the tab and scrolls it into view with the `scrollRectToVisible(...)` method
+    - When the selected tab is closed with its close button, the first tab is selected
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneの余白にJButtonを配置>Swing/TabbedPaneWithButton]]

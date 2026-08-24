@@ -1,0 +1,124 @@
+---
+category: swing
+folder: MouseClickVisualizer
+title: MouseEventから取得したマウスボタンのクリック状態を視覚化する
+title-en: Visualize the click state of mouse buttons obtained from MouseEvent
+tags: [MouseListener, MouseWheelListener, Icon, Shape, Area]
+author: aterai
+pubdate: 2026-04-06T01:21:30+09:00
+description: MouseEventから各マウスボタンのクリック状態を取得し、図形を組み合わせて作成したマウス型のIcon上に描画することで視覚化します。
+summary-ja: MouseEventから各マウスボタンのクリック状態を取得し、図形を組み合わせて作成したマウス型のIcon上に描画することで視覚化します。
+summary-en: Visualize the click state of each mouse button obtained from MouseEvent by drawing it on a mouse-shaped icon created by combining multiple shapes.
+image: https://drive.google.com/uc?id=1eI92XQG2aKt-SNJTTq2SRJ0C4ietfJD1
+---
+* Summary [#summary]
+`MouseEvent`から各マウスボタンのクリック状態を取得し、図形を組み合わせて作成したマウス型の`Icon`上に描画することで視覚化します。
+
+#en{{
+Visualize the click state of each mouse button obtained from `MouseEvent` by drawing it on a mouse-shaped `Icon` created by combining multiple shapes.
+}}
+
+#download(https://drive.google.com/uc?id=1eI92XQG2aKt-SNJTTq2SRJ0C4ietfJD1)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+enum MouseButton {
+  LEFT, MIDDLE, RIGHT
+}
+
+// ...
+visualizerLabel.addMouseListener(new MouseAdapter() {
+  @Override public void mousePressed(MouseEvent e) {
+    updateButton(e, true);
+  }
+
+  @Override public void mouseReleased(MouseEvent e) {
+    updateButton(e, false);
+  }
+});
+visualizerLabel.addMouseWheelListener(this::handleWheel);
+// ...
+private void updateButton(MouseEvent e, boolean isPressed) {
+  MouseButton button = null;
+  if (SwingUtilities.isLeftMouseButton(e)) {
+    button = MouseButton.LEFT;
+  } else if (SwingUtilities.isMiddleMouseButton(e)) {
+    button = MouseButton.MIDDLE;
+  } else if (SwingUtilities.isRightMouseButton(e)) {
+    button = MouseButton.RIGHT;
+  }
+  if (button != null) {
+    if (isPressed) {
+      pressedButtons.add(button);
+    } else {
+      pressedButtons.remove(button);
+    }
+    logEvent((isPressed ? "Pressed: " : "Released: ") + button);
+    visualizerLabel.repaint();
+  }
+}
+
+private void handleWheel(MouseWheelEvent e) {
+  int rotation = e.getWheelRotation();
+  // A high-resolution wheel reports 0 until the rotation reaches a full notch.
+  if (rotation != 0) {
+    String direction = rotation < 0 ? "UP" : "DOWN";
+    wheelOffset = rotation < 0 ? -WHEEL_SHIFT : WHEEL_SHIFT;
+    logEvent("Wheel Moved: " + direction + " (Amount: " + rotation + ")");
+    visualizerLabel.repaint();
+    wheelResetTimer.restart();
+  }
+}
+}}
+
+* Description [#description]
+- 上部: `JLabel`
+-- `JLabel`に`MouseListener`と`MouseWheelListener`を追加し、マウスボタンのクリックイベントとマウスホイールの回転イベントを取得可能に設定
+-- 図形を組み合わせてマウス型の`Icon`を作成し、上記の`JLabel`に設定
+-- どのボタンがクリックされたかは`MouseEvent#getButton()`が`BUTTON1`、`BUTTON2`、`BUTTON3`かを調べる方法や、`InputEvent#getModifiersEx()`で取得したキー状態`int modifiers`が`(modifiers & InputEvent.BUTTON1_DOWN_MASK) != 0`のように`BUTTON1_DOWN_MASK`、`BUTTON2_DOWN_MASK`、`BUTTON3_DOWN_MASK`フラグが立っているかなどで調査する方法があるが、このサンプルでは`SwingUtilities`に用意された以下のメソッドを使用して判別している
+--- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingUtilities.html#isLeftMouseButton-java.awt.event.MouseEvent- SwingUtilities#isLeftMouseButton(MouseEvent) (Java Platform SE 8)]
+--- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingUtilities.html#isRightMouseButton-java.awt.event.MouseEvent- SwingUtilities#isRightMouseButton(MouseEvent) (Java Platform SE 8)]
+--- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingUtilities.html#isMiddleMouseButton-java.awt.event.MouseEvent- SwingUtilities#isMiddleMouseButton(MouseEvent) (Java Platform SE 8)]
+-- マウスボタンが押されたかリリースされたかは`boolean isPressed = e.getID() == MouseEvent.MOUSE_PRESSED;`で調査可能だが、このサンプルでは`MouseListener#mousePressed(...)`か`MouseListener#mouseReleased(...)`のどちらで`MouseEvent`を受け取ったかで判断している
+-- `enum`で`MouseButton`を作成し、`EnumSet<MouseButton>`で各マウスボタンのクリック状態を管理することでマウスボタンの同時押しを視覚化可能にしている
+-- マウス型アイコンは以下の図形を組み合わせて作成
+--- 本体は`RoundRectangle2D`のラウンド矩形で作成
+--- 左マウスボタンは上左半分の`Rectangle`と本体の共通エリアを`Area#intersect(body)`で抜き出すことで作成
+--- 右マウスボタンは上右半分の`Rectangle`と本体の共通エリアを`Area#intersect(body)`で抜き出すことで作成
+--- 中央マウスボタンは`RoundRectangle2D`で作成したラウンド矩形を本体上半分の中央に上書きで配置することで表現
+-- マウスホイールの回転は`MouseWheelEvent#getWheelRotation()`で取得し、回転方向に中央マウスボタンの図形を移動して色を変更、`Timer`で`100ms`後に元の位置と色に戻している
+--- 高解像度ホイールでは回転量が`1`ノッチに達するまで`MouseWheelEvent#getWheelRotation()`が`0`を返すので、この場合は回転イベントを無視している
+- 下部: `JTextArea`
+-- [https://docs.oracle.com/javase/tutorial/uiswing/events/mouselistener.html How to Write a Mouse Listener (The Java™ Tutorials > Creating a GUI With Swing > Writing Event Listeners)]のデモと同様に`JTextArea`にマウスイベントのログを追記している
+
+#en{{
+- Top: `JLabel`
+    - A `MouseListener` and a `MouseWheelListener` are added to the `JLabel` to receive mouse button click events and mouse wheel rotation events
+    - A mouse-shaped `Icon` created by combining shapes is set on the `JLabel`
+    - The clicked button can be identified by checking whether `MouseEvent#getButton()` returns `BUTTON1`, `BUTTON2`, or `BUTTON3`, or by checking whether the `BUTTON1_DOWN_MASK`, `BUTTON2_DOWN_MASK`, or `BUTTON3_DOWN_MASK` flag is set in the `int modifiers` obtained from `InputEvent#getModifiersEx()`, as in `(modifiers & InputEvent.BUTTON1_DOWN_MASK) != 0`, but this example uses the following `SwingUtilities` methods
+        - [https://docs.oracle.com/javase/8/docs/api/javax/swing/SwingUtilities.html#isLeftMouseButton-java.awt.event.MouseEvent- SwingUtilities#isLeftMouseButton(MouseEvent) (Java Platform SE 8)]
+        - [https://docs.oracle.com/javase/8/docs/api/javax/swing/SwingUtilities.html#isRightMouseButton-java.awt.event.MouseEvent- SwingUtilities#isRightMouseButton(MouseEvent) (Java Platform SE 8)]
+        - [https://docs.oracle.com/javase/8/docs/api/javax/swing/SwingUtilities.html#isMiddleMouseButton-java.awt.event.MouseEvent- SwingUtilities#isMiddleMouseButton(MouseEvent) (Java Platform SE 8)]
+    - Whether a mouse button was pressed or released can be determined with `boolean isPressed = e.getID() == MouseEvent.MOUSE_PRESSED;`, but this example decides it by whether the `MouseEvent` was received in `MouseListener#mousePressed(...)` or `MouseListener#mouseReleased(...)`
+    - A `MouseButton` `enum` is created and the click state of each mouse button is managed with an `EnumSet<MouseButton>` so that simultaneous button presses can be visualized
+    - The mouse-shaped icon is created by combining the following shapes
+        - The body is a `RoundRectangle2D` rounded rectangle
+        - The left mouse button is created by extracting the area shared by the upper left half `Rectangle` and the body with `Area#intersect(body)`
+        - The right mouse button is created by extracting the area shared by the upper right half `Rectangle` and the body with `Area#intersect(body)`
+        - The middle mouse button is represented by a `RoundRectangle2D` rounded rectangle drawn over the center of the upper half of the body
+    - The mouse wheel rotation is obtained with `MouseWheelEvent#getWheelRotation()`; the middle mouse button shape is moved in the rotation direction and its color is changed, and a `Timer` restores the original position and color after `100ms`
+        - A high-resolution wheel makes `MouseWheelEvent#getWheelRotation()` return `0` until the rotation reaches a full notch, so such rotation events are ignored
+- Bottom: `JTextArea`
+    - Mouse event logs are appended to the `JTextArea`, as in the demo of [https://docs.oracle.com/javase/tutorial/uiswing/events/mouselistener.html How to Write a Mouse Listener (The Java™ Tutorials > Creating a GUI With Swing > Writing Event Listeners)]
+}}
+
+* Reference [#reference]
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/MouseEvent.html MouseEvent (Java Platform SE 8)]
+- [https://docs.oracle.com/javase/tutorial/uiswing/events/mouselistener.html How to Write a Mouse Listener (The Java™ Tutorials > Creating a GUI With Swing > Writing Event Listeners)]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingUtilities.html#isLeftMouseButton-java.awt.event.MouseEvent- SwingUtilities#isLeftMouseButton(MouseEvent) (Java Platform SE 8)]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingUtilities.html#isRightMouseButton-java.awt.event.MouseEvent- SwingUtilities#isRightMouseButton(MouseEvent) (Java Platform SE 8)]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingUtilities.html#isMiddleMouseButton-java.awt.event.MouseEvent- SwingUtilities#isMiddleMouseButton(MouseEvent) (Java Platform SE 8)]
+
+* Comment [#comment]
+#comment
+#comment

@@ -2,14 +2,21 @@
 category: swing
 folder: ThreeColumnLayout
 title: Componentの3列配置、中央幅固定、左右均等引き伸ばしを行うLayoutManagerを作成する
+title-en: Create a LayoutManager that arranges components in three columns with a fixed-width center and evenly stretched sides
 tags: [LayoutManager, BorderLayout, SpringLayout]
 author: aterai
 pubdate: 2018-04-30T18:00:57+09:00
 description: Componentを3列配置し、中央は常に幅固定、左右は均等に水平引き伸ばしを行うLayoutManagerを作成します。
+summary-ja: Componentを3列配置し、中央は常に幅固定、左右は均等に水平引き伸ばしを行うLayoutManagerを作成します。
+summary-en: Create a LayoutManager that arranges each Component in 3 columns, where the center always has a fixed width and the left and right are stretched horizontally by equal amounts.
 image: https://drive.google.com/uc?id=1fYOmz2pJNyjhyvSGvLkvh-G1PQtL3_U2Kg
 ---
 * Summary [#summary]
 `Component`を`3`列配置し、中央は常に幅固定、左右は均等に水平引き伸ばしを行う`LayoutManager`を作成します。
+
+#en{{
+Create a `LayoutManager` that arranges each `Component` in `3` columns, where the center always has a fixed width and the left and right are stretched horizontally by equal amounts.
+}}
 
 #download(https://drive.google.com/uc?id=1fYOmz2pJNyjhyvSGvLkvh-G1PQtL3_U2Kg)
 
@@ -88,23 +95,42 @@ panel.add(rsp, BorderLayout.EAST);
 * Description [#description]
 - `SpringLayout`
 -- 中央の`JButton`の入った`Box`は以下のように常に推奨サイズの固定サイズになるような制約を設定
+
+#en{{
+- `SpringLayout`
+    - The following constraints are set so that the center `Box`, which contains each `JButton`, always has a fixed size equal to its preferred size
+}}
+
 #code{{
 SpringLayout.Constraints centerConstraints = layout.getConstraints(box);
 centerConstraints.setWidth(Spring.constant(box.getPreferredSize().width));
 }}
+
 -- 左右の`JList`(`JScrollPane`)は以下のように大きい方の制約の幅で同サイズになるよう設定
+
+#en{{
+- The left and right `JList` components (`JScrollPane`) are set to the same size, using the larger of their constraint widths, as follows
+}}
+
 #code{{
 Spring width = Spring.max(leftConstraints.getWidth(), rightConstraints.getWidth());
 leftConstraints.setWidth(width);
 rightConstraints.setWidth(width);
 }}
+
 -- `3`列配置するコンポーネントの高さは以下のように親`JPanel`と同じ高さになるよう設定
+
+#en{{
+- The heights of the components arranged in `3` columns are set to the same height as the parent `JPanel`, as follows
+}}
+
 #code{{
 Spring height = layout.getConstraint(SpringLayout.HEIGHT, panel);
 leftConstraints.setHeight(height);
 rightConstraints.setHeight(height);
 centerConstraints.setHeight(height);
 }}
+
 -- [[JListからの大量アイテム削除を高速化する>Swing/FastRemoveOfListItems]]も`SpringLayout`を使用しているが、`3`列の幅をすべてパーセントで指定しており中央の幅は固定ではない
 -- 参考: [https://stackoverflow.com/questions/49978526/java-swing-how-to-make-jlists-resize-properly-when-gridbaglayout-column-is-set/50009817#50009817 Java Swing: How to make JLists resize properly when GridBagLayout column is set to grow, ignoring the JList's item widths? - Stack Overflow]のVGRさんの回答が`SpringLayout`を使用して同様のレイアウトを実現している
 --- 中央幅の固定と高さの設定方法が少し異なる
@@ -112,6 +138,16 @@ centerConstraints.setHeight(height);
 -- `BorderLayout#layoutContainer(...)`をオーバーライドして親コンポーネントの幅が変更されたら中央は常に幅固定、左右は均等に水平引き伸ばしを行う
 -- デフォルトの`BorderLayout`は`3`列レイアウトの場合、左右は常に推奨サイズの幅で固定、中央は水平・垂直両方向に引き伸ばし
 -- 上下配置や`ComponentOrientation`などは考慮していない
+
+#en{{
+- [[JListからの大量アイテム削除を高速化する>Swing/FastRemoveOfListItems]] also uses `SpringLayout`, but all of the `3` column widths are specified as percentages and the center width is not fixed
+- Reference: VGR's answer to [https://stackoverflow.com/questions/49978526/java-swing-how-to-make-jlists-resize-properly-when-gridbaglayout-column-is-set/50009817#50009817 Java Swing: How to make JLists resize properly when GridBagLayout column is set to grow, ignoring the JList's item widths? - Stack Overflow] implements a similar layout using `SpringLayout`
+    - The ways of fixing the center width and setting the height are slightly different
+- `BorderLayout`
+    - Overrides `BorderLayout#layoutContainer(...)` so that when the width of the parent component changes, the center always has a fixed width and the left and right are stretched horizontally by equal amounts
+    - In a `3`-column layout, the default `BorderLayout` always fixes the left and right at their preferred widths and stretches the center both horizontally and vertically
+    - Components at the top and bottom, `ComponentOrientation`, and so on are not considered
+}}
 
 * Reference [#reference]
 - [[JListからの大量アイテム削除を高速化する>Swing/FastRemoveOfListItems]]

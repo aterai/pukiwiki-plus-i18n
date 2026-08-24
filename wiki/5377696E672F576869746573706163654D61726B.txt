@@ -2,24 +2,34 @@
 category: swing
 folder: WhitespaceMark
 title: JTextPaneで全角スペースやタブを可視化
+title-en: Visualize full-width spaces and tabs with JTextPane
 tags: [JTextPane, LabelView]
 author: aterai
 pubdate: 2007-09-17T14:41:19+09:00
 description: JTextPaneに表示した文字列中の全角スペースやタブを可視化します。
+summary-ja: JTextPaneに表示した文字列中の全角スペースやタブを可視化します。
+summary-en: This example visualizes full-width spaces and tabs within a string displayed in a JTextPane.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTWpb1ogMI/AAAAAAAAApk/3IWJ2qvvECo/s800/WhitespaceMark.png
 ---
 * Summary [#summary]
 `JTextPane`に表示した文字列中の全角スペースやタブを可視化します。
+
+#en{{
+This example visualizes full-width spaces and tabs within a string displayed in a `JTextPane`.
+}}
 
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTWpb1ogMI/AAAAAAAAApk/3IWJ2qvvECo/s800/WhitespaceMark.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class WhitespaceLabelView extends LabelView {
-  private static final String IDEOGRAPHIC_SPACE = "\u3000";
-  private static final Color MARK_COLOR = new Color(130, 140, 120);
-  private static final BasicStroke DASHED = new BasicStroke(
+  private static final char IDEOGRAPHIC_SPACE = '　'; // U+3000 IDEOGRAPHIC SPACE
+  private static final char TAB = '\t';
+  private static final Color MARK_COLOR = new Color(0x78_82_6E);
+  private static final Stroke SOLID = new BasicStroke(1f);
+  private static final Stroke DASHED = new BasicStroke(
       1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] {1f}, 0f);
+
   protected WhitespaceLabelView(Element elem) {
     super(elem);
   }
@@ -27,42 +37,72 @@ class WhitespaceLabelView extends LabelView {
   @Override public void paint(Graphics g, Shape a) {
     super.paint(g, a);
     Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(MARK_COLOR);
     Rectangle alloc = a instanceof Rectangle ? (Rectangle) a : a.getBounds();
-    FontMetrics fontMetrics = g.getFontMetrics();
-    int spaceWidth = fontMetrics.stringWidth(IDEOGRAPHIC_SPACE);
-    int sumOfTabs = 0;
-    String text = getText(getStartOffset(), getEndOffset()).toString();
+    int sy = alloc.y + alloc.height - g2.getFontMetrics(getFont()).getDescent();
+    int p0 = getStartOffset();
+    String text = getText(p0, getEndOffset()).toString();
     for (int i = 0; i < text.length(); i++) {
-      String s = text.substring(i, i + 1);
-      int previousStringWidth = fontMetrics.stringWidth(text.substring(0, i)) + sumOfTabs;
-      int sx = alloc.x + previousStringWidth;
-      int sy = alloc.y + alloc.height - fontMetrics.getDescent();
-      if (IDEOGRAPHIC_SPACE.equals(s)) {
+      char c = text.charAt(i);
+      if (c == IDEOGRAPHIC_SPACE) {
+        Rectangle r = getCharBounds(p0 + i, a);
         g2.setStroke(DASHED);
-        g2.setPaint(MARK_COLOR);
-        g2.drawLine(sx + 1, sy - 1, sx + spaceWidth - 2, sy - 1);
-        g2.drawLine(sx + 2, sy, sx + spaceWidth - 2, sy);
-      } else if ("\t".equals(s)) {
-        int tabWidth = (int) getTabExpander().nextTabStop((float) sx, i) - sx;
-        g2.setPaint(MARK_COLOR);
-        g2.drawLine(sx + 2, sy, sx + 2 + 2, sy);
-        g2.drawLine(sx + 2, sy - 1, sx + 2 + 1, sy - 1);
-        g2.drawLine(sx + 2, sy - 2, sx + 2, sy - 2);
+        g2.drawLine(r.x + 1, sy - 1, r.x + r.width - 2, sy - 1);
+        g2.drawLine(r.x + 2, sy, r.x + r.width - 2, sy);
+      } else if (c == TAB) {
+        Rectangle r = getCharBounds(p0 + i, a);
+        int sx = r.x + 2;
+        // the arrowhead must be solid even after a dashed full-width space mark
+        g2.setStroke(SOLID);
+        g2.drawLine(sx, sy, sx + 2, sy);
+        g2.drawLine(sx, sy - 1, sx + 1, sy - 1);
+        g2.drawLine(sx, sy - 2, sx, sy - 2);
         g2.setStroke(DASHED);
-        g2.drawLine(sx + 2, sy, sx + tabWidth - 2, sy);
-        sumOfTabs += tabWidth;
+        g2.drawLine(sx, sy, r.x + r.width - 2, sy);
       }
     }
     g2.dispose();
+  }
+
+  // The bounds returned by modelToView already include the expanded tab width
+  // and the actual glyph widths, so there is no need to accumulate them manually.
+  private Rectangle getCharBounds(int pos, Shape a) {
+    try {
+      Rectangle r0 = modelToView(pos, a, Position.Bias.Forward).getBounds();
+      Rectangle r1 = modelToView(pos + 1, a, Position.Bias.Forward).getBounds();
+      return new Rectangle(r0.x, r0.y, r1.x - r0.x, r0.height);
+    } catch (BadLocationException ex) {
+      // should never happen
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+      wrap.initCause(ex);
+      throw wrap;
+    }
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`LabelView`を継承し、`LabelView#paint`メソッドをオーバーライドして全角スペースやタブの場合だけそれぞれの図形を描画しています。
+- `LabelView`を継承する`WhitespaceLabelView`を作成し、`LabelView#paint(...)`メソッドをオーバーライドして全角スペース(`U+3000`)とタブの位置にだけそれぞれの記号を描画
+-- 各文字の描画位置と幅は`View#modelToView(...)`で取得しているため、タブの展開幅やフォントのグリフ幅を手動で積算する必要はない
+-- タブ記号の矢印部分は直前の全角スペース記号で設定した点線`Stroke`の影響を受けないよう実線`Stroke`で描画
+-- タブ表示図形のドット数は適当(`4`タブの場合に`4`点表示している訳ではない)
+- `StyledEditorKit`を継承する`WhitespaceEditorKit`を作成し、`getViewFactory()`をオーバーライドして段落要素は`ParagraphMarkView`、コンテンツ要素は`WhitespaceLabelView`を生成する`ViewFactory`を返すよう設定
+-- その他の要素は`super.getViewFactory()`で取得したデフォルトの`ViewFactory`に委譲
+-- `ParagraphMarkView`は[[JEditorPaneで改行を表示>Swing/ParagraphMark]]と同様に段落末尾に改行記号を描画する
+- `WhitespaceEditorKit#install(...)`で`m`の文字幅`4`個分の間隔の`TabSet`を作成し、`createDefaultDocument()`で段落属性として設定
+-- 詳細は[[JTextPaneでタブサイズを設定>Swing/TabSize]]を参照
 
-- タブ表示図形のドット数は適当(`4`タブの場合に`4`点表示している訳ではない)
-- `LabelView`を使用する`EditorKit(ViewFactory)`の作成方法は[[JEditorPaneで改行を表示>Swing/ParagraphMark]]と同様
+#en{{
+- Create a `WhitespaceLabelView` that extends `LabelView` and override `LabelView#paint(...)` to draw a mark only at the positions of full-width spaces (`U+3000`) and tabs.
+    - The position and width of each character are obtained with `View#modelToView(...)`, so there is no need to manually accumulate the expanded tab widths or glyph widths of the font.
+    - The arrowhead of the tab mark is drawn with a solid `Stroke` so that it is not affected by the dashed `Stroke` set for a preceding full-width space mark.
+    - The number of dots in the tab mark is arbitrary (it does not draw `4` dots for a tab size of `4`).
+- Create a `WhitespaceEditorKit` that extends `StyledEditorKit` and override `getViewFactory()` to return a `ViewFactory` that creates a `ParagraphMarkView` for paragraph elements and a `WhitespaceLabelView` for content elements.
+    - Other elements are delegated to the default `ViewFactory` obtained with `super.getViewFactory()`.
+    - `ParagraphMarkView` paints a line break mark at the end of each paragraph in the same way as Display line breaks in JEditorPane.
+- `WhitespaceEditorKit#install(...)` creates a `TabSet` with intervals of `4` times the width of the character `m`, and `createDefaultDocument()` sets it as a paragraph attribute.
+    - See Setting tab size in JTextPane for details.
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1374478 Swing - JTextPane View Problem]

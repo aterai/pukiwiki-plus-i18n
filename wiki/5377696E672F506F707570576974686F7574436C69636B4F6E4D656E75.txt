@@ -2,14 +2,21 @@
 category: swing
 folder: PopupWithoutClickOnMenu
 title: JMenuの領域内にマウスカーソルでポップアップメニューを表示する
+title-en: Open a popup menu when the mouse cursor enters a JMenu
 tags: [JMenu, MouseListener]
 author: aterai
 pubdate: 2013-02-18T00:29:59+09:00
 description: JMenuの領域内にマウスカーソルが入ったときにポップアップメニューが開くように設定します。
+summary-ja: JMenuの領域内にマウスカーソルが入ったときにポップアップメニューが開くように設定します。
+summary-en: Configures a JMenu so that its popup menu opens when the mouse cursor enters its area.
 image: https://lh3.googleusercontent.com/-shu8CDTfLvg/USCnbrWYstI/AAAAAAAABd0/qODgUmweras/s800/PopupWithoutClickOnMenu.png
 ---
 * Summary [#summary]
 `JMenu`の領域内にマウスカーソルが入ったときにポップアップメニューが開くように設定します。
+
+#en{{
+Configures a `JMenu` so that its popup menu opens when the mouse cursor enters its area.
+}}
 
 #download(https://lh3.googleusercontent.com/-shu8CDTfLvg/USCnbrWYstI/AAAAAAAABd0/qODgUmweras/s800/PopupWithoutClickOnMenu.png)
 
@@ -42,6 +49,20 @@ visitAll(menubar, new MouseAdapter() {
 --- [https://stackoverflow.com/questions/25260684/programmatically-expand-sub-jmenuitems java - Programmatically expand sub JMenuItems - Stack Overflow]
 -- `MenuElement`の配列を作成し、`MenuSelectionManager.defaultManager().setSelectedPath(new MenuElement[]{...});`を実行する
 --- ドキュメントには、[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/MenuSelectionManager.html#setSelectedPath-javax.swing.MenuElement:A- 「このメソッドは public ですが、Look & Feel エンジンで使用されるため、クライアントアプリケーションからは呼び出さないでください。」]と記述されているが、現状では`JMenu`の`buildMenuElementArray(...)`が以下の状態なので仕方ない
+
+#en{{
+In the example above, a `MouseListener` that calls `JMenu#doClick()` is added so that the popup menu opens automatically when the mouse cursor enters the area of a top-level `JMenu` (a child component of the `JMenuBar`).
+
+- `JMenu#doClick()` is also called when the mouse button is pressed, so that the popup menu already displayed on entry is not hidden
+- Every `JMenuItem` in this example has an action that only makes a `beep` sound
+- If a `JPopupMenu` containing this `JMenu` is set on a component other than the `JMenuBar` with `JComponent#setComponentPopupMenu(...)`, an infinite loop occurs
+    - [https://bugs.openjdk.org/browse/JDK-6949414 Bug ID: JDK-6949414 JMenu.buildMenuElementArray() endless loop]
+- Workarounds:
+    - Create a mouse event and call `menu.dispatchEvent(new MouseEvent(menu, MouseEvent.MOUSE_ENTERED, e.getWhen(), 0, 0, 0, 0, false));`
+        - [https://stackoverflow.com/questions/25260684/programmatically-expand-sub-jmenuitems java - Programmatically expand sub JMenuItems - Stack Overflow]
+    - Create an array of `MenuElement`s and call `MenuSelectionManager.defaultManager().setSelectedPath(new MenuElement[]{...});`
+        - The [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/MenuSelectionManager.html#setSelectedPath-javax.swing.MenuElement:A- documentation] says that this method is public but is used by the Look & Feel engine and should not be called by client applications; however, there is currently no alternative because `buildMenuElementArray(...)` of `JMenu` is as follows
+}}
 
 #code{{
 /*

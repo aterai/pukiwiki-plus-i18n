@@ -2,28 +2,32 @@
 category: swing
 folder: RatingLabel
 title: RGBImageFilterでアイコンの色調を変更
+title-en: Change the icon's color tone with RGBImageFilter
 tags: [ImageIcon, RGBImageFilter, JLabel]
 author: aterai
 pubdate: 2006-08-21T11:55:27+09:00
-description: RGBImageFilterで色調を変更したアイコンの用意し、評価用コンポーネントを作成します。
+description: RGBImageFilterで色調を変更したアイコンを用意し、評価用コンポーネントを作成します。
+summary-ja: RGBImageFilterで色調を変更したアイコンを用意し、評価用コンポーネントを作成します。
+summary-en: Prepare icons with modified color tones using RGBImageFilter, and then create a component for evaluation.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTRfRNaARI/AAAAAAAAAhQ/8Rj6Rw8bkwU/s800/RatingLabel.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/12/jlabel-star-rating-bar.html
     lang: en
 ---
 * Summary [#summary]
-`RGBImageFilter`で色調を変更したアイコンの用意し、評価用コンポーネントを作成します。
+`RGBImageFilter`で色調を変更したアイコンを用意し、評価用コンポーネントを作成します。
+
+#en{{
+Prepare icons with modified color tones using `RGBImageFilter`, and then create a component for evaluation.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTRfRNaARI/AAAAAAAAAhQ/8Rj6Rw8bkwU/s800/RatingLabel.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private final ImageProducer ip = orgIcon.getImage().getSource();
-
-private static ImageIcon makeStarImageIcon(
-    ImageProducer ip, float rf, float gf, float bf) {
-  return new ImageIcon(Toolkit.getDefaultToolkit().createImage(
-    new FilteredImageSource(ip, new SelectedImageFilter(rf, gf, bf))));
+private static ImageIcon createStarImageIcon(Image image, ImageFilter filter) {
+  FilteredImageSource producer = new FilteredImageSource(image.getSource(), filter);
+  return new ImageIcon(Toolkit.getDefaultToolkit().createImage(producer));
 }
 
 class SelectedImageFilter extends RGBImageFilter {
@@ -40,16 +44,33 @@ class SelectedImageFilter extends RGBImageFilter {
   }
 
   @Override public int filterRGB(int x, int y, int argb) {
-    int r = (int) (((argb >> 16) & 0xFF) * rf);
-    int g = (int) (((argb >> 8) & 0xFF) * gf);
-    int b = (int) ((argb & 0xFF) * bf);
-    return (argb & 0xFF_00_00_00) | (r << 16) | (g << 8) | (b);
+    int a = argb & 0xFF_00_00_00;
+    int r = Math.round(((argb >> 16) & 0xFF) * rf);
+    int g = Math.round(((argb >> 8) & 0xFF) * gf);
+    int b = Math.round((argb & 0xFF) * bf);
+    return a | r << 16 | g << 8 | b;
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルは`RGBImageFilter`を使用して`1`つのアイコンから複数の色の異なるアイコンを生成し、`5`段階の評価を行うコンポーネントを作成しています。クリックしたアイコンの位置が評価レベルになります。
+- `RGBImageFilter`を継承する`SelectedImageFilter`で`1`つのアイコン画像の`RGB`成分をそれぞれ指定した割合で減衰させ、色調の異なる複数のアイコンを生成
+-- `FilteredImageSource`と`Toolkit#createImage(ImageProducer)`でフィルタ適用済みの画像を作成
+- 生成したアイコンを`JLabel`に設定し、`GridLayout`で`1`行に並べた`5`段階の評価用コンポーネント(`LevelBar`)を作成
+-- マウスカーソルが重なったアイコンまでを色付きアイコン、それ以降をデフォルトアイコンで表示
+-- クリックしたアイコンの位置が評価レベルになり、マウスカーソルがコンポーネントの外に出ると評価レベルの表示に戻る
+-- `GridLayout`の水平、垂直間隔をアイコン間の隙間として設定し、隙間上でもアイコンが選択されるように`JLabel`の領域を拡張して判定
+-- 評価レベルに対応するアイコン`1`種類ですべての選択アイコンを表示するよう`LevelBar#repaintIcon(int)`をオーバーライドした例も作成
+
+#en{{
+- `SelectedImageFilter`, which extends `RGBImageFilter`, attenuates each of the `RGB` components of a single icon image by a specified ratio to generate multiple icons with different color tones
+    - Creates the filtered images using `FilteredImageSource` and `Toolkit#createImage(ImageProducer)`
+- Sets the generated icons to `JLabel`s and arranges them in a single row with `GridLayout` to create a five-level rating component (`LevelBar`)
+    - Icons up to the one under the mouse cursor are displayed as colored icons, and the rest are displayed with the default icon
+    - The position of the clicked icon becomes the rating level, and the display returns to the rating level when the mouse cursor leaves the component
+    - The horizontal and vertical gaps of `GridLayout` are used as the spacing between icons, and the bounds of each `JLabel` are expanded during hit-testing so that an icon is selected even when the cursor is over the gap
+    - Also includes an example that overrides `LevelBar#repaintIcon(int)` to display all selected icons with the single icon corresponding to the rating level
+}}
 
 * Reference [#reference]
 - [http://www.freeiconsdownload.com/Free_Downloads.asp?id=60 PI Diagona Icons Pack 1.0 - Download Royalty Free Icons and Stock Images For Web & Graphics Design]

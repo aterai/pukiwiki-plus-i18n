@@ -2,10 +2,13 @@
 category: swing
 folder: LimitNumberOfCheckBoxSelections
 title: JCheckBoxのグループ内で選択可能な上限を設定する
+title-en: Limit the number of selectable JCheckBoxes in a group
 tags: [JCheckBox, JComboBox, ButtonGroup]
 author: aterai
 pubdate: 2024-09-02T00:04:12+09:00
 description: JCheckBoxを同一JPanel、またはJComboBox内に配置されているかでグループ化し、そのグループ内で選択可能なJCheckBoxの数を制限します。
+summary-ja: JCheckBoxを同一JPanel、またはJComboBox内に配置されているかでグループ化し、そのグループ内で選択可能なJCheckBoxの数を制限します。
+summary-en: Groups JCheckBoxes by whether they are placed in the same JPanel or in the same JComboBox, and limits the number of JCheckBoxes that can be selected within each group.
 image: https://drive.google.com/uc?id=1j3DOxjm7kwL8x6CX4Mdb1vrFahk-3Ntj
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/09/set-maximum-number-of-items-that-can-be.html
@@ -14,42 +17,53 @@ hreflang:
 * Summary [#summary]
 `JCheckBox`を同一`JPanel`、または`JComboBox`内に配置されているかでグループ化し、そのグループ内で選択可能な`JCheckBox`の数を制限します。
 
+#en{{
+Groups `JCheckBox`es by whether they are placed in the same `JPanel` or in the same `JComboBox`, and limits the number of `JCheckBox`es that can be selected within each group.
+}}
+
 #download(https://drive.google.com/uc?id=1j3DOxjm7kwL8x6CX4Mdb1vrFahk-3Ntj)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class GroupCheckBox extends JCheckBox {
-  protected GroupCheckBox(String title) {
+final class GroupCheckBox extends JCheckBox {
+  /* default */ GroupCheckBox(String title, int maxSelectionCount) {
     super(title);
+    // Replace the model in the constructor rather than in updateUI(),
+    // so that the selection state is not lost when the Look&Feel is changed.
+    setModel(new ButtonGroupModel(maxSelectionCount));
   }
 
-  @Override public void updateUI() {
-    super.updateUI();
-    setModel(new ToggleButtonModel() {
-      private static final int GROUP_SIZE = 3;
+  private final class ButtonGroupModel extends ToggleButtonModel {
+    private final int maxSelectionCount;
 
-      @Override public void setSelected(boolean selected) {
-        if (selected) {
-          if (getSelectedObjects().length == GROUP_SIZE) {
-            UIManager.getLookAndFeel()
-                .provideErrorFeedback(GroupCheckBox.this);
-          } else {
-            super.setSelected(true);
-          }
-        } else {
-          super.setSelected(false);
-        }
-      }
+    private ButtonGroupModel(int maxSelectionCount) {
+      super();
+      this.maxSelectionCount = maxSelectionCount;
+    }
 
-      @Override public Object[] getSelectedObjects() {
-        Container parent = getParent();
-        return Arrays.stream(parent.getComponents())
-            .filter(AbstractButton.class::isInstance)
-            .map(AbstractButton.class::cast)
-            .filter(AbstractButton::isSelected)
-            .toArray();
+    @Override public void setSelected(boolean selected) {
+      // Reject only a new selection that would exceed the limit
+      // (re-selecting an already selected check box is not an error).
+      if (selected && !isSelected() && getSelectedObjects().length >= maxSelectionCount) {
+        UIManager.getLookAndFeel().provideErrorFeedback(GroupCheckBox.this);
+      } else {
+        super.setSelected(selected);
       }
-    });
+    }
+
+    // Returns the selected buttons in the same parent container (the group).
+    @Override public Object[] getSelectedObjects() {
+      Container parent = getParent();
+      // Before being added to a container, the group consists of this check box only
+      Component[] buttons = parent == null
+          ? new Component[] {GroupCheckBox.this}
+          : parent.getComponents();
+      return Arrays.stream(buttons)
+          .filter(AbstractButton.class::isInstance)
+          .map(AbstractButton.class::cast)
+          .filter(AbstractButton::isSelected)
+          .toArray();
+    }
   }
 }
 }}
@@ -58,13 +72,34 @@ class GroupCheckBox extends JCheckBox {
 - `JPanel`でグループ化して選択可能な`JCheckBox`の数を`3`に制限
 -- `ToggleButtonModel#getSelectedObjects()`をオーバーライドして、親が同じ`JPanel`に配置された選択状態の`JCheckBox`の配列を取得
 --- [[ItemListenerからItemSelectableを実装するコンポーネントを取得する>Swing/ItemSelectableSelectedObjects]]
--- `ToggleButtonModel#setSelected(boolean)`をオーバーライドして、選択状態の`JCheckBox`の数が`3`の場合は`super.setSelected(true)`を実行せずに選択を取り消す
+--- 親コンテナに追加される前は自身のみをグループとみなす
+-- `ToggleButtonModel#setSelected(boolean)`をオーバーライドして、未選択の`JCheckBox`を選択しようとした時点で選択状態の`JCheckBox`の数がすでに`3`の場合は`super.setSelected(true)`を実行せずに選択を取り消し、`LookAndFeel#provideErrorFeedback(...)`でエラー音を鳴らす
+--- すでに選択状態の`JCheckBox`に`setSelected(true)`を実行した場合はエラーとしない
 -- ビューである`JCheckBox`の`getSelectedObjects()`や`setSelected(boolean)`をオーバーライドしても選択の取り消しなどが実行不可なので、モデル側の`ToggleButtonModel`で`getSelectedObjects()`や`setSelected(boolean)`をオーバーライドし、`JCheckBox#setModel(...)`で設定している
+--- `updateUI()`内でモデルを設定すると`LookAndFeel`変更時に新しいモデルに置き換わって選択状態が失われるため、コンストラクタ内で設定している
 - `JComboBox`のドロップダウンリストでグループ化して選択可能な`JCheckBox`の数を`3`に制限
 -- [[JComboBoxのアイテムとして表示したJCheckBoxを複数選択する>Swing/CheckedComboBox]]のようにドロップダウンリストに`JCheckBox`を表示して複数選択可能に設定
 -- ドロップダウンリストに表示する`JCheckBox`は表示用の`ListCellRenderer`として使い回しているため、上記の`GroupCheckBox`を使用しても効果がない
 -- `JComboBox#getSelectedObjects()`をオーバーライドして、選択状態のリストアイテム配列を取得
 -- ドロップダウンリストに`MouseListener`を追加し、クリック時に`JComboBox#getSelectedObjects()`で選択状態のリストアイテムを取得し、その数がすでに`3`の場合はリストアイテムの選択を取り消す
+-- `JComboBox`にフォーカスがありドロップダウンリストが表示されている場合は、`Space`キーでも同様に選択状態を切り替え可能
+
+#en{{
+- Limit the number of selectable `JCheckBox`es to `3` within a group defined by the parent `JPanel`
+    - Override `ToggleButtonModel#getSelectedObjects()` to return the array of selected `JCheckBox`es placed in the same parent `JPanel`
+        - [[Get the component that implements ItemSelectable from ItemListener>Swing/ItemSelectableSelectedObjects]]
+        - Before being added to a container, the check box itself is regarded as the whole group
+    - Override `ToggleButtonModel#setSelected(boolean)` so that, when an unselected `JCheckBox` is about to be selected while `3` `JCheckBox`es are already selected, `super.setSelected(true)` is not called, the selection is cancelled, and an error sound is played with `LookAndFeel#provideErrorFeedback(...)`
+        - Calling `setSelected(true)` on an already selected `JCheckBox` is not treated as an error
+    - Overriding `getSelectedObjects()` or `setSelected(boolean)` of the `JCheckBox` view does not allow the selection to be cancelled, so these methods are overridden in the `ToggleButtonModel` and the model is set with `JCheckBox#setModel(...)`
+        - If the model were set in `updateUI()`, it would be replaced with a new one when the `LookAndFeel` changes and the selection state would be lost, so it is set in the constructor
+- Limit the number of selectable `JCheckBox`es to `3` within the drop-down list of a `JComboBox`
+    - As in [[Select multiple JCheckBoxes displayed as items in a JComboBox>Swing/CheckedComboBox]], `JCheckBox`es are displayed in the drop-down list to allow multiple selection
+    - The `JCheckBox` displayed in the drop-down list is reused as a rendering-only `ListCellRenderer`, so the `GroupCheckBox` above has no effect there
+    - Override `JComboBox#getSelectedObjects()` to return the array of selected list items
+    - Add a `MouseListener` to the drop-down list; on a click, get the selected list items with `JComboBox#getSelectedObjects()`, and if `3` items are already selected, cancel the selection of the clicked item
+    - While the `JComboBox` has focus and the drop-down list is visible, the `Space` key toggles the selection in the same way
+}}
 
 * Reference [#reference]
 - [[ItemListenerからItemSelectableを実装するコンポーネントを取得する>Swing/ItemSelectableSelectedObjects]]

@@ -2,10 +2,13 @@
 category: swing
 folder: ButtonWidth
 title: JButtonなどの高さを変更せずに幅を指定
+title-en: Specify the width of a JButton or other component without changing its height
 tags: [JButton, LayoutManager, BoxLayout, SpringLayout, GridLayout]
 author: aterai
 pubdate: 2004-11-29T07:43:03+09:00
 description: 高さはデフォルトのまま幅だけを指定して、JButton、JComboBox、JTextFieldなどのサイズを変更します。
+summary-ja: 高さはデフォルトのまま幅だけを指定して、JButton、JComboBox、JTextFieldなどのサイズを変更します。
+summary-en: Changes the size of a JButton, JComboBox, JTextField, or the like by specifying only its width and keeping its default height.
 image: https://lh5.googleusercontent.com/-B3A8vHPu9_I/UmY7hTtdmtI/AAAAAAAAB4s/7NknsHc_vwI/s800/ButtonWidth.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/10/fixed-width-jbuttons-in-bottom-right.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 高さはデフォルトのまま幅だけを指定して、`JButton`、`JComboBox`、`JTextField`などのサイズを変更します。
+
+#en{{
+Changes the size of a `JButton`, `JComboBox`, `JTextField`, or the like by specifying only its width and keeping its default height.
+}}
 
 #download(https://lh5.googleusercontent.com/-B3A8vHPu9_I/UmY7hTtdmtI/AAAAAAAAB4s/7NknsHc_vwI/s800/ButtonWidth.png)
 
@@ -92,9 +99,54 @@ private static JComponent createRightAlignButtonBox2(
 - 高さ: 各コンポーネントの推奨サイズ(`getPreferredSize`メソッド)で得られた中からもっとも大きな値
 -- 上記のサンプルで`button1.setPreferredSize(new Dimension(100, 0));`としても結果は同じ
 
-例えば、各ボタンを格納した親フレームを`pack()`する前に`JButton#getPreferredSize()`ではなく、`JButton#getSize()`でサイズを取得すると、`[width=0,height=0]`が帰ってきます。コンポーネントが表示されている場合、`getSize()`で得られるサイズは、その実際に表示されているサイズ(レイアウトマネージャーが決定する)になります。
+例えば、各ボタンを格納した親フレームを`pack()`する前に`JButton#getPreferredSize()`ではなく、`JButton#getSize()`でサイズを取得すると、`[width=0,height=0]`が返ってきます。コンポーネントが表示されている場合、`getSize()`で得られるサイズは、その実際に表示されているサイズ(レイアウトマネージャーが決定する)になります。
 
 以下は`JLabel`を`getPreferredSize()`した場合の例です。初期状態(`preferredSize`が`null`)の場合は、`JLabel`の`UI`がサイズを計算しています。
+
+#en{{
+The example above tests layouts in which `JButton`s are right-aligned horizontally with their default height and a fixed width that does not depend on their text.
+
+- `Default`
+    - Right-aligns the buttons with `Box.createHorizontalGlue()` in `BoxLayout`
+    - The width of each `JButton` depends on the length of its text
+- `getPreferredSize`
+    - Right-aligns the buttons with `Box`
+    - Sets a fixed width for each `JButton` with `JButton#setPreferredSize(...)`
+    - Uses the height of the size obtained with `JButton#getPreferredSize()` as the height of the `JButton`
+    - The height of the `JButton` changes when the `LookAndFeel` is changed, so in that case `JButton#updateUI()` must be overridden to call `JButton#setPreferredSize(...)`
+- `SpringLayout`+`Box`
+    - [[SpringLayoutの使用>Swing/SpringLayout]]
+    - Specifies the width with `SpringLayout` and right-aligns the buttons with `BoxLayout`
+    - Specifies the fixed width of each `JButton` with `SpringLayout.Constraints`
+    - Also fixes the width of the parent panel with `SpringLayout.Constraints` and nests it in a `Box` to right-align it
+    - The height of the `JButton` changes when the `LookAndFeel` is changed, so in that case `JComponent#getPreferredSize(...)` must be overridden to update the height of the parent panel
+- `SpringLayout`
+    - [[SpringLayoutの使用>Swing/SpringLayout]]
+    - Right-aligns the buttons with `SpringLayout`
+    - Fixes the width of each `JButton` with `SpringLayout.Constraints`
+    - The height of the `JButton` changes when the `LookAndFeel` is changed, so in that case `JComponent#getPreferredSize(...)` must be overridden to update the height of the parent panel
+- `GridLayout`+`Box`
+    - Specifies the width with `GridLayout` and right-aligns the buttons with `BoxLayout`
+    - Makes all `JButton`s the same size with `GridLayout`
+    - Nests them in a `Box` to right-align them
+    - If the text of the widest `JButton` changes, the width of the parent `Box` also changes
+
+The following are supplementary notes on using `setPreferredSize()`.
+
+`getPreferredSize()` is used to get the default size that the `UI` of the `JButton` determines from the font size, the length of the text, and so on. The height is used as is, only the width is set to a fixed value to create a new default size, and that size is set with `setPreferredSize()`. From then on, `getPreferredSize()` returns exactly the same value for both buttons.
+
+The size set with `setPreferredSize(...)` remains even after the `LookAndFeel` is changed (using a `DimensionUIResource` has no effect). To get the height that the `LookAndFeel` uses by default, it is therefore necessary to override `updateUI()`, first clear the preferred size with the modified width by calling `JButton#setPreferredSize(null);`, then update the preferred size with `super.updateUI();`, and finally set the fixed width and the default height of the `LookAndFeel` again with `setPreferredSize(...)`.
+
+Whether the value returned by `getPreferredSize()` is used depends on the layout manager. With a `BoxLayout` that arranges components horizontally, the size is determined as follows, so both buttons have the same size and do not change even when the panel is resized.
+
+- Width: the value obtained from the preferred size (the `getPreferredSize` method)
+- Height: the largest value among the preferred sizes (the `getPreferredSize` method) of the components
+    - In the example above, the result is the same even with `button1.setPreferredSize(new Dimension(100, 0));`
+
+For example, if the size is obtained with `JButton#getSize()` instead of `JButton#getPreferredSize()` before the parent frame containing the buttons is packed with `pack()`, `[width=0,height=0]` is returned. When the component is displayed, the size returned by `getSize()` is the size at which it is actually displayed (as determined by the layout manager).
+
+The following is an example of calling `getPreferredSize()` on a `JLabel`. In the initial state (`preferredSize` is `null`), the `UI` of the `JLabel` calculates the size.
+}}
 
 #code{{
 JLabel l = new JLabel();

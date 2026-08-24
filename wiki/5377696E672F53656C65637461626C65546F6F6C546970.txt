@@ -2,10 +2,13 @@
 category: swing
 folder: SelectableToolTip
 title: JToolTipの文字列を選択・コピー可能にする
+title-en: Make JToolTip text selectable and copyable
 tags: [JToolTip, JPopupMenu, JEditorPane]
 author: aterai
 pubdate: 2020-02-03T17:37:47+09:00
 description: JToolTipの代わりにJPopupMenuを表示し、その内部に配置したコンポーネントのクリックや文字列の選択・コピーを可能にします。
+summary-ja: JToolTipの代わりにJPopupMenuを表示し、その内部に配置したコンポーネントのクリックや文字列の選択・コピーを可能にします。
+summary-en: This displays a JPopupMenu instead of a JToolTip, allowing you to click components placed within it and select and copy text.
 image: https://drive.google.com/uc?id=1gSgkKvGUaTX9rESzzcCHyhNRREYr22cq
 hreflang:
     href: https://java-swing-tips.blogspot.com/2020/05/make-text-in-jtooltip-selectable-and.html
@@ -18,29 +21,29 @@ hreflang:
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JEditorPane hint = new JEditorPane();
-hint.setEditorKit(new HTMLEditorKit());
-hint.setEditable(false);
-hint.setOpaque(false);
+JEditorPane hintEditor = new JEditorPane();
+hintEditor.setEditorKit(new HTMLEditorKit());
+hintEditor.setEditable(false);
+hintEditor.setOpaque(false);
 
-JCheckBox check = new JCheckBox();
-check.setOpaque(false);
+JCheckBox checkBox = new JCheckBox();
+checkBox.setOpaque(false);
 
-JPanel panel = new JPanel(new BorderLayout());
-panel.add(hint);
-panel.add(check, BorderLayout.EAST);
+JPanel popupContent = new JPanel(new BorderLayout());
+popupContent.add(hintEditor);
+popupContent.add(checkBox, BorderLayout.EAST);
 
 JPopupMenu popup = new JPopupMenu();
-popup.add(new JScrollPane(panel));
+popup.add(new JScrollPane(popupContent));
 popup.setBorder(BorderFactory.createEmptyBorder());
 
 JEditorPane editor = new JEditorPane() {
   @Override public JToolTip createToolTip() {
     JToolTip tip = super.createToolTip();
     tip.addHierarchyListener(e -> {
-      if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0
-            && e.getComponent().isShowing()) {
-        panel.setBackground(tip.getBackground());
+      boolean showingChanged = (e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0;
+      if (showingChanged && tip.isShowing()) {
+        popupContent.setBackground(tip.getBackground());
         popup.show(tip, 0, 0);
       }
     });
@@ -52,9 +55,11 @@ editor.setText(HTML_TEXT);
 editor.setEditable(false);
 editor.addHyperlinkListener(e -> {
   JEditorPane editorPane = (JEditorPane) e.getSource();
-  if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
-    JOptionPane.showMessageDialog(editorPane, "You click the link with the URL " + e.getURL());
-  } else if (e.getEventType() == HyperlinkEvent.EventType.ENTERED) {
+  HyperlinkEvent.EventType type = e.getEventType();
+  if (type == HyperlinkEvent.EventType.ACTIVATED) {
+    String message = "You clicked the link with the URL " + e.getURL();
+    JOptionPane.showMessageDialog(editorPane, message);
+  } else if (type == HyperlinkEvent.EventType.ENTERED) {
     editorPane.setToolTipText("");
     Optional.ofNullable(e.getSourceElement())
         .map(elem -> (AttributeSet) elem.getAttributes().getAttribute(HTML.Tag.A))
@@ -62,10 +67,10 @@ editor.addHyperlinkListener(e -> {
           String title = Objects.toString(attr.getAttribute(HTML.Attribute.TITLE));
           String url = Objects.toString(e.getURL());
           // String url = Objects.toString(attr.getAttribute(HTML.Attribute.HREF));
-          hint.setText(String.format("<html>%s: <a href='%s'>%s</a>", title, url, url));
+          hintEditor.setText(String.format("<html>%s: <a href='%s'>%s</a>", title, url, url));
           popup.pack();
         });
-  } else if (e.getEventType() == HyperlinkEvent.EventType.EXITED) {
+  } else if (type == HyperlinkEvent.EventType.EXITED) {
     editorPane.setToolTipText(null);
   }
 });
@@ -76,8 +81,27 @@ editor.addHyperlinkListener(e -> {
 - `JToolTip`が表示状態になったらその`JToolTip`を親にして`JPopupMenu`を表示
 -- `JToolTip`は`JPopupMenu`の背後に隠れている
 -- `JPopupMenu`には`JMenuItem`ではなく`JEditorPane`と`JCheckBox`を配置した`JPanel`を追加している
+-- `JPanel`の背景色は`JToolTip`の背景色に合わせて変更し、ツールチップ風の外観にしている
+- ハイパーリンク上にマウスカーソルが入ったら`setToolTipText("")`でツールチップを有効にし、リンクの`title`属性と`URL`を`JPopupMenu`内の`JEditorPane`に設定
+-- 文字列の変更で`JPopupMenu`の推奨サイズが変化するので`JPopupMenu#pack()`でサイズを更新する
+-- `SwingUtilities.getWindowAncestor(...)`で取得した`Window`を`pack()`すると、`JPopupMenu`が軽量ポップアップとして親`JFrame`内に表示されている場合、親`JFrame`のサイズが変更されてしまうので注意が必要
+-- ハイパーリンク上からマウスカーソルが出たら`setToolTipText(null)`でツールチップを無効にする
 - マウスカーソルを移動して親の`JToolTip`が非表示になっても`JPopupMenu`は閉じないので、内部の`JCheckBox`をクリックしたり`JEditorPane`の文字列を選択しKBD{Ctrl+C}などでコピー可能
 -- 通常の`JPopupMenu`なので親`JFrame`などをクリックしてフォーカスが移動すると非表示になる
+
+#en{{
+- Override `JComponent#createToolTip()` and add a `HierarchyListener` to the created `JToolTip`.
+- When the `JToolTip` becomes visible, show a `JPopupMenu` using that `JToolTip` as its invoker.
+    - The `JToolTip` is hidden behind the `JPopupMenu`.
+    - Instead of `JMenuItem`s, the `JPopupMenu` contains a `JPanel` holding a `JEditorPane` and a `JCheckBox`.
+    - The `JPanel` background is set to the `JToolTip` background color so that the popup looks like a tooltip.
+- When the mouse cursor enters a hyperlink, `setToolTipText("")` enables the tooltip, and the link's `title` attribute and URL are set to the `JEditorPane` inside the `JPopupMenu`.
+    - Changing the text changes the preferred size of the `JPopupMenu`, so `JPopupMenu#pack()` is called to update its size.
+    - Note that calling `pack()` on the `Window` returned by `SwingUtilities.getWindowAncestor(...)` resizes the parent `JFrame` when the `JPopupMenu` is displayed as a lightweight popup inside it.
+    - When the mouse cursor exits the hyperlink, `setToolTipText(null)` disables the tooltip.
+- The `JPopupMenu` does not close even when the mouse cursor moves away and its invoker `JToolTip` is hidden, so you can click the `JCheckBox` inside it, or select the text in the `JEditorPane` and copy it with KBD{Ctrl+C}.
+    - Because it is an ordinary `JPopupMenu`, it is hidden when the focus moves, for example by clicking the parent `JFrame`.
+}}
 
 * Reference [#reference]
 - [https://coderanch.com/t/538128/java/JButtons-JTooltip JButtons inside JTooltip (Swing / AWT / SWT forum at Coderanch)]

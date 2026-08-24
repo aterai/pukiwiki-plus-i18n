@@ -2,14 +2,21 @@
 category: swing
 folder: HTMLAttributeID
 title: JEditorPaneのHTMLDocumentからIDでElementを取得する
+title-en: Get an Element by ID from the HTMLDocument of a JEditorPane
 tags: [JEditorPane, HTMLDocument, Element, HTMLEditorKit, ParserDelegator, Highlighter]
 author: aterai
 pubdate: 2013-09-09T03:01:50+09:00
 description: JEditorPaneに設定したHTMLDocumentを検索してid属性を持つElementを取得します。
+summary-ja: JEditorPaneに設定したHTMLDocumentを検索してid属性を持つElementを取得します。
+summary-en: Searches the HTMLDocument set on a JEditorPane to get Elements with an id attribute.
 image: https://lh6.googleusercontent.com/-qbmJcawN3vU/UiyAF7K-MRI/AAAAAAAABz0/i1Hw-dPyqSw/s800/HTMLAttributeID.png
 ---
 * Summary [#summary]
 `JEditorPane`に設定した`HTMLDocument`を検索して`id`属性を持つ`Element`を取得します。
+
+#en{{
+Searches the `HTMLDocument` set on a `JEditorPane` to get `Element`s with an `id` attribute.
+}}
 
 #download(https://lh6.googleusercontent.com/-qbmJcawN3vU/UiyAF7K-MRI/AAAAAAAABz0/i1Hw-dPyqSw/s800/HTMLAttributeID.png)
 
@@ -74,13 +81,31 @@ private void checkID(Element element) {
 --- `element.getStartOffset()`などで取得されるオフセットは`JEditorPane`に表示されない要素や属性は含まれない
 - `Highlight Element[@id]`
 -- `id`属性を持つ`Element`をハイライト表示
--- `HTMLDocument.BlockElement`などには`html`の要素や属性が後で復元するための備考として`AttributeSet`に保存されている
+-- `HTMLDocument.BlockElement`などには`html`の要素や属性を後で復元するための備考として`AttributeSet`に保存されている
 --- ブロック要素とインライン要素で属性の保存されている場所が異なる
 -- `DefaultHighlighter#setDrawsLayeredHighlights(false)`の場合、改行を含むハイライトや選択状態の描画がおかしくなる？
 - `ParserDelegator`
 -- `ParserDelegator`を使って文字列をパースし、`HTMLEditorKit.ParserCallback#handleStartTag(...)`でタグの開始を見つけたら、`MutableAttributeSet#getAttribute(HTML.Attribute.ID);`でそのタグの`id`を取得
 -- `javax.swing.text.Element`とは無関係に、`JEditorPane#getText()`で取得した文字列を`html`として解析している
 -- `HTMLEditorKit`が設定された`JEditorPane`から`getText()`で取得された文字列には`<body>`などのタグが自動的に補完されているので、元の`html`テキストとは異なる点に注意
+
+#en{{
+- `Element#getElement(id)`
+    - Gets the `Element` with the specified `id` using the [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/html/HTMLDocument.html#getElement-java.lang.String- HTMLDocument#getElement(String)] method
+    - These `Element`s (such as `HTMLDocument.BlockElement`) implement the `javax.swing.text.Element` interface rather than `org.w3c.dom.Element`, so the `org.w3c.dom.Document#getElementById(String)` method cannot be used
+    - If an `Element` with the specified `id` exists, selects it with `editorPane.select(element.getStartOffset(), element.getEndOffset());`
+        - The offsets obtained with `element.getStartOffset()` and similar methods do not include elements and attributes that are not displayed in the `JEditorPane`
+- `Highlight Element[@id]`
+    - Highlights `Element`s with an `id` attribute
+    - In `HTMLDocument.BlockElement` and others, the `html` elements and attributes are kept in an `AttributeSet` so that they can be restored later
+        - The place where attributes are stored differs between block elements and inline elements
+    - With `DefaultHighlighter#setDrawsLayeredHighlights(false)`, highlights and selections that contain line breaks seem to be drawn incorrectly
+- `ParserDelegator`
+    - Parses the text with `ParserDelegator`, and when the start of a tag is found in `HTMLEditorKit.ParserCallback#handleStartTag(...)`, gets the `id` of the tag with `MutableAttributeSet#getAttribute(HTML.Attribute.ID);`
+    - The text obtained with `JEditorPane#getText()` is parsed as `html`, independently of `javax.swing.text.Element`
+    - Note that the text obtained with `getText()` from a `JEditorPane` with an `HTMLEditorKit` differs from the original `html` text, because tags such as `<body>` are added automatically
+}}
+
 #code{{
 System.out.println("ParserDelegator");
 final String id = field.getText().trim();
@@ -105,7 +130,7 @@ try {
 }}
 
 * Reference [#reference]
-[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/html/HTMLDocument.html HTMLDocument (Java Platform SE 8)]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/html/HTMLDocument.html HTMLDocument (Java Platform SE 8)]
 - [[JTextPaneで修飾したテキストをJTextAreaにHtmlソースとして表示する>Swing/HTMLEditorKit]]
 
 * Comment [#comment]

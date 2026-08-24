@@ -2,10 +2,13 @@
 category: swing
 folder: TabTitleEditor
 title: JTabbedPaneのタブにJTextFieldを配置してタイトルを編集
+title-en: Place a JTextField in a JTabbedPane tab and edit the title
 tags: [JTabbedPane, JTextField, MouseListener, ChangeListener, InputMap, ActionMap]
 author: aterai
 pubdate: 2008-09-08T14:02:08+09:00
 description: JTabbedPaneで選択されたタブにJTextFieldを配置し、そのタイトルを編集します。
+summary-ja: JTabbedPaneで選択されたタブにJTextFieldを配置し、そのタイトルを編集します。
+summary-en: Place a JTextField on the selected tab in JTabbedPane and edit its title.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTU43AZWdI/AAAAAAAAAmw/6klnGPa4D9o/s800/TabTitleEditor.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/09/double-click-on-each-tab-and-change-its.html
@@ -14,48 +17,68 @@ hreflang:
 * Summary [#summary]
 `JTabbedPane`で選択されたタブに`JTextField`を配置し、そのタイトルを編集します。
 
+#en{{
+Place a `JTextField` on the selected tab in `JTabbedPane` and edit its title.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTU43AZWdI/AAAAAAAAAmw/6klnGPa4D9o/s800/TabTitleEditor.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private Component tabComponent = null;
-private int editing_idx = -1;
-private int len = -1;
-private Dimension dim;
+private int editingIdx = -1;
+private Dimension minSize;
+private Component tabComponent;
 
 private void startEditing() {
-  // System.out.println("start");
-  editing_idx  = tabbedPane.getSelectedIndex();
-  tabComponent = tabbedPane.getTabComponentAt(editing_idx);
-  tabbedPane.setTabComponentAt(editing_idx, editor);
-  editor.setVisible(true);
-  editor.setText(tabbedPane.getTitleAt(editing_idx));
+  int idx = tabbedPane.getSelectedIndex();
+  // Ignore a restart during editing: getTabComponentAt(idx) would return
+  // the editor itself and the original tab component would be lost.
+  if (editingIdx < 0 && idx >= 0) {
+    startEditingAt(idx);
+  }
+}
+
+private void startEditingAt(int index) {
+  editingIdx = index;
+  tabComponent = tabbedPane.getTabComponentAt(index);
+  tabbedPane.setTabComponentAt(index, editor);
+  // updateTabSize() called from setText(...) does nothing while minSize is null
+  editor.setPreferredSize(null);
+  editor.setText(tabbedPane.getTitleAt(index));
+  minSize = editor.getPreferredSize();
   editor.selectAll();
   editor.requestFocusInWindow();
-  len = editor.getText().length();
-  dim = editor.getPreferredSize();
-  editor.setMinimumSize(dim);
 }
 
 private void cancelEditing() {
-  // System.out.println("cancel");
-  if (editing_idx >= 0) {
-    tabbedPane.setTabComponentAt(editing_idx, tabComponent);
-    editor.setVisible(false);
-    editing_idx = -1;
-    len = -1;
+  if (editingIdx >= 0) {
+    tabbedPane.setTabComponentAt(editingIdx, tabComponent);
+    editingIdx = -1;
+    minSize = null;
     tabComponent = null;
     editor.setPreferredSize(null);
+    tabbedPane.requestFocusInWindow();
   }
 }
 
 private void renameTabTitle() {
-  // System.out.println("rename");
   String title = editor.getText().trim();
-  if (editing_idx >= 0 && !title.isEmpty()) {
-    tabbedPane.setTitleAt(editing_idx, title);
+  if (editingIdx >= 0 && !title.isEmpty()) {
+    tabbedPane.setTitleAt(editingIdx, title);
   }
   cancelEditing();
+}
+
+private void updateTabSize() {
+  if (minSize == null) {
+    return;
+  }
+  // Grow to fit the text, but never shrink below the initial title width
+  editor.setPreferredSize(null);
+  Dimension d = editor.getPreferredSize();
+  d.width = Math.max(d.width, minSize.width);
+  editor.setPreferredSize(d);
+  tabbedPane.revalidate();
 }
 }}
 
@@ -73,6 +96,21 @@ private void renameTabTitle() {
 -- KBD{Esc}キーで編集をキャンセル
 -- 文字列が空の状態で確定された場合、編集をキャンセル
 
+#en{{
+Edit the tab titles of a `JTabbedPane` in place.
+
+A `JTextField` is added to the tab with the `JTabbedPane#setTabComponentAt(...)` method introduced in `JDK 6`.
+
+The usage is the same as [Change the tab title in JTabbedPane](EditTabTitle.html), which uses a `GlassPane`, but here the tab grows wider as characters are typed, because `JTabbedPane#revalidate()` is called on every input.
+
+- Usage
+    - Double-click a tab with the mouse, or select a tab and press the KBD{Enter} key, to start editing
+    - Click outside the text field while editing, or press the KBD{Enter} key, to commit the new title
+    - The KBD{Tab} key is ignored while editing
+    - Press the KBD{Esc} key to cancel editing
+    - If an empty string is committed, editing is cancelled
+}}
+
 * Reference [#reference]
 - [[JTabbedPaneのタブタイトルを変更>Swing/EditTabTitle]]
 -- このリンク先のサンプルは`GlassPane`に`JTextField`を配置してタブタイトルを編集しているため`JDK 6`以前でも動作可
@@ -80,5 +118,8 @@ private void renameTabTitle() {
 * Comment [#comment]
 #comment
 - `setTabComponentAt(...)`メソッドで閉じるボタンなどと併用していた場合、編集後にそのボタンなどが消える不具合をメールで指摘してもらったので、修正。 -- &user(aterai); &new{2010-08-10 (火) 16:47:33};
+-- 編集中に同じタブをダブルクリックすると`startEditing`が再入し、`getTabComponentAt(...)`が`JTextField`自身を返すため、やはり閉じるボタンなどが失われる場合があったので、編集中の`startEditing`を無視するよう修正。
+- タブ幅の更新を文字数(`String#length()`)ではなく`JTextField#getPreferredSize()`で判定するよう修正。プロポーショナルフォントの場合、たとえば`iiii`を`WWWW`に変更しても文字数が変わらないため、エディタの幅が足りず文字列が見切れていた。
+- タブのダブルクリック判定を`getBoundsAt(getSelectedIndex())`から`JTabbedPane#indexAtLocation(...)`に変更(タブが存在しない場合の`IndexOutOfBoundsException`も回避)。
 
 #comment

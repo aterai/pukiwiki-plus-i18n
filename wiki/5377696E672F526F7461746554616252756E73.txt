@@ -2,14 +2,21 @@
 category: swing
 folder: RotateTabRuns
 title: JTabbedPaneのタブ・ランの回転を無効にする
+title-en: Disable rotation of tab runs in a JTabbedPane
 tags: [JTabbedPane, LookAndFeel]
 author: aterai
 pubdate: 2019-08-26T15:08:32+09:00
 description: JTabbedPaneで複数のランにタブをラップする場合でもタブ選択によるランの回転を無効にします。
+summary-ja: JTabbedPaneで複数のランにタブをラップする場合でもタブ選択によるランの回転を無効にします。
+summary-en: Disable the rotation of tab runs caused by selecting a tab, even when the tabs of a JTabbedPane are wrapped into multiple runs.
 image: https://drive.google.com/uc?id=16rk3I7OgmEfeRwOrYTrLp-3WcplBDOet
 ---
 * Summary [#summary]
 `JTabbedPane`で複数のランにタブをラップする場合でもタブ選択によるランの回転を無効にします。
+
+#en{{
+Disable the rotation of tab runs caused by selecting a tab, even when the tabs of a `JTabbedPane` are wrapped into multiple runs.
+}}
 
 #download(https://drive.google.com/uc?id=16rk3I7OgmEfeRwOrYTrLp-3WcplBDOet)
 
@@ -44,6 +51,20 @@ JTabbedPane tabbedPane = new JTabbedPane() {
 -- `UIManager.put("TabbedPane.labelShift", 0);`と`UIManager.put("TabbedPane.selectedLabelShift", 0);`を設定してタブテキストのシフトを無効化
 --- [[JTabbedPaneのタブのテキストシフト量を変更する>Swing/TabbedPaneLabelShift]]
 -- `UIManager.put("TabbedPane.selectedTabPadInsets", new Insets(0, 0, 0, 0));`を設定して選択タブのサイズ拡張を無効化
+
+#en{{
+- Top: `Default`
+    - In every `LookAndFeel` other than `MetalLookAndFeel`, when the `JTabbedPane` layout is `WRAP_TAB_LAYOUT`, which wraps tabs into multiple runs, the runs are rotated so that the selected tab is adjacent to the tab content
+    - In `MetalLookAndFeel`, the `MetalTabbedPaneUI.TabbedPaneLayout#rotateTabRuns(int tabPlacement, int selectedRun)` method is overridden with an empty body (does nothing), so tab runs are not rotated
+    - `MetalTabbedPaneUI#shouldRotateTabRuns(int tabPlacement, int selectedRun)` always returns `false`, but this method with `2` parameters is not used anywhere else, and the `BasicTabbedPaneUI#shouldRotateTabRuns(int tabPlacement)` method is not overridden, so it is meaningless
+        - This may be a copy-and-paste bug that has existed since at least before `Java 5` (it would have been discovered if `@Override` had been available)
+- Bottom: `Override BasicTabbedPaneUI#shouldRotateTabRuns(...)`
+    - Overrides the `BasicTabbedPaneUI#shouldRotateTabRuns(int tabPlacement)` method to always return `false`, which disables the rotation of tab runs
+    - Sets `UIManager.put("TabbedPane.tabRunOverlay", 0);` to remove the overlap between tab runs
+    - Sets `UIManager.put("TabbedPane.labelShift", 0);` and `UIManager.put("TabbedPane.selectedLabelShift", 0);` to disable the shift of the tab text
+        - [[JTabbedPaneのタブのテキストシフト量を変更する>Swing/TabbedPaneLabelShift]]
+    - Sets `UIManager.put("TabbedPane.selectedTabPadInsets", new Insets(0, 0, 0, 0));` to disable the enlargement of the selected tab
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicTabbedPaneUI.html#shouldRotateTabRuns-int- BasicTabbedPaneUI#shouldRotateTabRuns(int) (Java Platform SE 8)]

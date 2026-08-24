@@ -15,7 +15,7 @@ pubdate: 2017-05-31T18:35:21+09:00
  $ curl -s "https://get.sdkman.io" | bash
  $ sdk install kotlin
  $ kotlinc -version
- info: kotlinc-jvm 1.6.10 (JRE 1.8.0_322-b06)
+ info: kotlinc-jvm 2.4.21 (JRE 1.8.0_504-b01)
  $ kotlinc hello.kt -include-runtime -d hello.jar && "$JAVA_HOME/bin/java" -jar hello.jar
 
 ** Gradle [#gradle]
@@ -1623,19 +1623,14 @@ class CheckBoxesEditor extends AbstractCellEditor implements TableCellEditor {
 #code(lang-kotlin){{
 import java.awt.*
 import java.awt.event.*
-import java.util.*
 import javax.swing.*
-import javax.swing.event.*
-import javax.swing.plaf.*
 import javax.swing.table.*
 
-fun makeUI(): JComponent {
+fun createUI(): JComponent {
   val columnNames = arrayOf("user", "rwx")
   val data = arrayOf(arrayOf<Any>("owner", 7), arrayOf<Any>("group", 6), arrayOf<Any>("other", 5))
   val model = object : DefaultTableModel(data, columnNames) {
-    override fun getColumnClass(column: Int): Class<*> {
-      return getValueAt(0, column).javaClass
-    }
+    override fun getColumnClass(column: Int) = getValueAt(0, column).javaClass
   }
   val table = object : JTable(model) {
     override fun updateUI() {
@@ -1650,27 +1645,31 @@ fun makeUI(): JComponent {
   }
 }
 
-fun main(args: Array<String>) {
+fun main() {
   EventQueue.invokeLater {
     JFrame("kotlin swing").apply {
       defaultCloseOperation = JFrame.EXIT_ON_CLOSE
-      add(makeUI())
+      add(createUI())
       size = Dimension(320, 240)
       setLocationRelativeTo(null)
-      setVisible(true)
+      isVisible = true
     }
   }
 }
 
-open class CheckBoxesPanel() : JPanel() {
-  public val buttons = arrayOf(JCheckBox(Permission.READ.toString()), JCheckBox(Permission.WRITE.toString()), JCheckBox(Permission.EXECUTE.toString()))
+open class CheckBoxesPanel : JPanel() {
+  val buttons = arrayOf(
+    JCheckBox(Permission.READ.toString()),
+    JCheckBox(Permission.WRITE.toString()),
+    JCheckBox(Permission.EXECUTE.toString()),
+  )
 
   override fun updateUI() {
     super.updateUI()
     setOpaque(false)
     setBackground(Color(0x0, true))
     setLayout(BoxLayout(this, BoxLayout.X_AXIS))
-    EventQueue.invokeLater({ initButtons() })
+    EventQueue.invokeLater { initButtons() }
   }
 
   private fun initButtons() {
@@ -1684,10 +1683,10 @@ open class CheckBoxesPanel() : JPanel() {
     }
   }
 
-  public fun updateButtons(v: Any) {
+  fun updateButtons(v: Any) {
     removeAll()
     initButtons()
-    val i = v as ? Int ? : 0
+    val i = v as? Int ?: 0
     buttons[0].setSelected(i and (1 shl 2) != 0)
     buttons[1].setSelected(i and (1 shl 1) != 0)
     buttons[2].setSelected(i and (1 shl 0) != 0)
@@ -1714,25 +1713,22 @@ internal class CheckBoxesEditor : AbstractCellEditor(), TableCellEditor {
   private val panel = object : CheckBoxesPanel() {
     override fun updateUI() {
       super.updateUI()
-      EventQueue.invokeLater({
-        val am = getActionMap()
+      EventQueue.invokeLater{
+        val am = actionMap
         for (i in buttons.indices) {
-          val title = buttons[i].getText()
+          val title = buttons[i].text
           am.put(title, object : AbstractAction(title) {
             override fun actionPerformed(e: ActionEvent) {
-              Arrays.stream(buttons)
-                .filter({ b -> b.getText() == title })
-                .findFirst()
-                .ifPresent({ it.doClick() })
+              buttons.firstOrNull { it.text == title }?.doClick()
               fireEditingStopped()
             }
           })
         }
-        val im = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+        val im = getInputMap(WHEN_IN_FOCUSED_WINDOW)
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, 0), Permission.READ.toString())
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_W, 0), Permission.WRITE.toString())
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_X, 0), Permission.EXECUTE.toString())
-      })
+      }
     }
   }
 
@@ -1742,15 +1738,134 @@ internal class CheckBoxesEditor : AbstractCellEditor(), TableCellEditor {
   }
 
   override fun getCellEditorValue(): Any {
-    var i = 0
-    i = if (panel.buttons[0].isSelected()) 1 shl 2 or i else i
-    i = if (panel.buttons[1].isSelected()) 1 shl 1 or i else i
-    i = if (panel.buttons[2].isSelected()) 1 shl 0 or i else i
+    var i = if (panel.buttons[0].isSelected) 1 shl 2 or 0 else 0
+    i = if (panel.buttons[1].isSelected) 1 shl 1 or i else i
+    i = if (panel.buttons[2].isSelected) 1 shl 0 or i else i
     return i
   }
 }
 }}
 #twocolumn
+
+** JLayeredPane [#JLayeredPane]
+- `JLayeredPane#add(c, JLayeredPane.PALETTE_LAYER)`を`Kotlin`にそのまま変換すると、レイヤーが指定されない
+-- コンパイルエラーにも実行時エラーにもならず、コンポーネントの重なり順だけが変わる
+-- 以下のサンプルでは`Java`は`PALETTE_LAYER`のラベルが手前、`Kotlin`は`DEFAULT_LAYER`のラベルが手前に表示される
+- `Java`
+-- `JLayeredPane.PALETTE_LAYER`などのレイヤー定数の型は`Integer`なので、`add(Component, Object)`が選択される
+-- 第2引数は制約として扱われ、`JLayeredPane#addImpl(...)`でレイヤーが設定される
+-- [https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/swing/JLayeredPane.html JLayeredPane (Java SE 21 & JDK 21)]
+- `Kotlin`
+-- `java.lang.Integer`は`kotlin.Int`にマッピングされるので、`Integer`型のレイヤー定数は`Int!`として扱われる
+-- `Int`は`Any`より具体的な型なので、`add(Component, Object)`ではなく`add(Component, int)`が選択される
+-- [https://kotlinlang.org/docs/java-interop.html#mapped-types Mapped types - Calling Java from Kotlin - Kotlin Programming Language]
+-- バイトコードでは`Number#intValue()`でアンボクシングしたあと、`JLayeredPane.add:(Ljava/awt/Component;I)Ljava/awt/Component;`を呼び出している
+- `add(Component, int)`の第2引数はレイヤーではなく挿入位置
+-- コンポーネントのレイヤーは変更されず、どちらもデフォルトの`0`のままになる
+-- `DEFAULT_LAYER`(`0`)は挿入位置`0`になるので、同じレイヤーの最前面に追加される
+-- `PALETTE_LAYER`(`100`)はコンポーネント数を超える挿入位置だが例外は発生せず、同じレイヤーの最背面に追加される
+-- `Java`でも`JLayeredPane.PALETTE_LAYER.intValue()`のように`int`を渡すと同じ結果になる
+- `JLayeredPane`を継承する`JDesktopPane`でも同様
+- 実行結果
+
+#twocolumn
+`Java`
+#code{{
+PALETTE_LAYER layer=100 zOrder=0
+DEFAULT_LAYER layer=0 zOrder=1
+}}
+#twocolumn
+`Kotlin`
+#code{{
+DEFAULT_LAYER layer=0 zOrder=0
+PALETTE_LAYER layer=0 zOrder=1
+}}
+#twocolumn
+
+- サンプル
+
+#twocolumn
+`Java`
+#code{{
+import java.awt.*;
+import javax.swing.*;
+
+public class JLayeredPaneExample {
+  public JComponent makeUI() {
+    JLayeredPane layeredPane = new JLayeredPane();
+    layeredPane.add(makeLabel("PALETTE_LAYER", Color.ORANGE, 40), JLayeredPane.PALETTE_LAYER);
+    layeredPane.add(makeLabel("DEFAULT_LAYER", Color.CYAN, 80), JLayeredPane.DEFAULT_LAYER);
+
+    JPanel p = new JPanel(new BorderLayout());
+    p.add(layeredPane);
+    return p;
+  }
+  private static JLabel makeLabel(String title, Color color, int xy) {
+    JLabel label = new JLabel(title);
+    label.setOpaque(true);
+    label.setBackground(color);
+    label.setBounds(xy, xy, 160, 100);
+    return label;
+  }
+  public static void main(String... args) {
+    EventQueue.invokeLater(() -> {
+      JFrame f = new JFrame();
+      f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+      f.add(new JLayeredPaneExample().makeUI());
+      f.setSize(320, 280);
+      f.setLocationRelativeTo(null);
+      f.setVisible(true);
+    });
+  }
+}
+}}
+#twocolumn
+`Kotlin`
+#code(lang-kotlin){{
+import java.awt.*
+import javax.swing.*
+
+fun makeUI(): JComponent {
+  val layeredPane = JLayeredPane()
+  layeredPane.add(makeLabel("PALETTE_LAYER", Color.ORANGE, 40), JLayeredPane.PALETTE_LAYER)
+  layeredPane.add(makeLabel("DEFAULT_LAYER", Color.CYAN, 80), JLayeredPane.DEFAULT_LAYER)
+  return JPanel(BorderLayout()).apply {
+    add(layeredPane)
+  }
+}
+private fun makeLabel(title: String, color: Color, xy: Int) = JLabel(title).apply {
+  isOpaque = true
+  background = color
+  setBounds(xy, xy, 160, 100)
+}
+fun main() {
+  EventQueue.invokeLater {
+    JFrame("kotlin swing").apply {
+      defaultCloseOperation = JFrame.EXIT_ON_CLOSE
+      add(makeUI())
+      size = Dimension(320, 280)
+      setLocationRelativeTo(null)
+      setVisible(true)
+    }
+  }
+}
+}}
+#twocolumn
+
+- 修正方法
+-- `JLayeredPane#setLayer(...)`でレイヤーを指定してから`add(Component)`で追加する
+-- または`as Any`で`add(Component, Object)`が選択されるようにキャストする
+-- どちらも`Java`と同じ実行結果になる
+
+#code(lang-kotlin){{
+// JLayeredPane#setLayer(...)
+val palette = makeLabel("PALETTE_LAYER", Color.ORANGE, 40)
+layeredPane.setLayer(palette, JLayeredPane.PALETTE_LAYER)
+layeredPane.add(palette)
+
+// as Any
+layeredPane.add(makeLabel("DEFAULT_LAYER", Color.CYAN, 80), JLayeredPane.DEFAULT_LAYER as Any)
+}}
 
 ** ActionListener [#SAM]
 - `IntelliJ`の自動変換では`ActionListener`などの関数型インターフェースのラムダ式をうまく変換できない場合がある
@@ -2546,7 +2661,7 @@ val lengthOfTask = (10..60).random()
 }}
 #twocolumn
 
-** List#get(0) [#firstOrNull]
+** List#get(0) [#first]
 - `java.util.List#.get(0)`は`List#firstOrNull()`などに置換可能
 
 #twocolumn
@@ -2874,6 +2989,21 @@ listOf(c0, c1, c2, c3)
 listOf(c0, c1, c2, c3)
   .mapNotNull { it.getModel() as? MutableComboBoxModel<String> }
   .forEach { it.insertElementAt(str, it.getSize()) }
+}}
+#twocolumn
+
+** firstOrNull [#firstOrNull]
+#twocolumn
+#code(lang-kotlin){{
+Arrays.stream(buttons)
+    .filter { it.text == title }
+    .findFirst()
+    .ifPresent { it.doClick() }
+}}
+#twocolumn
+#code(lang-kotlin){{
+buttons.firstOrNull { it.text == title }
+    ?.doClick()
 }}
 #twocolumn
 

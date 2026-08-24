@@ -2,63 +2,101 @@
 category: swing
 folder: SelectWordAction
 title: JTextAreaで単語選択を実行した場合の区切り文字を変更する
+title-en: Change the delimiters used when selecting words in a JTextArea
 tags: [JTextArea, Segment, Document]
 author: aterai
 pubdate: 2016-05-09T00:37:01+09:00
 description: JTextAreaで文字列のダブルクリックによる単語選択を実行した場合、単語の区切りとみなす文字を追加します。
+summary-ja: JTextAreaで文字列のダブルクリックによる単語選択を実行した場合、単語の区切りとみなす文字を追加します。
+summary-en: Add characters to be treated as word delimiters when selecting a word by double-clicking text in a JTextArea.
 image: https://lh3.googleusercontent.com/-FkLFDSXe14A/Vy9ZM9GU81I/AAAAAAAAOUE/RMwBLf19Nb0uXaKdI9VA3l3wvXSOegS6gCCo/s800/SelectWordAction.png
 ---
 * Summary [#summary]
 `JTextArea`で文字列のダブルクリックによる単語選択を実行した場合、単語の区切りとみなす文字を追加します。
 
+#en{{
+Add characters to be treated as word delimiters when selecting a word by double-clicking text in a `JTextArea`.
+}}
+
 #download(https://lh3.googleusercontent.com/-FkLFDSXe14A/Vy9ZM9GU81I/AAAAAAAAOUE/RMwBLf19Nb0uXaKdI9VA3l3wvXSOegS6gCCo/s800/SelectWordAction.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-// @see javax.swint.text.Utilities.getWordStart(...)
-int getWordStart(JTextComponent c, int offs) throws BadLocationException {
-  Element line = Optional.ofNullable(Utilities.getParagraphElement(c, offs))
-      .orElseThrow(() -> new BadLocationException("No word at " + offs, offs));
-  Document doc = c.getDocument();
+// @see javax.swing.text.Utilities#getWordStart(JTextComponent, int)
+public static int getWordStart(JTextComponent c, int offs) throws BadLocationException {
+  Element line = getParagraphElement(c, offs);
   int lineStart = line.getStartOffset();
-  int lineEnd = Math.min(line.getEndOffset(), doc.getLength());
-  int offs2 = offs;
-  Segment seg = SegmentCache.getSharedSegment();
-  doc.getText(lineStart, lineEnd - lineStart, seg);
+  Segment seg = getLineText(c.getDocument(), line);
+  int start = offs;
   if (seg.count > 0) {
     BreakIterator words = BreakIterator.getWordInstance(c.getLocale());
     words.setText(seg);
-    int wordPosition = seg.offset + offs - lineStart;
-    if (wordPosition >= words.last()) {
-      wordPosition = words.last() - 1;
-      words.following(wordPosition);
-      offs2 = lineStart + words.previous() - seg.offset;
-    } else {
-      words.following(wordPosition);
-      offs2 = lineStart + words.previous() - seg.offset;
-      for (int i = offs; i > offs2; i--) {
-        char ch = seg.charAt(i - seg.offset);
-        if (ch == '_' || ch == '-') {
-          offs2 = i + 1;
-          break;
-        }
+    // Clamp to the last character of the line (e.g. clicked past the line end)
+    int pos = Math.min(offs - lineStart, seg.count - 1);
+    // BreakIterator indices start at seg.offset (the Segment's begin index),
+    // while Segment#charAt(int) takes an index relative to the line start
+    words.following(seg.offset + pos);
+    start = lineStart + words.previous() - seg.offset;
+    for (int i = lineStart + pos; i > start; i--) {
+      if (isDelimiter(seg.charAt(i - lineStart))) {
+        start = i + 1;
+        break;
       }
     }
   }
-  SegmentCache.releaseSharedSegment(seg);
-  return offs2;
+  return start;
+}
+
+// @see javax.swing.text.Utilities#getWordEnd(JTextComponent, int)
+public static int getWordEnd(JTextComponent c, int offs) throws BadLocationException {
+  Element line = getParagraphElement(c, offs);
+  int lineStart = line.getStartOffset();
+  Segment seg = getLineText(c.getDocument(), line);
+  int end = offs;
+  if (seg.count > 0) {
+    BreakIterator words = BreakIterator.getWordInstance(c.getLocale());
+    words.setText(seg);
+    int pos = Math.min(offs - lineStart, seg.count - 1);
+    end = lineStart + words.following(seg.offset + pos) - seg.offset;
+    for (int i = offs; i < end; i++) {
+      if (isDelimiter(seg.charAt(i - lineStart))) {
+        end = i;
+        break;
+      }
+    }
+  }
+  return end;
+}
+
+private static boolean isDelimiter(char ch) {
+  return DELIMITERS.indexOf(ch) >= 0;
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`JTextArea`で文字列をダブルクリックした場合に実行される単語選択アクション(`new TextAction(DefaultEditorKit.selectWordAction)`)を変更し、常に`_`、`-`記号で単語を区切るように設定しています。
+上記のサンプルでは、`JTextArea`で文字列をダブルクリックした場合に実行される単語選択アクション(`DefaultEditorKit.selectWordAction`)を`ActionMap`で置き換え、常に`_`、`-`記号で単語を区切るように設定しています。
 
 - `Default`
--- 日本語環境？では`_`と`-`は単語区切りにならず、`AA-BB_CC`は一つの単語として選択される
--- 単語選択アクションはクリックした位置から単語の先頭と末尾を探す方法として`javax.swint.text.Utilities`の`getWordEnd(...)`と`getWordEnd(...)`メソッドを使用している
+-- 日本語環境などでは`_`や`-`は単語区切りにならず、`AA-BB_CC`の一部が一つの単語として選択される場合がある
+-- 単語選択アクションはクリックした位置から単語の先頭と末尾を探す方法として`javax.swing.text.Utilities`の`getWordStart(...)`と`getWordEnd(...)`メソッドを使用している
 - `Break words: _ and -`
 -- `_`と`-`を単語区切りに追加し、`AA-BB_CC`の`BB`上でダブルクリックすると`BB`のみ選択されるよう変更
--- `javax.swint.text.Utilities`の`getWordEnd(...)`と`getWordEnd(...)`メソッドをコピーし、`BreakIterator.getWordInstance(c.getLocale())`で見つけた単語内に`_`か`-`が存在するか再度検索するよう改変
+-- `javax.swing.text.Utilities`の`getWordStart(...)`と`getWordEnd(...)`メソッドを参考に、`BreakIterator.getWordInstance(c.getLocale())`で見つけた単語内に`_`か`-`が存在するか再度検索するよう改変
+--- `BreakIterator`に`Segment`を設定した場合に取得できるインデックスは`Segment#offset`が起点となるが、`Segment#charAt(int)`の引数は行頭からのインデックスとなるので注意が必要
+--- `Segment#offset`は`Document`内部のバッファ位置に依存するため、テキストを編集すると行頭のオフセットとは一致しなくなる
+
+#en{{
+In the sample above, the word selection action (`DefaultEditorKit.selectWordAction`) executed when double-clicking text in a `JTextArea` is replaced via the `ActionMap` so that words are always delimited by the `_` and `-` symbols.
+
+- `Default`
+    - In some environments such as the Japanese locale, `_` and `-` are not treated as word delimiters, and a part of `AA-BB_CC` may be selected as a single word
+    - The word selection action uses the `getWordStart(...)` and `getWordEnd(...)` methods of `javax.swing.text.Utilities` to find the beginning and end of the word from the clicked position
+- `Break words: _ and -`
+    - Add `_` and `-` as word delimiters so that double-clicking on `BB` in `AA-BB_CC` selects only `BB`
+    - Based on the `getWordStart(...)` and `getWordEnd(...)` methods of `javax.swing.text.Utilities`, search again for `_` or `-` within the word found by `BreakIterator.getWordInstance(c.getLocale())`
+        - Note that the indices obtained from a `BreakIterator` with a `Segment` start at `Segment#offset`, while the argument of `Segment#charAt(int)` is an index from the start of the line
+        - `Segment#offset` depends on the position in the internal buffer of the `Document`, so it no longer matches the line start offset after the text is edited
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/Utilities.html#getWordEnd-javax.swing.text.JTextComponent-int- Utilities#getWordEnd(...) (Java Platform SE 8)]

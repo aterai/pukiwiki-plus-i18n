@@ -2,10 +2,13 @@
 category: swing
 folder: DragLimitedSlider
 title: JSliderでマウスドラッグによる値の変更が可能な範囲を制限する
+title-en: Limit the range in JSlider where values can be changed by mouse dragging
 tags: [JSlider, MouseMotionListener]
 author: aterai
 pubdate: 2016-01-04T00:01:14+09:00
 description: JSliderの最小・最大値とは別に、マウスドラッグによる値の変更可能範囲を制限します。
+summary-ja: JSliderの最小・最大値とは別に、マウスドラッグによる値の変更可能範囲を制限します。
+summary-en: In addition to the minimum and maximum values ​​of JSlider, this restricts the range within which the value can be changed by mouse dragging.
 image: https://lh3.googleusercontent.com/-g2NOF6rEUgk/VokzS6_rd_I/AAAAAAAAOKc/UhGy1ZKCdpQ/s800-Ic42/DragLimitedSlider.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2019/02/limit-movable-range-of-jsliders-value.html
@@ -14,41 +17,119 @@ hreflang:
 * Summary [#summary]
 `JSlider`の最小・最大値とは別に、マウスドラッグによる値の変更可能範囲を制限します。
 
+#en{{
+In addition to the minimum and maximum values of `JSlider`, this restricts the range within which the value can be changed by mouse dragging.
+}}
+
 #download(https://lh3.googleusercontent.com/-g2NOF6rEUgk/VokzS6_rd_I/AAAAAAAAOKc/UhGy1ZKCdpQ/s800-Ic42/DragLimitedSlider.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class MetalDragLimitedSliderUI extends MetalSliderUI {
-  @Override protected TrackListener createTrackListener(JSlider slider) {
-    return new TrackListener() {
-      @Override public void mouseDragged(MouseEvent e) {
-        // case HORIZONTAL:
-        int halfThumbWidth = thumbRect.width / 2;
-        int thumbLeft = e.getX() - offset;
-        int maxPos = xPositionForValue(MAXI) - halfThumbWidth;
-        if (thumbLeft > maxPos) {
-          e.translatePoint(maxPos + offset - e.getX(), 0);
-        }
-        super.mouseDragged(e);
+class DragLimitedSlider extends JSlider {
+  private final int lowerDragLimit;
+  private final int upperDragLimit;
+
+  protected DragLimitedSlider(int min, int max, int value, int lower, int upper) {
+    super(min, max, value);
+    lowerDragLimit = lower;
+    upperDragLimit = upper;
+  }
+
+  @Override protected void processMouseEvent(MouseEvent e) {
+    int id = e.getID();
+    boolean isPressed = id == MouseEvent.MOUSE_PRESSED;
+    boolean isReleased = id == MouseEvent.MOUSE_RELEASED;
+    if ((isPressed || isReleased) && isThumbDragEvent(e)) {
+      if (isPressed) {
+        startThumbDrag(e);
+      } else {
+        setValueIsAdjusting(false);
       }
-    };
+    } else {
+      super.processMouseEvent(e);
+    }
+  }
+
+  @Override protected void processMouseMotionEvent(MouseEvent e) {
+    if (e.getID() == MouseEvent.MOUSE_DRAGGED && isThumbDragEvent(e)) {
+      setValue(getLimitedValue(e.getPoint()));
+    } else {
+      // MOUSE_MOVED is delegated to the TrackListener
+      super.processMouseMotionEvent(e);
+    }
+  }
+
+  private void startThumbDrag(MouseEvent e) {
+    if (isRequestFocusEnabled()) {
+      requestFocusInWindow();
+    }
+    setValueIsAdjusting(true);
+    setValue(getLimitedValue(e.getPoint()));
+  }
+
+  private boolean isThumbDragEvent(MouseEvent e) {
+    return isEnabled() && getUI() instanceof BasicSliderUI
+        && SwingUtilities.isLeftMouseButton(e);
+  }
+
+  private int getLimitedValue(Point pt) {
+    BasicSliderUI ui = (BasicSliderUI) getUI();
+    boolean horizontal = getOrientation() == HORIZONTAL;
+    int value = horizontal
+        ? ui.valueForXPosition(pt.x)
+        : ui.valueForYPosition(pt.y);
+    return Math.min(Math.max(value, lowerDragLimit), upperDragLimit);
+    // Java 21: return Math.clamp(value, lowerDragLimit, upperDragLimit);
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、最小値`0`、最大値`100`の目盛りを持つ`JSlider`を作成し、その目盛りの範囲とは別に取りうる値を制限するためのリスナーを設定しています。
+上記のサンプルでは、最小値`0`、最大値`100`の目盛りを持つ`JSlider`を作成し、その目盛りの範囲とは別に取りうる値を`40`から`80`に制限しています。
 
 - `ChangeListener`
--- `JSlider`の`BoundedRangeModel`に`ChangeListener`を追加し、`80`以上の値を指定できないように設定
--- マウスドラッグで`100`まで移動するとリリースした時点で`80`の位置まで戻る
-- `TrackListener`
--- 上の`ChangeListener`に加えて`MetalSliderUI#createTrackListener(...)`をオーバーライドした独自の`TrackListener`を設定しマウスドラッグで`80`以上に移動できないように制限
--- `TrackListener`は`MouseMotionListener`を実装しているので`mouseDragged(...)`メソッドをオーバーライドして`80`以上への`MouseEvent`を`translatePoint(...)`メソッドで座標変換して無効化 %%`consume()`メソッドで消費して無効化%%
+-- `JSlider`の`BoundedRangeModel`に`ChangeListener`を追加し、`40`未満または`80`より大きい値を指定できないよう制限
+-- マウスドラッグで`100`まで移動するとリリースした時点で`80`の位置までノブが戻る
+--- `BasicSliderUI.TrackListener#mouseDragged(...)`は現在の値とは無関係にマウスカーソルの座標へノブを移動するため、ドラッグ中のノブは制限範囲を越えて表示される
+- `DragLimitedSlider`
+-- 上記の`ChangeListener`に加えて`JSlider#processMouseEvent(MouseEvent)`と`JSlider#processMouseMotionEvent(MouseEvent)`をオーバーライドし、ドラッグ中のノブも`40`から`80`の範囲から出ないよう制限
+-- `BasicSliderUI#calculateThumbLocation()`は`BasicSliderUI#isDragging()`が`false`の場合しか呼び出されない
+--- このため`MOUSE_PRESSED`, `MOUSE_DRAGGED`, `MOUSE_RELEASED`を消費して`BasicSliderUI.TrackListener`にノブのドラッグを開始させないようにすれば、`LookAndFeel`自身が現在の値と一致する位置にノブを配置する
+-- マウスカーソルの座標から値への変換には`public`な`BasicSliderUI#valueForXPosition(int)`と`BasicSliderUI#valueForYPosition(int)`を使用するので、`protected`な`thumbRect`, `TrackListener#offset`などにアクセスする必要がなく、`SliderUI`のサブクラスを作成しなくてもよい
+--- 以前のバージョンでは`BasicSliderUI`や`com.sun.java.swing.plaf.windows.WindowsSliderUI`を継承して`TrackListener#mouseDragged(...)`をオーバーライドし、範囲外への`MouseEvent`を`MouseEvent#translatePoint(...)`メソッドで座標変換して無効化していたが、この方法は`LookAndFeel`ごとに`SliderUI`のサブクラスが必要で、`NimbusLookAndFeel`など`BasicSliderUI`を直接継承しない`LookAndFeel`では外観が変化してしまう
+-- `MOUSE_MOVED`などはスーパークラスに委譲するため、`WindowsLookAndFeel`でのノブのロールオーバー描画は維持される
+--- ただし`WindowsSliderUI`がノブを押下中に使用する`PRESSED`状態の描画は行われなくなる
+-- トラック上をクリックした場合、デフォルトのブロックスクロールではなくクリックした位置にノブがジャンプする
+-- `SwingConstants.VERTICAL`にも対応している
+-- キーボードやマウスホイールによる値の変更は`ChangeListener`側で制限している
+
+#en{{
+The above sample creates a `JSlider` with ticks from the minimum value `0` to the maximum value `100`, and limits the values it can take to `40` through `80`, separately from that tick range.
+
+- `ChangeListener`
+    - Add a `ChangeListener` to the `BoundedRangeModel` of the `JSlider` so that a value less than `40` or greater than `80` cannot be set
+    - When the knob is dragged to `100`, it returns to the position of `80` as soon as the mouse is released
+        - `BasicSliderUI.TrackListener#mouseDragged(...)` moves the knob to the mouse cursor location regardless of the current value, so the knob is painted beyond the limited range while dragging
+- `DragLimitedSlider`
+    - In addition to the `ChangeListener` above, override `JSlider#processMouseEvent(MouseEvent)` and `JSlider#processMouseMotionEvent(MouseEvent)` so that the knob stays within `40` through `80` even while dragging
+    - `BasicSliderUI#calculateThumbLocation()` is only called while `BasicSliderUI#isDragging()` returns `false`
+        - Therefore, consuming `MOUSE_PRESSED`, `MOUSE_DRAGGED` and `MOUSE_RELEASED` so that `BasicSliderUI.TrackListener` never starts a knob drag makes the `LookAndFeel` itself place the knob at the position that matches the current value
+    - Converting the mouse cursor location into a value only uses the `public` `BasicSliderUI#valueForXPosition(int)` and `BasicSliderUI#valueForYPosition(int)`, so there is no need to access the `protected` `thumbRect`, `TrackListener#offset`, etc., and no `SliderUI` subclass is required
+        - A previous version extended `BasicSliderUI` and `com.sun.java.swing.plaf.windows.WindowsSliderUI` to override `TrackListener#mouseDragged(...)` and cancelled out-of-range `MouseEvent`s with `MouseEvent#translatePoint(...)`, but that approach needs one `SliderUI` subclass per `LookAndFeel` and changes the appearance under a `LookAndFeel` that does not directly extend `BasicSliderUI`, such as `NimbusLookAndFeel`
+    - `MOUSE_MOVED` and others are delegated to the superclass, so the rollover painting of the knob in `WindowsLookAndFeel` is preserved
+        - However, the `PRESSED` state that `WindowsSliderUI` uses while the knob is held down is no longer painted
+    - Clicking on the track makes the knob jump to the clicked position instead of performing the default block scroll
+    - `SwingConstants.VERTICAL` is also supported
+    - Changing the value with the keyboard or the mouse wheel is limited by the `ChangeListener`
+}}
 
 * Reference [#reference]
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/plaf/basic/BasicSliderUI.html BasicSliderUI (Java Platform SE 8)]
 - [https://stackoverflow.com/questions/34561596/how-can-i-prevent-a-jslider-from-moving-full-range java - How can I prevent a JSlider from moving full-range? - Stack Overflow]
+- [[JSliderのノブをダブルクリックして値を初期値にリセットする>Swing/ZoomLevelsSlider]]
 
 * Comment [#comment]
 #comment
+- `SliderUI`のサブクラスを作成せず`JSlider#processMouseEvent(...)`と`JSlider#processMouseMotionEvent(...)`のオーバーライドのみで実装するよう変更。 -- &user(aterai); &new{2026-08-27 (木) 00:00:00};
+
 #comment

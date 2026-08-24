@@ -2,10 +2,13 @@
 category: swing
 folder: TabAreaScrollBar
 title: CardLayoutで作成したJTabbedPane風コンポーネントのタブエリアに水平JScrollBarを表示する
+title-en: Display a horizontal JScrollBar in the tab area of a JTabbedPane-like component created with CardLayout
 tags: [CardLayout, JTabbedPane, JScrollPane, JScrollBar, JLayer]
 author: aterai
 pubdate: 2021-09-13T00:21:04+09:00
 description: CardLayoutを使用してJTabbedPane風のコンポーネントを作成し、そのタブエリアに水平JScrollBarを表示してスクロール可能にします。
+summary-ja: CardLayoutを使用してJTabbedPane風のコンポーネントを作成し、そのタブエリアに水平JScrollBarを表示してスクロール可能にします。
+summary-en: Create a JTabbedPane-like component using CardLayout and display a horizontal JScrollBar in its tab area to make it scrollable.
 image: https://drive.google.com/uc?id=1WdXMZxIVNrLcy56T7et_nqcCcsWWtqAq
 hreflang:
     href: https://java-swing-tips.blogspot.com/2021/10/show-horizontal-jscrollbar-in-tab-area.html
@@ -14,6 +17,10 @@ hreflang:
 * Summary [#summary]
 `CardLayout`を使用して`JTabbedPane`風のコンポーネントを作成し、そのタブエリアに水平`JScrollBar`を表示してスクロール可能にします。
 
+#en{{
+Create a `JTabbedPane`-like component using `CardLayout` and display a horizontal `JScrollBar` in its tab area to make it scrollable.
+}}
+
 #download(https://drive.google.com/uc?id=1WdXMZxIVNrLcy56T7et_nqcCcsWWtqAq)
 
 * Source Code Examples [#sourcecode]
@@ -21,66 +28,49 @@ hreflang:
 class CardLayoutTabbedPane extends JPanel {
   private final CardLayout cardLayout = new CardLayout();
   private final JPanel tabPanel = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-  private final JPanel contentsPanel = new JPanel(cardLayout);
-  private final JButton hiddenTabs = new JButton("V");
+  private final JPanel contentPanel = new JPanel(cardLayout);
+  private final JButton hiddenTabsButton = new JButton("⊽");
   private final ButtonGroup group = new ButtonGroup();
-  private final JScrollPane tabArea = new JScrollPane(tabPanel) {
-    @Override public boolean isOptimizedDrawingEnabled() {
-      return false; // JScrollBar is overlap
-    }
-
-    @Override public void updateUI() {
-      super.updateUI();
-      EventQueue.invokeLater(() -> {
-        getVerticalScrollBar().setUI(new OverlappedScrollBarUI());
-        getHorizontalScrollBar().setUI(new OverlappedScrollBarUI());
-        setLayout(new OverlapScrollPaneLayout());
-        setComponentZOrder(getVerticalScrollBar(), 0);
-        setComponentZOrder(getHorizontalScrollBar(), 1);
-        setComponentZOrder(getViewport(), 2);
-      });
-      setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
-      setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS);
-      getVerticalScrollBar().setOpaque(false);
-      getHorizontalScrollBar().setOpaque(false);
-      setBackground(Color.DARK_GRAY);
-      setViewportBorder(BorderFactory.createEmptyBorder());
-      setBorder(BorderFactory.createEmptyBorder());
-    }
-
-    @Override public Dimension getPreferredSize() {
-      Dimension d = super.getPreferredSize();
-      d.height = 18 + 6;
-      return d;
-    }
-  };
+  private final JScrollPane tabArea = new TabAreaScroller(tabPanel);
 
   protected CardLayoutTabbedPane() {
     super(new BorderLayout());
-    setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
-    setBackground(new Color(16, 16, 16));
     tabPanel.setInheritsPopupMenu(true);
-    hiddenTabs.setFont(hiddenTabs.getFont().deriveFont(8f));
-    hiddenTabs.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
-    hiddenTabs.setOpaque(false);
-    hiddenTabs.setFocusable(false);
-    hiddenTabs.setContentAreaFilled(false);
+    hiddenTabsButton.setFont(hiddenTabsButton.getFont().deriveFont(8f));
+    hiddenTabsButton.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
+    hiddenTabsButton.setOpaque(false);
+    hiddenTabsButton.setFocusable(false);
+    hiddenTabsButton.setContentAreaFilled(false);
     JPanel header = new JPanel(new BorderLayout());
     header.add(new JLayer<>(tabArea, new HorizontalScrollLayerUI()));
-    header.add(hiddenTabs, BorderLayout.EAST);
+    header.add(hiddenTabsButton, BorderLayout.EAST);
     add(header, BorderLayout.NORTH);
-    add(contentsPanel);
+    add(contentPanel);
   }
 
-  protected JComponent createTabComponent(String title, Icon icon) {
+  @Override public final Component add(Component comp) {
+    return super.add(comp);
+  }
+
+  @Override public final void add(Component comp, Object constraints) {
+    super.add(comp, constraints);
+  }
+
+  @Override public void updateUI() {
+    super.updateUI();
+    setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
+    setBackground(new Color(16, 16, 16));
+  }
+
+  protected JComponent createTabComponent(String title, Icon icon, Component comp) {
     JToggleButton tab = new TabButton();
     tab.setInheritsPopupMenu(true);
     group.add(tab);
     tab.addMouseListener(new MouseAdapter() {
       @Override public void mousePressed(MouseEvent e) {
         if (SwingUtilities.isLeftMouseButton(e)) {
-          ((AbstractButton) e.getComponent()).setSelected(true);
-          cardLayout.show(contentsPanel, title);
+          tab.setSelected(true);
+          cardLayout.show(contentPanel, title);
         }
       }
     });
@@ -88,45 +78,52 @@ class CardLayoutTabbedPane extends JPanel {
 
     JLabel label = new JLabel(title, icon, SwingConstants.LEADING);
     label.setForeground(Color.WHITE);
-    label.setIcon(icon);
     label.setOpaque(false);
 
+    tab.add(label);
+    tab.add(createCloseButton(tab, comp), BorderLayout.EAST);
+    return tab;
+  }
+
+  private JButton createCloseButton(AbstractButton tab, Component content) {
     JButton close = new JButton(new CloseTabIcon(new Color(0xB0_B0_B0))) {
       @Override public Dimension getPreferredSize() {
         return new Dimension(12, 12);
       }
     };
-    close.addActionListener(e -> {
-      tabPanel.remove(tab);
-      contentsPanel.remove(comp);
-      boolean oneOrMore = tabPanel.getComponentCount() > 1;
-      if (oneOrMore) {
-        tabPanel.revalidate();
-        TabButton b = (TabButton) tabPanel.getComponent(0);
-        b.setSelected(true);
-        cardLayout.first(contentsPanel);
-      }
-      tabPanel.revalidate();
-    });
+    close.addActionListener(e -> removeTab(tab, content));
     close.setBorder(BorderFactory.createEmptyBorder());
     close.setFocusable(false);
     close.setOpaque(false);
-    // close.setFocusPainted(false);
     close.setContentAreaFilled(false);
     close.setPressedIcon(new CloseTabIcon(new Color(0xFE_FE_FE)));
     close.setRolloverIcon(new CloseTabIcon(new Color(0xA0_A0_A0)));
-
-    tab.add(label);
-    tab.add(close, BorderLayout.EAST);
-    return tab;
+    return close;
   }
 
   public void addTab(String title, Icon icon, Component comp) {
-    JComponent tab = createTabComponent(title, icon);
+    JComponent tab = createTabComponent(title, icon, comp);
     tabPanel.add(tab);
-    contentsPanel.add(comp, title);
-    cardLayout.show(contentsPanel, title);
+    contentPanel.add(comp, title);
+    cardLayout.show(contentPanel, title);
     EventQueue.invokeLater(() -> tabPanel.scrollRectToVisible(tab.getBounds()));
+  }
+
+  public void removeTab(AbstractButton tab, Component content) {
+    final boolean wasSelected = tab.isSelected();
+    group.remove(tab); // release the reference held by the ButtonGroup
+    tabPanel.remove(tab);
+    contentPanel.remove(content);
+    // Select the first tab only when the removed tab was the selected one,
+    // including the case where just one tab remains
+    if (wasSelected && tabPanel.getComponentCount() > 0) {
+      AbstractButton first = (AbstractButton) tabPanel.getComponent(0);
+      first.setSelected(true);
+      tabPanel.scrollRectToVisible(first.getBounds());
+      cardLayout.first(contentPanel);
+    }
+    tabPanel.revalidate();
+    tabPanel.repaint();
   }
 
   public JScrollPane getTabArea() {
@@ -135,8 +132,46 @@ class CardLayoutTabbedPane extends JPanel {
 
   @Override public void doLayout() {
     BoundedRangeModel m = tabArea.getHorizontalScrollBar().getModel();
-    hiddenTabs.setVisible(m.getMaximum() - m.getExtent() > 0);
+    // Some tabs are hidden if the horizontal scroll bar has room to scroll
+    hiddenTabsButton.setVisible(m.getMaximum() - m.getExtent() > 0);
     super.doLayout();
+  }
+}
+
+class TabAreaScroller extends JScrollPane {
+  public static final int TAB_AREA_HEIGHT = 28;
+
+  protected TabAreaScroller(Component view) {
+    super(view);
+  }
+
+  @Override public boolean isOptimizedDrawingEnabled() {
+    return false; // JScrollBar is overlap
+  }
+
+  @Override public void updateUI() {
+    super.updateUI();
+    EventQueue.invokeLater(() -> {
+      getVerticalScrollBar().setUI(new OverlappedScrollBarUI());
+      getHorizontalScrollBar().setUI(new OverlappedScrollBarUI());
+      setLayout(new OverlapScrollPaneLayout());
+      setComponentZOrder(getVerticalScrollBar(), 0);
+      setComponentZOrder(getHorizontalScrollBar(), 1);
+      setComponentZOrder(getViewport(), 2);
+    });
+    setVerticalScrollBarPolicy(VERTICAL_SCROLLBAR_NEVER);
+    setHorizontalScrollBarPolicy(HORIZONTAL_SCROLLBAR_ALWAYS);
+    getVerticalScrollBar().setOpaque(false);
+    getHorizontalScrollBar().setOpaque(false);
+    setBackground(Color.DARK_GRAY);
+    setViewportBorder(BorderFactory.createEmptyBorder());
+    setBorder(BorderFactory.createEmptyBorder());
+  }
+
+  @Override public Dimension getPreferredSize() {
+    Dimension d = super.getPreferredSize();
+    d.height = TAB_AREA_HEIGHT;
+    return d;
   }
 }
 }}
@@ -146,10 +181,13 @@ class CardLayoutTabbedPane extends JPanel {
 -- [[CardLayoutを使ってJTabbedPane風のコンポーネントを作成>Swing/CardLayoutTabbedPane]]と同様のコンポーネントを使用
 - `TabPanel`
 -- `new FlowLayout(FlowLayout.LEADING, 0, 0)`を設定した`JPanel`に`JToggleButton`で作成したタブを配置
--- タブには`JToggleButton`を使用し、`JLabel`でタイトルアイコンと文字列、`JButton`でクローズボタン(機能は未実装)を追加
+-- タブには`JToggleButton`を使用し、`JLabel`でタイトルアイコンと文字列、`JButton`でクローズボタンを追加
+--- クローズボタンでタブを閉じると`ButtonGroup`、`TabPanel`、`CardLayout`のコンテナからそれぞれ対応するタブとコンポーネントを削除
+--- 閉じたタブが選択状態だった場合は、先頭のタブを選択状態にしてその内容を表示
 -- 右クリックでのタブ切り替えは無効、また`JComponent#setInheritsPopupMenu(true)`で`TabArea`などに設定した`JPopupMenu`が存在すれば右クリックでそれを開くよう設定
 - `TabArea`
--- `new JScrollPane(tabPanel)`で`TabArea`を作成し、水平`JScrollBar`の増減ボタンやトラックを非表示に設定
+-- `JScrollPane`を継承する`TabAreaScroller`で`TabArea`を作成し、水平`JScrollBar`の増減ボタンやトラックを非表示に設定
+-- `ScrollPaneLayout`を継承する`OverlapScrollPaneLayout`で水平`JScrollBar`を`JViewport`の上に重ねて配置
 -- [[JComboBoxのドロップダウンリストで使用するJScrollBarを変更する>Swing/ComboBoxScrollBar]]と同様
 --- `JTabbedPane`では`TabArea`に`JViewport`をオーバーライドしたプライベートな`BasicTabbedPaneUI.ScrollableTabViewport`クラスを使用しているので外部から`JScrollBar`などを変更しづらい
 - `JLayer`
@@ -158,8 +196,32 @@ class CardLayoutTabbedPane extends JPanel {
 - `Header`
 -- `JPanel`で`Header`を作成し、`TabArea`に水平`JScrollBar`が表示される場合は非表示タブ一覧を表示するためのメニューボタンと`JLayer`を追加
 -- 隠れているタブが存在しない場合は非表示タブ一覧表示メニューボタンは非表示にする
--- 隠れているタブが存在するかどうかは`JScrollPane#doLayout()`メソッドをオーバーライドし、水平`JScrollBar`のノブが表示されているかどうかで判断する
+-- 隠れているタブが存在するかどうかは`CardLayoutTabbedPane#doLayout()`メソッドをオーバーライドし、水平`JScrollBar`のモデルでスクロール可能な範囲が存在するかどうかで判断する
 -- 隠れているタブの一覧表示機能は未実装
+
+#en{{
+- `CardLayoutTabbedPane`
+    - Uses a component similar to [[CardLayoutを使ってJTabbedPane風のコンポーネントを作成>Swing/CardLayoutTabbedPane]]
+- `TabPanel`
+    - Places tabs created with `JToggleButton` in a `JPanel` with `new FlowLayout(FlowLayout.LEADING, 0, 0)`
+    - Each tab is a `JToggleButton` that contains a `JLabel` for the title icon and text, and a `JButton` for the close button
+        - Closing a tab with the close button removes the tab and its component from the `ButtonGroup`, the `TabPanel`, and the `CardLayout` container
+        - If the closed tab was selected, the first tab is selected and its content is displayed
+    - Tab switching by right-clicking is disabled, and `JComponent#setInheritsPopupMenu(true)` is used so that a right-click opens the `JPopupMenu` set on the `TabArea` or its ancestors, if any
+- `TabArea`
+    - Creates the `TabArea` with `TabAreaScroller`, which extends `JScrollPane`, and hides the increase/decrease buttons and the track of the horizontal `JScrollBar`
+    - `OverlapScrollPaneLayout`, which extends `ScrollPaneLayout`, places the horizontal `JScrollBar` on top of the `JViewport`
+    - Same as [[JComboBoxのドロップダウンリストで使用するJScrollBarを変更する>Swing/ComboBoxScrollBar]]
+        - `JTabbedPane` uses the private `BasicTabbedPaneUI.ScrollableTabViewport` class, which overrides `JViewport`, for its `TabArea`, so it is difficult to change its `JScrollBar` from outside
+- `JLayer`
+    - Wraps the `TabArea` with a `JLayer` to toggle the visibility of the horizontal `JScrollBar` and to add scrolling by `MouseWheel`
+    - [[JScrollBar上にマウスカーソルが入ったらその幅を拡張する>Swing/ChangeScrollBarWidthOnHover]]
+- `Header`
+    - Creates the `Header` with a `JPanel` and adds the `JLayer` and a menu button for listing hidden tabs, which is shown when the horizontal `JScrollBar` in the `TabArea` is displayed
+    - The menu button for listing hidden tabs is hidden if there are no hidden tabs
+    - Whether hidden tabs exist is determined by overriding `CardLayoutTabbedPane#doLayout()` and checking whether the model of the horizontal `JScrollBar` has a scrollable range
+    - Listing hidden tabs is not implemented yet
+}}
 
 * Reference [#reference]
 - [[CardLayoutを使ってJTabbedPane風のコンポーネントを作成>Swing/CardLayoutTabbedPane]]

@@ -2,14 +2,21 @@
 category: swing
 folder: DebugGraphics
 title: DebugGraphicsを使用してJComponentの描画をデバッグする
+title-en: Debug JComponent painting using DebugGraphics
 tags: [Graphics, DebugGraphics, RepaintManager, JComponent]
 author: aterai
 pubdate: 2023-02-20T01:26:44+09:00
 description: GraphicsのサブクラスであるDebugGraphicsを使用してJComponentの描画をデバッグします。
+summary-ja: GraphicsのサブクラスであるDebugGraphicsを使用してJComponentの描画をデバッグします。
+summary-en: Debug the painting of a JComponent using DebugGraphics, a subclass of Graphics.
 image: https://drive.google.com/uc?id=1WDlKL0YJoviSNVrMmNEA08psSkb2-h1a
 ---
 * Summary [#summary]
 `Graphics`のサブクラスである`DebugGraphics`を使用して`JComponent`の描画をデバッグします。
+
+#en{{
+Debug the painting of a `JComponent` using `DebugGraphics`, a subclass of `Graphics`.
+}}
 
 #download(https://drive.google.com/uc?id=1WDlKL0YJoviSNVrMmNEA08psSkb2-h1a)
 
@@ -43,19 +50,36 @@ table.setDebugGraphicsOptions(DebugGraphics.BUFFERED_OPTION
 --- `DebugGraphics.NONE_OPTION` デバッグを無効にする
 --- 値がゼロの場合はデバッグ・オプションを変更しない
 - `DebugGraphics`を使用する場合、コンポーネントのダブルバッファリング設定をオフにする必要がある
+
+#en{{
+- The `Graphics` used for painting in `JComponent#paintComponent(Graphics)` and other methods is replaced with its subclass `DebugGraphics`, which helps debugging by flashing the painted content in red several times or slowing down the painting
+    - Setting the following options with `JComponent#setDebugGraphicsOptions(...)` automatically switches to `DebugGraphics`
+        - `DebugGraphics.LOG_OPTION`: Outputs text messages
+        - `DebugGraphics.FLASH_OPTION`: Flashes the painted content several times
+        - `DebugGraphics.BUFFERED_OPTION`: Creates an `ExternalWindow` that displays the operations performed on the offscreen buffer of the `View`
+        - `DebugGraphics.NONE_OPTION`: Disables debugging
+        - A value of zero does not change the debug options
+- When using `DebugGraphics`, double buffering of the component must be turned off
+}}
+
 #code{{
 RepaintManager repaintManager = RepaintManager.currentManager(component);
 repaintManager.setDoubleBufferingEnabled(false);
 }}
 
-- 上記のサンプルでは`JTable`の描画を遅くしてデバッグしている
--- デバッグ用に描画速度が遅くなるので、たとえば`WindowsLookAndFeel`でフォーカスボーダーの点線を描画すると`1`ドットごとにウェイトを入れて描画されるので長時間マウス操作などを受け付けなくなる
+- 上記のサンプルでは`JTable`の描画をデバッグしているが`LookAndFeel`によって、描画速度が極端に遅くなる場合がある
+-- たとえば`WindowsLookAndFeel`でフォーカスボーダーの点線を描画すると`1`ドットごとにウェイトを入れて描画されるため長時間マウス操作などを受け付けなくなる
+
+#en{{
+- The example above debugs the painting of a `JTable`, but painting may become extremely slow depending on the `LookAndFeel`
+    - For example, when the dotted focus border is painted in `WindowsLookAndFeel`, there is a wait after each dot, so mouse operations and other input are not accepted for a long time
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/DebugGraphics.html DebugGraphics (Java Platform SE 8)]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JComponent.html#setDebugGraphicsOptions-int- JComponent#setDebugGraphicsOptions(...) (Java Platform SE 8)]
 -- ドキュメントでは「debugOptions - コンポーネントが情報を表示する方法を指定するオプション。次のうちのいずれか」となっているが、実際は「次に挙げる各オプションのビット単位の論理和」が正しい気がする
-- [[Swingコンポーネントの再描画をJXLayerのDebugPainterを使ってデバッグ>>Tips/DebugPainterAgent]]
+- [[Swingコンポーネントの再描画をJXLayerのDebugPainterを使ってデバッグ>Tips/DebugPainterAgent]]
 
 * Comment [#comment]
 #comment

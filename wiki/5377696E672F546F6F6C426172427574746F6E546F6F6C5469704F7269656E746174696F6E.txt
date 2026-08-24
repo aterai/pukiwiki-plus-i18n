@@ -2,123 +2,144 @@
 category: swing
 folder: ToolBarButtonToolTipOrientation
 title: JToolBarの配置位置によってJToolTipの表示方向を切り替える
+title-en: Switch the JToolTip direction depending on the location of the JToolBar
 tags: [JToolBar, JButton, JToolTip, BorderLayout]
 author: aterai
 pubdate: 2024-01-15T04:17:32+09:00
 description: JToolBarの配置位置、縦横の方向、言語依存の方向によって内部に配置したJButtonのJToolTip表示位置が常に内側になるよう切り替えます。
+summary-ja: JToolBarの配置位置、縦横の方向、言語依存の方向によって内部に配置したJButtonのJToolTip表示位置が常に内側になるよう切り替えます。
+summary-en: Switches the JToolTip location of the JButtons placed in a JToolBar so that it is always on the inner side, depending on the location, the vertical or horizontal orientation, and the language-sensitive orientation of the JToolBar.
 image: https://drive.google.com/uc?id=1u9OhK9Xb_egsfQ-hog8kHOP4gKoMon9Y
 ---
 * Summary [#summary]
 `JToolBar`の配置位置、縦横の方向、言語依存の方向によって内部に配置した`JButton`の`JToolTip`表示位置が常に内側になるよう切り替えます。
 
+#en{{
+Switches the `JToolTip` location of the `JButton`s placed in a `JToolBar` so that it is always on the inner side, depending on the location, the vertical or horizontal orientation, and the language-sensitive orientation of the `JToolBar`.
+}}
+
 #download(https://drive.google.com/uc?id=1u9OhK9Xb_egsfQ-hog8kHOP4gKoMon9Y)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private Component createToolBarButton(ColorItem item) {
-  JButton button = new JButton(item.getIcon()) {
-    private transient BalloonToolTip tip;
-    private final JLabel label = new JLabel(" ", CENTER);
+class ToolBarButton extends JButton {
+  private transient BalloonToolTip tip;
 
-    @Override public Point getToolTipLocation(MouseEvent e) {
-      String txt = getToolTipText();
-      return Optional.ofNullable(txt).map(toolTipText -> {
-        JToolTip tips = createToolTip();
-        tips.setTipText(toolTipText);
-        label.setText(toolTipText);
-        Container bar = SwingUtilities.getAncestorOfClass(
-            JToolBar.class, this);
-        String constraint = calculateConstraint(bar.getParent(), bar);
-        if (tips instanceof BalloonToolTip) {
-          ((BalloonToolTip) tips).updateBalloonShape(constraint);
-        }
-        return getToolTipPoint(
-            getPreferredSize(), tips.getPreferredSize(), constraint);
-      }).orElse(null);
-    }
+  protected ToolBarButton(ColorItem item) {
+    super(item.getIcon());
+  }
 
-    @Override public JToolTip createToolTip() {
-      if (tip == null) {
-        tip = new BalloonToolTip();
-        LookAndFeel.installColorsAndFont(
-            label,
-            "ToolTip.background",
-            "ToolTip.foreground",
-            "ToolTip.font");
-        tip.add(label);
-        Container bar = SwingUtilities.getAncestorOfClass(
-            JToolBar.class, this);
-        String constraint = calculateConstraint(bar.getParent(), bar);
-        tip.updateBalloonShape(constraint);
-        tip.setComponent(this);
+  @Override public Point getToolTipLocation(MouseEvent e) {
+    String txt = getToolTipText(e);
+    Container bar = SwingUtilities.getAncestorOfClass(JToolBar.class, this);
+    Point pt = null;
+    if (txt != null && bar instanceof JToolBar) {
+      String placement = getToolBarPlacement((JToolBar) bar);
+      // ToolTipManager calls this before createToolTip() and setTipText(...),
+      // so set the text here to get the size of the balloon for this button.
+      tip.setTipText(txt);
+      tip.setTailPlacement(placement);
+      Dimension tipSize = tip.getPreferredSize();
+      pt = getTipLocation(getSize(), tipSize, placement);
+      if (!getComponentOrientation().isLeftToRight()) {
+        // ToolTipManager shifts the tip to the left by its width
+        // when the orientation of this button is right-to-left.
+        pt.x += tipSize.width;
       }
-      return tip;
     }
-
-    @Override public void updateUI() {
-      tip = null;
-      super.updateUI();
-    }
-  };
-  button.setOpaque(false);
-  button.setToolTipText(item.getTitle());
-  button.setFocusPainted(false);
-  return button;
-}
-
-private static String calculateConstraint(
-    Container source, Component toolBar) {
-  String constraint = null;
-  JToolBar bar = (JToolBar) toolBar;
-  if (((BasicToolBarUI) bar.getUI()).isFloating()) {
-    if (bar.getOrientation() == SwingConstants.VERTICAL) {
-      boolean lr = bar.getComponentOrientation().isLeftToRight();
-      constraint = lr ? BorderLayout.WEST : BorderLayout.EAST;
-    }
-  } else {
-    LayoutManager lm = source.getLayout();
-    if (lm instanceof BorderLayout) {
-      constraint = (String) ((BorderLayout) lm).getConstraints(toolBar);
-    }
+    return pt;
   }
-  return constraint == null ? BorderLayout.NORTH : constraint;
-}
 
-private static Point getToolTipPoint(
-    Dimension btnSz, Dimension tipSz, String constraint) {
-  double dx;
-  double dy;
-  switch (constraint) {
-    case BorderLayout.WEST:
-      dx = btnSz.getWidth();
-      dy = (btnSz.getHeight() - tipSz.getHeight()) / 2d;
-      break;
-    case BorderLayout.EAST:
-      dx = -tipSz.getWidth();
-      dy = (btnSz.getHeight() - tipSz.getHeight()) / 2d;
-      break;
-    case BorderLayout.SOUTH:
-      dx = (btnSz.getWidth() - tipSz.getWidth()) / 2d;
-      dy = -tipSz.getHeight();
-      break;
-    default: // case BorderLayout.NORTH:
-      dx = (btnSz.getWidth() - tipSz.getWidth()) / 2d;
-      dy = btnSz.getHeight();
+  @Override public JToolTip createToolTip() {
+    return tip;
   }
-  return new Point((int) (dx + .5), (int) (dy + .5));
+
+  @Override public void updateUI() {
+    super.updateUI();
+    // The cached tip is not a child of this button, so recreate it for the new Laf
+    tip = new BalloonToolTip();
+    tip.setComponent(this);
+  }
+
+  private static String getToolBarPlacement(JToolBar bar) {
+    String placement = BorderLayout.NORTH;
+    if (isFloating(bar)) {
+      if (bar.getOrientation() == VERTICAL) {
+        boolean leftToRight = bar.getComponentOrientation().isLeftToRight();
+        placement = leftToRight ? BorderLayout.WEST : BorderLayout.EAST;
+      }
+    } else {
+      LayoutManager lm = bar.getParent().getLayout();
+      if (lm instanceof BorderLayout) {
+        Object constraints = ((BorderLayout) lm).getConstraints(bar);
+        placement = Objects.toString(constraints, BorderLayout.NORTH);
+      }
+    }
+    return placement;
+  }
+
+  private static boolean isFloating(JToolBar bar) {
+    ToolBarUI ui = bar.getUI();
+    return ui instanceof BasicToolBarUI && ((BasicToolBarUI) ui).isFloating();
+  }
+
+  // Place the tip of the tail at the center of the button edge facing the content.
+  private static Point getTipLocation(
+      Dimension btnSize, Dimension tipSize, String placement) {
+    double dx;
+    double dy;
+    switch (placement) {
+      case BorderLayout.WEST:
+        dx = btnSize.getWidth();
+        dy = (btnSize.getHeight() - tipSize.getHeight()) / 2d;
+        break;
+      case BorderLayout.EAST:
+        dx = -tipSize.getWidth();
+        dy = (btnSize.getHeight() - tipSize.getHeight()) / 2d;
+        break;
+      case BorderLayout.SOUTH:
+        dx = (btnSize.getWidth() - tipSize.getWidth()) / 2d;
+        dy = -tipSize.getHeight();
+        break;
+      default: // case BorderLayout.NORTH:
+        dx = (btnSize.getWidth() - tipSize.getWidth()) / 2d;
+        dy = btnSize.getHeight();
+    }
+    return new Point((int) Math.round(dx), (int) Math.round(dy));
+  }
 }
 }}
 
 * Description [#description]
 - `JToolBar`が`BorderLayout`を設定した`JPanel`内に配置されている場合:
 -- その配置位置(`BorderLayout.NORTH`、`BorderLayout.SOUTH`、`BorderLayout.WEST`、`BorderLayout.EAST`)を`BorderLayout#getConstraints(toolBar)`メソッドで取得
--- `JToolTip`が親`JPanel`内に表示されるよう`JButton#getToolTipLocation(MouseEvent)`をオーバーライドし、`JPanel`内配置位置に対応した表示位置となるよう`getToolTipPoint(...)`で計算
+-- `JToolTip`が親`JPanel`内に表示されるよう`JButton#getToolTipLocation(MouseEvent)`をオーバーライドし、`JPanel`内配置位置に対応した表示位置となるよう`getTipLocation(...)`で計算
+--- `ToolTipManager`は`getToolTipLocation(...)`を`createToolTip()`や`JToolTip#setTipText(...)`より先に呼び出すため、`getToolTipLocation(...)`内で`JToolTip`にテキストを設定してからその推奨サイズを取得する
 -- `JToolTip`表示の`x`軸座標は`JButton`相対で中央揃えになるよう計算するので、`JToolBar`に設定された言語依存の方向(`ComponentOrientation`)には影響されない
+--- `JButton`自体の`ComponentOrientation`が右から左の場合、`ToolTipManager`が`JToolTip`をその幅だけ左に移動するので、`getToolTipLocation(...)`でその分を加算して打ち消す
 - `JToolBar`がフロート状態(ツールバー専用のウィンドウにドラッグアウト)の場合:
 -- ウィンドウが横長(`BorderLayout.NORTH`、`BorderLayout.SOUTH`に配置された状態からドラッグアウト)の場合は`JToolBar`の言語依存の方向に依存せず、`BorderLayout.NORTH`に配置されていた場合と同様にその下側に`JToolTip`を表示
--- ウィンドウが縦長(`BorderLayout.EAST`、`BorderLayout.WEST`に配置された状態からドラッグアウト)の場合
+-- ウィンドウが縦長(`BorderLayout.EAST`、`BorderLayout.WEST`に配置された状態からドラッグアウト)の場合:
 --- 言語依存の方向(`JToolBar#getComponentOrientation()`)が左から右(`ComponentOrientation.LEFT_TO_RIGHT`)の場合は`BorderLayout.WEST`に配置されていた場合と同様にその右側に`JToolTip`を表示
 --- 言語依存の方向(`JToolBar#getComponentOrientation()`)が右から左(`ComponentOrientation.RIGHT_TO_LEFT`)の場合は`BorderLayout.EAST`に配置されていた場合と同様にその左側に`JToolTip`を表示
+- ツールチップには`JToolTip`を継承してしっぽ付きのふきだしを描画する`BalloonToolTip`を使用し、しっぽは`JButton`側の辺の中央に表示
+-- `JToolTip`は`JButton`の子コンポーネントではなく`LookAndFeel`変更時に自動更新されないため、`JButton#updateUI()`をオーバーライドして再生成
+
+#en{{
+- When the `JToolBar` is placed in a `JPanel` with `BorderLayout`:
+    - Get its location (`BorderLayout.NORTH`, `BorderLayout.SOUTH`, `BorderLayout.WEST`, `BorderLayout.EAST`) with the `BorderLayout#getConstraints(toolBar)` method
+    - Override `JButton#getToolTipLocation(MouseEvent)` so that the `JToolTip` is displayed inside the parent `JPanel`, and calculate the location corresponding to the position in the `JPanel` with `getTipLocation(...)`
+        - `ToolTipManager` calls `getToolTipLocation(...)` before `createToolTip()` and `JToolTip#setTipText(...)`, so the text is set on the `JToolTip` inside `getToolTipLocation(...)` before getting its preferred size
+    - The `x` coordinate of the `JToolTip` is calculated to be centered relative to the `JButton`, so it is not affected by the language-sensitive orientation (`ComponentOrientation`) set on the `JToolBar`
+        - If the `ComponentOrientation` of the `JButton` itself is right to left, `ToolTipManager` shifts the `JToolTip` to the left by its width, so `getToolTipLocation(...)` adds that width to cancel the shift
+- When the `JToolBar` is floating (dragged out into a window dedicated to the toolbar):
+    - If the window is horizontal (dragged out from `BorderLayout.NORTH` or `BorderLayout.SOUTH`), the `JToolTip` is displayed below it, as when placed at `BorderLayout.NORTH`, regardless of the language-sensitive orientation of the `JToolBar`
+    - If the window is vertical (dragged out from `BorderLayout.EAST` or `BorderLayout.WEST`):
+        - If the language-sensitive orientation (`JToolBar#getComponentOrientation()`) is left to right (`ComponentOrientation.LEFT_TO_RIGHT`), the `JToolTip` is displayed on its right side, as when placed at `BorderLayout.WEST`
+        - If the language-sensitive orientation (`JToolBar#getComponentOrientation()`) is right to left (`ComponentOrientation.RIGHT_TO_LEFT`), the `JToolTip` is displayed on its left side, as when placed at `BorderLayout.EAST`
+- The `JToolTip` is a `BalloonToolTip`, a subclass of `JToolTip` that paints a speech balloon with a tail, and the tail is displayed at the center of the edge facing the `JButton`
+    - The `JToolTip` is not a child component of the `JButton` and is not updated automatically when the `LookAndFeel` changes, so `JButton#updateUI()` is overridden to recreate it
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのツールヒントをタブ位置に対応したふきだしに変更する>Swing/SpeechBalloonToolTipTail]]

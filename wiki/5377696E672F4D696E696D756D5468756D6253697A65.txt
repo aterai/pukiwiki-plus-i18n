@@ -2,14 +2,21 @@
 category: swing
 folder: MinimumThumbSize
 title: JScrollBarのKnobの最小サイズを設定する
+title-en: Set the minimum size of the JScrollBar Knob
 tags: [JScrollBar, UIManager, JSlider, Fixed]
 author: aterai
 pubdate: 2012-03-19T15:02:42+09:00
 description: JScrollBarのKnobの最小サイズを設定します。
+summary-ja: JScrollBarのKnobの最小サイズを設定します。
+summary-en: Sets the minimum size of the Knob of a JScrollBar.
 image: https://lh4.googleusercontent.com/-A8TRDbOQ1p4/T2bKeM8dcvI/AAAAAAAABKI/iBKMsL6eGfM/s800/MinimumThumbSize.png
 ---
 * Summary [#summary]
 `JScrollBar`の`Knob`の最小サイズを設定します。
+
+#en{{
+Sets the minimum size of the `Knob` of a `JScrollBar`.
+}}
 
 #download(https://lh4.googleusercontent.com/-A8TRDbOQ1p4/T2bKeM8dcvI/AAAAAAAABKI/iBKMsL6eGfM/s800/MinimumThumbSize.png)
 
@@ -26,6 +33,17 @@ UIManager.put("ScrollBar.minimumThumbSize", new Dimension(32, 32));
 -- 有効: `BasicLookAndFeel`、`WindowsLookAndFeel`、`NimbusLookAndFeel`(`Java 8`以上？)
 -- 無効: `MetalLookAndFeel`、%%`NimbusLookAndFeel`%%
 --- 以下のように縦スクロールバーならその幅が最小サイズになるよう上書きされているため`ScrollBar.minimumThumbSize`を設定しても効果がない
+
+#en{{
+- Left: Default
+- Right: Sets a minimum size for the thumb (`Thumb`, `Knob`) of the `JScrollBar`
+    - The minimum size is the width for `Horizontal` and the height for `Vertical`
+- Whether `UIManager.put("ScrollBar.minimumThumbSize", new Dimension(32, 32));` takes effect depends on the `LookAndFeel`
+    - Effective: `BasicLookAndFeel`, `WindowsLookAndFeel`, `NimbusLookAndFeel` (apparently in `Java 8` or later)
+    - Not effective: `MetalLookAndFeel`, %%`NimbusLookAndFeel`%%
+        - Setting `ScrollBar.minimumThumbSize` has no effect because the method is overridden as follows so that, for example, the width of a vertical scroll bar is its minimum thumb size
+}}
+
 #code{{
 // @see javax/swing/plaf/metal/MetalScrollBarUI.java
 protected Dimension getMinimumThumbSize() {
@@ -55,10 +73,36 @@ protected Dimension getMinimumThumbSize() {
 - 参考: [https://stackoverflow.com/questions/2754306/java-swing-rendering-bug-on-windows-7-look-and-feel Java Swing rendering bug on Windows 7 look-and-feel? - Stack Overflow]
 -- `slider.setPaintTicks(true)`とした場合は、正常なサイズで描画される
 - [[JSliderのつまみの形状を変更>Swing/ThumbArrowShape]]
--- トラックを表示したくない場合は、`slider.putClientProperty("Slider.paintThumbArrowShape", Boolean.TRUE);`で、つまみの形だけ変更
+-- 目盛りを表示したくない場合は、`slider.putClientProperty("Slider.paintThumbArrowShape", Boolean.TRUE);`で、つまみの形だけ変更
 
 ----
 - `Windows 11`環境では`UIManager.put("ScrollBar.minimumThumbSize", new Dimension(32, 32))`を設定しても無効？
+
+#en{{
+- To set the minimum size of the knob reliably, the only way seems to be to override `BasicScrollBarUI#getMinimumThumbSize()` and specify the minimum value
+    - [[JScrollBarのKnobの最小サイズをJScrollPaneのサイズ相対に変更する>Swing/MinimumThumbRatio]]
+
+- This was fixed in `JDK 1.8.0_20`, so the knob no longer becomes too small as in the screenshot in this article
+    - `WindowsScrollBarUI` (`XPStyle`) was fixed
+    - [https://bugs.openjdk.org/browse/JDK-8039464 JDK-8039464 The scrollbar in JScrollPane has no right border if used WindowsLookAndFeel]
+    - `UIManager.put("ScrollBar.minimumThumbSize", ...)` has no effect on `Windows 10`, perhaps because it does not use `XPStyle`
+
+When a `JSlider` is used in `WindowsLookAndFeel` on `Windows 7`, its thumb is also too small, but settings such as `UIManager.put("Slider.minimumHorizontalSize", new Dimension(32, 32))` seem to have no effect.
+
+ Slider.horizontalSize
+ Slider.verticalSize
+ Slider.minimumHorizontalSize
+ Slider.minimumVerticalSize
+ Slider.horizontalThumbIcon
+ Slider.verticalThumbIcon
+
+- Reference: [https://stackoverflow.com/questions/2754306/java-swing-rendering-bug-on-windows-7-look-and-feel Java Swing rendering bug on Windows 7 look-and-feel? - Stack Overflow]
+    - With `slider.setPaintTicks(true)`, the thumb is drawn at the correct size
+- [[JSliderのつまみの形状を変更>Swing/ThumbArrowShape]]
+    - If the ticks should not be displayed, `slider.putClientProperty("Slider.paintThumbArrowShape", Boolean.TRUE);` changes only the shape of the thumb
+
+- On `Windows 11`, setting `UIManager.put("ScrollBar.minimumThumbSize", new Dimension(32, 32))` also seems to have no effect
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/2754306/java-swing-rendering-bug-on-windows-7-look-and-feel Java Swing rendering bug on Windows 7 look-and-feel? - Stack Overflow]

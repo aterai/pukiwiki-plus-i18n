@@ -1,0 +1,321 @@
+---
+category: swing
+folder: Stepper
+title: JLabelのアイコンとテキストでステップを表示するStepperを作成する
+title-en: Create a Stepper that shows each step with a JLabel icon and text
+tags: [JLabel, GridLayout, Icon, Graphics, Animation, Timer, AccessibleContext]
+author: aterai
+pubdate: 2026-09-07T02:27:31+09:00
+description: JLabelにIconとTextを設定してステップを作成し、そのステップ間を結ぶコネクターをイージングアニメーション付きで描画するStepperを作成します。
+summary-ja: JLabelにIconとTextを設定してステップを作成し、そのステップ間を結ぶコネクターをイージングアニメーション付きで描画するStepperを作成します。
+summary-en: Creates each step from a JLabel with an Icon and a text, and draws the connectors between the steps with an easing animation.
+image: https://drive.google.com/uc?id=1qxnGu6KPvbR0LjgHSKwd7QsheDY4VmrW
+---
+* Summary [#summary]
+`JLabel`に`Icon`と`Text`を設定してステップを作成し、そのステップ間を結ぶコネクターをイージングアニメーション付きで描画する`Stepper`を作成します。
+
+#en{{
+Creates each step from a `JLabel` with an `Icon` and a text, and draws the connectors between the steps with an easing animation.
+}}
+
+#download(https://drive.google.com/uc?id=1qxnGu6KPvbR0LjgHSKwd7QsheDY4VmrW)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class StepperPanel extends JPanel {
+  private static final int STEP_ICON_SIZE = 24;
+  private static final int ANIM_DELAY_MS = 16;
+  private static final long ANIM_DURATION_NS =
+      TimeUnit.MILLISECONDS.toNanos(250);
+  private static final Stroke SOLID_CONNECTOR = new BasicStroke(3f);
+  private static final Stroke DASHED_CONNECTOR = new BasicStroke(
+      2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f,
+      new float[] {6f, 4f}, 0f);
+
+  public enum Orientation { HORIZONTAL, VERTICAL }
+
+  private final List<JLabel> stepLabels = new ArrayList<>();
+  private final List<StepIcon> stepIcons = new ArrayList<>();
+  private final String[] stepTexts;
+
+  // Scratch rectangles reused by #getIconCenterPoint(...)
+  private final Rectangle viewRect = new Rectangle();
+  private final Rectangle iconRect = new Rectangle();
+  private final Rectangle textRect = new Rectangle();
+
+  private Orientation orientation = Orientation.HORIZONTAL;
+  private int currentStepIndex;
+
+  // Animation Fields
+  // Floating point continuous index (e.g., 0.0 -> 1.0)
+  private float animatedProgress;
+  private float startProgress;
+  private float targetProgress;
+  private long animStartTime;
+  private final Timer animTimer =
+      new Timer(ANIM_DELAY_MS, e -> updateAnimation());
+
+  // ...
+
+  private void buildComponents() {
+    removeAll();
+    stepLabels.clear();
+    stepIcons.clear();
+
+    boolean horizontal = orientation == Orientation.HORIZONTAL;
+    int count = stepTexts.length;
+    // GridLayout gives every step the same cell size
+    // regardless of the text length
+    setLayout(horizontal
+        ? new GridLayout(1, count) : new GridLayout(count, 1));
+
+    // A Border is stateless and can be shared by every label
+    Border padding = horizontal
+        ? BorderFactory.createEmptyBorder(5, 5, 5, 5)
+        : BorderFactory.createEmptyBorder(6, 10, 6, 10);
+    int alignment = horizontal
+        ? SwingConstants.CENTER : SwingConstants.LEFT;
+    int textPosition = horizontal
+        ? SwingConstants.CENTER : SwingConstants.RIGHT;
+    int verticalPosition = horizontal
+        ? SwingConstants.BOTTOM : SwingConstants.CENTER;
+
+    for (int i = 0; i < count; i++) {
+      StepIcon icon = new StepIcon(i + 1, STEP_ICON_SIZE);
+      // Display only: a JLabel has no model or input handling to disable
+      JLabel label = new JLabel(stepTexts[i], icon, alignment);
+      label.setBorder(padding);
+      label.setHorizontalTextPosition(textPosition);
+      label.setVerticalTextPosition(verticalPosition);
+
+      stepLabels.add(label);
+      stepIcons.add(icon);
+      add(label);
+    }
+    getAccessibleContext().setAccessibleName("Stepper");
+    updateStepStates();
+    revalidate();
+    repaint();
+  }
+
+  private void animateToStep(int targetIndex) {
+    this.currentStepIndex = targetIndex;
+    this.startProgress = animatedProgress;
+    this.targetProgress = targetIndex;
+    // nanoTime is monotonic and fine grained, unlike currentTimeMillis
+    this.animStartTime = System.nanoTime();
+
+    // The step states are discrete: they change here, not on every frame
+    updateStepStates();
+
+    if (!animTimer.isRunning()) {
+      animTimer.start();
+    }
+  }
+
+  private void updateAnimation() {
+    long elapsed = System.nanoTime() - animStartTime;
+    if (elapsed < ANIM_DURATION_NS) {
+      float timeFraction = elapsed / (float) ANIM_DURATION_NS;
+      // Ease-out cubic formula
+      float easedFraction = 1f - (float) Math.pow(1d - timeFraction, 3d);
+      animatedProgress =
+          startProgress + (targetProgress - startProgress) * easedFraction;
+    } else {
+      animatedProgress = targetProgress;
+      animTimer.stop();
+    }
+    repaint();
+  }
+
+  private void updateStepStates() {
+    int count = stepLabels.size();
+    for (int i = 0; i < count; i++) {
+      StepStatus status;
+      if (i < currentStepIndex) {
+        status = StepStatus.DONE;
+      } else if (i == currentStepIndex) {
+        status = StepStatus.CURRENT;
+      } else {
+        status = StepStatus.UPCOMING;
+      }
+      JLabel label = stepLabels.get(i);
+      stepIcons.get(i).setStatus(status);
+      // Use color only to prevent 1px text metrics jump
+      label.setForeground(status.getForeground());
+      // The icon and the color are invisible to assistive technology
+      label.getAccessibleContext().setAccessibleDescription(String.format(
+          "Step %d of %d, %s", i + 1, count, status.getDescription()));
+    }
+    if (count > 0) {
+      getAccessibleContext().setAccessibleDescription(String.format(
+          "Step %d of %d: %s",
+          currentStepIndex + 1, count, stepTexts[currentStepIndex]));
+    }
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    for (int i = 0; i < stepLabels.size() - 1; i++) {
+      Point p1 = getIconCenterPoint(stepLabels.get(i));
+      Point p2 = getIconCenterPoint(stepLabels.get(i + 1));
+
+      // How much of this segment is completed: 0f(all dashed) - 1f(all solid)
+      float fraction = Math.max(0f, Math.min(1f, animatedProgress - i));
+      int mx = Math.round(p1.x + (p2.x - p1.x) * fraction);
+      int my = Math.round(p1.y + (p2.y - p1.y) * fraction);
+
+      // Solid line for the filled portion
+      g2.setColor(StepIcon.COLOR_PRIMARY);
+      g2.setStroke(SOLID_CONNECTOR);
+      g2.drawLine(p1.x, p1.y, mx, my);
+
+      // Dashed line for the remaining portion
+      g2.setColor(StepIcon.COLOR_INACTIVE);
+      g2.setStroke(DASHED_CONNECTOR);
+      g2.drawLine(mx, my, p2.x, p2.y);
+    }
+    g2.dispose();
+  }
+
+  // Ask Swing where the icon really is instead of guessing it from the insets
+  private Point getIconCenterPoint(JLabel label) {
+    Insets i = label.getInsets();
+    viewRect.setBounds(
+        i.left,
+        i.top,
+        label.getWidth() - i.left - i.right,
+        label.getHeight() - i.top - i.bottom);
+    iconRect.setBounds(0, 0, 0, 0);
+    textRect.setBounds(0, 0, 0, 0);
+    SwingUtilities.layoutCompoundLabel(
+        label,
+        label.getFontMetrics(label.getFont()),
+        label.getText(),
+        label.getIcon(),
+        label.getVerticalAlignment(),
+        label.getHorizontalAlignment(),
+        label.getVerticalTextPosition(),
+        label.getHorizontalTextPosition(),
+        viewRect,
+        iconRect,
+        textRect,
+        label.getIconTextGap());
+    return new Point(
+        label.getX() + iconRect.x + iconRect.width / 2,
+        label.getY() + iconRect.y + iconRect.height / 2);
+  }
+}
+}}
+
+* Description [#description]
+上記のサンプルでは、注文フローなどで使用されるステップ表示コンポーネント(`Stepper`)を、ステップ番号や完了状態を描画する`Icon`とステップ名のテキストを設定した`JLabel`を`JPanel`にレイアウト(水平・垂直の両方の配置に対応)することで作成しています。`Next Step`、`Previous Step`ボタンでステップを遷移し、その間のコネクターがイージングアニメーション付きで伸縮します。
+
+- 各ステップの構成:
+-- このサンプルの`Stepper`は表示専用でマウスやキーボードによる操作は不要なため、各ステップは`JLabel`とその`Icon`で作成
+--- `JRadioButton`などを使用する方法もあるが、その場合`AbstractButton#setFocusable(false)`に加えて`DefaultButtonModel#setPressed(...)`や`#setArmed(...)`をオーバーライドして入力操作を無効化する必要がある
+--- また`AbstractButton#setIcon(...)`でアイコンを設定すると`BasicRadioButtonUI`はラジオボタン本来のアイコンを描画しなくなるため、`ButtonGroup`や`AbstractButton#setSelected(...)`による選択状態は見た目に反映されない
+-- レイアウトは`GridLayout(1, n)`(水平)、`GridLayout(n, 1)`(垂直)を`Orientation`に応じて切り替える
+--- `GridLayout`はセルサイズが常に均等になるため、コネクターが等間隔で描画される
+--- `GridBagLayout`の`weightx`は余った領域の分配比率なので、ステップ名の文字数が異なるとセル幅が不揃いになりコネクターの長さも揃わない
+--- セル内の余白は`GridLayout`の`hgap`、`vgap`ではなく、各`JLabel`で共有した`EmptyBorder`で設定
+-- 水平配置は`JLabel#setVerticalTextPosition(SwingConstants.BOTTOM)`でアイコンの下にテキストを配置し、垂直配置は`JLabel#setHorizontalTextPosition(SwingConstants.RIGHT)`でアイコンの右にテキストを配置
+
+- ステップコネクターの描画:
+-- `StepperPanel`で`JComponent#isOpaque()`をオーバーライドして`false`を返し、`paintComponent(...)`で子コンポーネントより先にコネクターを描画
+--- 各`StepIcon`は円を`Graphics2D#fillOval(...)`で塗りつぶすため、アイコン中心まで引いた直線の端点はアイコンで隠れている
+-- コネクターの端点となるアイコンの中心座標は`JLabel`の`Insets`から推測するのではなく、`SwingUtilities#layoutCompoundLabel(...)`で`BasicLabelUI`と同じ計算を行って取得
+--- `JLabel#getWidth() / 2`のようにコンポーネントの中心を使用すると、アイコンとテキストの合成ラベル全体が中央寄せされる関係で、整数除算の切り捨てにより最大`1px`ずれる
+--- `JLabel#getInsets()`の`top`や`left`をアイコンの位置とみなす方法では、`JLabel#setHorizontalTextPosition(...)`などの設定を変更した途端にコネクターがずれる
+-- 完了済みの区間は`BasicStroke(3f)`の実線、未完了の区間は`BasicStroke(...)`に破線パターンを設定した点線で描画
+-- 区間`i`の進捗は`animatedProgress - i`を`0f`から`1f`の範囲にクランプして求め、その位置`(mx, my)`までを実線、そこから次のアイコンまでを点線で描画することで、進捗の判定を`1`つの計算式に統一
+
+- イージングアニメーション:
+-- `javax.swing.Timer`(`16ms`間隔)で`animatedProgress`(ステップインデックスを連続値にしたもの)を三次イージングアウト(`1 - (1 - t)^3`)で目標値まで移動
+-- 経過時間は`System.nanoTime()`との差分で計算
+--- `System.currentTimeMillis()`は`Windows`では粒度が約`10`〜`16ms`とタイマー間隔と同程度になるため、イージングが階段状に見えてしまう
+-- ステップの状態(`StepStatus`)は連続値の`animatedProgress`ではなく、離散値の`currentStepIndex`から決定
+--- `Math.floor(animatedProgress)`と`Math.round(animatedProgress)`を混在させると、`animatedProgress`が`0.6`のとき`floor`は`0`、`round`は`1`となってどちらの条件にも一致しないステップが発生し、遷移のたびに直前のステップが一瞬未完了の表示に戻ってしまう
+-- `StepIcon`は`StepStatus`を差し替え可能なフィールドとして持ち、`JLabel`ごとに`1`個だけ生成
+--- 毎フレーム`JLabel#setIcon(...)`や`JComponent#setFont(...)`を呼び出すとその都度`JComponent#revalidate()`が発生し、アニメーション中にレイアウトが再計算されてしまう
+--- 状態の更新はステップ遷移時のみ、タイマーからは`JComponent#repaint()`のみを呼び出す
+
+- ステップインジケーターのアイコン:
+-- `StepIcon`は`Icon`を実装し、完了(`DONE`)はチェックマーク、現在(`CURRENT`)と未完了(`UPCOMING`)はステップ番号を円の中に描画
+-- チェックマークは円の直径に対する比率で`Path2D`を作成して`Graphics2D#translate(...)`で中心に移動するため、`STEP_ICON_SIZE`を変更しても形状が崩れない
+-- ステップ番号は`Font#createGlyphVector(...)`で取得した`GlyphVector#getVisualBounds()`(インクの範囲)を使用して光学的に中央寄せ
+--- `FontMetrics#stringWidth(...)`とベースラインを使用する方法では、字形によっては中心からずれて見えることがある
+-- 現在のステップのラベルは色のみを変更し、`Font.BOLD`などには変更しない
+--- フォントをボールドに変更するとテキストの幅が変わり、中央寄せされた合成ラベルの位置ごとアイコンが移動してしまう場合がある
+
+- アクセシビリティ:
+-- `JLabel`には選択状態や押下状態が存在せず、アイコンの形状や前景色も支援技術からは認識できないため、`AccessibleContext#setAccessibleDescription(...)`でステップの位置と状態を文字列として設定
+--- 例: `Step 3 of 4, current step`
+-- `StepperPanel`自体にも`AccessibleContext#setAccessibleName(...)`と`#setAccessibleDescription(...)`を設定
+--- 例: `Step 3 of 4: Payment`
+-- `AccessibleContext#setAccessibleDescription(...)`は内部で`ACCESSIBLE_DESCRIPTION_PROPERTY`の`PropertyChangeEvent`を発生させるため、ステップ遷移をスクリーンリーダーに通知できる
+
+#en{{
+The above sample creates a step indicator component (`Stepper`), the kind used in an order flow, by laying out `JLabel`s in a `JPanel` (both a horizontal and a vertical orientation are supported), each with an `Icon` that paints the step number or the completed state and with the name of the step as its text. The `Next Step` and `Previous Step` buttons move between the steps and the connectors in between grow and shrink with an easing animation.
+
+- Building each step:
+    - This `Stepper` is display only and needs no mouse or keyboard interaction, so every step is just a `JLabel` and its `Icon`
+        - A `JRadioButton` and friends can be used instead, but then `AbstractButton#setFocusable(false)` plus overrides of `DefaultButtonModel#setPressed(...)` and `#setArmed(...)` are needed to disable the input handling
+        - Setting an icon with `AbstractButton#setIcon(...)` also stops `BasicRadioButtonUI` from painting the icon of the radio button itself, so the selected state managed by a `ButtonGroup` or `AbstractButton#setSelected(...)` has no visual effect
+    - The layout switches between `GridLayout(1, n)` (horizontal) and `GridLayout(n, 1)` (vertical) according to the `Orientation`
+        - `GridLayout` always gives every cell the same size, so the connectors are evenly spaced
+        - The `weightx` of a `GridBagLayout` is only the share of the leftover space, so the cells become uneven when the step names have different lengths, and so do the connectors
+        - The padding inside a cell comes from an `EmptyBorder` shared by every `JLabel`, not from the `hgap` and the `vgap` of the `GridLayout`
+    - The horizontal orientation puts the text below the icon with `JLabel#setVerticalTextPosition(SwingConstants.BOTTOM)` and the vertical orientation puts it to the right of the icon with `JLabel#setHorizontalTextPosition(SwingConstants.RIGHT)`
+
+- Painting the step connectors:
+    - `StepperPanel` overrides `JComponent#isOpaque()` to return `false` and paints the connectors in `paintComponent(...)`, that is, before its child components
+        - Every `StepIcon` fills its circle with `Graphics2D#fillOval(...)`, so the end points of a line drawn to the center of an icon are hidden by that icon
+    - The center of an icon is not guessed from the `Insets` of its `JLabel` but obtained from `SwingUtilities#layoutCompoundLabel(...)`, which performs the same calculation as `BasicLabelUI`
+        - Using the center of the component, such as `JLabel#getWidth() / 2`, is off by up to `1px`, because the compound label of the icon and the text is centered as a whole and the integer division truncates
+        - Taking the `top` or the `left` of `JLabel#getInsets()` as the position of the icon breaks the connectors as soon as a setting such as `JLabel#setHorizontalTextPosition(...)` changes
+    - A completed segment is drawn as a solid `BasicStroke(3f)` line and an incomplete one as a `BasicStroke(...)` with a dash pattern
+    - The progress of segment `i` is `animatedProgress - i` clamped to the `0f` - `1f` range, and the line is solid up to that position `(mx, my)` and dashed from there to the next icon, which reduces the test to a single expression
+
+- Easing animation:
+    - A `javax.swing.Timer` (`16ms` interval) moves `animatedProgress` (a continuous version of the step index) toward its target with a cubic ease-out (`1 - (1 - t)^3`)
+    - The elapsed time is the difference between two `System.nanoTime()` values
+        - The granularity of `System.currentTimeMillis()` is about `10` to `16ms` on `Windows`, the same order as the timer interval, which makes the easing look stepped
+    - The status of a step (`StepStatus`) is derived from the discrete `currentStepIndex`, not from the continuous `animatedProgress`
+        - Mixing `Math.floor(animatedProgress)` and `Math.round(animatedProgress)` leaves a step that matches neither branch: for an `animatedProgress` of `0.6`, `floor` is `0` and `round` is `1`, so the previous step flickers back to the upcoming style in the middle of every transition
+    - `StepIcon` holds its `StepStatus` in a replaceable field and only one instance is created per `JLabel`
+        - Calling `JLabel#setIcon(...)` or `JComponent#setFont(...)` on every frame triggers a `JComponent#revalidate()` each time and lays the panel out again during the animation
+        - The status is updated only on a step transition, and the timer only calls `JComponent#repaint()`
+
+- The step indicator icons:
+    - `StepIcon` implements `Icon` and paints a check mark for a completed step (`DONE`) and the step number for the current (`CURRENT`) and the upcoming (`UPCOMING`) ones inside a circle
+    - The check mark is a `Path2D` built from ratios of the circle diameter and moved to the center with `Graphics2D#translate(...)`, so its shape survives a change of `STEP_ICON_SIZE`
+    - The step number is optically centered with the `GlyphVector#getVisualBounds()` (the ink bounds) obtained from `Font#createGlyphVector(...)`
+        - With `FontMetrics#stringWidth(...)` and the baseline, some glyphs look off center
+    - Only the color of the name of the current step changes, never its font to `Font.BOLD`
+        - A bold font changes the width of the text, which can move the whole centered compound label and its icon with it
+
+- Accessibility:
+    - A `JLabel` has no selected or pressed state, and neither the shape of the icon nor the foreground color reaches assistive technology, so the position and the status of a step are spelled out with `AccessibleContext#setAccessibleDescription(...)`
+        - For example: `Step 3 of 4, current step`
+    - `StepperPanel` itself also gets an `AccessibleContext#setAccessibleName(...)` and a `#setAccessibleDescription(...)`
+        - For example: `Step 3 of 4: Payment`
+    - `AccessibleContext#setAccessibleDescription(...)` fires a `PropertyChangeEvent` for `ACCESSIBLE_DESCRIPTION_PROPERTY` internally, so a screen reader is notified of a step transition
+}}
+
+* Reference [#reference]
+- [[JLabelのアイコンとテキストのどちらにマウスカーソルがあるかを調査する>Swing/LayoutCompoundLabel]]
+- [[JProgressBarの進捗をEase-Outアニメーションで表示する>Swing/AnimatedCircleProgressBar]]
+- [[JProgressBarの進捗状況を円形で表示する>Swing/ProgressCircle]]
+- [[FlowLayoutでボタンを重ねてパンくずリストを作成する>Swing/BreadcrumbList]]
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/SwingUtilities.html#layoutCompoundLabel-javax.swing.JComponent-java.awt.FontMetrics-java.lang.String-javax.swing.Icon-int-int-int-int-java.awt.Rectangle-java.awt.Rectangle-java.awt.Rectangle-int- SwingUtilities#layoutCompoundLabel (Java Platform SE 8)]
+- [https://docs.oracle.com/javase/8/docs/api/javax/accessibility/AccessibleContext.html AccessibleContext (Java Platform SE 8)]
+- [https://easings.net/ Easing Functions Cheat Sheet]
+// - [[JSliderと独自SliderUIでステップ表示のStepperを作成する>Swing/SliderStepper]]
+
+* Comment [#comment]
+#comment
+#comment

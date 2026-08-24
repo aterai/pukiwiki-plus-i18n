@@ -2,10 +2,13 @@
 category: swing
 folder: DnDReorderTree
 title: JTreeのノードをドラッグ＆ドロップで並べ替える
+title-en: Rearrange JTree nodes by dragging and dropping
 tags: [JTree, TransferHandler, DragAndDrop]
 author: aterai
 pubdate: 2024-06-10T03:24:38+09:00
 description: JTreeのノードをドラッグ＆ドロップで並べ替え可能なTransferHandlerを作成します。
+summary-ja: JTreeのノードをドラッグ＆ドロップで並べ替え可能なTransferHandlerを作成します。
+summary-en: Create a TransferHandler that allows rearranging JTree nodes by drag and drop.
 image: https://drive.google.com/uc?id=14E0UrPnB-drw7GaVDD-qvAaXYYul5Bwd
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/06/drag-and-drop-to-rearrange-nodes-in.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTree`のノードをドラッグ＆ドロップで並べ替え可能な`TransferHandler`を作成します。
+
+#en{{
+Create a `TransferHandler` that allows rearranging `JTree` nodes by drag and drop.
+}}
 
 #download(https://drive.google.com/uc?id=14E0UrPnB-drw7GaVDD-qvAaXYYul5Bwd)
 
@@ -91,14 +98,13 @@ class TreeTransferHandler extends TransferHandler {
     if (p instanceof MutableTreeNode && m instanceof DefaultTreeModel) {
       MutableTreeNode parent = (MutableTreeNode) p;
       DefaultTreeModel model = (DefaultTreeModel) m;
-      int childIndex = dl.getChildIndex();
-      AtomicInteger index = new AtomicInteger(
-          getDropIndex(parent, childIndex));
-      nodes.stream()
-          .filter(MutableTreeNode.class::isInstance)
-          .map(MutableTreeNode.class::cast)
-          .forEach(n -> model.insertNodeInto(
-               n, parent, index.getAndIncrement()));
+      int index = getDropIndex(parent, dl.getChildIndex());
+      for (Object n : nodes) {
+        if (n instanceof MutableTreeNode) {
+          model.insertNodeInto((MutableTreeNode) n, parent, index);
+          index++;
+        }
+      }
     }
     return !nodes.isEmpty();
   }
@@ -131,9 +137,10 @@ class TreeTransferHandler extends TransferHandler {
   }
 
   private void cleanup(JTree tree) {
-    DefaultTreeModel model = (DefaultTreeModel) tree.getModel();
+    TreeModel m = tree.getModel();
     TreePath[] selectionPaths = tree.getSelectionPaths();
-    if (selectionPaths != null) {
+    if (m instanceof DefaultTreeModel && selectionPaths != null) {
+      DefaultTreeModel model = (DefaultTreeModel) m;
       for (TreePath path : selectionPaths) {
         model.removeNodeFromParent(
             (MutableTreeNode) path.getLastPathComponent());
@@ -146,11 +153,18 @@ class TreeTransferHandler extends TransferHandler {
 * Description [#description]
 - `TreeSelectionModel.CONTIGUOUS_TREE_SELECTION`を設定して複数の連続パス(選択範囲の項目は連続している)を選択可能に変更
 - `TransferHandler.getCutAction().getValue(Action.NAME)`キーで実行するアクションを空アクションに変更して、KBD{Ctrl-X}キーでのノードカットを無効化
-- `TransferHandler#getSourceActions(...)`をオーバーライドしてルートノード(ノードレベルが`0`)ではない、かつ選択されているノードはすべて兄弟ノード(ノードレベルが同じ)となる場合はドラッグ開始可能に設定
+- `TransferHandler#getSourceActions(...)`をオーバーライドしてルートノード(ノードレベルが`0`)ではない、かつ選択されているノードはすべて同じ階層(ノードレベルが同じ)となる場合は`COPY_OR_MOVE`でドラッグ開始可能に設定
+
+#en{{
+- Set `TreeSelectionModel.CONTIGUOUS_TREE_SELECTION` to allow selecting multiple contiguous paths (the items in the selection range are contiguous)
+- Replace the action executed by the `TransferHandler.getCutAction().getValue(Action.NAME)` key with an empty action to disable cutting nodes with the KBD{Ctrl-X} key
+- Override `TransferHandler#getSourceActions(...)` to allow starting a drag with `COPY_OR_MOVE` when no root node (node level `0`) is selected and all selected nodes are at the same level (same node level)
+}}
 
 #code{{
 @Override public int getSourceActions(JComponent c) {
-  return c instanceof JTree && TreeUtils.canStartDrag((JTree) c) ? MOVE : NONE;
+  return c instanceof JTree
+      && TreeUtils.canStartDrag((JTree) c) ? COPY_OR_MOVE : NONE;
 }
 
 public static boolean canStartDrag(JTree tree) {
@@ -165,12 +179,20 @@ public static boolean canStartDragPaths(TreePath... paths) {
       .map(DefaultMutableTreeNode.class::cast)
       .map(DefaultMutableTreeNode::getLevel)
       .distinct()
-      .filter(level -> level != 0)
-      .count() == 1;
+      .filter(level -> level != 0) // Level 0 is excluded because it is the root node
+      .count() == 1; // All nodes are at the same level
 }
 }}
 
-- `TransferHandler#canImport(...)`をオーバーライドしてドロップ先がドラッグ元の子孫ノードではない、かつドラッグ元の選択ノード範囲外の場合ドロップ可能に設定
+- `TransferHandler#canImport(...)`をオーバーライドしてドロップ先がドラッグ元の選択ノード自身またはその子孫ノードではない場合ドロップ可能に設定
+-- `TreePath#isDescendant(...)`で`JTree.DropLocation#getPath()`のドロップ先パスと、ドロップ位置にあるノードのパスの両方が選択ノード以下に含まれていないかをチェック
+-- ドロップ位置がノードラベルの外側(`JTree#getPathForLocation(...)`が`null`)の場合でも、選択ノードが自身の子孫ノードにドロップされることを防止
+
+#en{{
+- Override `TransferHandler#canImport(...)` to allow dropping only when the drop target is neither one of the selected source nodes nor their descendants
+    - Use `TreePath#isDescendant(...)` to check that neither the drop path returned by `JTree.DropLocation#getPath()` nor the path of the node at the drop point is contained under a selected node
+    - This prevents a selected node from being dropped into its own subtree even when the drop point is outside the node label (`JTree#getPathForLocation(...)` returns `null`)
+}}
 
 #code{{
 @Override public boolean canImport(TransferSupport support) {
@@ -187,38 +209,28 @@ public static boolean canStartDragPaths(TreePath... paths) {
 public static boolean canImportDropLocation(
     JTree tree, JTree.DropLocation dl) {
   // Do not allow drop to descendant and drag-source selections
-  // int dropRow = tree.getRowForPath(dl.getPath());
+  TreePath dropPath = dl.getPath();
   Point pt = dl.getDropPoint();
-  int dropRow = tree.getRowForLocation(pt.x, pt.y);
-  int[] selRows = tree.getSelectionRows();
-  return selRows != null && IntStream
-      .of(selRows)
-      .noneMatch(r -> r == dropRow || isDescendant(tree, r, dropRow));
+  // null if the drop point is not on a node (e.g. to the right of a node label)
+  TreePath pointPath = tree.getPathForLocation(pt.x, pt.y);
+  TreePath[] selPaths = tree.getSelectionPaths();
+  // TreePath#isDescendant(...) returns true for the path itself or its descendants.
+  // Checking dropPath prevents a selected node from being dropped into its own subtree
+  // even if the drop point is outside the node bounds.
+  return dropPath != null && selPaths != null && Arrays.stream(selPaths)
+      .noneMatch(p -> p.isDescendant(dropPath) || p.isDescendant(pointPath));
 }
-
-private static boolean isDescendant(JTree tree, int selRow, int dropRow) {
-  Object node = tree.getPathForRow(selRow).getLastPathComponent();
-  return node instanceof DefaultMutableTreeNode
-      && isDescendant2(tree, dropRow, (DefaultMutableTreeNode) node);
-}
-
-private static boolean isDescendant2(
-    JTree tree, int dropRow, DefaultMutableTreeNode node) {
-  Enumeration<?> e = node.depthFirstEnumeration();
-  return Collections.list(e)
-      .stream()
-      .filter(DefaultMutableTreeNode.class::isInstance)
-      .map(DefaultMutableTreeNode.class::cast)
-      .map(DefaultMutableTreeNode::getPath)
-      .map(TreePath::new)
-      .map(tree::getRowForPath)
-      .anyMatch(row -> row == dropRow);
-  }
 }}
 
-- `TransferHandler#importData(...)`をオーバーライドして`DefaultTreeModel#insertNodeInto()`でドラッグされた選択ノードをコピー
+- `TransferHandler#importData(...)`をオーバーライドして`DefaultTreeModel#insertNodeInto(...)`でドラッグされた選択ノードのコピーを挿入
 -- [[JTreeのノードをドラッグ＆ドロップ>Swing/DnDTree]]
 -- `JTree.DropLocation#getChildIndex()`が`-1`になる場合はノード上にドロップ、それ以外の場合はノード間にドロップされる
+
+#en{{
+- Override `TransferHandler#importData(...)` to insert copies of the dragged selected nodes with `DefaultTreeModel#insertNodeInto(...)`
+    - [[Drag and drop JTree nodes>Swing/DnDTree]]
+    - If `JTree.DropLocation#getChildIndex()` returns `-1`, the nodes are dropped on a node; otherwise they are dropped between nodes
+}}
 
 #code{{
 @Override public boolean importData(TransferSupport support) {
@@ -240,14 +252,13 @@ private boolean insertNode(
   if (p instanceof MutableTreeNode && m instanceof DefaultTreeModel) {
     MutableTreeNode parent = (MutableTreeNode) p;
     DefaultTreeModel model = (DefaultTreeModel) m;
-    int childIndex = dl.getChildIndex();
-    AtomicInteger index = new AtomicInteger(
-        getDropIndex(parent, childIndex));
-    nodes.stream()
-        .filter(MutableTreeNode.class::isInstance)
-        .map(MutableTreeNode.class::cast)
-        .forEach(n -> model.insertNodeInto(
-            n, parent, index.getAndIncrement()));
+    int index = getDropIndex(parent, dl.getChildIndex());
+    for (Object n : nodes) {
+      if (n instanceof MutableTreeNode) {
+        model.insertNodeInto((MutableTreeNode) n, parent, index);
+        index++;
+      }
+    }
   }
   return !nodes.isEmpty();
 }
@@ -275,6 +286,11 @@ private List<?> getTransferData(Transferable t) {
 - `TransferHandler#exportDone(...)`をオーバーライドしてドロップアクションが`MOVE`の場合はドロップ元の選択ノードを削除
 -- KBD{Ctrl}キーが押下されてドロップアクションが`COPY`の場合はなにも実行しない
 
+#en{{
+- Override `TransferHandler#exportDone(...)` to remove the selected source nodes when the drop action is `MOVE`
+    - If the KBD{Ctrl} key is pressed and the drop action is `COPY`, nothing is done
+}}
+
 #code{{
 @Override protected void exportDone(
     JComponent src, Transferable data, int action) {
@@ -284,9 +300,10 @@ private List<?> getTransferData(Transferable t) {
 }
 
 private void cleanup(JTree tree) {
-  DefaultTreeModel model = (DefaultTreeModel) tree.getModel();
+  TreeModel m = tree.getModel();
   TreePath[] selectionPaths = tree.getSelectionPaths();
-  if (selectionPaths != null) {
+  if (m instanceof DefaultTreeModel && selectionPaths != null) {
+    DefaultTreeModel model = (DefaultTreeModel) m;
     for (TreePath path : selectionPaths) {
       model.removeNodeFromParent(
           (MutableTreeNode) path.getLastPathComponent());
@@ -299,7 +316,6 @@ private void cleanup(JTree tree) {
 - [https://www.coderanch.com/t/346509/java/JTree-drag-drop-tree-Java JTree - drag and drop inside one tree - Java 1.6 (Swing / AWT / SWT forum at Coderanch)]
 - [https://stackoverflow.com/questions/4588109/drag-and-drop-nodes-in-jtree java - Drag and Drop nodes in JTree - Stack Overflow]
 - [[JTreeのノードをドラッグ＆ドロップ>Swing/DnDTree]]
-
 
 * Comment [#comment]
 #comment

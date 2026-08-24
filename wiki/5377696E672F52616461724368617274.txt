@@ -1,0 +1,151 @@
+---
+category: swing
+folder: RadarChart
+title: JPanelにレーダーチャートを描画する
+title-en: Drawing a radar chart on a JPanel
+tags: [JPanel, Graphics, Path2D, AffineTransform]
+author: aterai
+pubdate: 2026-09-28T00:16:24+09:00
+description: JPanelのサイズに合わせて拡大縮小可能、かつ複数の系列を半透明の多角形として重ねて描画するレーダーチャートを作成します。
+summary-ja: JPanelのサイズに合わせて拡大縮小可能、かつ複数の系列を半透明の多角形として重ねて描画するレーダーチャートを作成します。
+summary-en: Create a radar chart that scales with the size of the JPanel and draws multiple series overlaid as semi-transparent polygons.
+image: https://drive.google.com/uc?id=1pNT_egggB3snrZIGR192yjvdEdOQaIuv
+---
+* Summary [#summary]
+`JPanel`のサイズに合わせて拡大縮小可能、かつ複数の系列を半透明の多角形として重ねて描画するレーダーチャートを作成します。
+
+#en{{
+Create a radar chart that scales with the size of the `JPanel` and draws multiple series overlaid as semi-transparent polygons.
+}}
+
+#download(https://drive.google.com/uc?id=1pNT_egggB3snrZIGR192yjvdEdOQaIuv)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+@Override protected void paintComponent(Graphics g) {
+  super.paintComponent(g);
+  Rectangle r = SwingUtilities.calculateInnerArea(this, null);
+  if (r.isEmpty()) {
+    return;
+  }
+  Graphics2D g2 = (Graphics2D) g.create();
+  g2.setRenderingHint(
+      RenderingHints.KEY_ANTIALIASING,
+      RenderingHints.VALUE_ANTIALIAS_ON);
+  g2.setRenderingHint(
+      RenderingHints.KEY_TEXT_ANTIALIASING,
+      RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+  g2.setRenderingHint(
+      RenderingHints.KEY_STROKE_CONTROL,
+      RenderingHints.VALUE_STROKE_PURE);
+  // Draw the chart in a 1000x1000 space and fit it into the panel,
+  // keeping the aspect ratio and centering it
+  double scale = Math.min(r.getWidth(), r.getHeight()) / RadarChart.SIZE;
+  g2.translate(r.getCenterX(), r.getCenterY());
+  g2.scale(scale, scale);
+  g2.translate(-RadarChart.SIZE / 2d, -RadarChart.SIZE / 2d);
+  RadarChart.drawGrid(g2, sides, gridStyle);
+  if (scaleLabelVisible) {
+    RadarChart.drawScaleLabels(g2);
+  }
+  for (int i = 0; i < series.size(); i++) {
+    RadarChart.drawSeries(
+        g2, series.get(i), RadarChart.getSeriesColor(i));
+  }
+  g2.dispose();
+}
+
+// ...
+
+private static double getAngle(int idx, int sides) {
+  // The first vertex is at the 12 o'clock position
+  return -Math.PI / 2d + 2d * Math.PI * idx / sides;
+}
+
+private static Point2D getPoint(int idx, int sides, double value) {
+  double angle = getAngle(idx, sides);
+  double r = RADIUS * value / MAX_VALUE;
+  return new Point2D.Double(
+      CENTER + r * Math.cos(angle), CENTER + r * Math.sin(angle));
+}
+
+private static Path2D createPolygon(double... values) {
+  int sides = values.length;
+  Path2D path = new Path2D.Double();
+  for (int i = 0; i < sides; i++) {
+    Point2D pt = getPoint(i, sides, values[i]);
+    if (i == 0) {
+      path.moveTo(pt.getX(), pt.getY());
+    } else {
+      path.lineTo(pt.getX(), pt.getY());
+    }
+  }
+  path.closePath();
+  return path;
+}
+}}
+
+* Description [#description]
+- レーダーチャートを`JPanel`に描画する`RadarChartPanel`を作成し、描画処理は`RadarChart`クラスの`static`メソッドに分離
+-- チャートは`1000x1000`の固定座標系(中心`500,500`、半径`420`)で作成し、`paintComponent(...)`で`Graphics2D#translate(...)`と`Graphics2D#scale(...)`を使用してパネルの内側領域に収まるよう拡大縮小
+--- 縦横比は維持し、短辺に合わせて縮小した後にパネルの中央に配置
+--- 線幅やフォントサイズも`1000x1000`基準で指定しているため、パネルのサイズに追従して拡大縮小される
+-- 半径を`500`ではなく`420`に設定し、目盛りの数値ラベルなどを描画する余白を確保
+- 頂点は`5, 6, 7, 8, 10, 12`角形から選択可能
+-- 各頂点の角度は`-PI/2 + 2*PI*i/n`で計算し、最初の頂点が常に`12`時の位置に配置されるよう調整
+-- 頂点数を変更すると系列ごとの値の数も変わるため、すべての系列の値を乱数で再生成
+--- 選択済みの角数を再度選択した場合は値を再生成しない
+- 目盛りは`0..100`の範囲を`10`刻みで固定し、`GridStyle`列挙型で表示方法を切り替え
+-- `NONE`: 中心から各頂点への軸線と最外周の多角形のみを描画
+-- `TICK`: 各軸上の目盛り位置に、軸と直交する長さ`12`(`1000x1000`座標系での値)の短い線を描画
+-- `POLYGON`: 各目盛り位置を頂点とする同心多角形を描画
+-- `CIRCLE`: 各目盛り位置を半径とする同心円を`Ellipse2D`で描画
+--- 最外周の枠線も正多角形ではなく円で描画するが、軸線と系列の多角形は他のスタイルと同じ
+--- `createGridShape(...)`メソッドで`GridStyle`に応じて目盛り線と最外周の枠線の図形を円と正多角形で切り替える
+- `JCheckBoxMenuItem`で目盛りの数値ラベルの表示、非表示を切り替え
+-- 数値は`12`時の軸(中心が`0`、頂点が`100`)に沿って、軸線の右側に`8`オフセットして描画
+-- 文字列のベースラインは`(FontMetrics#getAscent() - FontMetrics#getDescent()) / 2`だけ下にずらし、目盛り位置に対して垂直方向の中央に揃える
+-- 中心の`0`は描画しない
+- 各系列は`double[]`(`0..100`)で保持し、`Path2D`で作成した閉多角形として描画
+-- 塗りは`alpha=0x4D`(約`30%`)、輪郭は同色の`alpha=0xCC`(約`80%`)の半透明で描画し、複数の系列が重なっても下の系列が見えるよう調整
+-- 系列の色は`Color.getHSBColor(...)`で生成し、色相を黄金比(`0.618`)ずつずらすことで隣接する系列の色が近くならないようにしている
+- 設定用の操作は`JPanel#setComponentPopupMenu(...)`で設定した`JPopupMenu`に配置
+-- 角数と目盛りの表示方法は`ButtonGroup`でグループ化した`JRadioButtonMenuItem`で選択
+-- 系列の追加(最大`8`本)、削除、値の乱数による再生成は`JMenuItem`で実行
+
+#en{{
+- Create `RadarChartPanel`, which draws a radar chart on a `JPanel`; the drawing logic is separated into `static` methods of the `RadarChart` class
+    - The chart is created in a fixed `1000x1000` coordinate space (center `500,500`, radius `420`), and is scaled with `Graphics2D#translate(...)` and `Graphics2D#scale(...)` in `paintComponent(...)` so that it fits into the inner area of the panel
+        - The aspect ratio is preserved: the chart is scaled to the shorter side and then centered in the panel
+        - Line widths and font sizes are also specified in the `1000x1000` space, so they scale together with the panel size
+    - The radius is set to `420` instead of `500` to leave a margin for the scale labels
+- The number of vertices can be selected from `5, 6, 7, 8, 10, 12`
+    - The angle of each vertex is computed as `-PI/2 + 2*PI*i/n`, so that the first vertex is always placed at the 12 o'clock position
+    - Changing the number of vertices also changes the number of values per series, so the values of all series are regenerated with random numbers
+        - Selecting the already selected number of vertices again does not regenerate the values
+- The scale is fixed to the range `0..100` in steps of `10`, and the `GridStyle` enum switches how it is displayed
+    - `NONE`: only the axes from the center to each vertex and the outermost polygon are drawn
+    - `TICK`: a short line of length `12` (in the `1000x1000` space), perpendicular to the axis, is drawn at each scale position on each axis
+    - `POLYGON`: concentric polygons whose vertices are the scale positions are drawn
+    - `CIRCLE`: concentric circles whose radii are the scale positions are drawn with `Ellipse2D`
+        - The outer frame is also drawn as a circle instead of a regular polygon, while the axes and the series polygons are the same as in the other styles
+        - The `createGridShape(...)` method switches the shape of the grid lines and the outer frame between a circle and a regular polygon depending on the `GridStyle`
+- A `JCheckBoxMenuItem` toggles the visibility of the scale labels
+    - The labels are drawn along the 12 o'clock axis (center is `0`, vertex is `100`), offset by `8` to the right of the axis line
+    - The baseline of each label is shifted down by `(FontMetrics#getAscent() - FontMetrics#getDescent()) / 2` so that the text is vertically centered on the scale position
+    - The `0` at the center is not drawn
+- Each series is held as a `double[]` (`0..100`) and drawn as a closed polygon created with `Path2D`
+    - The fill uses `alpha=0x4D` (about `30%`) and the outline uses the same color with `alpha=0xCC` (about `80%`), so that the lower series remain visible even when multiple series overlap
+    - Series colors are generated with `Color.getHSBColor(...)`, shifting the hue by the golden ratio (`0.618`) so that neighboring series do not get similar colors
+- The settings are placed in a `JPopupMenu` set with `JPanel#setComponentPopupMenu(...)`
+    - The number of vertices and the grid style are selected with `JRadioButtonMenuItem`s grouped by a `ButtonGroup`
+    - Adding a series (up to `8`), removing a series, and regenerating the values with random numbers are executed with `JMenuItem`s
+}}
+
+* Reference [#reference]
+- [https://en.wikipedia.org/wiki/Radar_chart Radar chart - Wikipedia]
+- [[AffineTransformを使用してアナログ時計の文字盤に数字を配置する>Swing/ClockWithArabicOrRomanNumerals]]
+
+* Comment [#comment]
+#comment
+#comment

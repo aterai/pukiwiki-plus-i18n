@@ -2,14 +2,21 @@
 category: swing
 folder: CheckBoxRowFilter
 title: JTable内のチェックされた行のみ別のJTableに表示するフィルタを作成する
+title-en: Create a filter that displays only the checked rows of a JTable in another JTable
 tags: [JTable, JCheckBox, RowFilter, TableRowSorter]
 author: aterai
 pubdate: 2016-08-29T01:50:21+09:00
 description: JTableの各行に配置したJCheckBoxが選択されている場合、その行を別のJTableに表示するRowFilterを作成します。
+summary-ja: JTableの各行に配置したJCheckBoxが選択されている場合、その行を別のJTableに表示するRowFilterを作成します。
+summary-en: Creates a RowFilter that displays a row of a JTable in another JTable when the JCheckBox in that row is selected.
 image: https://drive.google.com/uc?id=1NvW9GHFg1_ENevzp5ohu8q4HugyKpkpZdw
 ---
 * Summary [#summary]
 `JTable`の各行に配置した`JCheckBox`が選択されている場合、その行を別の`JTable`に表示する`RowFilter`を作成します。
+
+#en{{
+Creates a `RowFilter` that displays a row of a `JTable` in another `JTable` when the `JCheckBox` in that row is selected.
+}}
 
 #download(https://drive.google.com/uc?id=1NvW9GHFg1_ENevzp5ohu8q4HugyKpkpZdw)
 
@@ -61,6 +68,19 @@ model.addTableModelListener(e -> {
 -- `RowFilter#include(...)`をオーバーライドして`0`列目の値が`Boolean.TRUE`の場合はその行を表示する`RowFilter`を作成して設定
 - 共有の`TableModel`:
 -- `TableModelListener`を設定し、`JCheckBox`の選択などでモデルが更新された場合は`TableRowSorter#allRowsChanged()`を実行してフィルタリングの更新を行う
+
+#en{{
+The example above creates `2` `JTable`s, one for selection and one for display. Both `JTable`s share the same model, but they are configured differently as follows.
+
+- `JTable` for selection:
+    - The values (`Boolean`) in column `0` can be edited with a `JCheckBox`
+- `JTable` for display:
+    - Overrides `JTable#isCellEditable(...)` to disable editing in the `JTable` rather than in the model
+    - Hides column `0` of the model, which holds the `Boolean` values (displayed as a `JCheckBox`), with the `TableColumnModel#removeColumn(...)` method
+    - Creates and sets a `RowFilter` that overrides `RowFilter#include(...)` to display a row if its value in column `0` is `Boolean.TRUE`
+- Shared `TableModel`:
+    - Adds a `TableModelListener` that calls `TableRowSorter#allRowsChanged()` to update the filtering when the model is updated, for example by selecting a `JCheckBox`
+}}
 
 * Reference [#reference]
 - [[JTableのRowFilterを一旦解除してソート>Swing/ResetRowFilter]]

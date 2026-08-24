@@ -2,14 +2,21 @@
 category: swing
 folder: UpdateComboBoxItem
 title: JComboBoxのドロップダウンリスト中にあるアイテムの状態を更新する
+title-en: Update the state of the items in a JComboBox dropdown list
 tags: [JComboBox, JList, JCheckBox, BasicComboPopup, DefaultComboBoxModel]
 author: aterai
 pubdate: 2017-06-12T17:11:53+09:00
 description: JComboBoxのドロップダウンリスト中に設定されたアイテムの状態と描画を更新します。
+summary-ja: JComboBoxのドロップダウンリスト中に設定されたアイテムの状態と描画を更新します。
+summary-en: Updates the state and rendering of the items set in the dropdown list of a JComboBox.
 image: https://drive.google.com/uc?id=1R3XuZTHSo7KbYggs0QI2iKVrHHBawo6f2A
 ---
 * Summary [#summary]
 `JComboBox`のドロップダウンリスト中に設定されたアイテムの状態と描画を更新します。
+
+#en{{
+Updates the state and rendering of the items set in the dropdown list of a `JComboBox`.
+}}
 
 #download(https://drive.google.com/uc?id=1R3XuZTHSo7KbYggs0QI2iKVrHHBawo6f2A)
 
@@ -61,7 +68,28 @@ class CheckedComboBox4<E extends CheckableItem> extends CheckedComboBox<E> {
 + `(remove/insert)ItemAt(...)`
 -- `JComboBox#removeItemAt(...)`でアイテムを削除、`JComboBox#insertItemAt(...)`で状態を更新したアイテムを元の場所に挿入、`JComboBox#setSelectedIndex(...)`で挿入されたアイテムを再選択することで描画を更新
 + `fireContentsChanged(...)`
--- `DefaultComboBoxModel#fireContentsChanged(...)`メソッドは`protected`で直接呼び出せないため、これを呼び出し可能するラッパー`ComboBoxModel`を作成して`JComboBox`に設定してクリックされたアイテムのみ描画を更新
+-- `DefaultComboBoxModel#fireContentsChanged(...)`メソッドは`protected`で直接呼び出せないため、これを呼び出し可能にするラッパー`ComboBoxModel`を作成して`JComboBox`に設定してクリックされたアイテムのみ描画を更新
+
+#en{{
+The list shown in the `BasicComboPopup` of a `JComboBox` is a `JList`, so even if the state of the item clicked with the mouse is updated (in the example above, the selection state of a `JCheckBox` is toggled), its rendering by the cell renderer is not updated, because clicking the same item does not trigger a repaint.
+
+This example tests the following methods for reflecting item updates of a `JComboBox` in its rendering.
+
+- `setSelectedIndex(-1/idx)`
+    - Updates the rendering by clearing the selection with the `JComboBox#setSelectedIndex(-1)` method and then reselecting the clicked item
+    - Reference: [[JComboBoxのアイテムとして表示したJCheckBoxを複数選択する>Swing/CheckedComboBox]]
+- `contentsChanged(...)`
+    - Attempts to update only the clicked item with the `JComboBox#contentsChanged(ListDataEvent)` method, but this does not work as intended
+    - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JComboBox.html#contentsChanged-javax.swing.event.ListDataEvent- JComboBox#contentsChanged(ListDataEvent) (Java Platform SE 8)]
+- `repaint()`
+    - After updating the item, calls the `repaint()` method of both the `JComboBox` and the `JList` obtained from the `BasicComboPopup` to repaint everything
+    - Reference: [[JComboBoxにAnimated GIFを表示する>Swing/AnimatedIconInComboBox]]
+        - The repaint area can also be limited with `list.repaint(list.getCellBounds(index, index));`
+- `(remove/insert)ItemAt(...)`
+    - Updates the rendering by removing the item with `JComboBox#removeItemAt(...)`, inserting the item with its updated state at the original position with `JComboBox#insertItemAt(...)`, and reselecting the inserted item with `JComboBox#setSelectedIndex(...)`
+- `fireContentsChanged(...)`
+    - Since the `DefaultComboBoxModel#fireContentsChanged(...)` method is `protected` and cannot be called directly, creates a wrapper `ComboBoxModel` that makes it callable and sets it on the `JComboBox`, so that only the clicked item is repainted
+}}
 
 * Reference [#reference]
 - [[JComboBoxのアイテムとして表示したJCheckBoxを複数選択する>Swing/CheckedComboBox]]

@@ -2,14 +2,21 @@
 category: swing
 folder: WindowClosing
 title: JFrameの終了をキャンセル
+title-en: Cancel the closing of a JFrame
 tags: [JFrame, WindowListener, JOptionPane]
 author: aterai
 pubdate: 2004-08-09T01:11:16+09:00
 description: JFrameを閉じる前に、本当に終了してよいか、終了をキャンセルするかなどを確認するダイアログを表示します。
+summary-ja: JFrameを閉じる前に、本当に終了してよいか、終了をキャンセルするかなどを確認するダイアログを表示します。
+summary-en: Displays a dialog before a JFrame is closed to confirm whether to really exit or to cancel.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTWuSq18TI/AAAAAAAAAps/aCkiOWRqfDE/s800/WindowClosing.png
 ---
 * Summary [#summary]
 `JFrame`を閉じる前に、本当に終了してよいか、終了をキャンセルするかなどを確認するダイアログを表示します。
+
+#en{{
+Displays a dialog before a `JFrame` is closed to confirm whether to really exit or to cancel.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTWuSq18TI/AAAAAAAAAps/aCkiOWRqfDE/s800/WindowClosing.png)
 
@@ -151,6 +158,46 @@ class SaveHandler extends WindowAdapter implements DocumentListener, ActionListe
 - テキストが変更された場合、タイトル文字列の先頭にアスタリスクを付けることで保存状態の可視化と保持を行っている
 - ドキュメントに文字列が追加されたとき、ソース側から`firePropertyChange`などでリスナーに変更をイベントで報告
 - リスナー側ではこのイベントを受け`JFrame`のタイトルを変更
+
+#en{{
+In the example above, a listener that receives window events is set so that the processing performed when the application exits depends on whether the document has been saved.
+
+- `WindowListener#windowClosing(WindowEvent e)`
+    - The listener method called when the user attempts to close the window from the system menu
+        - Press the KBD{Alt+F4} key if the `OS` is `Windows`
+        - Click the icon at the upper left of the title bar and select Close from the popup menu
+        - Click the `×` button at the upper right of the title bar
+        - To call `windowClosing` of the target `frame` when a `JButton`, `JMenu`, or the like is clicked, use `frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING));`
+    - This method is not called by `frame.dispose();`
+- `WindowListener#windowClosed(WindowEvent e)`
+    - The listener method called when the window has been closed with `frame.dispose()`
+    - `windowClosed` is called automatically after `windowClosing` only with `WindowConstants.DISPOSE_ON_CLOSE`
+    - So that the application can also exit when launched from `Web Start`, this example shuts down the entire `JVM` with `System.exit(0);` in this method, which is always called after `frame.dispose()`
+        - Reference: [https://www.pushing-pixels.org/2008/01/14/when-dispose_on_close-met-webstart.html When DISPOSE_ON_CLOSE met WebStart · Pushing Pixels]
+
+- The `JFrame#setDefaultCloseOperation` method sets the operation performed after the × button at the upper right of the title bar is clicked (the default close operation) and `windowClosing` is called (changes made in `windowClosing` are therefore also effective)
+    - For details on these operations, see the source of `JFrame#processWindowEvent(WindowEvent)`
+- `WindowConstants.DO_NOTHING_ON_CLOSE`
+    - Does nothing after `windowClosing` is called (does not exit)
+    - Same as `return;`
+    - This example sets `WindowConstants.DO_NOTHING_ON_CLOSE`, but so that closing the window from the system menu does the same as the `exit` button at the bottom, `windowClosing` calls the `maybeExit()` method, which handles exiting and calls `frame.dispose();` depending on whether the document has been saved
+- `WindowConstants.HIDE_ON_CLOSE`
+    - The window is hidden after `windowClosing` is called
+    - Same as `setVisible(false);`
+    - Initial value
+- `WindowConstants.DISPOSE_ON_CLOSE`
+    - The window is disposed of after `windowClosing` is called
+    - Same as `dispose();`
+    - `windowClosed` is called afterward because `dispose()` is performed
+- `WindowConstants.EXIT_ON_CLOSE`
+    - The `JVM` is shut down after `windowClosing` is called
+    - Same as `System.exit(0);`
+    - `windowClosed` is not called because `dispose()` is not performed
+
+- When the text is changed, an asterisk is added to the beginning of the title to show and keep track of the save state
+- When text is added to the document, the source notifies the listeners of the change as an event with `firePropertyChange` or the like
+- The listener receives this event and changes the title of the `JFrame`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/WindowListener.html WindowListener (Java Platform SE 8)]

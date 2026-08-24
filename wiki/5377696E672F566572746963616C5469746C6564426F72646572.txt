@@ -1,15 +1,22 @@
 ---
 category: swing
 folder: VerticalTitledBorder
-title: TitledBorderのタイトルを縦(左側)に表示する
+title: TitledBorderのタイトルを縦表示する
+title-en: Display the TitledBorder title vertically
 tags: [Border, TitledBorder, JLabel]
 author: aterai
 pubdate: 2012-06-25T18:19:01+09:00
-description: TitledBorderのタイトル文字列を縦(左側)に表示します。
+description: TitledBorderのタイトル文字列を縦に表示します。
+summary-ja: TitledBorderのタイトル文字列を縦に表示します。
+summary-en: Display the title text of the TitledBorder vertically.
 image: https://lh4.googleusercontent.com/-ndnU9h6kzPw/T-gQmrTVqdI/AAAAAAAABOQ/KwNEpVGLDa0/s800/VerticalTitledBorder.png
 ---
 * Summary [#summary]
-`TitledBorder`のタイトル文字列を縦(左側)に表示します。
+`TitledBorder`のタイトル文字列を縦に表示します。
+
+#en{{
+Display the title text of the `TitledBorder` vertically.
+}}
 
 #download(https://lh4.googleusercontent.com/-ndnU9h6kzPw/T-gQmrTVqdI/AAAAAAAABOQ/KwNEpVGLDa0/s800/VerticalTitledBorder.png)
 
@@ -17,107 +24,113 @@ image: https://lh4.googleusercontent.com/-ndnU9h6kzPw/T-gQmrTVqdI/AAAAAAAABOQ/Kw
 #code(link){{
 class VerticalTitledBorder extends TitledBorder {
   private final JLabel label;
-  public VerticalTitledBorder(String title) {
+
+  protected VerticalTitledBorder(String title) {
     super(title);
     this.label = new JLabel(title);
+    // Fill the label background so that the border line behind the title is hidden
     this.label.setOpaque(true);
     // this.label.putClientProperty(BasicHTML.propertyKey, null);
   }
 
-  @Override public void paintBorder(
-      Component c, Graphics g, int x, int y, int width, int height) {
+  @Override public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
     Border border = getBorder();
     String title = getTitle();
-    if ((title != null) && !title.isEmpty() && border != null) {
-      int edge = (border instanceof TitledBorder) ? 0 : EDGE_SPACING;
-      JLabel label = getLabel(c);
-      Dimension size = label.getPreferredSize();
-      Insets insets = getBorderInsets(border, c, new Insets(0, 0, 0, 0));
+    if (Objects.isNull(title) || title.isEmpty() || Objects.isNull(border)) {
+      super.paintBorder(c, g, x, y, width, height);
+    } else {
+      int edge = border instanceof TitledBorder ? 0 : EDGE_SPACING;
+      JLabel titleLabel = getTitleLabel(c);
+      Dimension size = titleLabel.getPreferredSize();
+      Insets borderInsets = getInnerBorderInsets(border, c, new Insets(0, 0, 0, 0));
 
+      int labelH = size.height;
+      int labelW = Math.min(height - borderInsets.top - borderInsets.bottom, size.width);
       int borderX = x + edge;
       int borderY = y + edge;
       int borderW = width - edge - edge;
       int borderH = height - edge - edge;
 
-      int labelH = size.height;
-      int labelW = height - insets.top - insets.bottom; // TEST: - (edge * 8);
-      if (labelW > size.width) {
-        labelW = size.width;
-      }
-
-      int ileft = edge + insets.left / 2 - labelH / 2;
-      if (ileft < edge) {
-        borderX -= ileft;
-        borderW += ileft;
+      // Center the title on the left border line, the same way as
+      // TitledBorder centers the title on the top border line
+      int labelX = x;
+      int left = edge + borderInsets.left / 2 - labelH / 2;
+      if (left < edge) {
+        borderX -= left;
+        borderW += left;
+      } else {
+        labelX += left;
       }
       border.paintBorder(c, g, borderX, borderY, borderW, borderH);
 
       Graphics2D g2 = (Graphics2D) g.create();
-      g2.translate(0, (height + labelW) / 2);
-      g2.rotate(Math.toRadians(-90));
-      // or: g2.transform(AffineTransform.getQuadrantRotateInstance(-1));
-      label.setSize(labelW, labelH);
-      label.paint(g2);
+      // The (x, y) offset is not zero when nested in another border,
+      // e.g. a TitledBorder or a CompoundBorder
+      g2.translate(labelX, y + (height + labelW) / 2d);
+      g2.transform(AffineTransform.getQuadrantRotateInstance(-1));
+      // or: g2.rotate(-Math.PI / 2d);
+      // or: g2.rotate(Math.toRadians(-90));
+      titleLabel.setSize(labelW, labelH);
+      titleLabel.paint(g2);
       g2.dispose();
-    } else {
-      super.paintBorder(c, g, x, y, width, height);
     }
   }
 
   @Override public Insets getBorderInsets(Component c, Insets insets) {
     Border border = getBorder();
-    insets = getBorderInsets(border, c, insets);
+    Insets borderInsets = getInnerBorderInsets(border, c, insets);
     String title = getTitle();
-    if ((title != null) && !title.isEmpty()) {
-      int edge = (border instanceof TitledBorder) ? 0 : EDGE_SPACING;
-      JLabel label = getLabel(c);
-      Dimension size = label.getPreferredSize();
-      if (insets.left < size.height) {
-        insets.left = size.height - edge;
+    if (Objects.nonNull(title) && !title.isEmpty()) {
+      int edge = border instanceof TitledBorder ? 0 : EDGE_SPACING;
+      Dimension size = getTitleLabel(c).getPreferredSize();
+      if (borderInsets.left < size.height) {
+        borderInsets.left = size.height - edge;
       }
-      insets.top += edge + TEXT_SPACING;
-      insets.left += edge + TEXT_SPACING;
-      insets.right += edge + TEXT_SPACING;
-      insets.bottom += edge + TEXT_SPACING;
+      borderInsets.top += edge + TEXT_SPACING;
+      borderInsets.left += edge + TEXT_SPACING;
+      borderInsets.right += edge + TEXT_SPACING;
+      borderInsets.bottom += edge + TEXT_SPACING;
     }
-    return insets;
+    return borderInsets;
   }
 
-  // Copied from TitledBorder
-  private Color getColor(Component c) {
+  // @see javax/swing/border/TitledBorder.java#getTitleColor(Component)
+  private Color getTitleColor(Component c) {
     Color color = getTitleColor();
-    if (color != null) {
-      return color;
+    if (Objects.isNull(color)) {
+      color = UIManager.getColor("TitledBorder.titleColor");
     }
-    color = UIManager.getColor("TitledBorder.titleColor");
-    if (color != null) {
-      return color;
+    if (Objects.isNull(color) && Objects.nonNull(c)) {
+      color = c.getForeground();
     }
-    return (c != null) ? c.getForeground() : null;
+    return color;
   }
 
-  private JLabel getLabel(Component c) {
-    this.label.setText(getTitle());
-    this.label.setFont(getFont(c));
-    this.label.setForeground(getColor(c));
-    this.label.setComponentOrientation(c.getComponentOrientation());
-    this.label.setEnabled(c.isEnabled());
-    this.label.setBackground(c.getBackground()); // ???
-    return this.label;
+  private JLabel getTitleLabel(Component c) {
+    label.setText(getTitle());
+    label.setFont(getFont(c));
+    label.setForeground(getTitleColor(c));
+    if (Objects.nonNull(c)) {
+      label.setComponentOrientation(c.getComponentOrientation());
+      label.setEnabled(c.isEnabled());
+      label.setBackground(c.getBackground());
+    }
+    return label;
   }
 
-  private static Insets getBorderInsets(
-      Border border, Component c, Insets insets) {
-    if (border == null) {
-      insets.set(0, 0, 0, 0);
+  // @see javax/swing/border/TitledBorder.java#getBorderInsets(Border, Component, Insets)
+  // Reinitialize and return the given insets, as AbstractBorder#getBorderInsets(...) does
+  private static Insets getInnerBorderInsets(Border border, Component c, Insets insets) {
+    Insets ins = insets;
+    if (Objects.isNull(border)) {
+      ins.set(0, 0, 0, 0);
     } else if (border instanceof AbstractBorder) {
-      AbstractBorder ab = (AbstractBorder) border;
-      insets = ab.getBorderInsets(c, insets);
+      ins = ((AbstractBorder) border).getBorderInsets(c, ins);
     } else {
       Insets i = border.getBorderInsets(c);
-      insets.set(i.top, i.left, i.bottom, i.right);
+      ins.set(i.top, i.left, i.bottom, i.right);
     }
-    return insets;
+    return ins;
   }
 }
 }}
@@ -127,9 +140,27 @@ class VerticalTitledBorder extends TitledBorder {
 -- `TitledBorder`のデフォルト(上)
 -- `Java 7`から文字列が`Border`の幅より長い場合`...`で省略されるようになった
 - 中
--- `TitledBorder#paintBorder(...)`などをオーバーライドしてタイトルを左側中央に縦表示
+-- `TitledBorder#paintBorder(...)`、`TitledBorder#getBorderInsets(...)`をオーバーライドしてタイトルを左側中央に縦表示する`VerticalTitledBorder`を作成
+-- タイトル描画用の`JLabel`を`AffineTransform.getQuadrantRotateInstance(-1)`で反時計回りに`90`度回転して描画
+-- タイトルが`Border`の高さより長い場合は`JLabel`の幅を制限して`...`で省略
+-- `JLabel`は不透明にして背景色で塗りつぶし、タイトルの背後にある`Border`の線を非表示にする
 - 右
 -- `TitledBorder`と`VerticalTitledBorder`の組み合わせ
+-- `VerticalTitledBorder`が他の`Border`の内側に配置されて`paintBorder(...)`の描画開始位置`(x, y)`が`(0, 0)`以外になる場合も考慮してタイトルの位置を決定する
+
+#en{{
+- Left
+    - Default `TitledBorder` (top)
+    - Since `Java 7`, the title text is truncated with `...` if it is longer than the width of the `Border`
+- Center
+    - Create a `VerticalTitledBorder` that overrides `TitledBorder#paintBorder(...)` and `TitledBorder#getBorderInsets(...)` to display the title vertically at the center of the left side
+    - Paint the `JLabel` for the title rotated `90` degrees counterclockwise with `AffineTransform.getQuadrantRotateInstance(-1)`
+    - If the title is longer than the height of the `Border`, limit the width of the `JLabel` so that the title is truncated with `...`
+    - Make the `JLabel` opaque and fill it with the background color to hide the `Border` line behind the title
+- Right
+    - Combination of `TitledBorder` and `VerticalTitledBorder`
+    - The title position is calculated taking into account the case where `VerticalTitledBorder` is placed inside another `Border` and the painting origin `(x, y)` of `paintBorder(...)` is not `(0, 0)`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/border/TitledBorder.html TitledBorder (Java Platform SE 8)]

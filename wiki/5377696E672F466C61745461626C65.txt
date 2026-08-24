@@ -2,17 +2,23 @@
 category: swing
 folder: FlatTable
 title: JTableのヘッダやセル罫線の色を統一して罫線の幅が変化しないよう設定する
+title-en: Unify the header and cell border colors of a JTable and keep the border width constant
 tags: [JTable, TableCellRenderer, TableCellEditor, JScrollPane]
 author: aterai
 pubdate: 2020-08-10T06:20:47+09:00
 description: JTableのヘッダ背景色、セル罫線、セルエディタ罫線の色を統一して、セルが編集状態になっても全体の罫線の幅が変化しないよう設定します。
+summary-ja: JTableのヘッダ背景色、セル罫線、セルエディタ罫線の色を統一して、セルが編集状態になっても全体の罫線の幅が変化しないよう設定します。
+summary-en: Unify the colors of the header background, cell borders, and cell editor borders of a JTable, and keep the overall border width unchanged even when a cell is being edited.
 image: https://drive.google.com/uc?id=17yLTgJ-JfE8Pb12xmERIagJ-mQgyDao8
 ---
 * Summary [#summary]
 `JTable`のヘッダ背景色、セル罫線、セルエディタ罫線の色を統一して、セルが編集状態になっても全体の罫線の幅が変化しないよう設定します。
 
-#download(https://drive.google.com/uc?id=17yLTgJ-JfE8Pb12xmERIagJ-mQgyDao8)
+#en{{
+Unify the colors of the header background, cell borders, and cell editor borders of a `JTable`, and keep the overall border width unchanged even when a cell is being edited.
+}}
 
+#download(https://drive.google.com/uc?id=17yLTgJ-JfE8Pb12xmERIagJ-mQgyDao8)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
@@ -82,12 +88,28 @@ header.setDefaultRenderer(new DefaultTableCellRenderer() {
 -- デフォルトの縦`ScrollBar`が表示されると最終列セルの右辺ではなく縦`ScrollBar`の右辺に罫線が描画されてしまうので`JScrollBar`を半透明化して`JTable`内部に配置するよう変更
 --- 参考: [[JScrollBarをJTable上に重ねて表示するJScrollPaneを作成する>Swing/OverlappedScrollBar]]
 
+#en{{
+- `JTable`
+    - Hides the vertical grid lines with `JTable#setShowVerticalLines(false)`
+- `JTableHeader`
+    - Sets a cell renderer that paints its background with the color obtained with `JTable#getGridColor()` using `JTableHeader#setDefaultRenderer(...)`
+- `TableCellRenderer`
+    - Uses a cell renderer with a `Border` that hides all `4` edges for the first cell and draws only the left edge for the other cells
+- `TableCellEditor`
+    - Overrides `JTable#prepareEditor(...)` to set a `Border` that hides all `4` edges for the first cell and draws only the left edge for the other cells
+        - Reference: [[CellEditorのBorderを変更>Swing/CellEditorBorder]]
+- `JScrollPane`
+    - Sets a `Border` that draws all `4` edges with the color obtained with `JTable#getGridColor()` using `JScrollPane#setBorder(...)`
+    - When the default vertical `ScrollBar` is displayed, the border is drawn at the right edge of the vertical `ScrollBar` instead of the right edge of the last column cells, so the `JScrollBar` is made translucent and placed inside the `JTable`
+        - Reference: [[JScrollBarをJTable上に重ねて表示するJScrollPaneを作成する>Swing/OverlappedScrollBar]]
+}}
 
 * Reference [#reference]
 - [[JTableの本体、ヘッダ、親JScrollPaneなどにBorderを設定する>Swing/TableBorder]]
 - [[CellEditorのBorderを変更>Swing/CellEditorBorder]]
 - [[JScrollBarをJTable上に重ねて表示するJScrollPaneを作成する>Swing/OverlappedScrollBar]]
 - [[JTableのセル罫線をMatteBorderで描画する>Swing/SudokuTableBorder]]
+
 * Comment [#comment]
 #comment
 #comment

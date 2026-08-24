@@ -2,38 +2,44 @@
 category: swing
 folder: DnDTable
 title: JTableの行をドラッグ＆ドロップ
+title-en: Drag and drop rows into the JTable
 tags: [JTable, DragAndDrop]
 author: aterai
 pubdate: 2007-04-02T16:29:09+09:00
 description: JTableの行を選択し、その順序をドラッグ＆ドロップで入れ替えます。
+summary-ja: JTableの行を選択し、その順序をドラッグ＆ドロップで入れ替えます。
+summary-en: Select the rows in the JTable and rearrange their order by dragging and dropping them.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTLl0NAFoI/AAAAAAAAAX0/su1r-c7f4V0/s800/DnDTable.png
 ---
 * Summary [#summary]
 `JTable`の行を選択し、その順序をドラッグ＆ドロップで入れ替えます。
 
+#en{{
+Select the rows in the `JTable` and rearrange their order by dragging and dropping them.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTLl0NAFoI/AAAAAAAAAX0/su1r-c7f4V0/s800/DnDTable.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class DnDTable extends JTable implements DragGestureListener, Transferable {
+class DnDTable extends JTable implements DragGestureListener, DragSourceListener, Transferable {
   private static final String NAME = "test";
-  private static final DataFlavor FLAVOR =
-    new DataFlavor(DataFlavor.javaJVMLocalObjectMimeType, NAME);
-  private static final Color LINE_COLOR = new Color(255, 100, 100);
-  private final Rectangle2D targetLine = new Rectangle2D.Float();
+  private static final String MIME_TYPE = DataFlavor.javaJVMLocalObjectMimeType;
+  private static final DataFlavor FLAVOR = new DataFlavor(MIME_TYPE, NAME);
+  private static final Color LINE_COLOR = new Color(0xFF_64_64);
+  private static final Color EVEN_COLOR = new Color(0xF0_F0_F0);
+  private static final int LINE_HEIGHT = 2;
   private int draggedIndex = -1;
-  private int targetIndex  = -1;
+  private int targetIndex = -1;
+  private final Rectangle targetLine = new Rectangle();
 
-  public DnDTable(TableModel model) {
+  protected DnDTable(TableModel model) {
     super(model);
-    //DropTarget dropTarget =
-    new DropTarget(this, DnDConstants.ACTION_COPY_OR_MOVE,
-                   new CDropTargetListener(), true);
-    //DragSource dragSource = new DragSource();
-    new DragSource().createDefaultDragGestureRecognizer(
-        (Component) this, DnDConstants.ACTION_COPY_OR_MOVE,
-        (DragGestureListener) this);
+    new DropTarget(this, DnDConstants.ACTION_COPY_OR_MOVE, new RowDropTargetListener(), true);
+    DragSource ds = DragSource.getDefaultDragSource();
+    ds.createDefaultDragGestureRecognizer(this, DnDConstants.ACTION_COPY_OR_MOVE, this);
   }
+
   @Override protected void paintComponent(Graphics g) {
     super.paintComponent(g);
     if (targetIndex >= 0) {
@@ -44,44 +50,76 @@ class DnDTable extends JTable implements DragGestureListener, Transferable {
     }
   }
 
-  private void initTargetLine(Point p) {
-    Rectangle2D testArea = new Rectangle2D.Float();
-    int cellHeight = getRowHeight();
-    int lineWidth  = getWidth();
-    int lineHeight = 2;
-    int modelSize  = getRowCount();
-    targetIndex = -1;
-    for (int i = 0; i < modelSize; i++) {
-      testArea.setBounds(
-          0, cellHeight * i - cellHeight / 2, lineWidth, cellHeight);
-      if (testArea.contains(p)) {
-        targetIndex = i;
-        targetLine.setBounds(0, i * cellHeight, lineWidth, lineHeight);
-        break;
-      }
+  @Override public Component prepareRenderer(TableCellRenderer tcr, int row, int column) {
+    Component c = super.prepareRenderer(tcr, row, column);
+    if (isRowSelected(row)) {
+      c.setForeground(getSelectionForeground());
+      c.setBackground(getSelectionBackground());
+    } else {
+      c.setForeground(getForeground());
+      c.setBackground(row % 2 == 0 ? EVEN_COLOR : getBackground());
     }
-    if (targetIndex < 0) {
-      targetIndex = modelSize;
-      targetLine.setBounds(
-          0, targetIndex * cellHeight - lineHeight, lineWidth, lineHeight);
+    return c;
+  }
+
+  protected void updateTargetLine(Point p) {
+    int rowCount = getRowCount();
+    int row = rowAtPoint(p);
+    if (row < 0) {
+      targetIndex = rowCount;
+    } else {
+      // Insert after the row if the cursor is in its lower half
+      Rectangle r = getCellRect(row, 0, true);
+      targetIndex = p.y < r.getCenterY() ? row : row + 1;
     }
+    int y;
+    if (targetIndex < rowCount) {
+      y = getCellRect(targetIndex, 0, true).y;
+    } else if (rowCount > 0) {
+      Rectangle r = getCellRect(rowCount - 1, 0, true);
+      y = r.y + r.height - LINE_HEIGHT;
+    } else {
+      y = 0;
+    }
+    targetLine.setBounds(0, y, getWidth(), LINE_HEIGHT);
   }
 
   // Interface: DragGestureListener
   @Override public void dragGestureRecognized(DragGestureEvent e) {
-    if (getSelectedRowCount() > 1) {
-      return;
-    }
     draggedIndex = rowAtPoint(e.getDragOrigin());
-    if (draggedIndex < 0) {
-      return;
+    // Only a single selected row under the drag origin can be moved
+    if (getSelectedRowCount() == 1 && draggedIndex >= 0 && isRowSelected(draggedIndex)) {
+      try {
+        e.startDrag(DragSource.DefaultMoveDrop, this, this);
+      } catch (InvalidDnDOperationException ex) {
+        throw new IllegalStateException(ex);
+      }
     }
-    try {
-      e.startDrag(DragSource.DefaultMoveDrop, (Transferable) this,
-                  new TableDragSourceListener());
-    } catch (InvalidDnDOperationException idoe) {
-      idoe.printStackTrace();
-    }
+  }
+
+  // Interface: DragSourceListener
+  @Override public void dragEnter(DragSourceDragEvent e) {
+    e.getDragSourceContext().setCursor(DragSource.DefaultMoveDrop);
+  }
+
+  @Override public void dragExit(DragSourceEvent e) {
+    e.getDragSourceContext().setCursor(DragSource.DefaultMoveNoDrop);
+  }
+
+  @Override public void dragOver(DragSourceDragEvent e) {
+    /* not needed */
+  }
+
+  @Override public void dropActionChanged(DragSourceDragEvent e) {
+    /* not needed */
+  }
+
+  @Override public void dragDropEnd(DragSourceDropEvent e) {
+    // Always called at the end of a drag, including a cancel or a drop outside the table
+    setCursor(Cursor.getDefaultCursor());
+    draggedIndex = -1;
+    targetIndex = -1;
+    repaint();
   }
 
   // Interface: Transferable
@@ -94,10 +132,10 @@ class DnDTable extends JTable implements DragGestureListener, Transferable {
   }
 
   @Override public boolean isDataFlavorSupported(DataFlavor flavor) {
-    return flavor.getHumanPresentableName().equals(NAME);
+    return FLAVOR.equals(flavor);
   }
 
-  class CDropTargetListener implements DropTargetListener {
+  private final class RowDropTargetListener implements DropTargetListener {
     @Override public void dragExit(DropTargetEvent e) {
       targetIndex = -1;
       repaint();
@@ -111,60 +149,70 @@ class DnDTable extends JTable implements DragGestureListener, Transferable {
       }
     }
 
-    @Override public void dragOver(final DropTargetDragEvent e) {
+    @Override public void dragOver(DropTargetDragEvent e) {
       if (isDragAcceptable(e)) {
         e.acceptDrag(e.getDropAction());
         setCursor(DragSource.DefaultMoveDrop);
+        updateTargetLine(e.getLocation());
+        repaint();
       } else {
         e.rejectDrag();
         setCursor(DragSource.DefaultMoveNoDrop);
-        return;
       }
-      initTargetLine(e.getLocation());
-      repaint();
     }
 
     @Override public void dropActionChanged(DropTargetDragEvent e) {
-      // if (isDragAcceptable(e)) { e.acceptDrag(e.getDropAction()); }
-      // else e.rejectDrag();
+      /* not needed */
     }
 
     @Override public void drop(DropTargetDropEvent e) {
-      DefaultTableModel model = (DefaultTableModel) getModel();
       if (isDropAcceptable(e)) {
-        if (targetIndex == draggedIndex) {
-          setRowSelectionInterval(targetIndex, targetIndex);
-        } else {
-          int tg = targetIndex < draggedIndex ? targetIndex : targetIndex - 1;
-          model.moveRow(draggedIndex, draggedIndex, tg);
-          setRowSelectionInterval(tg, tg);
+        e.acceptDrop(e.getDropAction());
+        DefaultTableModel model = (DefaultTableModel) getModel();
+        // Removing the dragged row shifts the following rows up by one
+        int toIndex = targetIndex > draggedIndex ? targetIndex - 1 : targetIndex;
+        if (toIndex != draggedIndex) {
+          model.moveRow(draggedIndex, draggedIndex, toIndex);
         }
+        setRowSelectionInterval(toIndex, toIndex);
         e.dropComplete(true);
       } else {
-        e.dropComplete(false);
+        e.rejectDrop();
       }
-      e.dropComplete(false);
       setCursor(Cursor.getDefaultCursor());
       targetIndex = -1;
       repaint();
     }
+
     private boolean isDragAcceptable(DropTargetDragEvent e) {
-      DataFlavor[] f = e.getCurrentDataFlavors();
-      return isDataFlavorSupported(f[0]);
+      return draggedIndex >= 0 && e.isDataFlavorSupported(FLAVOR);
     }
+
     private boolean isDropAcceptable(DropTargetDropEvent e) {
-      Transferable t = e.getTransferable();
-      DataFlavor[] f = t.getTransferDataFlavors();
-      return isDataFlavorSupported(f[0]);
+      return draggedIndex >= 0 && targetIndex >= 0 && e.isDataFlavorSupported(FLAVOR);
     }
   }
 }
 }}
 
 * Description [#description]
-ドラッグソースとドラッグターゲットをどちらも`JTable`にして、行の入れ替えがドラッグ＆ドロップで可能になっています。
+- `DragSource`、`DropTarget`を使用してドラッグソースとドロップターゲットをどちらも`JTable`に設定し、行の入れ替えをドラッグ＆ドロップで実行
+-- `1`行のみ選択された状態で、その選択行からドラッグを開始した場合のみ移動可能
+-- `JTable#rowAtPoint(...)`でマウスカーソル下の行を取得し、その行の上半分ならその行の前、下半分ならその行の後ろを挿入位置として赤線を描画
+-- ドロップ時は`DefaultTableModel#moveRow(...)`で行を移動し、移動先の行を選択状態に変更
+-- ドラッグのキャンセルや`JTable`外へのドロップでも挿入位置の赤線やカーソルが残らないよう`DragSourceListener#dragDropEnd(...)`で状態をリセット
+- ポップアップメニューからすべての行を削除可能なので、`TableModel#getColumnClass(...)`は`0`行目の値ではなく固定の列クラス配列から取得
+- このサンプルのドラッグ＆ドロップの手順は、行の入れ替え処理などを除けば[[JListの項目をドラッグ＆ドロップ>Swing/DnDList]]と同等
 
-このサンプルのドラッグ＆ドロップの手順は、行の入れ替え処理などを除けば[[JListの項目をドラッグ＆ドロップ>Swing/DnDList]]と同等です。
+#en{{
+- Use `DragSource` and `DropTarget` to make the `JTable` both the drag source and the drop target, and rearrange the rows by drag and drop
+    - A row can be moved only when exactly one row is selected and the drag starts from that selected row
+    - Get the row under the mouse cursor with `JTable#rowAtPoint(...)`, and draw a red line at the insertion position: before the row if the cursor is in its upper half, after the row if it is in its lower half
+    - On drop, move the row with `DefaultTableModel#moveRow(...)` and select the moved row
+    - Reset the state in `DragSourceListener#dragDropEnd(...)` so that the red insertion line and the cursor do not remain after the drag is cancelled or dropped outside the `JTable`
+- Since all rows can be deleted from the popup menu, `TableModel#getColumnClass(...)` returns a fixed column class array instead of the class of the value in row `0`
+- Except for the row rearrangement, the drag and drop procedure in this example is the same as [[JListの項目をドラッグ＆ドロップ>Swing/DnDList]]
+}}
 
 * Reference [#reference]
 - [[JListの項目をドラッグ＆ドロップ>Swing/DnDList]]

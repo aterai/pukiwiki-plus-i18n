@@ -1,0 +1,168 @@
+---
+category: swing
+folder: ShimmerLabel
+title: JLabelの文字列をシマー効果で装飾する
+title-en: Apply a shimmer effect to the text in a JLabel
+tags: [JLabel, LinearGradientPaint, Animation, JLayer]
+author: aterai
+pubdate: 2026-05-18T00:05:54+09:00
+description: JLabelの文字列をLinearGradientPaintで作成した光沢が移動するアニメーション付きで描画します。
+summary-ja: JLabelの文字列をLinearGradientPaintで作成した光沢が移動するアニメーション付きで描画します。
+summary-en: Draw the text in a JLabel with an animation in which a highlight created with a LinearGradientPaint moves across it.
+image: https://drive.google.com/uc?id=1dTAS_zjZMp5StC2Fc0UmzEuHUQlr9JiR
+---
+* Summary [#summary]
+`JLabel`の文字列を`LinearGradientPaint`で作成した光沢が移動するアニメーション付きで描画します。
+
+#en{{
+Draw the text in a `JLabel` with an animation in which a highlight created with a `LinearGradientPaint` moves across it.
+}}
+
+#download(https://drive.google.com/uc?id=1dTAS_zjZMp5StC2Fc0UmzEuHUQlr9JiR)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class ShimmerLayerUI extends LayerUI<JLabel> {
+  private static final int DELAY = 16;
+  // NOTE: BAND_WIDTH intentionally narrower than the composite variant
+  // for a tighter, sharper highlight on the layer variant.
+  private static final int BAND_WIDTH = 100;
+  private static final float SPEED = 4f;
+  private static final int ALPHA = 180;
+  private static final float[] FRACTIONS = {0f, .5f, 1f};
+  private final Timer timer = new Timer(DELAY, null);
+  private float animX;
+  private transient BufferedImage buffer;
+
+  @Override public void installUI(JComponent c) {
+    super.installUI(c);
+    timer.addActionListener(ev -> {
+      animX += SPEED;
+      if (animX > c.getWidth() + BAND_WIDTH) {
+        animX = -BAND_WIDTH;
+      }
+      c.repaint();
+    });
+    timer.start();
+  }
+
+  @Override public void uninstallUI(JComponent c) {
+    timer.stop();
+    // Otherwise reinstalling this UI would add a second listener and double the speed.
+    Stream.of(timer.getActionListeners()).forEach(timer::removeActionListener);
+    super.uninstallUI(c);
+  }
+
+  // `super.paint()` draws the `JLabel` including its plain text, so the text area is
+  // cleared and then overlaid with the text-only shimmer buffer using SrcOver.
+  // Applying SrcAtop to the whole layer would cause the shimmer to affect the icon as well,
+  // so the text shimmer is composited in a separate buffer before being transferred.
+  @Override public void paint(Graphics g, JComponent c) {
+    super.paint(g, c);
+    @SuppressWarnings("unchecked")
+    JLayer<? extends JLabel> layer = (JLayer<? extends JLabel>) c;
+    JLabel label = layer.getView();
+    if (label != null && ShimmerLayout.hasText(label)) {
+      Graphics2D g2 = (Graphics2D) g.create();
+      Rectangle textRect = ShimmerLayout.getTextRect(label, g2);
+      Point labelOrigin = SwingUtilities.convertPoint(label, 0, 0, c);
+      textRect.translate(labelOrigin.x, labelOrigin.y);
+
+      g2.setPaint(label.getBackground());
+      g2.fill(textRect);
+
+      updateBuffer(label, textRect, c.getSize());
+      g2.drawImage(buffer, 0, 0, c);
+      g2.dispose();
+    }
+  }
+
+  private void updateBuffer(JLabel label, Rectangle textRect, Dimension size) {
+    int w = Math.max(1, size.width);
+    int h = Math.max(1, size.height);
+    if (buffer == null || buffer.getWidth() != w || buffer.getHeight() != h) {
+      buffer = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+    }
+    Graphics2D g2 = buffer.createGraphics();
+    AbstractShimmerLabel.applyRenderingHints(label, g2);
+    g2.setComposite(AlphaComposite.Clear);
+    g2.fillRect(0, 0, w, h);
+    g2.setComposite(AlphaComposite.SrcOver);
+
+    FontMetrics fm = g2.getFontMetrics(label.getFont());
+    float x = textRect.x;
+    float y = textRect.y + fm.getAscent();
+
+    // 1. Draw the text outline to the shimmer buffer (to serve as a mask).
+    g2.setPaint(label.getForeground());
+    FontRenderContext frc = g2.getFontRenderContext();
+    new TextLayout(label.getText(), label.getFont(), frc).draw(g2, x, y);
+
+    // 2. Compose the gradient using SrcAtop (masked by the text's alpha channel).
+    g2.setComposite(AlphaComposite.SrcAtop);
+    Color[] colors = ShimmerColors.gradientColors(label.getForeground(), ALPHA);
+    float endX = animX + BAND_WIDTH;
+    g2.setPaint(new LinearGradientPaint(animX, 0f, endX, 0f, FRACTIONS, colors));
+    g2.fillRect(0, 0, w, h);
+    g2.dispose();
+  }
+}
+}}
+
+* Description [#description]
+- `Standard Area Shimmer`
+-- `JLabel#paintComponent(...)`をオーバーライドして`JLabel`全体に`LinearGradientPaint`で作成した半透明の光沢を上書き
+-- `JLabel`のテキストだけではなく、アイコンや背景にも光沢が描画される
+-- ダークモードには対応していない
+
+- `Text-Only Shimmer (Clipping)`
+-- `Standard Area Shimmer`同様、`JLabel#paintComponent(...)`をオーバーライドして`LinearGradientPaint`で作成した半透明の光沢を描画しているが、テキストのアウトラインでクリップしてアイコンや背景には光沢を描画しない
+-- クリップ領域はアンチエイリアスで滑らかにできないので、文字の縁にジャギーが表示される
+-- [[Fontのアウトラインを取得して文字列の内部を修飾する>Swing/LineSplittingLabel]]
+
+- `Text-Only Shimmer (Composite)`
+-- `Graphics2D#clip(...)`でのクリッピングではなく、別バッファに作成した光沢付き文字列を`AlphaComposite.SrcOver`、`AlphaComposite.SrcAtop`で滑らかに合成
+-- [[Windowの縁をソフトクリッピングでなめらかにする>Swing/SoftClippedWindow]]
+
+- `JLayer Shimmer Label`
+-- `Text-Only Shimmer (Composite)`と同様の光沢付き文字列描画を`JLayer`上で描画
+-- `LayerUI#paint(...)`で`JLabel`を描画した後、文字列領域を背景色でクリアし、別バッファに作成した光沢付き文字列を`AlphaComposite.SrcOver`で重ねる
+--- `JLayer`全体に`AlphaComposite.SrcAtop`を適用するとアイコンにも光沢が描画されるので、文字列のみのバッファで合成する
+
+- 光沢色
+-- `Text-Only Shimmer`と`JLayer Shimmer Label`では前景色の相対輝度が`0.5`以上の場合はダークモードとみなして前景色を白に近づけた色を、それ以外の場合は白を光沢色として使用する
+-- `LinearGradientPaint`は乗算済みではない色で補間を行うので、透明な黒から光沢色へのグラデーションでは光沢の両端が暗くなる
+--- これを避けるため、光沢の両端には光沢色と同じ`RGB`で完全に透明な色を使用する
+
+#en{{
+- `Standard Area Shimmer`
+    - Overrides `JLabel#paintComponent(...)` to paint a translucent highlight created with a `LinearGradientPaint` over the entire `JLabel`
+    - The highlight is painted not only on the `JLabel` text but also on its icon and background
+    - Dark mode is not supported
+- `Text-Only Shimmer (Clipping)`
+    - Like `Standard Area Shimmer`, overrides `JLabel#paintComponent(...)` to paint a translucent highlight created with a `LinearGradientPaint`, but clips it to the text outline so that it is not painted on the icon or background
+    - A clip region cannot be smoothed with antialiasing, so jagged edges appear on the characters
+    - Get the font outline and modify the inside of the string
+- `Text-Only Shimmer (Composite)`
+    - Instead of clipping with `Graphics2D#clip(...)`, smoothly composites the highlighted text created in a separate buffer using `AlphaComposite.SrcOver` and `AlphaComposite.SrcAtop`
+    - Smooth the edges of the window with soft clipping
+- `JLayer Shimmer Label`
+    - Paints highlighted text on a `JLayer` in the same way as `Text-Only Shimmer (Composite)`
+    - After painting the `JLabel` in `LayerUI#paint(...)`, clears the text area with the background color and overlays the highlighted text created in a separate buffer using `AlphaComposite.SrcOver`
+        - Applying `AlphaComposite.SrcAtop` to the entire `JLayer` would also paint the highlight on the icon, so the composition is done in a text-only buffer
+- Highlight color
+    - `Text-Only Shimmer` and `JLayer Shimmer Label` treat a foreground color with a relative luminance of `0.5` or higher as dark mode and use the foreground color blended toward white as the highlight color; otherwise, they use white
+    - `LinearGradientPaint` interpolates non-premultiplied colors, so a gradient from transparent black to the highlight color would darken both edges of the highlight
+        - To avoid this, both edges of the highlight use a fully transparent color with the same `RGB` as the highlight color
+}}
+
+* Reference [#reference]
+- [[JLabelの文字列を点滅させる>Swing/BlinkLabel]]
+- [[JLabelに3つの点がバウンドするローディングアイコンを表示する>Swing/BouncingDots]]
+- [[Fontのアウトラインを取得して文字列の内部を修飾する>Swing/LineSplittingLabel]]
+- [[Windowの縁をソフトクリッピングでなめらかにする>Swing/SoftClippedWindow]]
+- [https://en.wikipedia.org/wiki/Rec._709 Rec. 709 - Wikipedia]
+
+* Comment [#comment]
+#comment
+#comment

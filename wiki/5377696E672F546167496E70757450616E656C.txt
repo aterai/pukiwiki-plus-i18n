@@ -1,0 +1,231 @@
+---
+category: swing
+folder: TagInputPanel
+title: JTextFieldで追加、JLabelで表示、JButtonで削除可能なタグ入力コンポーネントを作成する
+title-en: Create a tag input component that adds tags with a JTextField, displays them with JLabels, and deletes them with JButtons
+tags: [JTextField, JLabel, JButton]
+author: aterai
+pubdate: 2026-01-26T01:05:58+09:00
+description: JTextFieldでタグの追加、JLabelでタグの表示、JButtonでタグの削除を実行するタグ入力コンポーネントを作成します。
+summary-ja: JTextFieldでタグの追加、JLabelでタグの表示、JButtonでタグの削除を実行するタグ入力コンポーネントを作成します。
+summary-en: Create a tag input component that uses a JTextField to add tags, displays them with JLabels, and allows them to be deleted using JButtons.
+image: https://drive.google.com/uc?id=1yVseoGx9LVdDqY7-gnNnoYDutsVSC3dG
+---
+* Summary [#summary]
+`JTextField`でタグの追加、`JLabel`でタグの表示、`JButton`でタグの削除を実行するタグ入力コンポーネントを作成します。
+
+#en{{
+Create a tag input component that uses a `JTextField` to add tags, displays them with `JLabel`s, and allows them to be deleted using `JButton`s.
+}}
+
+#download(https://drive.google.com/uc?id=1yVseoGx9LVdDqY7-gnNnoYDutsVSC3dG)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class TagInputPanel extends JPanel {
+  private final List<String> tags = new ArrayList<>();
+  private final JTextField textField = new JTextField(15);
+  private final JPanel tagContainer = new JPanel(new WrapFlowLayout(FlowLayout.LEFT, 5, 5)) {
+    @Override public void updateUI() {
+      super.updateUI();
+      setBackground(UIManager.getColor("TextField.background"));
+    }
+  };
+
+  protected TagInputPanel() {
+    super(new BorderLayout());
+    textField.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+    textField.addActionListener(e -> {
+      String text = textField.getText().trim();
+      if (!text.isEmpty() && !tags.contains(text)) {
+        addTag(text);
+        textField.setText("");
+      }
+    });
+    textField.addKeyListener(new KeyAdapter() {
+      @Override public void keyPressed(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.VK_BACK_SPACE && textField.getText().isEmpty()) {
+          removeLastTag();
+          e.consume();
+        }
+      }
+    });
+    tagContainer.add(textField);
+    tagContainer.addComponentListener(new ComponentAdapter() {
+      @Override public void componentResized(ComponentEvent e) {
+        // The preferred height depends on the current width, so lay out
+        // the ancestors again after the width has changed
+        e.getComponent().revalidate();
+      }
+    });
+    add(tagContainer);
+  }
+
+  @Override public void updateUI() {
+    super.updateUI();
+    setBorder(UIManager.getBorder("TextField.border"));
+    setBackground(UIManager.getColor("TextField.background"));
+  }
+
+  @Override public final Component add(Component comp) {
+    return super.add(comp);
+  }
+
+  public List<String> getTags() {
+    // Return a read-only view so that callers cannot desynchronize it from the tag components
+    return Collections.unmodifiableList(tags);
+  }
+
+  public Container getTagContainer() {
+    return tagContainer;
+  }
+
+  private void addTag(String text) {
+    JPanel tag = new JPanel(new BorderLayout(5, 0));
+    tag.setName(text);
+    tag.setBackground(new Color(0xE6_F5_FF));
+    // tag.setBackground(UIManager.getColor("Table.dropLineColor"));
+    tag.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(UIManager.getColor("Table.selectionBackground")),
+        BorderFactory.createEmptyBorder(3, 5, 3, 5)
+    ));
+    tags.add(text);
+    tag.add(new JLabel(text));
+    tag.add(createCloseButton(tag), BorderLayout.EAST);
+    tagContainer.add(tag, tagContainer.getComponentCount() - 1);
+    resizeAndRepaint();
+  }
+
+  private JButton createCloseButton(JPanel tag) {
+    JButton closeButton = new JButton("×") {
+      @Override public void updateUI() {
+        super.updateUI();
+        setContentAreaFilled(false);
+        setFocusPainted(false);
+        setFocusable(false);
+        setBorder(BorderFactory.createEmptyBorder());
+      }
+    };
+    closeButton.addActionListener(e -> {
+      tags.remove(tag.getName());
+      tagContainer.remove(tag);
+      resizeAndRepaint();
+    });
+    closeButton.addMouseListener(new MouseAdapter() {
+      @Override public void mouseEntered(MouseEvent e) {
+        e.getComponent().setForeground(Color.RED);
+      }
+
+      @Override public void mouseExited(MouseEvent e) {
+        e.getComponent().setForeground(UIManager.getColor("Button.foreground"));
+      }
+    });
+    return closeButton;
+  }
+
+  private void removeLastTag() {
+    if (!tags.isEmpty()) {
+      // The tag components are kept in the same order as the tags list,
+      // followed by the JTextField, so the last tag shares its index
+      int lastIndex = tags.size() - 1;
+      tags.remove(lastIndex); // Java 21: .removeLast();
+      tagContainer.remove(lastIndex);
+      resizeAndRepaint();
+    }
+  }
+
+  private void resizeAndRepaint() {
+    revalidate();
+    repaint();
+  }
+}
+
+class WrapFlowLayout extends FlowLayout {
+  protected WrapFlowLayout(int align, int hgap, int vgap) {
+    super(align, hgap, vgap);
+  }
+
+  @SuppressWarnings("PMD.AvoidSynchronizedStatement")
+  @Override public Dimension preferredLayoutSize(Container target) {
+    synchronized (target.getTreeLock()) {
+      // Before the first layout the width is unknown, so fall back to a single row
+      return target.getWidth() == 0
+          ? super.preferredLayoutSize(target)
+          : wrappedLayoutSize(target);
+    }
+  }
+
+  private Dimension wrappedLayoutSize(Container target) {
+    int targetWidth = target.getWidth();
+    Insets insets = target.getInsets();
+    int hgap = getHgap();
+    int vgap = getVgap();
+    // Wrap rows with the same rule as FlowLayout#layoutContainer(...)
+    int maxWidth = targetWidth - insets.left - insets.right - hgap * 2;
+    int height = insets.top + insets.bottom + vgap;
+    int rowWidth = 0;
+    int rowHeight = 0;
+    for (Component c : target.getComponents()) {
+      if (c.isVisible()) {
+        Dimension d = c.getPreferredSize();
+        if (rowWidth > 0 && rowWidth + d.width > maxWidth) {
+          height += rowHeight + vgap;
+          rowWidth = 0;
+          rowHeight = 0;
+        }
+        rowWidth += rowWidth > 0 ? hgap + d.width : d.width;
+        rowHeight = Math.max(rowHeight, d.height);
+      }
+    }
+    height += rowHeight + vgap;
+    return new Dimension(targetWidth, height);
+  }
+}
+}}
+
+* Description [#description]
+- タグコンポーネントは`new JPanel(new BorderLayout(5, 0))`で作成した`JPanel`の中央にタグ文字列用の`JLabel`、`BorderLayout.EAST`に削除用の`JButton`を配置して作成
+- これらのタグコンポーネントを左揃えで配置し、幅が足りない場合は折り返すよう`FlowLayout`を継承する`WrapFlowLayout`を使用してタグ配置コンテナを作成
+-- `FlowLayout#preferredLayoutSize(...)`は常にすべてのコンポーネントを一行に並べたサイズを返すため、`WrapFlowLayout`では現在のタグ配置コンテナの幅で`FlowLayout#layoutContainer(...)`と同じ規則で折り返した場合の高さを計算するよう`preferredLayoutSize(...)`をオーバーライド
+-- タグ配置コンテナの幅が未確定(`0`)の場合は一行に並べたサイズを返す
+-- 推奨高さは現在の幅に依存するので、タグ配置コンテナに`ComponentListener`を追加し、幅が変化したら`revalidate()`で親コンテナのレイアウトをやり直してタグ入力コンポーネントの高さを更新
+- `EmptyBorder`で枠線を非表示にしてタグ入力用の`JTextField`を作成
+-- `JTextField`に`ActionListener`を追加しKBD{Enter}キーでタグ追加アクションと`JTextField`のクリアを実行
+-- `JTextField`に`KeyListener`を追加し、`JTextField`が空の状態でKBD{BackSpace}キーを押すと末尾タグの削除と`beep`音のキャンセルを実行
+- タグ配置コンテナに`ContainerListener`を追加し、タグ追加で`componentAdded`、タグ削除で`componentRemoved`が実行されると現在のタグ一覧をカンマ区切りでログ出力
+-- `getTags()`はタグ一覧とタグコンポーネントの不整合を防ぐため、変更不可のリストを返す
+
+#en{{
+- Each tag component is built as a `JPanel` created with `new JPanel(new BorderLayout(5, 0))`, placing a `JLabel` for the tag text in the center and a `JButton` for deletion at `BorderLayout.EAST`
+- A tag container is created with `WrapFlowLayout`, a subclass of `FlowLayout`, to lay out these tag components left-aligned and wrap them when the width is insufficient
+    - Since `FlowLayout#preferredLayoutSize(...)` always returns the size of all components arranged in a single row, `WrapFlowLayout` overrides `preferredLayoutSize(...)` to compute the height when wrapped at the current width of the tag container, using the same rule as `FlowLayout#layoutContainer(...)`
+    - If the width of the tag container is not yet determined (`0`), it returns the single-row size
+    - Since the preferred height depends on the current width, a `ComponentListener` is added to the tag container so that when its width changes, `revalidate()` lays out the parent containers again and updates the height of the tag input component
+- The `JTextField` for tag input is created with an `EmptyBorder` to hide its border
+    - Add an `ActionListener` to the `JTextField` so that pressing KBD{Enter} runs the tag-adding action and clears the `JTextField`
+    - Add a `KeyListener` to the `JTextField` so that pressing KBD{BackSpace} while the `JTextField` is empty removes the last tag and cancels the `beep` sound
+- Add a `ContainerListener` to the tag container so that when `componentAdded` fires on tag addition or `componentRemoved` fires on tag deletion, the current tag list is logged as comma-separated text
+    - `getTags()` returns an unmodifiable list to prevent the tag list from getting out of sync with the tag components
+}}
+
+#code{{
+JTextArea log = new JTextArea();
+TagInputPanel tagInput = new TagInputPanel();
+tagInput.getTagContainer().addContainerListener(new ContainerListener() {
+  @Override public void componentAdded(ContainerEvent e) {
+    log.setText(String.join(", ", tagInput.getTags()));
+  }
+
+  @Override public void componentRemoved(ContainerEvent e) {
+    log.setText(String.join(", ", tagInput.getTags()));
+  }
+});
+}}
+
+* Reference [#reference]
+- [[JTabbedPaneにタブを閉じるボタンを追加>Swing/TabWithCloseButton]]
+- [https://stackoverflow.com/questions/23591501/tag-input-in-java-swing Tag Input in Java Swing - Stack Overflow]
+
+* Comment [#comment]
+#comment
+#comment

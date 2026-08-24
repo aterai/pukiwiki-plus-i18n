@@ -2,14 +2,21 @@
 category: swing
 folder: ItemListenerActionListener
 title: ItemListenerとActionListenerの動作の違いを比較する
+title-en: Compare the behavior of ItemListener and ActionListener
 tags: [ItemListener, ActionListener, JComboBox, JCheckBox, JRadioButton, ButtonGroup]
 author: aterai
 pubdate: 2018-04-23T18:28:12+09:00
 description: JComboBoxやJCheckBoxなどに設定したItemListenerとActionListenerの動作を比較テストします。
+summary-ja: JComboBoxやJCheckBoxなどに設定したItemListenerとActionListenerの動作を比較テストします。
+summary-en: Test and compare the behavior of an ItemListener and an ActionListener set on JComboBox, JCheckBox, and other components.
 image: https://drive.google.com/uc?id=1xpBmSl-frNjI1eCiUe2pzY2vo6Zp_FpKjA
 ---
 * Summary [#summary]
 `JComboBox`や`JCheckBox`などに設定した`ItemListener`と`ActionListener`の動作を比較テストします。
+
+#en{{
+Test and compare the behavior of an `ItemListener` and an `ActionListener` set on `JComboBox`, `JCheckBox`, and other components.
+}}
 
 #download(https://drive.google.com/uc?id=1xpBmSl-frNjI1eCiUe2pzY2vo6Zp_FpKjA)
 
@@ -57,7 +64,7 @@ combo.addActionListener(e -> {
 
 `JRadioButton`(`ButtonGroup`)
 - `ItemListener`
--- `ItemEvent#getItemSelectable()`、または`ItemEvent#getItem()`でイベント元の`JCheckBox`が取得可能
+-- `ItemEvent#getItemSelectable()`、または`ItemEvent#getItem()`でイベント元の`JRadioButton`が取得可能
 -- `ItemEvent#getStateChange()`で`JRadioButton`が選択されたかを取得可能
 -- `JRadioButton#setSelected(...)`メソッドなどを使用して`JRadioButton`を直接マウスやキー入力で操作しなくても、`ItemEvent`は発生する
 -- `JRadioButton#setSelected(...)`メソッドを使用しても選択状態が変化しない場合、`ItemEvent`は発生しない
@@ -66,6 +73,47 @@ combo.addActionListener(e -> {
 -- `ActionEvent#getSource()`でイベント元の`JRadioButton`が取得可能
 -- デフォルトの`JRadioButton`は`ActionEvent#getActionCommand()`で`JRadioButton#getText()`と同じ値を返す
 -- `JRadioButton#setSelected(...)`メソッドなどを使用して`JRadioButton`の状態を変更しても`ActionEvent`は発生しない
+
+#en{{
+`JComboBox`
+
+- `ItemListener`
+    - The source `JComboBox` of the event can be obtained with `ItemEvent#getItemSelectable()`
+    - The item selected in the `JComboBox` can be obtained with `ItemEvent#getItem()`
+    - Whether an item of the `JComboBox` was selected or deselected can be obtained with `ItemEvent#getStateChange()`
+    - An `ItemEvent` occurs even if the `JComboBox` is not operated directly with the mouse or keyboard, for example when the `JComboBox#setSelectedIndex(...)` method is used
+    - An `ItemEvent` does not occur when the same item of the `JComboBox` is selected again
+- `ActionListener`
+    - The source `JComboBox` of the event can be obtained with `ActionEvent#getSource()`
+    - For a default `JComboBox`, `ActionEvent#getActionCommand()` returns `comboBoxChanged`
+    - An `ActionEvent` occurs even if the `JComboBox` is not operated directly with the mouse or keyboard, for example when the `JComboBox#setSelectedIndex(...)` method is used
+    - An `ActionEvent` occurs even when the same item of the `JComboBox` is selected again
+
+`JCheckBox`
+
+- `ItemListener`
+    - The source `JCheckBox` of the event can be obtained with `ItemEvent#getItemSelectable()` or `ItemEvent#getItem()`
+    - Whether the `JCheckBox` was selected can be obtained with `ItemEvent#getStateChange()`
+    - An `ItemEvent` occurs even if the `JCheckBox` is not operated directly with the mouse or keyboard, for example when the `JCheckBox#setSelected(...)` method is used
+    - An `ItemEvent` does not occur if the selection state does not change when the `JCheckBox#setSelected(...)` method is used
+- `ActionListener`
+    - The source `JCheckBox` of the event can be obtained with `ActionEvent#getSource()`
+    - For a default `JCheckBox`, `ActionEvent#getActionCommand()` returns the same value as `JCheckBox#getText()`
+    - An `ActionEvent` does not occur when the state of the `JCheckBox` is changed with the `JCheckBox#setSelected(...)` method or similar
+
+`JRadioButton` (`ButtonGroup`)
+
+- `ItemListener`
+    - The source `JRadioButton` of the event can be obtained with `ItemEvent#getItemSelectable()` or `ItemEvent#getItem()`
+    - Whether the `JRadioButton` was selected can be obtained with `ItemEvent#getStateChange()`
+    - An `ItemEvent` occurs even if the `JRadioButton` is not operated directly with the mouse or keyboard, for example when the `JRadioButton#setSelected(...)` method is used
+    - An `ItemEvent` does not occur if the selection state does not change when the `JRadioButton#setSelected(...)` method is used
+    - `ButtonGroup#getSelection()` returns `null` when the selection is changed with the `JRadioButton#setSelected(...)` method, and returns the corresponding `ButtonModel` when the selection is changed with the mouse or similar
+- `ActionListener`
+    - The source `JRadioButton` of the event can be obtained with `ActionEvent#getSource()`
+    - For a default `JRadioButton`, `ActionEvent#getActionCommand()` returns the same value as `JRadioButton#getText()`
+    - An `ActionEvent` does not occur when the state of the `JRadioButton` is changed with the `JRadioButton#setSelected(...)` method or similar
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/9882845/jcheckbox-actionlistener-and-itemlistener java - JCheckbox - ActionListener and ItemListener? - Stack Overflow]

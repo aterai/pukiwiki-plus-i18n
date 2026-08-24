@@ -2,30 +2,40 @@
 category: swing
 folder: IconTitledBorder
 title: TitledBorderのタイトルにアイコンを表示する
-tags: [Border, TitledBorder, ImageIcon, Html]
+title-en: Display an icon in the title of TitledBorder
+tags: [Border, TitledBorder, ImageIcon, HTML]
 author: aterai
 pubdate: 2015-09-07T00:03:04+09:00
 description: TitledBorderのタイトルに文字列だけでなく、アイコンを表示するように設定します。
+summary-ja: TitledBorderのタイトルに文字列だけでなく、アイコンを表示するように設定します。
+summary-en: This sets the TitledBorder to display an icon in addition to text in its title.
 image: https://lh3.googleusercontent.com/-CoxU1H7Z550/VexP9UAQdbI/AAAAAAAAOBI/QIVGOXu5MNE/s800-Ic42/IconTitledBorder.png
 ---
 * Summary [#summary]
 `TitledBorder`のタイトルに文字列だけでなく、アイコンを表示するように設定します。
 
+#en{{
+This sets the `TitledBorder` to display an icon in addition to text in its title.
+}}
+
 #download(https://lh3.googleusercontent.com/-CoxU1H7Z550/VexP9UAQdbI/AAAAAAAAOBI/QIVGOXu5MNE/s800-Ic42/IconTitledBorder.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-URL url = getClass().getResource("16x16.png");
+ClassLoader cl = Thread.currentThread().getContextClassLoader();
+URL url = cl.getResource("example/16x16.png");
 String path = url.toString();
+String img = String.format("<img src='%s' />", path);
+String table = "<table cellpadding='0'>";
 String title = String.format(
-  "<html><table cellpadding='0'><tr><td><img src='%s'></td><td>test</td></tr></table></html>", path);
-panel.setBorder(BorderFactory.createTitledBorder(title));
+    "<html>%s<tr><td>%s</td><td>test</td></tr></table>", table, img);
+label.setBorder(BorderFactory.createTitledBorder(title));
 }}
 
 * Description [#description]
 - `<img>`
--- `TitledBorder#setTitle(...)`を使用して`<img>`タグでアイコンを指定した`Html`テキストを設定
--- `Class#getResource(...)`でアイコンの`URL`を取得して`<img>`タグのソースに指定
+-- `BorderFactory.createTitledBorder(...)`で`<img>`タグを使用してアイコンを指定した`Html`テキストをタイトルに設定
+-- `ClassLoader#getResource(...)`でアイコンの`URL`を取得して`<img>`タグのソースに指定
 -- アイコンとテキストのベースラインが揃っていない
 - `<table>` + `<img>`
 -- `<table><tr>`タグを使用して、アイコンとテキストのベースラインを揃える
@@ -33,10 +43,37 @@ panel.setBorder(BorderFactory.createTitledBorder(title));
 -- `TitledBorder#paintBorder(...)`をオーバーライドしてアイコンを描画
 -- タイトル文字列に半角空白で余白を作成し、位置を決め打ちでアイコンを描画
 - `ComponentTitledBorder`
--- [[BorderにJComponentを配置>Swing/ComponentTitledBorder]]からマウスリスナーなどを削除し、アイコンを追加した`JLabel`を適用
+-- [[BorderにJComponentを配置>Swing/ComponentTitledBorder]]からマウスリスナーなどを削除し、アイコンを追加した`JLabel`をタイトルとして描画
+-- `SwingUtilities.paintComponent(...)`で`JLabel`を描画
+- 注: [https://bugs.openjdk.org/browse/JDK-8349111 &#91;JDK-8349111&#93; Enhance Swing supports - Java Bug System]で、`TitledBorder`が`Border`を設定したコンポーネントのクライアントプロパティ`html.disable`をタイトル描画用の`JLabel`にコピーするよう変更された
+-- この変更は`2025`年`7`月のセキュリティアップデートで`JDK 11.0.28`、`17.0.16`、`21.0.8`、`24.0.2`に含まれ、`JDK 25`以降にも含まれる
+-- このサンプルではタイトルの`Html`文字列をそのままテキストとして表示するため`JLabel`に`html.disable`を設定しているが、この`JLabel`に`TitledBorder`を設定するとタイトルの`Html`も無効になってアイコンが表示されない
+-- このため`Border`は`html.disable`を設定していない親の`JPanel`に設定している
+
+#en{{
+- `<img>`
+    - Use `BorderFactory.createTitledBorder(...)` to set the title to `HTML` text that specifies an icon with the `<img>` tag
+    - Get the `URL` of the icon with `ClassLoader#getResource(...)` and use it as the source of the `<img>` tag
+    - The baselines of the icon and the text are not aligned
+- `<table>` + `<img>`
+    - Use the `<table><tr>` tags to align the baselines of the icon and the text
+- `TitledBorder#paintBorder(...)`
+    - Override `TitledBorder#paintBorder(...)` to paint the icon
+    - Make room with leading half-width spaces in the title string and paint the icon at a fixed position
+- `ComponentTitledBorder`
+    - Remove the mouse listeners and so on from [[BorderにJComponentを配置>Swing/ComponentTitledBorder]], and paint a `JLabel` with an icon as the title
+    - Paint the `JLabel` with `SwingUtilities.paintComponent(...)`
+- Note: Since [https://bugs.openjdk.org/browse/JDK-8349111 &#91;JDK-8349111&#93; Enhance Swing supports - Java Bug System], `TitledBorder` copies the `html.disable` client property of the bordered component to the `JLabel` used to paint the title
+    - This change is included in `JDK 11.0.28`, `17.0.16`, `21.0.8` and `24.0.2` as part of the July 2025 security update, and in `JDK 25` and later
+    - This example sets `html.disable` on the `JLabel` to show the `HTML` title string as plain text, so setting the `TitledBorder` on that `JLabel` also disables `HTML` in the title and the icon is not displayed
+    - Therefore, the `Border` is set on the parent `JPanel`, which does not have `html.disable` set
+}}
 
 * Reference [#reference]
 - [[BorderにJComponentを配置>Swing/ComponentTitledBorder]]
+- [https://bugs.openjdk.org/browse/JDK-8349111 &#91;JDK-8349111&#93; Enhance Swing supports - Java Bug System]
+- [https://github.com/openjdk/jdk/commit/d3429ada8fc6184bc5285b299c5a5c533ba6bd00 8349111: Enhance Swing supports · openjdk/jdk@d3429ad]
+- [[JLabelなどのHtmlレンダリングを無効化>Swing/HtmlDisable]]
 
 * Comment [#comment]
 #comment

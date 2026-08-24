@@ -2,31 +2,72 @@
 category: swing
 folder: DnDReorderTable
 title: TransferHandlerを使ってJTableの行をドラッグ＆ドロップ、並べ替え
+title-en: Reorder JTable rows by drag and drop using TransferHandler
 tags: [JTable, TransferHandler, DragAndDrop]
 author: aterai
 pubdate: 2009-09-07T15:58:48+09:00
 description: JTableの行を複数選択し、ドラッグ＆ドロップで並べ替えを可能にするTransferHandlerを作成します。
+summary-ja: JTableの行を複数選択し、ドラッグ＆ドロップで並べ替えを可能にするTransferHandlerを作成します。
+summary-en: Create a TransferHandler that allows you to select multiple rows in a JTable and reorder them by drag and drop.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTLg-5HyXI/AAAAAAAAAXs/Wda5rMSf-1c/s800/DnDReorderTable.png
 ---
 * Summary [#summary]
 `JTable`の行を複数選択し、ドラッグ＆ドロップで並べ替えを可能にする`TransferHandler`を作成します。
 
+#en{{
+Create a `TransferHandler` that allows you to select multiple rows in a `JTable` and reorder them by drag and drop.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTLg-5HyXI/AAAAAAAAAXs/Wda5rMSf-1c/s800/DnDReorderTable.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JTable table = new JTable(model);
-table.getSelectionModel().setSelectionMode(
-    ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-table.setTransferHandler(new TableRowTransferHandler());
+TransferHandler handler = new TableRowTransferHandler();
+JTable table = new JTable(makeModel());
+table.getSelectionModel().setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+table.setTransferHandler(handler);
 table.setDropMode(DropMode.INSERT_ROWS);
 table.setDragEnabled(true);
+table.setFillsViewportHeight(true);
 }}
 
 * Description [#description]
-上記のサンプルの`TransferHandler`(`JDK 6`で導入された`TransferHandler#canImport`メソッドなどを使用)は、[[TransferHandlerを使ったJListのドラッグ＆ドロップによる並べ替え>Swing/DnDReorderList]]のものとほぼ同じです。
+上記のサンプルの`TransferHandler`(`JDK 6`で導入された`TransferHandler#canImport(TransferSupport)`メソッドなどを使用)は、[[TransferHandlerを使ったJListのドラッグ＆ドロップによる並べ替え>Swing/DnDReorderList]]のものとほぼ同じです。
 
 - [[JTableの行をドラッグ＆ドロップ>Swing/DnDTable]]とは異なり、複数行を選択して`Drag & Drop`による移動が可能
+- `TransferHandler#createTransferable(...)`でドラッグ開始時に選択されている行のインデックスを保存し、`TransferHandler#importData(...)`でドロップ位置にその行データのコピーを挿入
+- `TransferHandler#exportDone(...)`で転送のアクションが`MOVE`の場合のみ元の行を削除
+-- ドロップ位置以降にある元の行は挿入した行数だけ下にずれているので、インデックスを補正してから末尾側の行から順に削除
+- `TransferHandler#canImport(...)`でドロップ可能かどうかに応じて`GlassPane`のカーソルを切り替え
+
+#en{{
+The `TransferHandler` in the above example (which uses methods such as `TransferHandler#canImport(TransferSupport)` introduced in `JDK 6`) is almost the same as the one in Drag-and-drop sorting of JLists using TransferHandler.
+
+- Unlike Drag and drop rows into the JTable, multiple rows can be selected and moved by `Drag & Drop`
+- `TransferHandler#createTransferable(...)` saves the indices of the rows selected at the start of the drag, and `TransferHandler#importData(...)` inserts copies of those rows at the drop location
+- `TransferHandler#exportDone(...)` removes the original rows only if the transfer action is `MOVE`
+    - The original rows at or after the drop location have been shifted down by the number of inserted rows, so their indices are adjusted before the rows are removed starting from the bottom
+- `TransferHandler#canImport(...)` switches the cursor of the `GlassPane` depending on whether a drop is possible
+}}
+
+#code{{
+private void cleanup(JComponent c, boolean remove) {
+  c.getRootPane().getGlassPane().setVisible(false);
+  // c.setCursor(Cursor.getDefaultCursor());
+  if (remove && !indices.isEmpty()) {
+    DefaultTableModel model = (DefaultTableModel) ((JTable) c).getModel();
+    // Remove from the bottom so that the remaining indices stay valid.
+    // Rows at or after the drop location were shifted down by the inserted rows.
+    for (int i = indices.size() - 1; i >= 0; i--) {
+      int idx = indices.get(i);
+      model.removeRow(addCount > 0 && idx >= addIndex ? idx + addCount : idx);
+    }
+  }
+  indices.clear();
+  addCount = 0;
+  addIndex = -1;
+}
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/tutorial/uiswing/examples/dnd/index.html#BasicDnD Drag and Drop and Data Transfer: Examples (The Java™ Tutorials > Creating a GUI with JFC/Swing > Drag and Drop and Data Transfer)]

@@ -2,10 +2,13 @@
 category: swing
 folder: TableHighlightRegexFilter
 title: JTableの検索結果をRowFilterとHighlighterで強調表示する
+title-en: Show JTable search results with a RowFilter and a Highlighter
 tags: [JTable, RowFilter, TableRowSorter, Highlighter, TableCellRenderer, JTextField, Pattern, Matcher]
 author: aterai
 pubdate: 2013-07-29T00:24:19+09:00
 description: JTableで正規表現による検索結果をRowFilterとHighlighterを使用して表現します。
+summary-ja: JTableで正規表現による検索結果をRowFilterとHighlighterを使用して表現します。
+summary-en: Shows the results of a regular expression search in a JTable using a RowFilter and a Highlighter.
 image: https://lh3.googleusercontent.com/-9b6L1m5fhBk/UfUzbWaYGtI/AAAAAAAABw8/xhrIa_pJXls/s800/TableHighlightRegexFilter.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2013/07/jtable-highlighting-and-filtering-with.html
@@ -14,30 +17,25 @@ hreflang:
 * Summary [#summary]
 `JTable`で正規表現による検索結果を`RowFilter`と`Highlighter`を使用して表現します。
 
+#en{{
+Shows the results of a regular expression search in a `JTable` using a `RowFilter` and a `Highlighter`.
+}}
+
 #download(https://lh3.googleusercontent.com/-9b6L1m5fhBk/UfUzbWaYGtI/AAAAAAAABw8/xhrIa_pJXls/s800/TableHighlightRegexFilter.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class HighlightTableCellRenderer
-    extends JTextField implements TableCellRenderer {
-  private static final Color BGC= new Color(220, 240, 255);
-  private final transient Highlighter.HighlightPainter highlightPainter
-    = new DefaultHighlighter.DefaultHighlightPainter(Color.YELLOW);
-  private String pattern = "";
-  private String prev;
+class HighlightTableCellRenderer extends JTextField implements TableCellRenderer {
+  private static final Color SELECTION_BGC = new Color(0xDC_F0_FF);
+  private static final HighlightPainter HIGHLIGHT = new DefaultHighlightPainter(Color.YELLOW);
+  private Pattern pattern = Pattern.compile("");
 
-  public boolean setPattern(String str) {
-    if (str == null || str.equals(pattern)) {
-      return false;
-    } else {
-      prev = pattern;
-      pattern = str;
-      return true;
-    }
+  public void setPattern(Pattern newPattern) {
+    pattern = newPattern;
   }
 
-  public HighlightTableCellRenderer() {
-    super();
+  @Override public void updateUI() {
+    super.updateUI();
     setOpaque(true);
     setBorder(BorderFactory.createEmptyBorder());
     setForeground(Color.BLACK);
@@ -45,27 +43,25 @@ class HighlightTableCellRenderer
     setEditable(false);
   }
 
-  @Override public Component getTableCellRendererComponent(
-      JTable table, Object value, boolean isSelected,
-      boolean hasFocus, int row, int column) {
+  @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
     String txt = Objects.toString(value, "");
     Highlighter highlighter = getHighlighter();
     highlighter.removeAllHighlights();
     setText(txt);
-    setBackground(isSelected ? BGC : Color.WHITE);
-    if (pattern != null && !pattern.isEmpty() && !pattern.equals(prev)) {
-      Matcher matcher = Pattern.compile(pattern).matcher(txt);
-      int pos = 0;
-      while (matcher.find(pos) && !matcher.group().isEmpty()) {
-        int start = matcher.start();
-        int end   = matcher.end();
-        try {
-          highlighter.addHighlight(start, end, highlightPainter);
-        } catch (BadLocationException | PatternSyntaxException e) {
-          e.printStackTrace();
+    setBackground(isSelected ? SELECTION_BGC : Color.WHITE);
+    Matcher matcher = pattern.matcher(txt);
+    try {
+      while (matcher.find()) {
+        // Skip empty matches (e.g. "a*"), Matcher#find() advances past them by itself
+        if (matcher.end() > matcher.start()) {
+          highlighter.addHighlight(matcher.start(), matcher.end(), HIGHLIGHT);
         }
-        pos = end;
       }
+    } catch (BadLocationException ex) {
+      // should never happen
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+      wrap.initCause(ex);
+      throw wrap;
     }
     return this;
   }
@@ -79,11 +75,22 @@ class HighlightTableCellRenderer
 - 行のフィルタリング
 -- 参考: [[RowFilterでJTableの行をフィルタリング>Swing/RowFilter]]
 -- `RowFilter.regexFilter(pattern)`で正規表現を使用するフィルタを作成し、その検索にマッチする行以外は非表示
+-- 正規表現が不正な場合は検索欄の背景色を変更し、直前の有効なパターンでの絞り込みとハイライトを維持する
+
+#en{{
+- Highlighting text in cells
+    - Reference: [[JTreeのノード中の文字列をハイライトする>Swing/HighlightWordInNode]]
+    - Creates a `TableCellRenderer` that extends `JTextField` and highlights the search results with the `JTextField#getHighlighter()#addHighlight(...)` method
+- Filtering rows
+    - Reference: [[RowFilterでJTableの行をフィルタリング>Swing/RowFilter]]
+    - Creates a filter that uses a regular expression with `RowFilter.regexFilter(pattern)` and hides the rows that do not match the search
+    - When the regular expression is invalid, the background color of the search field changes, and the filter and highlights of the last valid pattern are kept
+}}
 
 * Reference [#reference]
 - [[JTreeのノード中の文字列をハイライトする>Swing/HighlightWordInNode]]
 - [[RowFilterでJTableの行をフィルタリング>Swing/RowFilter]]
-- [[JTableのセル内文字列をHTMLタグを使用してハイライト>Swing/TableCellHtmlHighlighter]]
+- [[JTableのセル内文字列をHTMLタグでハイライト>Swing/TableCellHtmlHighlighter]]
 
 * Comment [#comment]
 #comment

@@ -2,33 +2,63 @@
 category: swing
 folder: MultiClickThreshhold
 title: JButtonの連続クリックを防止するためのしきい値を設定する
+title-en: Set a Threshold to Prevent Consecutive Clicks on a JButton
 tags: [JButton, AbstractButton, JOptionPane]
 author: aterai
 pubdate: 2017-12-18T14:37:03+09:00
 description: JButtonの連続クリックを防止するため、後続イベントが発生可能になるまでのクリック間隔をミリ秒単位で設定します。
+summary-ja: JButtonの連続クリックを防止するため、後続イベントが発生可能になるまでのクリック間隔をミリ秒単位で設定します。
+summary-en: Sets the minimum interval, in milliseconds, between clicks on a JButton so that consecutive clicks do not fire repeated action events.
 image: https://drive.google.com/uc?id=1lZG2M7FhA2stxNChg3nd2r7NSrsXeb4ohg
 ---
 * Summary [#summary]
 `JButton`の連続クリックを防止するため、後続イベントが発生可能になるまでのクリック間隔をミリ秒単位で設定します。
 
+#en{{
+Sets the minimum interval, in milliseconds, between clicks on a `JButton` so that consecutive clicks do not fire repeated action events.
+}}
+
 #download(https://drive.google.com/uc?id=1lZG2M7FhA2stxNChg3nd2r7NSrsXeb4ohg)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-button.setMultiClickThreshhold(500);
+AtomicInteger counter = new AtomicInteger();
+JButton button = new JButton("add");
+button.addActionListener(e -> addInternalFrame(desktop, counter.getAndIncrement()));
+
+long threshold = button.getMultiClickThreshhold();
+SpinnerNumberModel model = new SpinnerNumberModel(threshold, 0L, 10_000L, 100L);
+model.addChangeListener(e -> button.setMultiClickThreshhold(model.getNumber().longValue()));
 }}
 
 * Description [#description]
-上記のサンプルでは、マウスでの連続クリックを実行した場合に後続イベントが発生可能になるまでの間隔をミリ秒単位で変更できます。
+上記のサンプルでは、`JSpinner`で`JButton#setMultiClickThreshhold(long)`に設定する値をミリ秒単位で変更し、マウスで連続クリックした場合に後続のイベントが発生可能になるまでの間隔を調整できます。
 
 - `0`: `JButton`のデフォルトは`0`ミリ秒
 -- ボタンを連打するとその回数分`JInternalFrame`が生成される
 - `500`: `JOptionPane`などのオプションボタンは`500`ミリ秒がデフォルト
--- `UIManager.getInt("OptionPane.buttonClickThreshhold")`で取得できる値は`LookAndFeel`に依存する？
+-- `UIManager.getInt("OptionPane.buttonClickThreshhold")`で取得できる値は`LookAndFeel`に依存する
+--- `MetalLookAndFeel`や`WindowsLookAndFeel`では`500`だが、このサンプルで使用している`NimbusLookAndFeel`では`UIManager.get("OptionPane.buttonClickThreshhold")`が`null`になる
 -- `500`ミリ秒より短い間隔でボタンを連打しても後続のイベントは無視されるため`JInternalFrame`は最初の一つしか生成されない
+- フォルダ名中の`Threshhold`は`Threshold`のスペルミスと思われるが、[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/AbstractButton.html#setMultiClickThreshhold-long- AbstractButton#setMultiClickThreshhold(long)]に合わせて、このサンプルでも`Threshhold`のスペルを採用している
+-- [https://bugs.openjdk.org/browse/JDK-4607091 &#91;JDK-4607091&#93; "getMultiClickThreshhold" & "setMultiClickThreshhold" methods are misspelled - Java Bug System]
+
+#en{{
+This demo lets you change the value passed to `JButton#setMultiClickThreshhold(long)` (in milliseconds) with a `JSpinner`, which adjusts how long a subsequent event is ignored after a click when the button is clicked repeatedly with the mouse.
+
+- `0`: the default for `JButton` is `0` milliseconds
+    - Clicking the button repeatedly creates as many `JInternalFrame`s as the number of clicks
+- `500`: option buttons such as those in `JOptionPane` use `500` milliseconds by default
+    - The value returned by `UIManager.getInt("OptionPane.buttonClickThreshhold")` depends on the `LookAndFeel`
+        - It is `500` for `MetalLookAndFeel` and `WindowsLookAndFeel`, but `UIManager.get("OptionPane.buttonClickThreshhold")` returns `null` for the `NimbusLookAndFeel` used in this demo
+    - Clicks repeated at intervals shorter than `500` milliseconds are ignored, so only the first `JInternalFrame` is created
+- `Threshhold` may be a misspelling of `Threshold`, but this demo keeps the `Threshhold` spelling to match the API name in [https://docs.oracle.com/javase/8/docs/api/javax/swing/AbstractButton.html#setMultiClickThreshhold-long- AbstractButton#setMultiClickThreshhold(long)]
+    - [https://bugs.openjdk.org/browse/JDK-4607091 &#91;JDK-4607091&#93; "getMultiClickThreshhold" & "setMultiClickThreshhold" methods are misspelled - Java Bug System]
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/AbstractButton.html#setMultiClickThreshhold-long- AbstractButton#setMultiClickThreshhold(long) (Java Platform SE 8)]
+- [https://bugs.openjdk.org/browse/JDK-4607091 &#91;JDK-4607091&#93; "getMultiClickThreshhold" & "setMultiClickThreshhold" methods are misspelled - Java Bug System]
 
 * Comment [#comment]
 #comment

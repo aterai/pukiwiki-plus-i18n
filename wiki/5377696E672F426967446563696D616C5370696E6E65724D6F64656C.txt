@@ -2,14 +2,21 @@
 category: swing
 folder: BigDecimalSpinnerModel
 title: JSpinnerの上下限値をBigDecimalで比較する
+title-en: Compare the upper and lower limits of a JSpinner using BigDecimal
 tags: [JSpinner, BigDecimal, SpinnerNumberModel]
 author: aterai
 pubdate: 2014-01-20T02:06:20+09:00
 description: JSpinnerで浮動小数点型のモデルを使用する場合、最大値と最小値の比較をBigDecimalで行うよう変更します。
+summary-ja: JSpinnerで浮動小数点型のモデルを使用する場合、最大値と最小値の比較をBigDecimalで行うよう変更します。
+summary-en: When a floating-point model is used in a JSpinner, changes the comparison with the maximum and minimum values to use BigDecimal.
 image: https://lh6.googleusercontent.com/-JztoRl3kot0/UtvN48iHZ3I/AAAAAAAAB-g/D3QcAYgr_ks/s800/BigDecimalSpinnerModel.png
 ---
 * Summary [#summary]
 `JSpinner`で浮動小数点型のモデルを使用する場合、最大値と最小値の比較を`BigDecimal`で行うよう変更します。
+
+#en{{
+When a floating-point model is used in a `JSpinner`, changes the comparison with the maximum and minimum values to use `BigDecimal`.
+}}
 
 #download(https://lh6.googleusercontent.com/-JztoRl3kot0/UtvN48iHZ3I/AAAAAAAAB-g/D3QcAYgr_ks/s800/BigDecimalSpinnerModel.png)
 
@@ -50,11 +57,20 @@ class BigDecimalSpinnerModel extends SpinnerNumberModel {
 
 * Description [#description]
 - 上: `SpinnerNumberModel`
--- `Double`型の`SpinnerNumberModel`では最大・最小値の比較に`Double#compare(...)`が使用されている
+-- `Double`型の`SpinnerNumberModel`では最大・最小値の比較に`Double#compareTo(Double)`が使用されている
 -- `stepSize`に指定した`0.1`などが持つ浮動小数点誤差のため、このサンプルの`JSpinner`の場合下限(`2.0`や`29.6`)にダウンボタンで遷移できない
 --- たとえば`29.7 - 29.6 - 0.1 >= 0`は`false`なのでダウンボタンで`29.7`から`29.6`に遷移不可
 - 下: `BigDecimalSpinnerModel`
 -- `SpinnerNumberModel#getPreviousValue()`などをオーバーライドして、`Double#compareTo(Double)`ではなく`BigDecimal#compareTo(BigDecimal)`で最小値との比較を行う
+
+#en{{
+- Top: `SpinnerNumberModel`
+    - A `SpinnerNumberModel` of type `Double` uses `Double#compareTo(Double)` for the comparison with the maximum and minimum values
+    - Because of the floating-point error in values such as the `0.1` specified for `stepSize`, the lower limits (`2.0` and `29.6`) of the `JSpinner`s in this example cannot be reached with the down button
+        - For example, `29.7 - 29.6 - 0.1 >= 0` is `false`, so the down button cannot move from `29.7` to `29.6`
+- Bottom: `BigDecimalSpinnerModel`
+    - Overrides `SpinnerNumberModel#getPreviousValue()` and other methods to compare with the minimum value using `BigDecimal#compareTo(BigDecimal)` instead of `Double#compareTo(Double)`
+}}
 
 * Reference [#reference]
 - [http://raigar.main.jp/java/faq/S029.html JavaFAQ: 浮動小数 float/double]

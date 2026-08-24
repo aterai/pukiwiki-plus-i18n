@@ -2,56 +2,111 @@
 category: swing
 folder: ResizableHorizontalScrollBar
 title: JTableの水平JScrollBarをリサイズ可能にするためJSplitPaneに再配置する
+title-en: Rearrange the horizontal JScrollBar of a JTable into a JSplitPane to make it resizable
 tags: [JScrollBar, JSplitPane, JTable, JScrollPane]
 author: aterai
 pubdate: 2021-04-12T03:23:04+09:00
 description: JTableを配置したJScrollPaneから水平JScrollBarを取り出し、JSplitPaneに再配置してリサイズ可能にします。
+summary-ja: JTableを配置したJScrollPaneから水平JScrollBarを取り出し、JSplitPaneに再配置してリサイズ可能にします。
+summary-en: This code extracts the horizontal JScrollBar from the JScrollPane containing a JTable and rearranges it into a JSplitPane to make it resizable.
 image: https://drive.google.com/uc?id=182ApSMU7uEGWzk3ANEO3L_RRDbn7U2W7
 ---
 * Summary [#summary]
 `JTable`を配置した`JScrollPane`から水平`JScrollBar`を取り出し、`JSplitPane`に再配置してリサイズ可能にします。
 
+#en{{
+This code extracts the horizontal `JScrollBar` from the `JScrollPane` containing a `JTable` and rearranges it into a `JSplitPane` to make it resizable.
+}}
+
 #download(https://drive.google.com/uc?id=182ApSMU7uEGWzk3ANEO3L_RRDbn7U2W7)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-DefaultTableModel m1 = new DefaultTableModel(100, 256);
-JTable table = new JTable(m1);
+DefaultTableModel model1 = new DefaultTableModel(100, 256);
+JTable table = new JTable(model1);
 table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 JScrollPane scroll = new JScrollPane(table);
 scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS);
 
-JPanel panel = new JPanel(new BorderLayout());
-panel.setOpaque(false);
-panel.setBorder(BorderFactory.createEmptyBorder(3, 0, 0, 0));
-panel.add(scroll.getHorizontalScrollBar());
+// Move the horizontal JScrollBar out of the JScrollPane,
+// it still shares the BoundedRangeModel with the viewport
+JPanel scrollBox = new JPanel(new BorderLayout());
+scrollBox.setOpaque(false);
+scrollBox.setBorder(BorderFactory.createEmptyBorder(3, 0, 0, 0));
+scrollBox.add(scroll.getHorizontalScrollBar());
 
-JSplitPane horizontalBox = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-horizontalBox.setBackground(Color.WHITE);
-horizontalBox.setLeftComponent(box);
-horizontalBox.setRightComponent(panel);
-horizontalBox.setContinuousLayout(true);
-horizontalBox.setBorder(BorderFactory.createEmptyBorder());
-EventQueue.invokeLater(() -> horizontalBox.setDividerLocation(.4));
+DefaultTableModel model2 = new DefaultTableModel(50, 8);
+Box box = Box.createHorizontalBox();
+box.setBorder(BorderFactory.createEmptyBorder());
+ButtonGroup group = new ButtonGroup();
+JRadioButton r1 = createRadioButton("a", table, model1);
+r1.setSelected(true);
+JRadioButton r2 = createRadioButton("b", table, model2);
+Arrays.asList(r1, r2).forEach(r -> {
+  group.add(r);
+  box.add(r);
+});
+box.add(Box.createHorizontalGlue());
 
-JLabel tripleColon = new JLabel("⫶");
-tripleColon.setForeground(Color.GRAY);
-tripleColon.setBorder(BorderFactory.createEmptyBorder(3, 0, 0, 0));
+JSplitPane horizontalSplit = createScrollSplitPane();
+horizontalSplit.setLeftComponent(box);
+horizontalSplit.setRightComponent(scrollBox);
 
-BasicSplitPaneDivider divider = ((BasicSplitPaneUI) horizontalBox.getUI()).getDivider();
-divider.setLayout(new BorderLayout());
-divider.setBorder(BorderFactory.createEmptyBorder());
-divider.setBackground(Color.WHITE);
-divider.add(tripleColon);
-divider.setDividerSize(8);
+private static JSplitPane createScrollSplitPane() {
+  JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT) {
+    @Override public void updateUI() {
+      super.updateUI();
+      // The new SplitPaneUI creates a new divider,
+      // so the customization must be applied again after every LookAndFeel change
+      customizeDivider(this);
+    }
+  };
+  split.setContinuousLayout(true);
+  split.setBorder(BorderFactory.createEmptyBorder());
+  EventQueue.invokeLater(() -> split.setDividerLocation(.4));
+  return split;
+}
+
+private static void customizeDivider(JSplitPane split) {
+  Color bgc = UIManager.getColor("Table.background");
+  split.setBackground(bgc);
+  JLabel tripleColon = new JLabel("⫶");
+  tripleColon.setForeground(getColor("Label.disabledForeground", Color.GRAY));
+  tripleColon.setBorder(BorderFactory.createEmptyBorder(3, 2, 0, 4));
+  BasicSplitPaneDivider divider = ((BasicSplitPaneUI) split.getUI()).getDivider();
+  divider.setLayout(new BorderLayout());
+  divider.setBorder(BorderFactory.createEmptyBorder());
+  divider.setBackground(bgc);
+  divider.add(tripleColon);
+  // Set the size via JSplitPane instead of BasicSplitPaneDivider#setDividerSize(...),
+  // JSplitPane#getDividerSize() is used by setDividerLocation(double)
+  // and it is propagated to the divider by BasicSplitPaneUI
+  split.setDividerSize(tripleColon.getPreferredSize().width);
+}
 }}
 
 * Description [#description]
 - `JTable`を`JScrollPane`に追加し`JScrollPane#getHorizontalScrollBar()`で水平スクロールバーを取得
 - `JSplitPane`の右コンポーネントとして上記の水平スクロールバーを再配置
 -- `JSplitPane`の`Divider`をマウスでドラッグして水平スクロールバーの幅を変更可能
+-- `Divider`には`BorderLayout`を設定して`⫶`を表示する`JLabel`を追加し、その推奨幅を`JSplitPane#setDividerSize(...)`で`Divider`の幅に設定
+--- `BasicSplitPaneDivider#setDividerSize(...)`で直接設定すると`JSplitPane#getDividerSize()`の値が更新されず、`JSplitPane#setDividerLocation(double)`で比率から計算される位置がずれる
+-- `LookAndFeel`を変更すると`SplitPaneUI`が新しい`Divider`を作成して上記の設定が失われるため、`JSplitPane#updateUI()`をオーバーライドして再設定
+--- 背景色は`Color.WHITE`などで固定せず、`UIManager.getColor("Table.background")`で`LookAndFeel`ごとの色を取得して設定
 - `JSplitPane`の左コンポーネントとして`JTable`のモデル切り替えを実行する`JRadioButton`などを配置
 -- `JTable`のモデル切り替えで`JSplitPane`に移動した水平スクロールバーの`BoundedRangeModel`も自動的に更新される
+
+#en{{
+- Add a `JTable` to a `JScrollPane` and get its horizontal scroll bar with `JScrollPane#getHorizontalScrollBar()`
+- Rearrange the horizontal scroll bar above as the right component of a `JSplitPane`
+    - The width of the horizontal scroll bar can be changed by dragging the `Divider` of the `JSplitPane` with the mouse
+    - Set a `BorderLayout` to the `Divider`, add a `JLabel` showing `⫶`, and set its preferred width as the `Divider` width with `JSplitPane#setDividerSize(...)`
+        - If it is set directly with `BasicSplitPaneDivider#setDividerSize(...)`, the value of `JSplitPane#getDividerSize()` is not updated and the location calculated from the proportion by `JSplitPane#setDividerLocation(double)` is shifted
+    - Changing the `LookAndFeel` makes the `SplitPaneUI` create a new `Divider` and the settings above are lost, so override `JSplitPane#updateUI()` to apply them again
+        - Instead of a fixed color such as `Color.WHITE`, the background color is obtained for each `LookAndFeel` with `UIManager.getColor("Table.background")`
+- Place `JRadioButton`s that switch the model of the `JTable` as the left component of the `JSplitPane`
+    - Switching the model of the `JTable` also automatically updates the `BoundedRangeModel` of the horizontal scroll bar moved to the `JSplitPane`
+}}
 
 * Reference [#reference]
 - [[JScrollBarをJScrollPaneの左と上に配置>Swing/LeftScrollBar]]

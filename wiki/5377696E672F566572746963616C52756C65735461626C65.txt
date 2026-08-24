@@ -1,0 +1,90 @@
+---
+category: swing
+folder: VerticalRulesTable
+title: JTableに列罫線を描画する
+title-en: Draw column rules in a JTable
+tags: [JTable, JLayer, JScrollPane, JTableHeader]
+author: aterai
+pubdate: 2025-12-29T01:37:17+09:00
+description: JTableを中央の列で二分割する二重垂直線を描画します。
+summary-ja: JTableを中央の列で二分割する二重垂直線を描画します。
+summary-en: Draws a double vertical line that divides a JTable into two halves at the center column.
+image: https://drive.google.com/uc?id=1lecLFGLugFzK8iuPaFt-2eAggS8zqoE-
+---
+* Summary [#summary]
+`JTable`を中央の列で二分割する二重垂直線を描画します。
+
+#en{{
+Draws a double vertical line that divides a `JTable` into two halves at the center column.
+}}
+
+#download(https://drive.google.com/uc?id=1lecLFGLugFzK8iuPaFt-2eAggS8zqoE-)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class VerticalRulesLayerUI extends LayerUI<JScrollPane> {
+  @Override public void paint(Graphics g, JComponent c) {
+    super.paint(g, c);
+    if (c instanceof JLayer) {
+      Component view = ((JLayer<?>) c).getView();
+      if (view instanceof JScrollPane) {
+        paintVerticalRules(g, (JScrollPane) view);
+      }
+    }
+  }
+
+  private static void paintVerticalRules(Graphics g, JScrollPane scroll) {
+    Component view = scroll.getViewport().getView();
+    if (!(view instanceof JTable)) {
+      return;
+    }
+    JTable table = (JTable) view;
+    // Use the view column count, as getCellRect(...) expects a view column index
+    int columnCount = table.getColumnCount();
+    if (columnCount > 0 && columnCount % 2 == 0) {
+      Graphics2D g2 = (Graphics2D) g.create();
+      g2.setPaint(UIManager.getColor("Table.gridColor"));
+      Rectangle cell = table.getCellRect(0, columnCount / 2 - 1, false);
+      // Convert from JTable coordinates to JScrollPane (= JLayer) coordinates,
+      // taking the JScrollPane border insets and horizontal scrolling into account
+      Point pt = SwingUtilities.convertPoint(table, cell.x + cell.width, 0, scroll);
+      Rectangle r = SwingUtilities.calculateInnerArea(scroll, null);
+      double x1 = pt.x;
+      g2.draw(new Line2D.Double(x1, r.getY(), x1, r.getMaxY()));
+      double x2 = x1 + 2d;
+      g2.draw(new Line2D.Double(x2, r.getY(), x2, r.getMaxY()));
+      g2.dispose();
+    }
+  }
+}
+}}
+
+* Description [#description]
+- `JTable`と`JTableHeader`の親となる`JScrollPane`を`JLayer`でラップして両方の描画を上書きする二重垂直罫線を作成・描画する
+- `JTable`の列罫線は`JTable#setShowVerticalLines(false)`で非表示化
+- `JTable`の内部セル余白も`setIntercellSpacing(new Dimension())`で垂直・水平方向ともに`0`に変更
+- `JTableHeader#setReorderingAllowed(false)`で列の入れ替えを実行不可に設定
+- `JTable#getCellRect(0, columnCount / 2 - 1, false)`で取得した中央左側のセル領域の右端に二重線を描画するので、列幅の変更中も追従して描画される
+-- 列数が奇数の場合は二重線を描画しない
+-- セル領域の座標は`JTable`基準なので、`SwingUtilities.convertPoint(...)`で`JScrollPane`(=`JLayer`)基準の座標に変換して`JScrollPane`の縁や水平スクロールのずれを補正
+- 二重垂直線の高さは`SwingUtilities.calculateInnerArea(scroll, null)`で取得した親`JScrollPane`の内部領域の高さを使用して`JTable`内の行数は考慮しない
+
+#en{{
+- Wrap the `JScrollPane` that is the parent of both `JTable` and `JTableHeader` in a `JLayer`, and paint a double vertical rule over both of them
+- The column grid lines of the `JTable` are hidden with `JTable#setShowVerticalLines(false)`
+- The intercell spacing of the `JTable` is also set to `0` both vertically and horizontally with `setIntercellSpacing(new Dimension())`
+- Column reordering is disabled with `JTableHeader#setReorderingAllowed(false)`
+- The double line is drawn at the right edge of the left center cell rectangle obtained by `JTable#getCellRect(0, columnCount / 2 - 1, false)`, so it follows the column while its width is being resized
+    - The double line is not drawn if the number of columns is odd
+    - Since the cell rectangle is in `JTable` coordinates, it is converted to `JScrollPane` (= `JLayer`) coordinates with `SwingUtilities.convertPoint(...)` to compensate for the `JScrollPane` border and horizontal scrolling
+- The height of the double vertical line is the height of the inner area of the parent `JScrollPane` obtained by `SwingUtilities.calculateInnerArea(scroll, null)`, regardless of the number of rows in the `JTable`
+}}
+
+* Reference [#reference]
+- [[JTableの水平罫線を描画する位置とその色をソート条件に応じて変更する>Swing/StandingsTables]]
+- [[JTableの列の境界上に追加挿入カーソルを表示する>Swing/InsertTableColumn]]
+- [[JSeparatorで段落罫線を描画する>Swing/ColumnRules]]
+
+* Comment [#comment]
+#comment
+#comment

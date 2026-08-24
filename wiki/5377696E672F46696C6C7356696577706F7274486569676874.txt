@@ -2,14 +2,21 @@
 category: swing
 folder: FillsViewportHeight
 title: JTable自体の高さを拡張
+title-en: Expand the height of a JTable itself
 tags: [JTable, JScrollPane, JViewport, JPopupMenu]
 author: aterai
 pubdate: 2007-08-20T11:28:51+09:00
 description: JDK 6で導入された機能を使用して、JViewportの高さまでJTableを拡張します。
+summary-ja: JDK 6で導入された機能を使用して、JViewportの高さまでJTableを拡張します。
+summary-en: Expands a JTable to the height of the JViewport by using a feature introduced in JDK 6.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMkfiP8jI/AAAAAAAAAZY/qHWqJtrcUgQ/s800/FillsViewportHeight.png
 ---
 * Summary [#summary]
 `JDK 6`で導入された機能を使用して、`JViewport`の高さまで`JTable`を拡張します。
+
+#en{{
+Expands a `JTable` to the height of the `JViewport` by using a feature introduced in `JDK 6`.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMkfiP8jI/AAAAAAAAAZY/qHWqJtrcUgQ/s800/FillsViewportHeight.png)
 
@@ -43,7 +50,27 @@ scroll.getViewport().setBackground(Color.GREEN);
 --- [[Fileのドラッグ＆ドロップ>Swing/FileListFlavor]]では`DropTarget`を`JTable`、`JViewport`の両方に設定する必要がある
 
 ----
-- `JTable#setFillsViewportHeight(true)`を設定していても`JScrollPane`、`JViewport`の背景色が以下のように表示される場合があるので`table.setBackground(scrollPane.getBackground())`などですべて同色揃えることも無意味ではない
+- `JTable#setFillsViewportHeight(true)`を設定していても`JScrollPane`、`JViewport`の背景色が以下のように表示される場合があるので`table.setBackground(scrollPane.getBackground())`などですべて同色に揃えることも無意味ではない
+
+#en{{
+In the example above, the check box toggles whether `JTable#setFillsViewportHeight(boolean)` is applied.
+
+- When `getFillsViewportHeight() == false` (default value)
+    - The margin at the bottom is not part of the `JTable`, so the background color (green) of the `JViewport` is displayed
+        - [[JTableの背景色を変更>Swing/TableBackground]]
+    - No `JPopupMenu` is set on the `JScrollPane` or `JViewport` with `setComponentPopupMenu(...)`, and no mouse listener is set on them either, so right-clicking the margin at the bottom does not display the popup menu
+
+- When `getFillsViewportHeight() == true`
+    - If the height of the `JTable` is smaller than that of the `JViewport`, the `JTable` is expanded so that both have the same height
+    - The color set with `JTable#setBackground(Color)` (light yellow) becomes the background color of the margin at the bottom of the `JTable`
+    - The `JTable` itself is expanded, so right-clicking the margin also displays the popup menu
+        - The margin (red) created by the vertical scroll bar and the table header, and so on, belong to the `JScrollPane`, so the popup menu is not available there
+    - It is easy to drop onto the margin or onto an empty `JTable`
+        - In [[JTableの行をドラッグ＆ドロップ>Swing/DnDTable]], dropping onto the margin is not possible
+        - In [[Fileのドラッグ＆ドロップ>Swing/FileListFlavor]], a `DropTarget` must be set on both the `JTable` and the `JViewport`
+
+- Even when `JTable#setFillsViewportHeight(true)` is set, the background color of the `JScrollPane` or `JViewport` may be visible as follows, so it is still worthwhile to use the same color for all of them with `table.setBackground(scrollPane.getBackground())` or the like
+}}
 
 #ref(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTMm5lGwGI/AAAAAAAAAZc/VWaIAURiCKk/s800/FillsViewportHeight1.png)
 
@@ -52,6 +79,14 @@ scroll.getViewport().setBackground(Color.GREEN);
 - `scrollPane.getViewport().setBackground(Color.GREEN)`
 -- 列をドラッグして移動する場合の隙間の色
 -- `JTable#setAutoResizeMode(JTable.AUTO_RESIZE_OFF)`としたときの右余白
+
+#en{{
+- `scrollPane.setBackground(Color.RED)`
+    - The color of the margin created by the vertical scroll bar and the table header
+- `scrollPane.getViewport().setBackground(Color.GREEN)`
+    - The color of the gap that appears when a column is dragged to another position
+    - The right margin when `JTable#setAutoResizeMode(JTable.AUTO_RESIZE_OFF)` is set
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTable.html#setFillsViewportHeight-boolean- JTable#setFillsViewportHeight(boolean) (Java Platform SE 8)]

@@ -2,14 +2,21 @@
 category: swing
 folder: TableCellSelectionListener
 title: JTableのセル選択をテストする
+title-en: Test cell selection in a JTable
 tags: [JTable, ListSelectionListener]
 author: aterai
 pubdate: 2018-02-26T17:40:02+09:00
 description: JTableの行と列のSelectionModelにListSelectionListenerを追加し、選択されたセルの情報を書き出すテストを行っています。
+summary-ja: JTableの行と列のSelectionModelにListSelectionListenerを追加し、選択されたセルの情報を書き出すテストを行っています。
+summary-en: Test adding a ListSelectionListener to the row and column SelectionModel of a JTable and writing out information about the selected cell.
 image: https://drive.google.com/uc?id=1d_wUBKZrFO5wKccZ3b2qiE0J8zKc-Q9QVQ
 ---
 * Summary [#summary]
 `JTable`の行と列の`SelectionModel`に`ListSelectionListener`を追加し、選択されたセルの情報を書き出すテストを行っています。
+
+#en{{
+Test adding a `ListSelectionListener` to the row and column `SelectionModel` of a `JTable` and writing out information about the selected cell.
+}}
 
 #download(https://drive.google.com/uc?id=1d_wUBKZrFO5wKccZ3b2qiE0J8zKc-Q9QVQ)
 
@@ -67,6 +74,28 @@ abstract class AbstractTableCellSelectionListener implements ListSelectionListen
 - `changeSelection`
 -- `JTable#changeSelection(...)`メソッドをオーバーライドして選択セル情報を書き出す
 -- 範囲選択中(`ListSelectionEvent#getValueIsAdjusting()`)を除外していないため、マウスでドラッグされたセル情報などもすべて書き出される
+
+#en{{
+- `JTable`
+    - Adds a common `ListSelectionListener` to the row and column `SelectionModel` obtained with `JTable#getSelectionModel()` and `JTable#getColumnModel()#getSelectionModel()`, and displays the content and the row and column numbers of the selected cell
+    - `JTable#getSelectedRow()` and `JTable#getSelectedColumn()` are used, so when a range is selected with KBD{Shift}+click or similar, the anchor index is treated as the currently selected cell
+        - The content of the selected cell is not written out when the same cell is selected, so nothing is written out for these range selections
+    - When all cells are selected with KBD{Ctrl+A}, the information of the cell at `(0, 0)` is always written out (unless `(0, 0)` was selected immediately before)
+- `SelectionModel`
+    - Adds a common `ListSelectionListener` to the row and column `SelectionModel` obtained with `JTable#getSelectionModel()` and `JTable#getColumnModel()#getSelectionModel()`, and displays the content and the row and column numbers of the selected cell
+    - `JTable#getSelectionModel()#getLeadSelectionIndex()` and `JTable#getColumnModel()#getSelectionModel()#getLeadSelectionIndex()` are used, so when a range is selected with KBD{Shift}+click or similar, the lead index is treated as the currently selected cell
+        - When a range is selected, the information of the cell where the mouse is released is written out
+    - Selecting all cells with KBD{Ctrl+A} does not change the lead index, so no cell information is written out
+- `Row/Column`
+    - Adds a separate `ListSelectionListener` to each of the row and column `SelectionModel` obtained with `JTable#getSelectionModel()` and `JTable#getColumnModel()#getSelectionModel()`, and displays the selection indices
+    - Different `ListSelectionListener` instances are added for rows and columns, so `1` mouse selection, for example, may write out information `2` times
+    - For a range selection, `ListSelectionEvent#getFirstIndex() <= ListSelectionEvent#getLastIndex()` is always true
+        - For example, when a range is selected from the cell at `(2, 2)` to `(0, 0)`, `ListSelectionEvent#getFirstIndex()` is `0` and `ListSelectionEvent#getLastIndex()` is `2`
+        - To get the anchor index and the lead index, use `ListSelectionModel#getAnchorSelectionIndex()` and `ListSelectionModel#getLeadSelectionIndex()`
+- `changeSelection`
+    - Overrides the `JTable#changeSelection(...)` method to write out information about the selected cell
+    - Events during range selection (`ListSelectionEvent#getValueIsAdjusting()`) are not excluded, so information about every cell dragged over with the mouse is also written out
+}}
 
 * Reference [#reference]
 - [[JTableで行を選択>Swing/RowSelection]]

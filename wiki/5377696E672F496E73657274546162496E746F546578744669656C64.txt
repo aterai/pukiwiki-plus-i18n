@@ -2,14 +2,21 @@
 category: swing
 folder: InsertTabIntoTextField
 title: JTextFieldにタブ文字を挿入する
+title-en: Insert a tab character into a JTextField
 tags: [JTextField, PlainDocument]
 author: aterai
 pubdate: 2023-04-10T00:02:08+09:00
 description: JTextFieldにキー入力でタブ文字を挿入したり、タブサイズを変更します。
+summary-ja: JTextFieldにキー入力でタブ文字を挿入したり、タブサイズを変更します。
+summary-en: Insert a tab character into a JTextField with a key stroke, and change its tab size.
 image: https://drive.google.com/uc?id=1ov_4TMnJZUMXHOo_GqC9TRDNHhCTOMNf
 ---
 * Summary [#summary]
 `JTextField`にキー入力でタブ文字を挿入したり、タブサイズを変更します。
+
+#en{{
+Insert a tab character into a `JTextField` with a key stroke, and change its tab size.
+}}
 
 #download(https://drive.google.com/uc?id=1ov_4TMnJZUMXHOo_GqC9TRDNHhCTOMNf)
 
@@ -59,6 +66,19 @@ private static void initActionInputMap(JTextComponent editor) {
 --- タブサイズに負の値を設定してもエラーなどは発生しないが描画はおかしくなる
 --- コンストラクタでタブサイズを変更したドキュメントを指定するのではなく、`JTextField#getDocument()`でドキュメントを取得してタブサイズを変更する場合は`JTextArea#setTabSize(...)`メソッドのように`BasicTextUI#modelChanged()`を実行してタブサイズのキャッシュを更新する必要がある
 --- `JTextField`には`setTabSize(...)`メソッドは存在しないので、このサンプルでは代わりに`JTextField#setEditable(false);JTextField#setEditable(true);`、または`JTextField#firePropertyChange("font", 0, 1);`でフォント属性の疑似更新などを実行して`BasicTextUI#modelChanged()`を呼び出している
+
+#en{{
+- `JTextField`: Top
+    - Adds an `Action` that inserts the tab character `\t(U+0009)` at the caret position to the `ActionMap` of the `JTextField`
+    - Since the KBD{Tab} key of a `JTextField` is assigned to focus traversal, the `InputMap` is configured so that KBD{Ctrl+I} executes the above tab insertion action
+    - The default tab size of the `PlainDocument` used by `JTextField` and others is `8`
+- `JTextField`: Bottom
+    - Changes the tab size to `4` with `Document#putProperty(PlainDocument.tabSizeAttribute, 4)`, and creates the `JTextField` with [https://docs.oracle.com/javase/8/docs/api/javax/swing/JTextField.html#JTextField-javax.swing.text.Document-java.lang.String-int- JTextField(Document, String, int)] using this document as the initial model
+    - The tab size can be changed with a `JSpinner`
+        - Setting a negative tab size does not cause an error, but the text is not painted correctly
+        - When changing the tab size of a document obtained with `JTextField#getDocument()`, instead of passing a document with a modified tab size to the constructor, `BasicTextUI#modelChanged()` must be executed to update the cached tab size, as the `JTextArea#setTabSize(...)` method does
+        - Since `JTextField` has no `setTabSize(...)` method, this example calls `BasicTextUI#modelChanged()` indirectly with `JTextField#setEditable(false);JTextField#setEditable(true);`, or by simulating a font property update with `JTextField#firePropertyChange("font", 0, 1);`
+}}
 
 #code{{
 Document doc = editor.getDocument();

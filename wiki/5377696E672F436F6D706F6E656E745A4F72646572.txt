@@ -2,36 +2,73 @@
 category: swing
 folder: ComponentZOrder
 title: JPanelに追加したコンポーネントの順序を変更する
+title-en: Change the order of components added to JPanel
 tags: [JPanel, LayoutManager, GridLayout, GridBagLayout]
 author: aterai
 pubdate: 2019-02-11T21:46:54+09:00
 description: JPanel内のコンポーネントのZ軸順インデックスを変更してその表示順序を変更します。
+summary-ja: JPanel内のコンポーネントのZ軸順インデックスを変更してその表示順序を変更します。
+summary-en: This changes the display order of components within a JPanel by modifying their Z-order index.
 image: https://drive.google.com/uc?id=1mSe3NrxaEpAwsdupzRCA_Uv1RY8aaMXf5Q
 ---
 * Summary [#summary]
 `JPanel`内のコンポーネントの`Z`軸順インデックスを変更してその表示順序を変更します。
 
+#en{{
+This changes the display order of components within a `JPanel` by modifying their Z-order index.
+}}
+
 #download(https://drive.google.com/uc?id=1mSe3NrxaEpAwsdupzRCA_Uv1RY8aaMXf5Q)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+JButton button = new JButton("rotate");
+button.setFocusable(false);
 button.addActionListener(e -> {
-  p.setComponentZOrder(p.getComponent(p.getComponentCount() - 1), 0);
-  p.revalidate();
+  rotateChildComponents(p1);
+  rotateChildComponents(p2);
 });
+// ...
+
+// Moves the last child component to the front (z-order index 0),
+// which shifts the other child components back by one
+private static void rotateChildComponents(Container parent) {
+  int count = parent.getComponentCount();
+  if (count > 0) {
+    parent.setComponentZOrder(parent.getComponent(count - 1), 0);
+    parent.revalidate();
+    parent.repaint();
+  }
+}
 }}
 
 * Description [#description]
-- `GridLayout`を設定した`JPanel`に配置した`Z`軸順インデックスを変更
+- `rotate`ボタンをクリックすると、各`JPanel`の末尾の子コンポーネントを`Container#setComponentZOrder(Component, int)`メソッドで`Z`軸順インデックス`0`(先頭)に移動する
+-- 残りの子コンポーネントの`Z`軸順インデックスは`1`つずつ後ろにずれる
+-- `Z`軸順インデックスを変更しただけでは再レイアウトされないので、`revalidate()`と`repaint()`を実行する必要がある
+- `GridLayout`を設定した`JPanel`に配置したコンポーネントの`Z`軸順インデックスを変更
 -- `GridLayout`は`JPanel`の`ComponentOrientation`が`LEFT_TO_RIGHT`の場合`Z`軸順インデックスで左から右にコンポーネントを配置する
 --- `FlowLayout`、`BoxLayout`なども同様
-- `GridBagLayout`を設定した`JPanel`に配置した`Z`軸順インデックスを変更
+- `GridBagLayout`を設定した`JPanel`に配置したコンポーネントの`Z`軸順インデックスを変更
 -- `GridBagConstraints.gridx`や`GridBagConstraints.gridy`のような位置に関する制約が指定されていない(制約がデフォルトの`GridBagConstraints.RELATIVE`の状態)場合、`GridBagLayout`は`Z`軸順インデックスで左から右にコンポーネントを配置する
 --- 例えば`c.gridx = 0;`などの制約が設定されている場合`setComponentZOrder(...)`メソッドで`Z`軸順インデックスを変更しても表示位置は変化しない
 --- `BorderLayout`のように`BorderLayout.NORTH`などのレイアウト制約を設定してコンポーネントを配置している場合も同様に`Z`軸順インデックスを変更しても表示位置は変化しない
 
+#en{{
+- Clicking the `rotate` button moves the last child component of each `JPanel` to Z-order index `0` (the front) with the `Container#setComponentZOrder(Component, int)` method
+    - The Z-order indices of the remaining child components are shifted back by one
+    - Changing the Z-order index alone does not lay out the container again, so `revalidate()` and `repaint()` must be called
+- Changes the Z-order index of the components placed in a `JPanel` with a `GridLayout`
+    - When the `ComponentOrientation` of the `JPanel` is `LEFT_TO_RIGHT`, `GridLayout` places the components from left to right in Z-order index order
+        - The same applies to `FlowLayout`, `BoxLayout`, and so on
+- Changes the Z-order index of the components placed in a `JPanel` with a `GridBagLayout`
+    - When no position constraints such as `GridBagConstraints.gridx` or `GridBagConstraints.gridy` are specified (the constraints keep their default value, `GridBagConstraints.RELATIVE`), `GridBagLayout` places the components from left to right in Z-order index order
+        - If a constraint such as `c.gridx = 0;` is set, the display position does not change even when the Z-order index is changed with the `setComponentZOrder(...)` method
+        - Likewise, when components are placed with layout constraints such as `BorderLayout.NORTH` in a `BorderLayout`, changing the Z-order index does not change the display position
+}}
+
 * Reference [#reference]
-- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Container.html#setComponentZOrder-java.awt.Component-int- Container#setComponentZOrder(int) (Java Platform SE 8)]
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Container.html#setComponentZOrder-java.awt.Component-int- Container#setComponentZOrder(Component, int) (Java Platform SE 8)]
 - [[JSplitPaneに設定した子コンポーネントの位置を入れ替える>Swing/SwappingSplitPane]]
 
 * Comment [#comment]

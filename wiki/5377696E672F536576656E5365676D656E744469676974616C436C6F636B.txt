@@ -2,10 +2,13 @@
 category: swing
 folder: SevenSegmentDigitalClock
 title: AffineTransformを使用してPath2Dを変換し、7セグメントデジタル時計の数字を作成する
+title-en: Use AffineTransform to transform Path2D and create digits for a seven-segment digital clock
 tags: [AffineTransform, Timer, JPanel, Path2D, Clock]
 author: aterai
 pubdate: 2023-01-16T01:56:34+09:00
 description: AffineTransformを使用してPath2Dを変換、組み合わせて7セグメントデジタル時計用の数字を作成します。
+summary-ja: AffineTransformを使用してPath2Dを変換、組み合わせて7セグメントデジタル時計用の数字を作成します。
+summary-en: Transform and combine Path2D shapes with AffineTransform to create the digits of a seven-segment digital clock.
 image: https://drive.google.com/uc?id=12UqbyhXtbTzdZn657FSX_--dt9R08RRQ
 hreflang:
     href: https://java-swing-tips.blogspot.com/2023/01/create-numbers-for-7-segment-digital.html
@@ -14,62 +17,63 @@ hreflang:
 * Summary [#summary]
 `AffineTransform`を使用して`Path2D`を変換、組み合わせて`7`セグメントデジタル時計用の数字を作成します。
 
+#en{{
+Transform and combine `Path2D` shapes with `AffineTransform` to create the digits of a seven-segment digital clock.
+}}
+
 #download(https://drive.google.com/uc?id=12UqbyhXtbTzdZn657FSX_--dt9R08RRQ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class DigitalNumber {
-  private final double isosceles;
-  private final double dx;
-  private final double dy;
-  private final double width;
-  private final double height;
-  private final Rectangle rect = new Rectangle();
   public static final Color OFF = new Color(0xCC_CC_CC);
   public static final Color ON = Color.DARK_GRAY;
-  public static final Color BGC = Color.LIGHT_GRAY;
-  private final List<Set<Seg>> numbers = Arrays.asList(
-      EnumSet.of(Seg.A, Seg.B, Seg.C, Seg.D, Seg.E, Seg.F),
-      EnumSet.of(Seg.B, Seg.C),
-      EnumSet.of(Seg.A, Seg.B, Seg.D, Seg.E, Seg.G),
-      EnumSet.of(Seg.A, Seg.B, Seg.C, Seg.D, Seg.G),
-      EnumSet.of(Seg.B, Seg.C, Seg.F, Seg.G),
-      EnumSet.of(Seg.A, Seg.C, Seg.D, Seg.F, Seg.G),
-      EnumSet.of(Seg.A, Seg.C, Seg.D, Seg.E, Seg.F, Seg.G),
-      EnumSet.of(Seg.A, Seg.B, Seg.C),
-      EnumSet.of(Seg.A, Seg.B, Seg.C, Seg.D, Seg.E, Seg.F, Seg.G),
-      EnumSet.of(Seg.A, Seg.B, Seg.C, Seg.D, Seg.F, Seg.G));
-  private Set<Seg> led = EnumSet.noneOf(Seg.class);
+  public static final Color BACKGROUND = Color.LIGHT_GRAY;
+  private static final List<Set<Segment>> NUMBERS = Arrays.asList(
+      EnumSet.of(Segment.A, Segment.B, Segment.C, Segment.D, Segment.E, Segment.F),
+      EnumSet.of(Segment.B, Segment.C),
+      EnumSet.of(Segment.A, Segment.B, Segment.D, Segment.E, Segment.G),
+      EnumSet.of(Segment.A, Segment.B, Segment.C, Segment.D, Segment.G),
+      EnumSet.of(Segment.B, Segment.C, Segment.F, Segment.G),
+      EnumSet.of(Segment.A, Segment.C, Segment.D, Segment.F, Segment.G),
+      EnumSet.of(Segment.A, Segment.C, Segment.D, Segment.E, Segment.F, Segment.G),
+      EnumSet.of(Segment.A, Segment.B, Segment.C),
+      EnumSet.allOf(Segment.class),
+      EnumSet.of(Segment.A, Segment.B, Segment.C, Segment.D, Segment.F, Segment.G));
+  private final Map<Segment, Shape> segments = new EnumMap<>(Segment.class);
+  private final Rectangle bounds;
+  private Set<Segment> lit = EnumSet.noneOf(Segment.class);
 
-  protected DigitalNumber(double dx, double dy, double isosceles) {
-    this.isosceles = isosceles;
-    this.dx = dx;
-    this.dy = dy;
-    this.width = 2d * isosceles;
-    this.height = width + isosceles;
-    rect.setLocation((int) dx, (int) dy);
-    rect.setSize((int) (width + 3 * isosceles), (int) (height * 2));
+  protected DigitalNumber(double x, double y, double isosceles) {
+    double width = 2d * isosceles;
+    double height = width + isosceles;
+    for (Segment s : Segment.values()) {
+      segments.put(s, s.getShape(x, y, width, height, isosceles));
+    }
+    bounds = segments.values().stream()
+        .map(Shape::getBounds)
+        .reduce(Rectangle::union)
+        .orElseGet(Rectangle::new);
   }
 
   public Rectangle getBounds() {
-    return rect;
+    return bounds;
   }
 
-  public void setNumber(int num) {
-    led = numbers.get(num);
+  public void setNumber(int number) {
+    lit = NUMBERS.get(number);
   }
 
-  public void turnOffNumber() {
-    led.clear();
+  public void turnOff() {
+    lit = EnumSet.noneOf(Segment.class);
   }
 
-  public void drawNumber(Graphics2D g2) {
-    EnumSet.allOf(Seg.class).forEach(s -> {
-      g2.setColor(led.contains(s) ? ON : OFF);
-      Shape seg = s.getShape(dx, dy, width, height, isosceles);
-      g2.fill(seg);
-      g2.setColor(BGC);
-      g2.draw(seg);
+  public void draw(Graphics2D g2) {
+    segments.forEach((segment, shape) -> {
+      g2.setColor(lit.contains(segment) ? ON : OFF);
+      g2.fill(shape);
+      g2.setColor(BACKGROUND);
+      g2.draw(shape);
     });
   }
 }
@@ -77,17 +81,30 @@ class DigitalNumber {
 
 * Description [#description]
 - [https://en.wikipedia.org/wiki/Seven-segment_display Seven-segment display - Wikipedia]のセグメント配置を参考にセグメント`A..G`を`enum`で作成
--- `enum Seg { A, B, C, D, E, F, G }`
+-- `enum Segment { A, B, C, D, E, F, G }`
 - `EnumSet`を使用して数字に対してどのセグメントが点灯しているかを定義
--- 例えば数字の`2`は`EnumSet.of(Seg.A, Seg.B, Seg.D, Seg.E, Seg.G)`で表現する
-- セグメント`F`の下頂点(底辺と高さが`2 * isosceles`となる二等辺三角形の頂点)を原点として、`Path2D.Double()`で五角形の縦長セグメントを作成
+-- 例えば数字の`2`は`EnumSet.of(Segment.A, Segment.B, Segment.D, Segment.E, Segment.G)`で表現する
+-- 消灯する場合は`EnumSet#clear()`で点灯セグメントの集合を空にするのではなく、`EnumSet.noneOf(Segment.class)`で作成した空の集合に差し替える
+--- 点灯セグメントの集合は`NUMBERS`で共有しているので、`clear()`を実行すると`NUMBERS`に定義した数字自体が壊れてしまう
+- セグメント`F`の下頂点(底辺が`2 * isosceles`、高さが`isosceles`となる二等辺三角形の頂点)を原点として、`Path2D.Double()`で五角形の縦長セグメントを作成
+
+#en{{
+- Create the segments `A..G` as an `enum`, following the segment layout of [https://en.wikipedia.org/wiki/Seven-segment_display Seven-segment display - Wikipedia]
+    - `enum Segment { A, B, C, D, E, F, G }`
+- Use an `EnumSet` to define which segments are lit for each digit
+    - For example, the digit `2` is represented by `EnumSet.of(Segment.A, Segment.B, Segment.D, Segment.E, Segment.G)`
+    - To turn a digit off, replace the set of lit segments with an empty set created by `EnumSet.noneOf(Segment.class)` instead of emptying it with `EnumSet#clear()`
+        - The sets of lit segments are shared through `NUMBERS`, so calling `clear()` would destroy the digit definition itself
+- Create the vertical pentagonal segment with `Path2D.Double()`, using the bottom vertex of segment `F` (the apex of an isosceles triangle whose base is `2 * isosceles` and whose height is `isosceles`) as the origin
+}}
+
 #code{{
-private static Path2D vert(double height, double isosceles) {
+private static Path2D makePentagon(double height, double isosceles) {
   Path2D path = new Path2D.Double();
   path.moveTo(0d, 0d);
   path.lineTo(isosceles, -isosceles);
   path.lineTo(isosceles, -isosceles - height);
-  path.lineTo(-isosceles, -isosceles - height - isosceles * 2);
+  path.lineTo(-isosceles, -isosceles - height - isosceles * 2d);
   path.lineTo(-isosceles, -isosceles);
   path.closePath();
   return path;
@@ -95,19 +112,30 @@ private static Path2D vert(double height, double isosceles) {
 }}
 
 - セグメント`E`はセグメント`F`を原点の下頂点で上下反転して作成
--- `AffineTransform at = AffineTransform.getTranslateInstance(x, y); at.scale(1, -1);`で作成した`AffineTransform`を使用し`at.createTransformedShape(shapeF)`で変換
-- セグメント`B`は、セグメント`F`を原点の下頂点で左右反転してセグメント`G`の幅だけ`x`軸方向に移動してを作成
--- `AffineTransform at = AffineTransform.getTranslateInstance(x + widthG, y); at.scale(-1, 1);`で作成した`AffineTransform`を使用し`at.createTransformedShape(shapeF)`で変換
-- セグメント`C`は、セグメント`F`を原点の下頂点で上下左右を反転してセグメント`G`の幅だけ`x`軸方向に移動してを作成
--- `AffineTransform at = AffineTransform.getTranslateInstance(x + widthG, y); at.scale(-1, -1);`で作成した`AffineTransform`を使用し`at.createTransformedShape(shapeF)`で変換
-- セグメント`G`はその左頂点(底辺と高さが`2 * isosceles`となる二等辺三角形の頂点)を原点として`Path2D.Double()`で六角形の横長セグメントを作成
+-- `AffineTransform at = AffineTransform.getTranslateInstance(x, y); at.scale(1d, -1d);`で作成した`AffineTransform`を使用し`at.createTransformedShape(shapeF)`で変換
+- セグメント`B`はセグメント`F`を原点の下頂点で左右反転してセグメント`G`の幅だけ`x`軸方向に移動して作成
+-- `AffineTransform at = AffineTransform.getTranslateInstance(x + widthG, y); at.scale(-1d, 1d);`で作成した`AffineTransform`を使用し`at.createTransformedShape(shapeF)`で変換
+- セグメント`C`はセグメント`F`を原点の下頂点で上下左右を反転してセグメント`G`の幅だけ`x`軸方向に移動して作成
+-- `AffineTransform at = AffineTransform.getTranslateInstance(x + widthG, y); at.scale(-1d, -1d);`で作成した`AffineTransform`を使用し`at.createTransformedShape(shapeF)`で変換
+- セグメント`G`はその左頂点(底辺が`2 * isosceles`、高さが`isosceles`となる二等辺三角形の頂点)を原点として`Path2D.Double()`で六角形の横長セグメントを作成
+
+#en{{
+- Segment `E` is created by flipping segment `F` vertically around its bottom vertex at the origin
+    - Transform with `at.createTransformedShape(shapeF)` using the `AffineTransform` created by `AffineTransform at = AffineTransform.getTranslateInstance(x, y); at.scale(1d, -1d);`
+- Segment `B` is created by flipping segment `F` horizontally around its bottom vertex at the origin and moving it along the `x` axis by the width of segment `G`
+    - Transform with `at.createTransformedShape(shapeF)` using the `AffineTransform` created by `AffineTransform at = AffineTransform.getTranslateInstance(x + widthG, y); at.scale(-1d, 1d);`
+- Segment `C` is created by flipping segment `F` both vertically and horizontally around its bottom vertex at the origin and moving it along the `x` axis by the width of segment `G`
+    - Transform with `at.createTransformedShape(shapeF)` using the `AffineTransform` created by `AffineTransform at = AffineTransform.getTranslateInstance(x + widthG, y); at.scale(-1d, -1d);`
+- Create the horizontal hexagonal segment `G` with `Path2D.Double()`, using its left vertex (the apex of an isosceles triangle whose base is `2 * isosceles` and whose height is `isosceles`) as the origin
+}}
+
 #code{{
-private static Path2D horiz1(double width, double isosceles) {
+private static Path2D makeHexagon(double width, double isosceles) {
   Path2D path = new Path2D.Double();
-  path.moveTo(0, 0);
+  path.moveTo(0d, 0d);
   path.lineTo(isosceles, isosceles);
   path.lineTo(isosceles + width, isosceles);
-  path.lineTo(isosceles + width + isosceles, 0);
+  path.lineTo(isosceles + width + isosceles, 0d);
   path.lineTo(isosceles + width, -isosceles);
   path.lineTo(isosceles, -isosceles);
   path.closePath();
@@ -115,13 +143,18 @@ private static Path2D horiz1(double width, double isosceles) {
 }
 }}
 
-- セグメント`A`は上辺が下辺より`3 * isosceles`長くなる等脚台形を`Path2D.Double()`で作成し、セグメント`F`の高さだけ`y`軸方向に移動、原点は左右の辺の中心に設定
+- セグメント`A`は上辺が下辺より`3 * isosceles`長くなる等脚台形を`Path2D.Double()`で作成し、セグメント`F`の高さだけ`y`軸方向に移動、原点は左辺の中点に設定
+
+#en{{
+- Segment `A` is an isosceles trapezoid created with `Path2D.Double()` whose top edge is `3 * isosceles` longer than its bottom edge; it is moved along the `y` axis by the height of segment `F`, and its origin is the midpoint of its left edge
+}}
+
 #code{{
-private static Path2D horiz2(double width, double isosceles) {
+private static Path2D makeTrapezoid(double width, double isosceles) {
   Path2D path = new Path2D.Double();
   path.moveTo(isosceles, isosceles);
   path.lineTo(isosceles + width, isosceles);
-  path.lineTo(3 * isosceles + width, -isosceles);
+  path.lineTo(3d * isosceles + width, -isosceles);
   path.lineTo(-isosceles, -isosceles);
   path.closePath();
   return path;
@@ -129,24 +162,44 @@ private static Path2D horiz2(double width, double isosceles) {
 }}
 
 - セグメント`D`はセグメント`A`を上下反転してセグメント`F`の高さだけ`y`軸方向に移動して作成
--- `AffineTransform at = AffineTransform.getTranslateInstance(x, y + heightF); at.scale(1, -1);`で作成した`AffineTransform`を使用し`at.createTransformedShape(shapeA)`で変換
+-- `AffineTransform at = AffineTransform.getTranslateInstance(x, y + heightF); at.scale(1d, -1d);`で作成した`AffineTransform`を使用し`at.createTransformedShape(shapeA)`で変換
+- 各セグメントの`Shape`は原点と`isosceles`が決まれば変化しないので、`DigitalNumber`のコンストラクタで一度だけ作成して`EnumMap<Segment, Shape>`に保持
+-- 数字の描画領域は`Shape#getBounds()`で取得した各セグメントの矩形を`Rectangle#union(...)`で結合して取得
+
+#en{{
+- Segment `D` is created by flipping segment `A` vertically and moving it along the `y` axis by the height of segment `F`
+    - Transform with `at.createTransformedShape(shapeA)` using the `AffineTransform` created by `AffineTransform at = AffineTransform.getTranslateInstance(x, y + heightF); at.scale(1d, -1d);`
+- The `Shape` of each segment never changes once the origin and `isosceles` are fixed, so they are created only once in the `DigitalNumber` constructor and kept in an `EnumMap<Segment, Shape>`
+    - The bounds of a digit are obtained by combining the rectangles of all segments returned by `Shape#getBounds()` with `Rectangle#union(...)`
+}}
 
 ----
 - `DigitalNumber`を`6`個配置して`24`時間表記のデジタル時計を作成
+-- 時間が一桁の場合は`DigitalNumber#turnOff()`で十の位を消灯
 - 時間と分の区切りドットは`250`ミリ秒で点滅するよう`Timer`で設定
 - 各セグメント間の隙間は`BasicStroke`を設定して`Path2D`を線描することで表現
 - 時計全体を`g2.shear(-.1, 0d);`でシャーリング変換してイタリック風に表示
 - 時計全体が`JPanel`に収まるよう以下のようなスケールを設定
+
+#en{{
+- Arrange six `DigitalNumber`s to create a digital clock in 24-hour notation
+    - When the hour is a single digit, the tens place is turned off with `DigitalNumber#turnOff()`
+- Use a `Timer` so that the dots separating hours and minutes blink every `250` milliseconds
+- The gaps between the segments are drawn by stroking the `Path2D` with a `BasicStroke`
+- Apply a shear transform with `g2.shear(-.1, 0d);` to the whole clock to give it an italic look
+- Set the following scale so that the whole clock fits in the `JPanel`
+}}
+
 #code{{
-double sv = getWidth() / (h1.getBounds().width * 8d);
-g2.scale(sv, sv);
+double scale = getWidth() / (h1.getBounds().width * 8d);
+g2.scale(scale, scale);
 }}
 
 * Reference [#reference]
 - [https://en.wikipedia.org/wiki/Seven-segment_display Seven-segment display - Wikipedia]
 - [https://www.youtube.com/watch?v=KdIwrBQhYHw Java Digital Clock - YouTube]
 - [http://kiunwong.blogspot.com/2012/09/seven-segments-display-in-java.html Seven Segments Display in Java | Java Programming]
-- [https://www.jug-muenster.de/swing-apollo-space-program-mission-timer-280/ Swing Apollo space program mission timer | Java User Group Münster]
+- [https://www.jug-muenster.de/swing-apollo-space-program-mission-timer-280/ Swing Apollo space program mission timer | Java User Group Munster]
 - [[Shapeの反転>Swing/HorizontalFlip]]
 - [[AffineTransformを使用してアナログ時計の文字盤に数字を配置する>Swing/ClockWithArabicOrRomanNumerals]]
 - [[JListでドットマトリクスLEDデジタル時計を作成する>Swing/DotMatrixLedDigitalClock]]

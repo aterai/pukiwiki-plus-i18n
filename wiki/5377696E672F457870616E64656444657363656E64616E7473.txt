@@ -2,14 +2,21 @@
 category: swing
 folder: ExpandedDescendants
 title: JTreeの展開状態を記憶・復元する
+title-en: Save and restore the expansion state of a JTree
 tags: [JTree, TreePath]
 author: aterai
 pubdate: 2013-11-18T00:04:12+09:00
 description: JTreeのノードが展開されているかどうかを記憶、復元します。
+summary-ja: JTreeのノードが展開されているかどうかを記憶、復元します。
+summary-en: Saves and restores whether the nodes of a JTree are expanded.
 image: https://lh4.googleusercontent.com/-FcYsZkFYSxE/UojBcoMtHwI/AAAAAAAAB6k/A7D221doy2w/s800/ExpandedDescendants.png
 ---
 * Summary [#summary]
 `JTree`のノードが展開されているかどうかを記憶、復元します。
+
+#en{{
+Saves and restores whether the nodes of a `JTree` are expanded.
+}}
 
 #download(https://lh4.googleusercontent.com/-FcYsZkFYSxE/UojBcoMtHwI/AAAAAAAAB6k/A7D221doy2w/s800/ExpandedDescendants.png)
 
@@ -36,18 +43,32 @@ expandedState = tree.getExpandedDescendants(rootPath);
  返された Enumeration で繰り返している間ノードを展開するか、折りたたむと、このメソッドは展開されたすべてのパスを返すのではなく、それ以上展開されていないパスを返します。
 
 ----
-- `JTree`のシリアライズに関するのメモ
+- `JTree`のシリアライズに関するメモ
+
+#en{{
+In the example above, the `JTree#getExpandedDescendants(TreePath)` method is used to save the `TreePath`s of the expanded nodes in an `Enumeration`. To restore them, all nodes are collapsed first, and then the nodes obtained from the `Enumeration<TreePath>` are expanded with the `JTree#expandPath(TreePath)` method.
+
+- If a parent node is collapsed, the expansion state of its child nodes is not saved
+    - For instance, if `JTree#getExpandedDescendants(TreePath)` is used in this example with `Set 004` expanded and its parent `Set 001` collapsed, the returned `Enumeration<TreePath>` does not include the path to `Set 004`
+- The documentation of the [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTree.html#getExpandedDescendants-javax.swing.tree.TreePath- JTree#getExpandedDescendants(TreePath)] method is hard to understand (especially the first half), but it may be referring to the above
+
+ If you expand/collapse nodes while iterating over the returned Enumeration this may not return all the expanded paths, or may return paths that are no longer expanded.
+
+- Notes on serializing a `JTree`
+}}
+
 #code{{
-// XMLEncoderではデフォルトのJTreeの場合、展開状態などは保存されない
+// XMLEncoder does not save the expansion state and so on of a default JTree
 try (XMLEncoder xe = new XMLEncoder(new BufferedOutputStream(new FileOutputStream(xmlFile)))) {
   xe.writeObject(tree);
   // xe.close();
   // ...
+}
 
-  // ObjectOutputStreamの場合は、選択状態、展開状態なども保存、復元可能
-  ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(file));
-  oos.writeObject(tree);
-  // ...
+// ObjectOutputStream can also save and restore the selection state, expansion state, and so on
+ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(file));
+oos.writeObject(tree);
+// ...
 }}
 
 * Reference [#reference]

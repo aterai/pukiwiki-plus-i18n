@@ -1,0 +1,172 @@
+---
+category: swing
+folder: DashedBorderAnimationForSelectedCells
+title: JTableのセル選択領域の縁に破線が移動するアニメーションを表示する
+title-en: Animate a marching dashed border around the selected cells of a JTable
+tags: [JTable, Animation, Timer, Border, BasicStroke, JLayer]
+author: aterai
+pubdate: 2025-10-20T02:10:48+09:00
+description: JTableのセル選択領域全体の縁に破線フェーズの異なる破線を交互に切り替えることでその移動アニメーションを描画します。
+summary-ja: JTableのセル選択領域全体の縁に破線フェーズの異なる破線を交互に切り替えることでその移動アニメーションを描画します。
+summary-en: Draws a marching-ants animation along the edge of the whole selected cell area of a JTable by alternating between two dashed strokes with different dash phases.
+image: https://drive.google.com/uc?id=1BXeXb29QvuCa0j_OVcBybGOY641IF_ZN
+---
+* Summary [#summary]
+`JTable`のセル選択領域全体の縁に破線フェーズの異なる破線を交互に切り替えることでその移動アニメーションを描画します。
+
+#en{{
+Draws a marching-ants animation along the edge of the whole selected cell area of a `JTable` by alternating between two dashed strokes with different dash phases.
+}}
+
+#download(https://drive.google.com/uc?id=1BXeXb29QvuCa0j_OVcBybGOY641IF_ZN)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class TranslucentCellSelectionLayerUI extends LayerUI<JScrollPane> {
+  private static final float WIDTH = 2f;
+  private static final float MITER = 5f;
+  private static final float[] DASH = {4f, 2f};
+  private static final Stroke BORDER_STROKE1 = new BasicStroke(
+      WIDTH, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, MITER, DASH, 0f);
+  private static final Stroke BORDER_STROKE2 = new BasicStroke(
+      WIDTH, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, MITER, DASH, 2f);
+  private Stroke borderStroke = BORDER_STROKE1;
+  private JTable focusedTable;
+  private final Timer animator = new Timer(480, e -> {
+    if (focusedTable != null && !focusedTable.isEditing()) {
+      boolean b = borderStroke == BORDER_STROKE1;
+      borderStroke = b ? BORDER_STROKE2 : BORDER_STROKE1;
+      repaintSelectedCells(focusedTable);
+    }
+  });
+
+  @Override public void installUI(JComponent c) {
+    super.installUI(c);
+    if (c instanceof JLayer) {
+      ((JLayer<?>) c).setLayerEventMask(AWTEvent.FOCUS_EVENT_MASK);
+    }
+  }
+
+  @Override public void uninstallUI(JComponent c) {
+    animator.stop();
+    if (c instanceof JLayer) {
+      ((JLayer<?>) c).setLayerEventMask(0);
+    }
+    super.uninstallUI(c);
+  }
+
+  @Override protected void processFocusEvent(
+        FocusEvent e, JLayer<? extends JScrollPane> l) {
+    super.processFocusEvent(e, l);
+    if (e.getID() == FocusEvent.FOCUS_GAINED) {
+      focusedTable = getTable(l);
+      animator.start();
+    } else {
+      animator.stop();
+    }
+  }
+
+  @Override public void paint(Graphics g, JComponent c) {
+    super.paint(g, c);
+    JTable table = getTable(c);
+    if (table == null || table.isEditing() || !hasSelectedCells(table)) {
+      return;
+    }
+    Area area = new Area();
+    getSelectedCellRects(table).forEach(r -> {
+      Rectangle rect = SwingUtilities.convertRectangle(table, r, c);
+      area.add(new Area(rect));
+    });
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING,
+        RenderingHints.VALUE_ANTIALIAS_ON);
+    Dimension ics = table.getIntercellSpacing();
+    Color sbc = table.getSelectionBackground();
+    Color fillColor = new Color(sbc.getRed(), sbc.getGreen(), sbc.getBlue(), 0x32);
+    g2.setStroke(borderStroke);
+    for (Area a : GeomUtils.splitIntoSingleLoopAreas(area)) {
+      Rectangle r = a.getBounds();
+      r.width -= ics.width - 1;
+      r.height -= ics.height - 1;
+      g2.setPaint(fillColor);
+      g2.fill(r);
+      g2.setPaint(sbc);
+      g2.draw(r);
+    }
+    g2.dispose();
+  }
+
+  private static boolean hasSelectedCells(JTable table) {
+    return table.getSelectedRowCount() > 0 && table.getSelectedColumnCount() > 0;
+  }
+
+  private static List<Rectangle> getSelectedCellRects(JTable table) {
+    List<Rectangle> list = new ArrayList<>();
+    for (int row : table.getSelectedRows()) {
+      for (int col : table.getSelectedColumns()) {
+        if (table.isCellSelected(row, col)) {
+          list.add(table.getCellRect(row, col, true));
+        }
+      }
+    }
+    return list;
+  }
+
+  private static JTable getTable(Component c) {
+    Component sp = c instanceof JLayer ? ((JLayer<?>) c).getView() : null;
+    Component v = sp instanceof JScrollPane
+        ? ((JScrollPane) sp).getViewport().getView() : null;
+    return v instanceof JTable ? (JTable) v : null;
+  }
+
+  private static void repaintSelectedCells(JTable table) {
+    getSelectedCellRects(table).stream().reduce(Rectangle::union).ifPresent(r -> {
+      // Grow the dirty region by the stroke width, since the dashed border
+      // is drawn centered on the edge of the selected area.
+      int w = (int) Math.ceil(WIDTH);
+      r.grow(w, w);
+      table.repaint(r);
+    });
+  }
+}
+}}
+
+* Description [#description]
+- [[JTableのセル選択を半透明化して上書き>Swing/TranslucentTableCellSelection]]と同様に`JTable`側の選択背景色は完全に透明、選択文字色は文字色と同一に設定し、セル選択領域やその縁の描画は`JLayer`を適用して`LayerUI#paint(...)`メソッド内で実行するよう設定
+-- 選択セルの矩形を`Area`に結合し、`GeomUtils.splitIntoSingleLoopAreas(...)`で閉じた領域ごとに分割してそれぞれの外接矩形を半透明色で塗りつぶし、破線で縁取りする
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/BasicStroke.html#getDashPhase-- 破線フェーズ]のみ`2f`ずらした`BasicStroke`を`2`つ用意
+-- `JLayer`内のコンポーネントがフォーカスを取得したら`Timer`を起動、フォーカスを失ったら停止し、これらを交互に入れ替えて描画することで破線の移動アニメーションを実行
+-- 描画に使用する`BasicStroke`は`LayerUI`のインスタンスフィールドで保持し、複数の`JLayer`に適用しても互いのアニメーションが干渉しないよう修正
+-- `Timer`での再描画範囲は選択セル矩形の和集合(`Rectangle#union(...)`)を破線の幅だけ拡大した領域に限定する(破線は選択領域の縁を中心に描画されるため、拡大しないと縁の外側に古い破線が残る場合がある)
+-- `LayerUI#uninstallUI(...)`で`Timer`を停止してリークを防止
+- `JScrollPane`のビューが`JTable`以外の場合でも`ClassCastException`が発生しないよう`instanceof`で型を確認する
+- `NimbusLookAndFeel`からほかの`LookAndFeel`に切り替えた場合の不具合を回避
+-- `NimbusLookAndFeel`は`JTable`の選択背景色、選択文字色に`UIResource`ではない`DerivedColor`を設定するため、ほかの`LookAndFeel`に切り替えてもユーザー設定の色とみなされて更新されず、セル選択が`NimbusLookAndFeel`の選択背景色のまま描画される
+--- このサンプルでは`JTable#updateUI()`内で`super.updateUI()`の前に一時的な`ColorUIResource`を選択背景色、選択文字色に設定して、`LookAndFeel`の切り替え時に必ず更新されるよう修正([https://bugs.openjdk.org/browse/JDK-6788475 JDK-6788475])
+-- `JTable#updateUI()`はデフォルトセルレンダラーのUIを更新してから`JTable#setUI(...)`を実行するが、`SynthTableUI#uninstallDefaults()`はインストール時に退避した`Object`、`Number`、`Boolean`などのデフォルトセルレンダラーを元に戻すため、戻されたセルレンダラーには`SynthLabelUI`や`SynthCheckBoxUI`が残ってしまう
+--- このサンプルでは`super.updateUI()`の後で`JTable#defaultRenderersByColumnClass`に登録されたデフォルトセルレンダラーの`JComponent#updateUI()`を再度実行して回避
+
+#en{{
+- As in [[Overlay the JTable cell selection with a semi-transparent color>Swing/TranslucentTableCellSelection]], the `JTable` selection background is made fully transparent and the selection foreground is set to the normal foreground; the selected cell area and its border are painted by a `JLayer` in `LayerUI#paint(...)`.
+    - The selected cell rectangles are merged into an `Area`, split into closed regions with `GeomUtils.splitIntoSingleLoopAreas(...)`, and the bounds of each region are filled with a translucent color and outlined with a dashed stroke.
+- Two `BasicStroke`s are prepared that differ only in their [https://docs.oracle.com/javase/8/docs/api/java/awt/BasicStroke.html#getDashPhase-- dash phase] (shifted by `2f`).
+    - A `Timer` is started when a component inside the `JLayer` gains focus and stopped when it loses focus; alternating the two strokes on each tick makes the dashes appear to march.
+    - The current `BasicStroke` is kept in an instance field of the `LayerUI`, so multiple `JLayer`s using separate instances do not interfere with each other's animation.
+    - The `Timer` repaints only the union of the selected cell rectangles (`Rectangle#union(...)`), grown by the stroke width; because the dashes are centered on the edge of the selection, not growing it could leave stale dashes just outside the edge.
+    - `LayerUI#uninstallUI(...)` stops the `Timer` to avoid leaking it.
+- `instanceof` checks are used so that no `ClassCastException` is thrown when the view of the `JScrollPane` is not a `JTable`.
+- Avoid problems after switching from `NimbusLookAndFeel` to another `LookAndFeel`.
+    - `NimbusLookAndFeel` sets the selection background and foreground colors of a `JTable` to `DerivedColor`s that are not `UIResource`, so they are treated as user-defined colors and are not updated after switching to another `LookAndFeel`, and the cell selection is still painted in the selection background color of `NimbusLookAndFeel`.
+        - This example sets temporary `ColorUIResource`s as the selection background and foreground colors before `super.updateUI()` in `JTable#updateUI()` so that they are always updated when the `LookAndFeel` changes ([https://bugs.openjdk.org/browse/JDK-6788475 JDK-6788475]).
+    - `JTable#updateUI()` updates the UI of the default cell renderers before calling `JTable#setUI(...)`, but `SynthTableUI#uninstallDefaults()` restores the default cell renderers for `Object`, `Number`, `Boolean`, and others that it replaced at installation, so the restored cell renderers keep `SynthLabelUI` and `SynthCheckBoxUI`.
+        - This example calls `JComponent#updateUI()` again on the default cell renderers registered in `JTable#defaultRenderersByColumnClass` after `super.updateUI()` to avoid this.
+}}
+
+* Reference [#reference]
+- [https://docs.oracle.com/javase/8/docs/api/java/awt/BasicStroke.html#getDashPhase-- BasicStroke#getDashPhase() (Java Platform SE 8)]
+- [[JTableのセル選択を半透明化して上書き>Swing/TranslucentTableCellSelection]]
+
+* Comment [#comment]
+#comment
+#comment

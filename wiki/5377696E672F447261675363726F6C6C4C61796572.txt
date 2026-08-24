@@ -1,79 +1,109 @@
 ---
 category: swing
 folder: DragScrollLayer
-title: JScrollPane内にある複数Componentを配置したJPanelをJLayerを使ってドラッグスクロール
+title: JScrollPane内にある複数Componentを配置したJPanelをJLayerでドラッグスクロール
+title-en: Drag-scroll a JPanel containing multiple components within a JScrollPane using JLayer
 tags: [JScrollPane, JPanel, JLayer]
 author: aterai
 pubdate: 2013-08-05T11:49:22+09:00
 description: 複数のネストしたComponentを配置したJPanelのドラッグイベントを、JScrollPaneをラップしたJLayerで受け取ってスクロール可能にします。
+summary-ja: 複数のネストしたComponentを配置したJPanelのドラッグイベントを、JScrollPaneをラップしたJLayerで受け取ってスクロール可能にします。
+summary-en: Drag events on a JPanel containing multiple nested components are received by a JLayer that wraps the JScrollPane, so the panel can be scrolled by dragging.
 image: https://lh5.googleusercontent.com/-5zBF0JOr6kM/UfuiEj7Do7I/AAAAAAAABxg/7tKYnrOl9eo/s800/DragScrollLayer.png
 ---
 * Summary [#summary]
 複数のネストした`Component`を配置した`JPanel`のドラッグイベントを、`JScrollPane`をラップした`JLayer`で受け取ってスクロール可能にします。
+
+#en{{
+Drag events on a `JPanel` containing multiple nested components are received by a `JLayer` that wraps the `JScrollPane`, so the panel can be scrolled by dragging.
+}}
 
 #download(https://lh5.googleusercontent.com/-5zBF0JOr6kM/UfuiEj7Do7I/AAAAAAAABxg/7tKYnrOl9eo/s800/DragScrollLayer.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class DragScrollLayerUI extends LayerUI<JScrollPane> {
-  private final Point pp = new Point();
+  private final Point prevPt = new Point();
 
   @Override public void installUI(JComponent c) {
     super.installUI(c);
     if (c instanceof JLayer) {
-      ((JLayer) c).setLayerEventMask(
+      ((JLayer<?>) c).setLayerEventMask(
           AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
     }
   }
 
   @Override public void uninstallUI(JComponent c) {
     if (c instanceof JLayer) {
-      ((JLayer) c).setLayerEventMask(0);
+      ((JLayer<?>) c).setLayerEventMask(0);
     }
     super.uninstallUI(c);
   }
 
-  @Override protected void processMouseEvent(
-      MouseEvent e, JLayer<? extends JScrollPane> l) {
-    Component c = e.getComponent();
-    if (c instanceof JScrollBar || c instanceof JSlider) {
-      return;
-    }
+  @Override protected void processMouseEvent(MouseEvent e, JLayer<? extends JScrollPane> l) {
     if (e.getID() == MouseEvent.MOUSE_PRESSED) {
-      JViewport vport = l.getView().getViewport();
-      Point cp = SwingUtilities.convertPoint(c, e.getPoint(), vport);
-      pp.setLocation(cp);
+      mousePressed(e, l);
     }
   }
 
-  @Override protected void processMouseMotionEvent(
-      MouseEvent e, JLayer<? extends JScrollPane> l) {
-    Component c = e.getComponent();
-    if (c instanceof JScrollBar || c instanceof JSlider) {
-      return;
-    }
+  @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends JScrollPane> l) {
     if (e.getID() == MouseEvent.MOUSE_DRAGGED) {
-      JViewport vport = l.getView().getViewport();
-      JComponent cmp = (JComponent) vport.getView();
-      Point cp = SwingUtilities.convertPoint(c, e.getPoint(), vport);
-      Point vp = vport.getViewPosition();
-      vp.translate(pp.x - cp.x, pp.y - cp.y);
-      cmp.scrollRectToVisible(new Rectangle(vp, vport.getSize()));
-      pp.setLocation(cp);
+      mouseDragged(e, l);
     }
+  }
+
+  private void mousePressed(MouseEvent e, JLayer<? extends JScrollPane> l) {
+    Component c = e.getComponent();
+    if (!isKnobDraggable(c)) {
+      JViewport viewport = l.getView().getViewport();
+      prevPt.setLocation(SwingUtilities.convertPoint(c, e.getPoint(), viewport));
+    }
+  }
+
+  private void mouseDragged(MouseEvent e, JLayer<? extends JScrollPane> l) {
+    Component c = e.getComponent();
+    if (!isKnobDraggable(c)) {
+      JViewport viewport = l.getView().getViewport();
+      JComponent view = (JComponent) viewport.getView();
+      // Use viewport coordinates because the view itself moves while dragging
+      Point cp = SwingUtilities.convertPoint(c, e.getPoint(), viewport);
+      Rectangle rect = viewport.getViewRect();
+      rect.translate(prevPt.x - cp.x, prevPt.y - cp.y);
+      view.scrollRectToVisible(rect);
+      prevPt.setLocation(cp);
+    }
+  }
+
+  private static boolean isKnobDraggable(Component c) {
+    // The arrow buttons are children of the JScrollBar, so check the ancestors too
+    return c instanceof JSlider || c instanceof JScrollBar
+        || SwingUtilities.getAncestorOfClass(JScrollBar.class, c) != null;
   }
 }
 }}
 
 * Description [#description]
 - `DragScrollListener`
--- [[JTreeの余白をドラッグしてスクロール>Swing/TreeDragScroll]]
--- このリスナーを追加した一つの`Component`をドラッグしてスクロールが可能
--- `JPanel`を掴んでのスクロールが実行可能だが、その子コンポーネントの`JTabbedPane`などをドラッグしてもスクロールは不可
-- `DragScrollLayer`
--- すべての下位コンポーネントの`MouseEvent`をキャッチするよう`JLayer#setLayerEventMask(...)`と設定した`JLayer`を作成
--- この`JLayer`で`JScrollPane`をラップし、子にマウスイベントを消費するコンポーネントが存在する場合でも、ビューの`JPanel`をドラッグに応じてスクロール
+-- [[JTreeの余白をドラッグしてスクロール>Swing/TreeDragScroll]]と同様に、このリスナーを追加した一つの`Component`をドラッグしてスクロールが可能
+-- ビューの`Box`を掴んでのスクロールは可能だが、マウスイベントを消費する`JTabbedPane`などの子コンポーネントをドラッグしてもスクロールは不可
+- `DragScrollLayerUI`
+-- `JLayer#setLayerEventMask(...)`に`AWTEvent.MOUSE_EVENT_MASK`と`AWTEvent.MOUSE_MOTION_EVENT_MASK`を設定し、`JLayer`内のすべての下位コンポーネントで発生したマウスイベントを取得
+-- この`JLayer`で`JScrollPane`をラップすることで、マウスイベントを消費する子コンポーネントが存在する場合でも、ビューの`Box`をドラッグに応じてスクロール可能
+-- マウスの押下位置とドラッグ位置は、スクロールで移動するビューや子コンポーネントではなく`JViewport`の座標系に変換し、直前の位置との差分だけ`JComponent#scrollRectToVisible(...)`でスクロール
 -- `JScrollBar`や`JSlider`のようにノブのドラッグを使用するコンポーネントは二重にスクロールしてしまうので除外
+--- `JScrollBar`の矢印ボタンは`JScrollBar`の子コンポーネントなので、`SwingUtilities.getAncestorOfClass(...)`で祖先に`JScrollBar`が存在するかも確認して除外
+
+#en{{
+- `DragScrollListener`
+    - As in [[JTreeの余白をドラッグしてスクロール>Swing/TreeDragScroll]], a single `Component` with this listener added can be dragged to scroll
+    - The view can be scrolled by grabbing the `Box` itself, but not by dragging child components that consume mouse events, such as a `JTabbedPane`
+- `DragScrollLayerUI`
+    - `AWTEvent.MOUSE_EVENT_MASK` and `AWTEvent.MOUSE_MOTION_EVENT_MASK` are set with `JLayer#setLayerEventMask(...)`, so the mouse events of all descendant components in the `JLayer` can be captured
+    - Wrapping the `JScrollPane` in this `JLayer` allows the `Box` in the view to be scrolled by dragging even when it contains child components that consume mouse events
+    - The press and drag positions are converted to the coordinate system of the `JViewport`, rather than that of the view or its child components, which move while scrolling, and `JComponent#scrollRectToVisible(...)` scrolls by the difference from the previous position
+    - Components whose knobs are dragged, such as `JScrollBar` and `JSlider`, are excluded because dragging them would also scroll the view
+        - The arrow buttons of a `JScrollBar` are its child components, so `SwingUtilities.getAncestorOfClass(...)` is also used to check for a `JScrollBar` ancestor and exclude them
+}}
 
 * Reference [#reference]
 - [https://java-swing-tips.blogspot.com/2009/03/mouse-dragging-viewport-scroll.html Java Swing Tips: Mouse Dragging ViewPort Scroll]

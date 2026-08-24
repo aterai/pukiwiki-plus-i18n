@@ -1,0 +1,216 @@
+---
+category: swing
+folder: MenuSelectionIndicator
+title: JMenuに選択状態のハイライトを追加で表示する
+title-en: Adds a selection highlight to a JMenu
+tags: [JMenu, JMenuBar, MatteBorder, JLayer, LookAndFeel, MenuSelectionManager]
+author: aterai
+pubdate: 2025-12-08T00:48:22+09:00
+description: JMenuBarに追加したトップレベルのJMenuに下線または上線を追加して、選択状態を強調表示します。
+summary-ja: JMenuBarに追加したトップレベルのJMenuに下線または上線を追加して、選択状態を強調表示します。
+summary-en: Adds an underline or overline to a top-level JMenu added to a JMenuBar to emphasize its selected state.
+image: https://drive.google.com/uc?id=12PpiesaiPwqEVqf-gqtri5UjfmlZG7k5
+---
+* Summary [#summary]
+`JMenuBar`に追加したトップレベルの`JMenu`に下線または上線を追加して、選択状態を強調表示します。
+
+#en{{
+Adds an underline or overline to a top-level `JMenu` added to a `JMenuBar` to emphasize its selected state.
+}}
+
+#download(https://drive.google.com/uc?id=12PpiesaiPwqEVqf-gqtri5UjfmlZG7k5)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class MenuHighlightLayerUI extends LayerUI<JMenuBar> {
+  private static final Color SELECTION_COLOR = new Color(0x00_AA_FF);
+  private static final int THICKNESS = 3;
+  private final Rectangle rect = new Rectangle();
+
+  @Override public void installUI(JComponent c) {
+    super.installUI(c);
+    if (c instanceof JLayer) {
+      ((JLayer<?>) c).setLayerEventMask(
+          AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+    }
+  }
+
+  @Override public void uninstallUI(JComponent c) {
+    if (c instanceof JLayer) {
+      ((JLayer<?>) c).setLayerEventMask(0);
+    }
+    super.uninstallUI(c);
+  }
+
+  @Override public void paint(Graphics g, JComponent c) {
+    super.paint(g, c);
+    if (c instanceof JLayer && !rect.isEmpty()) {
+      Graphics2D g2 = (Graphics2D) g.create();
+      g2.setPaint(SELECTION_COLOR);
+      g2.fillRect(rect.x, rect.y + rect.height - THICKNESS, rect.width, THICKNESS);
+      g2.dispose();
+    }
+  }
+
+  @Override protected void processMouseEvent(MouseEvent e, JLayer<? extends JMenuBar> l) {
+    super.processMouseEvent(e, l);
+    if (e.getID() == MouseEvent.MOUSE_EXITED) {
+      updateIndicator(l, new Rectangle());
+    }
+  }
+
+  @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends JMenuBar> l) {
+    super.processMouseMotionEvent(e, l);
+    Component c = e.getComponent();
+    updateIndicator(l, c instanceof JMenu ? c.getBounds() : new Rectangle());
+  }
+
+  private void updateIndicator(JLayer<? extends JMenuBar> l, Rectangle r) {
+    if (!rect.equals(r)) {
+      rect.setBounds(r);
+      // Some LookAndFeels, such as Metal, do not repaint a JMenu when the mouse hovers over it.
+      l.repaint();
+    }
+  }
+}
+}}
+
+* Description [#description]
+- `JLayer`でラップした`JMenuBar`を使用して選択された`JMenu`に下線を描画
+-- `LayerUI#processMouseMotionEvent(...)`などをオーバーライドしてマウスカーソルが乗っている`JMenu`の領域内に下線を上書きで表示する
+--- `MetalLookAndFeel`などではマウスカーソルが移動しても`JMenu`が再描画されないので、下線の領域が変化したら`JLayer#repaint()`を実行している
+--- マウスイベントのみを使用しているので、キー入力で`JMenu`を選択した場合は下線を描画せず、マウスカーソルを`JPopupMenu`内に移動すると下線は消える
+-- `LookAndFeel`に依存しない
+-- `JMenuBar`を`JLayer`でラップしているため`JRootPane#setJMenuBar(JMenuBar)`が使用不可
+--- このため、このサンプルでは`JPanel#add(layer, BorderLayout.SOUTH)`で`JLayer`を`JPanel`の下部に配置している
+
+- `JMenuBar`の上余白を追加し、その領域に選択された`JMenu`の上線を描画
+-- `JMenuBar#paintComponent(...)`をオーバーライドして選択`JMenu`領域内ではなく、その直上の`JMenuBar`上余白にハイライトを描画する
+-- 下線を描画する場合は`JMenuBar`に下余白を追加し、トップレベル`JMenu`が開く`JPopupMenu`の位置を`JMenu`の下辺ではなく`JMenuBar`の下辺になるよう調整する必要がある
+-- `JMenuBar`に`MouseMotionListener`を追加しても`JMenu`上でのマウスイベントを取得できないので、`MenuSelectionManager`に`ChangeListener`を追加して`JMenu`の選択状態の変化を取得している
+-- `MenuSelectionManager#getSelectedPath()`で取得した選択パスの先頭がこの`JMenuBar`の場合、その次の要素が選択中のトップレベル`JMenu`になる
+
+#en{{
+- Draw an underline on the selected `JMenu` using a `JMenuBar` wrapped in a `JLayer`
+    - Override `LayerUI#processMouseMotionEvent(...)` and related methods to draw the underline over the area of the `JMenu` under the mouse cursor
+        - In `MetalLookAndFeel` and some others, a `JMenu` is not repainted when the mouse cursor moves, so `JLayer#repaint()` is called when the underline area changes
+        - Because only mouse events are used, no underline is drawn when a `JMenu` is selected with the keyboard, and the underline disappears when the mouse cursor moves into the `JPopupMenu`
+    - Independent of the `LookAndFeel`
+    - `JRootPane#setJMenuBar(JMenuBar)` cannot be used because the `JMenuBar` is wrapped in a `JLayer`
+        - For this reason, this example places the `JLayer` at the bottom of the `JPanel` with `JPanel#add(layer, BorderLayout.SOUTH)`
+- Add a top margin to the `JMenuBar` and draw an overline for the selected `JMenu` in that area
+    - Override `JMenuBar#paintComponent(...)` to draw the highlight in the top margin of the `JMenuBar` directly above the selected `JMenu`, not inside the `JMenu` area
+    - To draw an underline instead, a bottom margin must be added to the `JMenuBar`, and the `JPopupMenu` opened by a top-level `JMenu` must be repositioned to the bottom edge of the `JMenuBar` rather than the bottom edge of the `JMenu`
+    - Adding a `MouseMotionListener` to the `JMenuBar` does not deliver mouse events that occur on a `JMenu`, so a `ChangeListener` added to the `MenuSelectionManager` is used to detect changes in the selection state of the `JMenu`
+    - When the selected path obtained from `MenuSelectionManager#getSelectedPath()` starts with this `JMenuBar`, the next element is the selected top-level `JMenu`
+}}
+
+#code{{
+class SelectionIndicatorMenuBar extends JMenuBar {
+  private static final Color SELECTION_COLOR = new Color(0x00_AA_FF);
+  private static final int THICKNESS = 3;
+  private final Rectangle rect = new Rectangle();
+  private transient ChangeListener listener;
+
+  @Override public void updateUI() {
+    MenuSelectionManager manager = MenuSelectionManager.defaultManager();
+    manager.removeChangeListener(listener);
+    super.updateUI();
+    Border inside = BorderFactory.createEmptyBorder(THICKNESS + 1, 0, 0, 0);
+    Border outside = UIManager.getBorder("MenuBar.border");
+    Border border = BorderFactory.createCompoundBorder(outside, inside);
+    setBorder(border);
+    listener = this::updateSelectionIndicator;
+    manager.addChangeListener(listener);
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    if (!rect.isEmpty()) {
+      Graphics2D g2 = (Graphics2D) g.create();
+      g2.setPaint(SELECTION_COLOR);
+      g2.fillRect(rect.x, rect.y - THICKNESS, rect.width, THICKNESS);
+      g2.dispose();
+    }
+  }
+
+  private void updateSelectionIndicator(ChangeEvent e) {
+    rect.setSize(0, 0);
+    MenuElement[] path = ((MenuSelectionManager) e.getSource()).getSelectedPath();
+    if (path.length > 1 && Objects.equals(this, path[0].getComponent())) {
+      // The element next to the JMenuBar in the selected path is the selected top-level menu.
+      Component c = path[1].getComponent();
+      if (c instanceof JMenu) {
+        rect.setBounds(c.getBounds());
+      }
+    }
+    repaint();
+  }
+}
+}}
+
+- 選択`JMenu`に`MatteBorder`を設定して下線を描画
+-- このサンプルでは`JInternalFrame#setJMenuBar(...)`で`JMenuBar`を配置し、その子`JMenu`の選択状態変化を`MenuSelectionManager`に追加した`ChangeListener`で取得
+-- `MetalLookAndFeel`や`MotifLookAndFeel`は有効で、`WindowsLookAndFeel`や`NimbusLookAndFeel`では無効
+-- `BasicMenuUI#paintBackground(...)`をオーバーライドする方法もあるが、各`JMenu`に`setUI(...)`で`BasicMenuUI`を設定する手間を省くため`JMenuBar`を継承して`JMenu`に`MatteBorder`を設定している
+-- 選択状態の変化ごとに全`JMenu`の`Border`を生成し直さないよう、選択用と非選択用の`Border`は`JMenuBar#updateUI()`で作成して再利用している
+
+#en{{
+- Draw an underline by setting a `MatteBorder` on the selected `JMenu`
+    - This example places the `JMenuBar` with `JInternalFrame#setJMenuBar(...)` and detects selection state changes of its child `JMenu`s with a `ChangeListener` added to the `MenuSelectionManager`
+    - Works in `MetalLookAndFeel` and `MotifLookAndFeel`, but has no effect in `WindowsLookAndFeel` and `NimbusLookAndFeel`
+    - Overriding `BasicMenuUI#paintBackground(...)` is another option, but this example extends `JMenuBar` and sets a `MatteBorder` on each `JMenu` to avoid setting a `BasicMenuUI` on every `JMenu` with `setUI(...)`
+    - To avoid recreating the `Border` of every `JMenu` on each selection state change, the selected and unselected `Border`s are created in `JMenuBar#updateUI()` and reused
+}}
+
+#code{{
+class SelectionHighlightMenuBar extends JMenuBar {
+  private static final Color ALPHA_ZERO = new Color(0x0, true);
+  private static final Color SELECTION_COLOR = new Color(0x00_AA_FF);
+  private static final int THICKNESS = 3;
+  private transient ChangeListener listener;
+  private transient Border selectedBorder;
+  private transient Border unselectedBorder;
+
+  @Override public void updateUI() {
+    MenuSelectionManager manager = MenuSelectionManager.defaultManager();
+    manager.removeChangeListener(listener);
+    super.updateUI();
+    selectedBorder = makeMenuBorder(SELECTION_COLOR);
+    unselectedBorder = makeMenuBorder(ALPHA_ZERO);
+    listener = e -> updateTopLevelMenuHighlight();
+    manager.addChangeListener(listener);
+    EventQueue.invokeLater(this::updateTopLevelMenuHighlight);
+  }
+
+  private static Border makeMenuBorder(Color color) {
+    Border inside = UIManager.getBorder("Menu.border");
+    Border outside = BorderFactory.createMatteBorder(0, 0, THICKNESS, 0, color);
+    return BorderFactory.createCompoundBorder(outside, inside);
+  }
+
+  private void updateTopLevelMenuHighlight() {
+    // JMenuBar#getSubElements() returns only the direct children of this JMenuBar.
+    for (MenuElement element : getSubElements()) {
+      updateMenuBorder(element.getComponent());
+    }
+  }
+
+  private void updateMenuBorder(Component c) {
+    if (c instanceof JMenu) {
+      JMenu menu = (JMenu) c;
+      ButtonModel model = menu.getModel();
+      boolean selected = model.isArmed() || model.isPressed() || model.isSelected();
+      // Reusing the same Border instance makes JComponent#setBorder(...) skip the repaint.
+      menu.setBorder(selected ? selectedBorder : unselectedBorder);
+    }
+  }
+}
+}}
+
+* Reference [#reference]
+- [[JTabbedPaneのタブが選択されている場合のフォーカスBorderを下線に変更する>Swing/UnderlineTabFocusIndicator]]
+
+* Comment [#comment]
+#comment
+#comment

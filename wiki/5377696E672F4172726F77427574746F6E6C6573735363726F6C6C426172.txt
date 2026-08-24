@@ -2,14 +2,21 @@
 category: swing
 folder: ArrowButtonlessScrollBar
 title: JScrollBarのArrowButtonを非表示にする
+title-en: Hide the ArrowButton of a JScrollBar
 tags: [JScrollBar, ArrowButton, JScrollPane]
 author: aterai
 pubdate: 2019-07-08T16:03:23+09:00
 description: JScrollBarのArrowButtonを非表示に設定します。
+summary-ja: JScrollBarのArrowButtonを非表示に設定します。
+summary-en: Configure a JScrollBar to hide its ArrowButton.
 image: https://drive.google.com/open?id=1Z86M0kl6w-3P0yhRIA5uyxj8PEtvbJPr
 ---
 * Summary [#summary]
 `JScrollBar`の`ArrowButton`を非表示に設定します。
+
+#en{{
+Configure a `JScrollBar` to hide its `ArrowButton`.
+}}
 
 #download(https://drive.google.com/uc?id=1Z86M0kl6w-3P0yhRIA5uyxj8PEtvbJPr)
 
@@ -67,13 +74,27 @@ class ArrowButtonlessScrollBarUI extends BasicScrollBarUI {
 -- `JButton#setVisible(false);`の場合、`ArrowButton`は非表示になるが`JScrollBar`に余白が残る
 -- `UIManager.put("ScrollBar.squareButtons", Boolean.TRUE);`を設定すると`ArrowButton#getPreferredSize()`が無視されて`JScrollBar`の幅で`ArrowButton`は正方形になる(非表示ではなくなる)
 -- 以下のように`new JScrollBar(Adjustable.VERTICAL)`で`JScrollBar`を作成するとトラックをクリックした場合のスクロール速度がデフォルトより遅くなる？
+
+#en{{
+- Left: With `ArrowButton` (default)
+    - Changes the width of the `JScrollBar` with `UIManager.put("ScrollBar.width", 10);`
+    - The icon size of the `ArrowButton` does not seem to change, so the icon is slightly misaligned
+    - `UIManager.put("ScrollBar.thumbHeight", 20);` seems to be effective only in `GTKLookAndFeel` and `SynthLookAndFeel` (`NimbusLookAndFeel`)
+        - Setting `UIManager.put("ArrowButton.size", 8);` or similar does not seem to change anything
+- Right: Without `ArrowButton`
+    - Overrides the `BasicScrollBarUI#createDecreaseButton(...)` and `BasicScrollBarUI#createIncreaseButton(...)` methods to use a `JButton` of size `0`
+    - With `JButton#setVisible(false);`, the `ArrowButton` is hidden, but blank space remains in the `JScrollBar`
+    - If `UIManager.put("ScrollBar.squareButtons", Boolean.TRUE);` is set, `ArrowButton#getPreferredSize()` is ignored and the `ArrowButton` becomes a square with the width of the `JScrollBar` (it is no longer hidden)
+    - When the `JScrollBar` is created with `new JScrollBar(Adjustable.VERTICAL)` as follows, scrolling by clicking the track seems to be slower than the default
+}}
+
 #code{{
 JScrollPane scrollPane = new JScrollPane(new JTextArea(txt));
 scrollPane.setVerticalScrollBar(new JScrollBar(Adjustable.VERTICAL) {
   @Override public void updateUI() {
     super.updateUI();
     setUI(new ArrowButtonlessScrollBarUI());
-    // ホイールでのスクロール速度は以下で速くなる
+    // This makes mouse wheel scrolling faster
     putClientProperty("JScrollBar.fastWheelScrolling", Boolean.TRUE);
   }
 });

@@ -2,140 +2,158 @@
 category: swing
 folder: GradientTrackSlider
 title: JSliderのスタイルを変更する
+title-en: Change the style of JSlider
 tags: [JSlider, LinearGradientPaint, Transparent, UIManager, Icon]
 author: aterai
 pubdate: 2011-05-23T15:19:26+09:00
-description: JSliderのトラックとノブを透明にし、値を半透明の色で描画します。
+description: JSliderのトラックとノブを透明にし、値を半透明のグラデーション色で描画します。
+summary-ja: JSliderのトラックとノブを透明にし、値を半透明のグラデーション色で描画します。
+summary-en: Make the JSlider's track and thumb transparent, and draw its value in a translucent gradient color.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TdnxSfPEQLI/AAAAAAAAA7k/vYTnJ_FPktg/s800/GradientTrackSlider.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/06/gradient-translucent-track-jslider.html
     lang: en
 ---
 * Summary [#summary]
-`JSlider`のトラックとノブを透明にし、値を半透明の色で描画します。
+`JSlider`のトラックとノブを透明にし、値を半透明のグラデーション色で描画します。
+
+#en{{
+Make the `JSlider`'s track and thumb transparent, and draw its value in a translucent gradient color.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TdnxSfPEQLI/AAAAAAAAA7k/vYTnJ_FPktg/s800/GradientTrackSlider.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 UIManager.put("Slider.horizontalThumbIcon", new Icon() {
-  @Override public void paintIcon(Component c, Graphics g, int x, int y) {}
-  @Override public int getIconWidth()  { return 15; }
-  @Override public int getIconHeight() { return 64; }
+  @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+    /* Empty icon */
+  }
+
+  @Override public int getIconWidth() {
+    return 15;
+  }
+
+  @Override public int getIconHeight() {
+    return 64;
+  }
 });
+// WindowsLookAndFeel does not define these keys, but MetalSliderUI requires them
 UIManager.put("Slider.trackWidth", 64);
 UIManager.put("Slider.majorTickLength", 6);
 
-JSlider slider = makeSlider();
-slider.setUI(new MetalSliderUI() {
-  int[] pallet = makeGradientPallet();
+// ...
+class GradientPaletteSliderUI extends MetalSliderUI {
+  private static final int FILL_ALPHA = 0x64 << 24;
+  private static final int[] GRADIENT_PALETTE = GradientPaletteUtils.createGradientPalette();
+  // private Color controlDarkShadow = MetalLookAndFeel.getControlDarkShadow();
+  private final Color controlDarkShadow = new Color(0x64_64_64);
+  // private Color controlHighlight = MetalLookAndFeel.getControlHighlight();
+  private final Color controlHighlight = new Color(0xC8_FF_C8);
+  // private Color controlShadow = MetalLookAndFeel.getControlShadow();
+  private final Color controlShadow = new Color(0x00_64_00);
+
   @Override public void paintTrack(Graphics g) {
-    // Color trackColor = !slider.isEnabled()
-    //   ? MetalLookAndFeel.getControlShadow() : slider.getForeground();
-    boolean leftToRight = true; //MetalUtils.isLeftToRight(slider);
-    Color controlDarkShadow = Color.GRAY;
-    Color controlHighlight = new Color(200, 255, 200);
-    Color controlShadow = new Color(0, 100, 0);
+    // Color trackColor = !slider.isEnabled() ? controlShadow : slider.getForeground();
+    // boolean leftToRight = MetalUtils.isLeftToRight(slider);
 
     g.translate(trackRect.x, trackRect.y);
 
     int trackLeft = 0;
     int trackTop = 0;
-    int trackRight = 0;
-    int trackBottom = 0;
-
-    // Draw the track
+    int trackRight;
+    int trackBottom;
     if (slider.getOrientation() == SwingConstants.HORIZONTAL) {
-      trackBottom = (trackRect.height - 1) - getThumbOverhang();
-      trackTop = trackBottom - (getTrackWidth() - 1);
+      trackBottom = trackRect.height - 1 - getThumbOverhang();
+      trackTop = trackBottom - getTrackWidth() + 1;
       trackRight = trackRect.width - 1;
     } else {
-      if (leftToRight) {
-        trackLeft = (trackRect.width - getThumbOverhang()) - getTrackWidth();
-        trackRight = (trackRect.width - getThumbOverhang()) - 1;
-      } else {
-        trackLeft = getThumbOverhang();
-        trackRight = getThumbOverhang() + getTrackWidth() - 1;
-      }
+      // if (leftToRight) {
+      trackLeft = trackRect.width - getThumbOverhang() - getTrackWidth();
+      trackRight = trackRect.width - getThumbOverhang() - 1;
+      // } else {
+      //   trackLeft = getThumbOverhang();
+      //   trackRight = getThumbOverhang() + getTrackWidth() - 1;
+      // }
       trackBottom = trackRect.height - 1;
     }
 
-    if (slider.isEnabled()) {
-      g.setColor(controlDarkShadow);
-      g.drawRect(trackLeft, trackTop,
-                (trackRight - trackLeft) - 1, (trackBottom - trackTop) - 1);
-
-      g.setColor(controlHighlight);
-      g.drawLine(trackLeft + 1, trackBottom, trackRight, trackBottom);
-      g.drawLine(trackRight, trackTop + 1, trackRight, trackBottom);
-
-      g.setColor(controlShadow);
-      g.drawLine(trackLeft + 1, trackTop + 1, trackRight - 2, trackTop + 1);
-      g.drawLine(trackLeft + 1, trackTop + 1, trackLeft + 1, trackBottom - 2);
-    } else {
-      g.setColor(controlShadow);
-      g.drawRect(trackLeft, trackTop,
-                 (trackRight - trackLeft) - 1, (trackBottom - trackTop) - 1);
-    }
+    // Draw the track
+    paintTrackBase(g, trackTop, trackLeft, trackBottom, trackRight);
 
     // Draw the fill
-    int middleOfThumb = 0;
-    int fillTop = 0;
-    int fillLeft = 0;
-    int fillBottom = 0;
-    int fillRight = 0;
+    paintTrackFill(g, trackTop, trackLeft, trackBottom, trackRight);
+
+    // Draw the highlight
+    paintTrackHighlight(g, trackTop, trackLeft, trackBottom, trackRight);
+
+    g.translate(-trackRect.x, -trackRect.y);
+  }
+
+  protected void paintTrackBase(Graphics g, int trTop, int trLeft, int trBottom, int trRight) {
+    if (slider.isEnabled()) {
+      g.setColor(controlDarkShadow);
+      g.drawRect(trLeft, trTop, trRight - trLeft - 1, trBottom - trTop - 1);
+
+      g.setColor(controlHighlight);
+      g.drawLine(trLeft + 1, trBottom, trRight, trBottom);
+      g.drawLine(trRight, trTop + 1, trRight, trBottom);
+
+      g.setColor(controlShadow);
+      g.drawLine(trLeft + 1, trTop + 1, trRight - 2, trTop + 1);
+      g.drawLine(trLeft + 1, trTop + 1, trLeft + 1, trBottom - 2);
+    } else {
+      g.setColor(controlShadow);
+      g.drawRect(trLeft, trTop, trRight - trLeft - 1, trBottom - trTop - 1);
+    }
+  }
+
+  protected void paintTrackFill(Graphics g, int trTop, int trLeft, int trBottom, int trRight) {
+    int middleOfThumb;
+    int fillTop;
+    int fillLeft;
+    int fillBottom;
+    int fillRight;
 
     if (slider.getOrientation() == SwingConstants.HORIZONTAL) {
-      middleOfThumb = thumbRect.x + (thumbRect.width / 2);
+      middleOfThumb = thumbRect.x + thumbRect.width / 2;
       middleOfThumb -= trackRect.x; // To compensate for the g.translate()
-      fillTop = !slider.isEnabled() ? trackTop : trackTop + 1;
-      fillBottom = !slider.isEnabled() ? trackBottom - 1 : trackBottom - 2;
-
-      if (!drawInverted()) {
-        fillLeft = !slider.isEnabled() ? trackLeft : trackLeft + 1;
-        fillRight = middleOfThumb;
-      } else {
-        fillLeft = middleOfThumb;
-        fillRight = !slider.isEnabled() ? trackRight - 1 : trackRight - 2;
-      }
+      fillTop = trTop + 1;
+      fillBottom = trBottom - 2;
+      fillLeft = trLeft + 1;
+      fillRight = middleOfThumb - 2;
     } else {
-      middleOfThumb = thumbRect.y + (thumbRect.height / 2);
+      middleOfThumb = thumbRect.y + thumbRect.height / 2;
       middleOfThumb -= trackRect.y; // To compensate for the g.translate()
-      fillLeft = !slider.isEnabled() ? trackLeft : trackLeft + 1;
-      fillRight = !slider.isEnabled() ? trackRight - 1 : trackRight - 2;
-
-      if (!drawInverted()) {
-        fillTop = middleOfThumb;
-        fillBottom = !slider.isEnabled() ? trackBottom - 1 : trackBottom - 2;
-      } else {
-        fillTop = !slider.isEnabled() ? trackTop : trackTop + 1;
-        fillBottom = middleOfThumb;
-      }
+      fillLeft = trLeft;
+      fillRight = trRight - 1;
+      fillTop = middleOfThumb;
+      fillBottom = trBottom - 1;
     }
 
     if (slider.isEnabled()) {
-      g.setColor(slider.getBackground());
-      g.drawLine(fillLeft, fillTop, fillRight, fillTop );
-      g.drawLine(fillLeft, fillTop, fillLeft, fillBottom );
-
-      double x = (fillRight - fillLeft) / (double) (trackRight - trackLeft);
-      g.setColor(getColorFromPallet(pallet, x));
-      g.fillRect(fillLeft + 1, fillTop + 1,
-                 fillRight - fillLeft, fillBottom - fillTop);
+      float x = (fillRight - fillLeft) / (float) (trRight - trLeft);
+      g.setColor(GradientPaletteUtils.getColorFromPalette(GRADIENT_PALETTE, x, FILL_ALPHA));
+      g.fillRect(fillLeft + 1, fillTop + 1, fillRight - fillLeft, fillBottom - fillTop);
     } else {
       g.setColor(controlShadow);
-      g.fillRect(fillLeft, fillTop, fillRight - fillLeft, trackBottom - trackTop);
+      g.fillRect(fillLeft, fillTop, fillRight - fillLeft, trBottom - trTop);
     }
+  }
 
-    int yy = trackTop + (trackBottom - trackTop) / 2;
+  protected void paintTrackHighlight(Graphics g, int top, int left, int bottom, int right) {
+    int yy = top + (bottom - top) / 2;
     for (int i = 10; i >= 0; i--) {
-      g.setColor(new Color(1f, 1f, 1f, i * .07f));
-      g.drawLine(trackLeft + 2, yy, (trackRight - trackLeft), yy);
+      g.setColor(createColor(i * .07f));
+      g.drawLine(left + 2, yy, right - 2, yy);
       yy--;
     }
-    g.translate(-trackRect.x, -trackRect.y);
   }
-});
+
+  private static Color createColor(float alpha) {
+    return new Color(1f, 1f, 1f, alpha);
+  }
+}
 }}
 
 * Description [#description]
@@ -143,48 +161,76 @@ slider.setUI(new MetalSliderUI() {
 
 - `Track`
 -- `JSlider#setOpaque(false)`で透明化
--- `MetalSliderUI#paintTrack(...)`内で`Fill`の後でハイライトを描画
+-- `MetalSliderUI#paintTrack(...)`内で`Fill`の後に白色の半透明ハイライトを描画
 - `Thumb`
 -- `UIManager.put("Slider.horizontalThumbIcon", emptyIcon)`で透明なアイコンを設定して非表示化
 - `Fill`
--- `MetalSliderUI#paintTrack(...)`内で値に応じて`LinearGradientPaint`から作成した色で描画
+-- `LinearGradientPaint`で塗りつぶした幅`100px`の`BufferedImage`から`BufferedImage#getRGB(...)`で色の配列(パレット)を作成
+-- `MetalSliderUI#paintTrack(...)`内で値に応じてパレットから取得した色を半透明にして描画
+-- 値の変更でトラック全体の色が変化するため、マウスドラッグ中は`JSlider`全体を再描画
+-- マウスホイールでも値を変更可能
+
+#en{{
+In the above example, the styles of `JSlider` are changed by setting a `SliderUI` that overrides the `MetalSliderUI#paintTrack(...)` method.
+
+- `Track`
+    - Made transparent with `JSlider#setOpaque(false)`
+    - A translucent white highlight is painted after the `Fill` in `MetalSliderUI#paintTrack(...)`
+- `Thumb`
+    - Hidden by setting a transparent icon with `UIManager.put("Slider.horizontalThumbIcon", emptyIcon)`
+- `Fill`
+    - Create a color array (palette) with `BufferedImage#getRGB(...)` from a `100px` wide `BufferedImage` filled with `LinearGradientPaint`
+    - In `MetalSliderUI#paintTrack(...)`, the color taken from the palette according to the value is made translucent and painted
+    - Since the color of the whole track changes with the value, the entire `JSlider` is repainted while dragging the mouse
+    - The value can also be changed with the mouse wheel
+}}
 
 #code{{
-private static int[] makeGradientPallet() {
-  BufferedImage image = new BufferedImage(100, 1, BufferedImage.TYPE_INT_RGB);
-  Graphics2D g2  = image.createGraphics();
-  Point2D start  = new Point2D.Float(0f, 0f);
-  Point2D end    = new Point2D.Float(99f, 0f);
-  float[] dist   = {0f, .5f, 1f};
-  Color[] colors = {Color.RED, Color.YELLOW, Color.GREEN};
-  g2.setPaint(new LinearGradientPaint(start, end, dist, colors));
-  g2.fillRect(0, 0, 100, 1);
-  int width  = image.getWidth(null);
-  int[] pallet = new int[width];
-  PixelGrabber pg = new PixelGrabber(image, 0, 0, width, 1, pallet, 0, width);
-  try {
-    pg.grabPixels();
-  } catch (Exception e) {
-    e.printStackTrace();
+final class GradientPaletteUtils {
+  private GradientPaletteUtils() {
+    /* HideUtilityClassConstructor */
   }
-  return pallet;
-}
 
-private static Color getColorFromPallet(int[] pallet, float x) {
-  int i = (int) (pallet.length * x);
-  int max = pallet.length-1;
-  int index = i < 0 ? 0 : i > max ? max : i;
-  int pix = pallet[index] & 0x00_FF_FF_FF | (0x64 << 24);
-  return new Color(pix, true);
+  public static int[] createGradientPalette() {
+    int width = 100;
+    BufferedImage image = new BufferedImage(width, 1, BufferedImage.TYPE_INT_RGB);
+    Graphics2D g2 = image.createGraphics();
+    Point2D start = new Point2D.Float();
+    Point2D end = new Point2D.Float(width - 1f, 0f);
+    float[] dist = {.0f, .5f, 1f};
+    Color[] colors = {Color.RED, Color.YELLOW, Color.GREEN};
+    g2.setPaint(new LinearGradientPaint(start, end, dist, colors));
+    g2.fillRect(0, 0, width, 1);
+    g2.dispose();
+    // BufferedImage#getRGB(...) reads the pixels directly,
+    // so PixelGrabber and its InterruptedException handling are unnecessary
+    return image.getRGB(0, 0, width, 1, null, 0, width);
+  }
+
+  public static Color getColorFromPalette(int[] palette, float x, int alpha) {
+    int i = (int) (palette.length * x);
+    int index = Math.min(Math.max(i, 0), palette.length - 1);
+    // Java 21: int index = Math.clamp(i, 0, palette.length - 1);
+    int pix = palette[index] & 0x00_FF_FF_FF;
+    return new Color(alpha | pix, true);
+  }
 }
 }}
 
 ----
 - 例えば`WindowsLookAndFeel`では`UIManager.get("Slider.trackWidth")`は`null`なので`MetalSliderUI#installUI()`中にある以下のコードでエラーになる
--- `trackWidth = ( (Integer) UIManager.get("Slider.trackWidth") ).intValue();`
+-- `trackWidth = ((Integer) UIManager.get("Slider.trackWidth")).intValue();`
 -- なぜ`UIManager.getInt(...)`を使用しないのかは不明
--- `UIManager.put("Slider.majorTickLength", 6);`などで適当な値を代入して回避
+-- `UIManager.put("Slider.trackWidth", 64);`、`UIManager.put("Slider.majorTickLength", 6);`などで適当な値を代入して回避
 -- `MetalSliderUI`ではなく`BasicSliderUI`を継承するべき？
+
+#en{{
+- For example, in `WindowsLookAndFeel`, `UIManager.get("Slider.trackWidth")` returns `null`, so the following code in `MetalSliderUI#installUI()` throws an error
+    - `trackWidth = ((Integer) UIManager.get("Slider.trackWidth")).intValue();`
+    - It is unclear why `UIManager.getInt(...)` is not used
+    - Avoided by assigning suitable values such as `UIManager.put("Slider.trackWidth", 64);` and `UIManager.put("Slider.majorTickLength", 6);`
+    - Should `BasicSliderUI` be extended instead of `MetalSliderUI`?
+}}
 
 * Reference [#reference]
 - [https://harmoniccode.blogspot.com/2011/05/varying-gradients.html Harmonic Code: Varying gradients...]

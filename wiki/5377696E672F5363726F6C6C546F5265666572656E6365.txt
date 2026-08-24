@@ -2,14 +2,21 @@
 category: swing
 folder: ScrollToReference
 title: JEditorPane内のリンク参照位置までスクロールする
-tags: [JEditorPane, JScrollPane, HTMLDocument, Html]
+title-en: Scroll to a link reference in a JEditorPane
+tags: [JEditorPane, JScrollPane, HTMLDocument, HTML]
 author: aterai
 pubdate: 2019-10-28T02:33:24+09:00
 description: JEditorPaneのHTMLDocument内に配置されたリンクのアンカータグが表示される位置までスクロールします。
+summary-ja: JEditorPaneのHTMLDocument内に配置されたリンクのアンカータグが表示される位置までスクロールします。
+summary-en: Scrolls a JEditorPane to the position where a link anchor tag placed in its HTMLDocument is displayed.
 image: https://drive.google.com/uc?id=1dnBj5zunBtGVHQ4iD2Kgwqe6IbWCjYSV
 ---
 * Summary [#summary]
 `JEditorPane`の`HTMLDocument`内に配置されたリンクのアンカータグが表示される位置までスクロールします。
+
+#en{{
+Scrolls a `JEditorPane` to the position where a link anchor tag placed in its `HTMLDocument` is displayed.
+}}
 
 #download(https://drive.google.com/uc?id=1dnBj5zunBtGVHQ4iD2Kgwqe6IbWCjYSV)
 
@@ -23,21 +30,32 @@ HTMLDocument doc = (HTMLDocument) editor.getDocument();
 String tag = "<a name='%s'>%s</a>";
 doc.insertBeforeEnd(element, String.format(tag, ref, ref));
 
-tree.addTreeSelectionListener(e -> {
-  Object o = e.getNewLeadSelectionPath().getLastPathComponent();
-  if (o instanceof DefaultMutableTreeNode) {
-    DefaultMutableTreeNode node = (DefaultMutableTreeNode) o;
-    String ref = Objects.toString(node.getUserObject());
-    editor.scrollToReference(ref);
-  }
-});
+tree.addTreeSelectionListener(e -> Optional.ofNullable(e.getNewLeadSelectionPath())
+    .map(TreePath::getLastPathComponent)
+    .filter(DefaultMutableTreeNode.class::isInstance)
+    .map(DefaultMutableTreeNode.class::cast)
+    .map(node -> Objects.toString(node.getUserObject()))
+    .ifPresent(editor::scrollToReference));
 }}
 
 * Description [#description]
-- `JTree`のノードが選択されるとそのノードの`UserObject`と一致する`<a>`アンカータグの`name`属性をもつリンクをまで`JEditorPane#scrollToReference(ref)`メソッドを使用してビューをスクロールする
--- `id`属性や`href`属性などを指定しても`JEditorPane#scrollToReference(ref)`メソッドでは効果がない
+- `JTree`のノードが選択されるとそのノードの`UserObject`と一致する`<a>`アンカータグの`name`属性をもつリンクまで`JEditorPane#scrollToReference(ref)`メソッドを使用してビューをスクロールする
+-- `JEditorPane#scrollToReference(ref)`メソッドは`<a>`タグの`name`属性のみを検索するため、`id`属性や`href`属性などで指定しても効果がない
+-- 選択解除などで`TreeSelectionEvent#getNewLeadSelectionPath()`が`null`になる場合があるので、`Optional.ofNullable(...)`で`NullPointerException`を回避
 - `bottom`ボタンをクリックすると、ドキュメントの末尾に記述した`<p id='bottom'>`タグが表示される位置までスクロール
--- `JEditorPane#scrollToReference(ref)`メソッドの実装を参考にして、`HTMLElement#getElement(id)`メソッドで`id`が`bottom`の`Element`を検索してその位置まで`JEditorPane#scrollRectToVisible(...)`メソッドでスクールするメソッドを作成
+-- `JEditorPane#scrollToReference(ref)`メソッドの実装を参考にして、`HTMLDocument#getElement(id)`メソッドで`id`が`bottom`の`Element`を検索し、その位置まで`JEditorPane#scrollRectToVisible(...)`メソッドでスクロールするメソッドを作成
+-- 対象の`Rectangle`の高さを`JEditorPane`の可視領域の高さに変更してからスクロールすることで、`Element`の位置がビューの上端に表示されるよう調整
+-- 指定した`id`をもつ`Element`が存在しない場合、`HTMLDocument#getElement(id)`は`null`を返すので何もしない
+
+#en{{
+- When a `JTree` node is selected, `JEditorPane#scrollToReference(ref)` scrolls the view to the `<a>` anchor tag whose `name` attribute matches the node's `UserObject`.
+    - `JEditorPane#scrollToReference(ref)` searches only the `name` attribute of `<a>` tags, so specifying an `id` or `href` attribute has no effect.
+    - `TreeSelectionEvent#getNewLeadSelectionPath()` can return `null`, for example when the selection is cleared, so `Optional.ofNullable(...)` is used to avoid a `NullPointerException`.
+- Clicking the `bottom` button scrolls to the position where the `<p id='bottom'>` tag written at the end of the document is displayed.
+    - Following the implementation of `JEditorPane#scrollToReference(ref)`, a method is created that looks up the `Element` whose `id` is `bottom` with `HTMLDocument#getElement(id)` and scrolls to its position with `JEditorPane#scrollRectToVisible(...)`.
+    - The height of the target `Rectangle` is set to the height of the `JEditorPane`'s visible area before scrolling, so the `Element` is shown at the top of the view.
+    - `HTMLDocument#getElement(id)` returns `null` if no `Element` has the specified `id`; in that case the method does nothing.
+}}
 
 #code{{
 private static void scrollToId(JEditorPane editor, String id) {
@@ -45,6 +63,9 @@ private static void scrollToId(JEditorPane editor, String id) {
   if (d instanceof HTMLDocument) {
     HTMLDocument doc = (HTMLDocument) d;
     Element element = doc.getElement(id);
+    if (element == null) {
+      return;
+    }
     try {
       int pos = element.getStartOffset();
       Rectangle r = editor.modelToView(pos);

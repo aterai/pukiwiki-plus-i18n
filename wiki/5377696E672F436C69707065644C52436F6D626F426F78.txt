@@ -2,10 +2,13 @@
 category: swing
 folder: ClippedLRComboBox
 title: JComboBoxのItemを左右にクリップして配置
+title-en: Split JComboBox items into left and right columns with clipped text
 tags: [JComboBox, ListCellRenderer, JLabel, JPanel]
 author: aterai
 pubdate: 2005-09-12T13:00:56+09:00
 description: JComboBoxのItem内のレイアウトをメインとサブの二つに分割し、それぞれ適当な長さに省略した文字列を表示します。
+summary-ja: JComboBoxのItem内のレイアウトをメインとサブの二つに分割し、それぞれ適当な長さに省略した文字列を表示します。
+summary-en: Splits each JComboBox item into a main column and a sub column, and displays each string truncated with an ellipsis to fit its column width.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTJSTVvNXI/AAAAAAAAAUI/RNbSh6R4xi8/s800/ClippedLRComboBox.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/08/multi-column-jcombobox.html
@@ -14,74 +17,110 @@ hreflang:
 * Summary [#summary]
 `JComboBox`の`Item`内のレイアウトをメインとサブの二つに分割し、それぞれ適当な長さに省略した文字列を表示します。
 
+#en{{
+Splits each `JComboBox` item into a main column and a sub column, and displays each string truncated with an ellipsis to fit its column width.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTJSTVvNXI/AAAAAAAAAUI/RNbSh6R4xi8/s800/ClippedLRComboBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class MultiColumnCellRenderer extends JPanel implements ListCellRenderer {
-  private final JLabel leftLabel = new JLabel();
-  private final JLabel rightLabel;
+class MultiColumnCellRenderer<E extends PairItem> implements ListCellRenderer<E> {
+  private final JLabel leftLabel = new JLabel() {
+    @Override public void updateUI() {
+      super.updateUI();
+      setOpaque(false);
+      setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 0));
+    }
+  };
+  private final JLabel rightLabel = new JLabel() {
+    @Override public void updateUI() {
+      super.updateUI();
+      setOpaque(false);
+      setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));
+      setHorizontalAlignment(RIGHT);
+    }
 
-  public MultiColumnCellRenderer(int rightWidth) {
-    super(new BorderLayout());
-    this.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
+    @Override public Dimension getPreferredSize() {
+      Dimension d = super.getPreferredSize();
+      d.width = 80;
+      return d;
+    }
+  };
+  private final JPanel renderer = new JPanel(new BorderLayout()) {
+    @Override public Dimension getPreferredSize() {
+      Dimension d = super.getPreferredSize();
+      d.width = 0;
+      return d;
+    }
 
-    leftLabel.setOpaque(false);
-    leftLabel.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 0));
+    @Override public void updateUI() {
+      super.updateUI();
+      setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
+      // TEST:
+      // setName("List.cellRenderer");
+      // setName("ComboBox.renderer");
+      // setName("ComboBox.listRenderer");
+    }
+  };
 
-    final Dimension dim = new Dimension(rightWidth, 0);
-    rightLabel = new JLabel() {
-      @Override public Dimension getPreferredSize() {
-        return dim;
-      }
-    };
-    rightLabel.setOpaque(false);
-    rightLabel.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));
-    rightLabel.setForeground(Color.GRAY);
-    rightLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-
-    this.add(leftLabel);
-    this.add(rightLabel, BorderLayout.EAST);
+  protected MultiColumnCellRenderer() {
+    renderer.add(leftLabel);
+    renderer.add(rightLabel, BorderLayout.EAST);
   }
 
-  @Override public Component getListCellRendererComponent(
-      JList list, Object value, int index,
-      boolean isSelected, boolean cellHasFocus) {
-    LRItem item = (LRItem) value;
-    leftLabel.setText(item.getLeftText());
-    rightLabel.setText(item.getRightText());
-
+  @Override public Component getListCellRendererComponent(JList<? extends E> list, E value, int index, boolean isSelected, boolean cellHasFocus) {
+    leftLabel.setText(value == null ? "" : value.getLeftText());
+    rightLabel.setText(value == null ? "" : value.getRightText());
     leftLabel.setFont(list.getFont());
     rightLabel.setFont(list.getFont());
-
-    if (index < 0) {
-      leftLabel.setForeground(list.getForeground());
-      this.setOpaque(false);
+    Color fgc;
+    Color bgc;
+    if (index >= 0 && isSelected) {
+      fgc = list.getSelectionForeground();
+      bgc = list.getSelectionBackground();
     } else {
-      leftLabel.setForeground(
-          isSelected ? list.getSelectionForeground() : list.getForeground());
-      this.setBackground(
-          isSelected ? list.getSelectionBackground() : list.getBackground());
-      this.setOpaque(true);
+      fgc = list.getForeground();
+      bgc = list.getBackground();
     }
-    return this;
+    leftLabel.setForeground(fgc);
+    rightLabel.setForeground(blend(fgc, bgc));
+    renderer.setBackground(bgc);
+    renderer.setOpaque(index >= 0);
+    return renderer;
   }
 
-  @Override public Dimension getPreferredSize() {
-    Dimension d = super.getPreferredSize();
-    return new Dimension(0, d.height);
-  }
-
-  @Override public void updateUI() {
-    super.updateUI();
-    this.setName("List.cellRenderer");
+  private static Color blend(Color c1, Color c2) {
+    int r = (c1.getRed() + c2.getRed()) / 2;
+    int g = (c1.getGreen() + c2.getGreen()) / 2;
+    int b = (c1.getBlue() + c2.getBlue()) / 2;
+    return new Color(r, g, b);
   }
 }
 }}
 
 * Description [#description]
-- `JPanel`に`JLabel`を二つ並べて配置したセルレンダラーを作成し、`Item`に設定した文字列を左右の`JLabel`に表示
-- このため左右の文字列が各`JLabel`の推奨サイズより長い場合は自動的に省略表示になる
+- `BorderLayout`を設定した`JPanel`の中央に`JLabel`、右(`BorderLayout.EAST`)に幅を固定した`JLabel`を配置したセルレンダラーを作成し、`Item`に設定した文字列を左右の`JLabel`に表示
+-- 左右の文字列がそれぞれの`JLabel`に割り当てられた幅より長い場合は、`JLabel`のデフォルトの動作で自動的に末尾が`...`で省略表示になる
+-- 右の`JLabel`は`getPreferredSize()`をオーバーライドして幅を`80px`に固定
+- 右の`JLabel`の文字色は`Color.GRAY`などで固定せず、セルの文字色と背景色の各`RGB`成分の平均値で作成した中間色を使用
+-- ダークモードの`LookAndFeel`に切り替えた場合や選択状態のセルでも、背景色に埋もれない控えめな文字色で副文字列(右側文字列)を表示
+- セルレンダラーとして使用する`JPanel`の`getPreferredSize()`をオーバーライドして推奨幅を`0`にすることで、長い文字列を含む`Item`があっても`JComboBox`の推奨幅が広がらないように制限
+- 二つの`JLabel`はセルレンダラーの生成時に一度だけ`JPanel`に追加し、`getListCellRendererComponent(...)`では文字列、フォント、色の更新のみを行う
+- `index`が`-1`の場合(`JComboBox`本体の表示部分)はセルレンダラーを透明にし、`JComboBox`の背景色がそのまま表示されるよう設定
+-- 選択`Item`が存在しない場合は`value`が`null`になるので、空文字列を表示する
+
+#en{{
+- The cell renderer is a `JPanel` with a `BorderLayout`: one `JLabel` sits in the center and a fixed-width `JLabel` sits on the right (`BorderLayout.EAST`), and they display the left and right strings of each item.
+    - When a string is longer than the width allotted to its `JLabel`, the default `JLabel` behavior automatically truncates it with a trailing `...`.
+    - The right `JLabel` overrides `getPreferredSize()` to fix its width at `80px`.
+- Instead of a fixed color such as `Color.GRAY`, the right `JLabel` uses a color halfway between the cell's foreground and background colors, computed by averaging each `RGB` component.
+    - This keeps the secondary text subdued yet readable against the background, even with a dark `LookAndFeel` or in a selected cell.
+- The `JPanel` used as the cell renderer overrides `getPreferredSize()` to return a preferred width of `0`, so items containing long strings do not widen the preferred width of the `JComboBox`.
+- The two `JLabel`s are added to the `JPanel` only once, when the cell renderer is created; `getListCellRendererComponent(...)` only updates their text, font, and colors.
+- When `index` is `-1` (the display area of the `JComboBox` itself), the cell renderer is made transparent so that the background color of the `JComboBox` shows through.
+    - If there is no selected item, `value` is `null`, so empty strings are displayed.
+}}
 
 * Reference [#reference]
 - [[JComboBoxのItemを左右に配置>Swing/LRComboBox]]

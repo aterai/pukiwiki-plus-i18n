@@ -2,41 +2,48 @@
 category: swing
 folder: MenuItemMinimumTextOffset
 title: JRadioButtonMenuItemのチェックアイコンを非表示にしてテキストオフセットを縮小する
+title-en: Hide the check icon for JRadioButtonMenuItem and reduce the text offset
 tags: [JRadioButtonMenuItem, JMenuItem, UIManager]
 author: aterai
 pubdate: 2023-06-19T01:24:14+09:00
-description: JRadioButtonMenuItemのチェックアイコンの非表示化し、その余白を最小テキストオフセットを変更することで縮小します。
+description: JRadioButtonMenuItemのチェックアイコンを非表示化し、その余白を最小テキストオフセットを変更することで縮小します。
+summary-ja: JRadioButtonMenuItemのチェックアイコンを非表示化し、その余白を最小テキストオフセットを変更することで縮小します。
+summary-en: The check icon of the JRadioButtonMenuItem is hidden, and its spacing is reduced by changing the minimum text offset.
 image: https://drive.google.com/uc?id=1voGvv6Yy431WG3LEjHojVfno6PURUbTe
 hreflang:
     href: https://java-swing-tips.blogspot.com/2023/08/hide-check-icon-on-jradiobuttonmenuitem.html
     lang: en
 ---
 * Summary [#summary]
-`JRadioButtonMenuItem`のチェックアイコンの非表示化し、その余白を最小テキストオフセットを変更することで縮小します。
+`JRadioButtonMenuItem`のチェックアイコンを非表示化し、その余白を最小テキストオフセットを変更することで縮小します。
+
+#en{{
+Hides the check icon of a `JRadioButtonMenuItem` and reduces the resulting blank space by changing the minimum text offset.
+}}
 
 #download(https://drive.google.com/uc?id=1voGvv6Yy431WG3LEjHojVfno6PURUbTe)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-UIManager.put(PRE + "minimumTextOffset", 10);
-UIManager.put(PRE + "afterCheckIconGap", 0);
-UIManager.put(PRE + "checkIconOffset", 0);
+UIManager.put(PREFIX + "minimumTextOffset", 10);
+UIManager.put(PREFIX + "afterCheckIconGap", 0);
+UIManager.put(PREFIX + "checkIconOffset", 0);
 Icon checkIcon = getCheckIcon();
 int height = checkIcon == null ? 22 : checkIcon.getIconHeight();
-UIManager.put(PRE + "checkIcon", new EmptyIcon());
+UIManager.put(PREFIX + "checkIcon", new EmptyIcon());
 Dimension d = new Dimension(100, height);
 JPopupMenu popup = new JPopupMenu();
-ButtonGroup bg = new ButtonGroup();
+ButtonGroup group = new ButtonGroup();
 Arrays.asList(
-    makeMenuItem("0.5 pt", .5f, d),
-    makeMenuItem("0.75 pt", .75f, d),
-    makeMenuItem("1 pt", 1f, d),
-    makeMenuItem("1.5 pt", 1.5f, d),
-    makeMenuItem("2.25 pt", 2.25f, d),
-    makeMenuItem("3 pt", 3f, d)
+    createMenuItem("0.5 pt", .5f, d),
+    createMenuItem("0.75 pt", .75f, d),
+    createMenuItem("1 pt", 1f, d),
+    createMenuItem("1.5 pt", 1.5f, d),
+    createMenuItem("2.25 pt", 2.25f, d),
+    createMenuItem("3 pt", 3f, d)
 ).forEach(m -> {
   popup.add(m);
-  bg.add(m);
+  group.add(m);
 });
 }}
 
@@ -59,11 +66,35 @@ Arrays.asList(
 -- `JMenuItem`にも非表示のチェックアイコンが存在するため`RadioButtonMenuItem.minimumTextOffset`だけでなくチェックアイコンのサイズも変更しないと`JMenuItem`の左余白サイズを変更できない
 - `setHorizontalTextPosition(...)`, `setHorizontalAlignment(...)`
 -- `JRadioButtonMenuItem`のデフォルト揃えは`setHorizontalTextPosition(TRAILING)`, `setHorizontalAlignment(LEADING)`だが、このサンプルでは以下のように`setHorizontalTextPosition(LEADING)`, `setHorizontalAlignment(TRAILING)`と反転し、`0.5 pt`などのテキストを右揃えで左側、その太さを表示するアイコンを右側に配置している
+-- ポイント(`1/72`インチ)単位の線の太さは`Toolkit#getScreenResolution()`で取得した画面解像度を使用してピクセルに変換している
+
+#en{{
+- `UIManager.put("RadioButtonMenuItem.minimumTextOffset", 10)`
+    - Specifies, as the minimum text offset, the width of the area where the check icon of a `RadioButtonMenuItem` is displayed
+    - The default in `WindowsLookAndFeel` is `31`
+    - This sample reduces it to `10`
+- `UIManager.put("RadioButtonMenuItem.afterCheckIconGap", 0)`
+    - The gap between the check icon and the text or icon of the `JRadioButtonMenuItem`
+    - The default in `WindowsLookAndFeel` is `9`
+- `UIManager.put("RadioButtonMenuItem.checkIconOffset", 0)`
+    - The gap between the left edge of the `JRadioButtonMenuItem` and the check icon
+    - The default in `WindowsLookAndFeel` is `0`
+- `UIManager.put("RadioButtonMenuItem.checkIcon", new EmptyIcon())`
+    - The check icon of the `JRadioButtonMenuItem`
+    - This sample sets a zero-size icon to hide the check icon
+        - Instead of indicating the selection state with an icon, `JRadioButtonMenuItem#paintComponent(...)` is overridden to change the background color when the item is selected
+    - The default in `WindowsLookAndFeel` is a `22x22` icon
+    - Since a `JMenuItem` also has a hidden check icon, the left margin of a `JMenuItem` cannot be changed unless the size of the check icon is changed in addition to `RadioButtonMenuItem.minimumTextOffset`
+- `setHorizontalTextPosition(...)`, `setHorizontalAlignment(...)`
+    - The default alignment of a `JRadioButtonMenuItem` is `setHorizontalTextPosition(TRAILING)` and `setHorizontalAlignment(LEADING)`, but this sample reverses them to `setHorizontalTextPosition(LEADING)` and `setHorizontalAlignment(TRAILING)` as shown below, placing right-aligned text such as `0.5 pt` on the left and an icon showing that line width on the right
+    - The line width in points (1/72 inch) is converted to pixels using the screen resolution obtained by `Toolkit#getScreenResolution()`
+}}
 
 #code{{
-private static JMenuItem makeMenuItem(String txt, float width, Dimension d) {
-  float px = width * Toolkit.getDefaultToolkit().getScreenResolution() / 72f;
-  return new JRadioButtonMenuItem(txt, new LineIcon(new BasicStroke(px), d)) {
+private static JMenuItem createMenuItem(String text, float points, Dimension size) {
+  // convert points (1/72 inch) to pixels using the screen resolution (dpi)
+  float px = points * Toolkit.getDefaultToolkit().getScreenResolution() / 72f;
+  return new JRadioButtonMenuItem(text, new LineIcon(new BasicStroke(px), size)) {
     @Override protected void init(String text, Icon icon) {
       super.init(text, icon);
       setHorizontalTextPosition(LEADING);

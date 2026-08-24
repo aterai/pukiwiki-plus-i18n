@@ -2,14 +2,21 @@
 category: swing
 folder: PrototypeDisplayValue
 title: JComboBoxのセルサイズを決定するためのプロトタイプ値を設定する
+title-en: Set a prototype value that determines the cell size of a JComboBox
 tags: [JComboBox, ListCellRenderer]
 author: aterai
 pubdate: 2015-05-18T00:01:40+09:00
 description: JComboBoxがそのセルサイズを決定するために使用するプロトタイプ値を設定します。
+summary-ja: JComboBoxがそのセルサイズを決定するために使用するプロトタイプ値を設定します。
+summary-en: Sets the prototype value that a JComboBox uses to determine its cell size.
 image: https://lh3.googleusercontent.com/-DafUFitik9w/VVidadY7TNI/AAAAAAAAN4U/D40YKz8mMUY/s800/PrototypeDisplayValue.png
 ---
 * Summary [#summary]
 `JComboBox`がそのセルサイズを決定するために使用するプロトタイプ値を設定します。
+
+#en{{
+Sets the prototype value that a `JComboBox` uses to determine its cell size.
+}}
 
 #download(https://lh3.googleusercontent.com/-DafUFitik9w/VVidadY7TNI/AAAAAAAAN4U/D40YKz8mMUY/s800/PrototypeDisplayValue.png)
 
@@ -31,6 +38,19 @@ combo5.setPrototypeDisplayValue(new Site(TITLE, new ColorIcon(Color.GRAY)));
 + 独自の要素`E`を使用する`JComboBox<E>`にその要素を表示するための`ListCellRenderer<E>`を設定
 + 上記の`JComboBox<E>`に`JComboBox#setPrototypeDisplayValue(E)`でプロトタイプ値を設定
 + 上記の`JComboBox<E>`でモデルを空にして`ListCellRenderer`で値が`null`になる場合、`JComboBox#setPrototypeDisplayValue(E)`で設定した値が表示されてしまう
+
+#en{{
+- Default
+    - The preferred size of the `JComboBox` is determined by searching the model for the largest element
+    - In the example above, the model is empty, so the preferred size of the `JComboBox` is the width of the button plus the margins
+- The preferred size of the `JComboBox` is determined from the element specified with `JComboBox#setPrototypeDisplayValue(...)`
+- `JComboBox#setPrototypeDisplayValue(...)` is set on an editable `JComboBox`
+    - [https://bugs.openjdk.org/browse/JDK-6422966 Bug ID: JDK-6422966 Editable JComboBox.setPrototypeDisplayValue: size can not be smaller than editor]
+- A `ListCellRenderer<E>` that displays a custom element `E` is set on a `JComboBox<E>` that uses the element
+- A prototype value is set on the above `JComboBox<E>` with `JComboBox#setPrototypeDisplayValue(E)`
+- If the model of the above `JComboBox<E>` is empty and the value passed to the `ListCellRenderer` is `null`, the value set with `JComboBox#setPrototypeDisplayValue(E)` is displayed
+}}
+
 #code{{
 class SiteListCellRenderer<E extends Site>
     extends JLabel
@@ -43,8 +63,8 @@ class SiteListCellRenderer<E extends Site>
       setText(value.title);
       setIcon(value.favicon);
     } else {
-      // JComboBox#setPrototypeDisplayValue(E)で設定した値が
-      // 表示されないようにクリア
+      // Clear the text and icon so that the value set with
+      // JComboBox#setPrototypeDisplayValue(E) is not displayed
       setText("");
       setIcon(null);
     }

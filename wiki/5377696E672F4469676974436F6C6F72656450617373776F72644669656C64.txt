@@ -2,14 +2,21 @@
 category: swing
 folder: DigitColoredPasswordField
 title: JPasswordFieldの可視化で数字の色のみ変更
+title-en: Change only the color of numbers when visualizing JPasswordField
 tags: [JPasswordField, JTextPane, CardLayout]
 author: aterai
 pubdate: 2025-08-11T02:08:27+09:00
 description: JPasswordFieldに入力されたパスワードを可視化したとき、数値のみ色を変更して字形が似たアルファベットとの判別を簡単にします。
+summary-ja: JPasswordFieldに入力されたパスワードを可視化したとき、数値のみ色を変更して字形が似たアルファベットとの判別を簡単にします。
+summary-en: When the password entered in a JPasswordField is visualized, only the color of the digits is changed to make them easier to distinguish from similar-looking letters.
 image: https://drive.google.com/uc?id=10UgQx9mHQ6E7ukNbuwvmDNPzHu6EZ4Xb
 ---
 * Summary [#summary]
 `JPasswordField`に入力されたパスワードを可視化したとき、数値のみ色を変更して字形が似たアルファベットとの判別を簡単にします。
+
+#en{{
+When the password entered in a `JPasswordField` is visualized, only the color of the digits is changed to make them easier to distinguish from similar-looking letters.
+}}
 
 #download(https://drive.google.com/uc?id=10UgQx9mHQ6E7ukNbuwvmDNPzHu6EZ4Xb)
 
@@ -18,7 +25,7 @@ image: https://drive.google.com/uc?id=10UgQx9mHQ6E7ukNbuwvmDNPzHu6EZ4Xb
 JPasswordField password = new JPasswordField(40);
 password.setFont(FONT);
 password.setText("!1l2c$%34e5&6#7=8g9O0");
-JTextPane revealPassword = makeRevealPassword(password);
+JTextPane visibleTextPane = PasswordUiUtils.createVisiblePasswordEditor(password);
 CardLayout cardLayout = new CardLayout();
 JPanel p = new JPanel(cardLayout) {
   @Override public void updateUI() {
@@ -26,33 +33,35 @@ JPanel p = new JPanel(cardLayout) {
     setAlignmentX(RIGHT_ALIGNMENT);
   }
 };
-p.add(password, PasswordField.HIDE.toString());
-p.add(revealPassword, PasswordField.SHOW.toString());
+p.setOpaque(false);
+p.add(password, PasswordVisibility.HIDDEN.toString());
+p.add(visibleTextPane, PasswordVisibility.VISIBLE.toString());
 
-AbstractButton button = new JToggleButton();
+AbstractButton button = PasswordUiUtils.createVisibilityToggleButton();
 button.addActionListener(e -> {
   boolean b = ((AbstractButton) e.getSource()).isSelected();
   if (b) {
-    copyText(password.getDocument(), revealPassword.getStyledDocument());
-    cardLayout.show(p, PasswordField.SHOW.toString());
+    PasswordUiUtils.copyText(
+        password.getDocument(), visibleTextPane.getStyledDocument());
+    cardLayout.show(p, PasswordVisibility.VISIBLE.toString());
   } else {
-    copyText(revealPassword.getStyledDocument(), password.getDocument());
-    cardLayout.show(p, PasswordField.HIDE.toString());
+    PasswordUiUtils.copyText(
+        visibleTextPane.getStyledDocument(), password.getDocument());
+    cardLayout.show(p, PasswordVisibility.HIDDEN.toString());
   }
 });
-initEyeButton(button);
 
 JPanel panel = new OverlayLayoutPanel();
 panel.add(button);
 panel.add(p);
 
 // ...
-class HighlightDocumentFilter extends DocumentFilter {
+class DigitForegroundFilter extends DocumentFilter {
   private final SimpleAttributeSet defAttr = new SimpleAttributeSet();
   private final SimpleAttributeSet numAttr = new SimpleAttributeSet();
   private final Pattern pattern = Pattern.compile("\\d");
 
-  protected HighlightDocumentFilter() {
+  protected DigitForegroundFilter() {
     super();
     StyleConstants.setForeground(defAttr, Color.BLACK);
     StyleConstants.setForeground(numAttr, Color.RED);
@@ -65,8 +74,7 @@ class HighlightDocumentFilter extends DocumentFilter {
     update(fb);
   }
 
-  @Override public void remove(
-      FilterBypass fb, int offset, int length)
+  @Override public void remove(FilterBypass fb, int offset, int length)
       throws BadLocationException {
     super.remove(fb, offset, length);
     update(fb);
@@ -93,8 +101,22 @@ class HighlightDocumentFilter extends DocumentFilter {
 
 * Description [#description]
 - `JPasswordField#setEchoChar(...) + HighlightFilter`
--- `JPasswordField#setEchoChar(...)`をオーバーライドし、エコー文字として`0`(ヌル文字、`\u0000`)が設定されパスワードが可視化された場合は、数値のみ`Highlighter`を使用して強調表示する`DocumentFilter`を追加
--- `0`以外のエコー文字(このサンプルでは`UIManager.get("PasswordField.echoChar")`で取得した文字)が設定された場合は、`Highlighter#removeAllHighlights()`で全ハイライトの削除と上記の`DocumentFilter`の削除を実行
+-- `JPasswordField#setEchoChar(...)`をオーバーライドし、エコー文字として`0`(ヌル文字、`\u0000`)が設定されパスワードが可視化された場合は、数値のみ`Highlighter`を使用して背景色で強調表示する`DocumentFilter`を追加
+--- `DocumentFilter`の追加直後に`Document#remove(0, 0)`を実行して、入力済みのパスワードにもハイライトを適用
+-- ヌル文字`0`以外の、たとえば`UIManager.get("PasswordField.echoChar")`で取得したエコー文字などが設定された場合は`Highlighter#removeAllHighlights()`で全ハイライトの削除と上記の`DocumentFilter`の削除を実行
+--- `setEchoChar(...)`は`Highlighter`が設定される前に`UI`デリゲートから呼び出される場合があるので`null`チェックが必要
+-- `JPasswordField#setEchoChar(...)`を一度でも実行するとエコー文字が設定済みとなり、`LookAndFeel`を変更してもそのエコー文字が更新されなくなる
+--- このため`JPasswordField#updateUI()`をオーバーライドし、パスワード非表示中なら`UIManager.get("PasswordField.echoChar")`で取得した`LookAndFeel`のエコー文字を再設定するよう変更
+
+#en{{
+- `JPasswordField#setEchoChar(...) + HighlightFilter`
+    - Override `JPasswordField#setEchoChar(...)`, and when `0` (the null character, `\u0000`) is set as the echo character and the password is visualized, add a `DocumentFilter` that uses a `Highlighter` to highlight only the numbers with a background color
+        - Immediately after adding the `DocumentFilter`, call `Document#remove(0, 0)` so that the highlights are also applied to the already entered password
+    - When an echo character other than the null character `0` is set, such as the one obtained by `UIManager.get("PasswordField.echoChar")`, remove all highlights with `Highlighter#removeAllHighlights()` and remove the above `DocumentFilter`
+        - A `null` check is required because `setEchoChar(...)` may be called from the `UI` delegate before the `Highlighter` is installed
+    - Once `JPasswordField#setEchoChar(...)` is called, the echo character is marked as set and is no longer updated when the `LookAndFeel` changes
+        - Therefore, override `JPasswordField#updateUI()` to reapply the echo character of the `LookAndFeel` obtained with `UIManager.get("PasswordField.echoChar")` while the password is hidden
+}}
 
 #code{{
 class DigitHighlightPasswordField extends JPasswordField {
@@ -102,20 +124,34 @@ class DigitHighlightPasswordField extends JPasswordField {
     super(columns);
   }
 
+  @Override public void updateUI() {
+    super.updateUI();
+    // Once JPasswordField#setEchoChar(...) is called, the new LookAndFeel no longer
+    // installs its own echo character, so reapply it while the password is hidden
+    Object echoChar = UIManager.get("PasswordField.echoChar");
+    if (echoCharIsSet() && echoChar instanceof Character) {
+      super.setEchoChar((Character) echoChar);
+    }
+  }
+
   @Override public void setEchoChar(char c) {
     super.setEchoChar(c);
     Document doc = getDocument();
     if (doc instanceof AbstractDocument) {
-      boolean reveal = c == '\u0000';
+      boolean reveal = c == 0; // the null character: show the password as plain text
       if (reveal) {
-        ((AbstractDocument) doc).setDocumentFilter(new HighlightFilter(this));
+        DocumentFilter filter = new DigitHighlightFilter(this, Color.YELLOW);
+        ((AbstractDocument) doc).setDocumentFilter(filter);
         try {
           doc.remove(0, 0);
         } catch (BadLocationException ex) {
           UIManager.getLookAndFeel().provideErrorFeedback(this);
         }
       } else {
-        getHighlighter().removeAllHighlights();
+        // setEchoChar(...) may be called by the UI delegate before
+        // the highlighter is installed
+        Optional.ofNullable(getHighlighter())
+            .ifPresent(Highlighter::removeAllHighlights);
         ((AbstractDocument) doc).setDocumentFilter(null);
       }
     }
@@ -126,7 +162,63 @@ class DigitHighlightPasswordField extends JPasswordField {
 - `CardLayout + (JPasswordField <> JTextPane)`
 -- [[JPasswordFieldでパスワードを可視化する>Swing/ShowHidePasswordField]]と同様に`CardLayout`で`JPasswordField`と数値のみ文字色(スタイル)を変更する`DocumentFilter`を設定した`JTextPane`を使用して可視状態を切り替える
 -- `JTextPane`は[[JTextPaneを一行に制限してスタイル可能なJTextFieldとして使用する>Swing/OneLineTextPane]]と同様に一行に制限
+--- `JTextPane`のコンストラクタは`updateUI()`の実行後に`setEditorKit(createDefaultEditorKit())`で`EditorKit`と`Document`を置き換えるので、`JTextPane#createDefaultEditorKit()`をオーバーライドして折り返し無効の`EditorKit`を返すよう変更
+--- 同じ理由で`DocumentFilter`は`JTextPane`の生成後に設定する
 -- `JPasswordField`と`JTextPane`の`Document`は共有できないので切り替え時に`Document#getText(...)`、`Document#insertString(...)`でパスワードをコピーしている
+
+#en{{
+- `CardLayout + (JPasswordField <> JTextPane)`
+    - As in [[Show and hide passwords in JPasswordField>Swing/ShowHidePasswordField]], use a `CardLayout` to switch the visibility between a `JPasswordField` and a `JTextPane` with a `DocumentFilter` that changes the text color (style) of only the numbers
+    - The `JTextPane` is limited to one line as in [[Use a JTextPane as a styleable JTextField by limiting it to one line>Swing/OneLineTextPane]]
+        - Since the `JTextPane` constructor replaces the `EditorKit` and `Document` with `setEditorKit(createDefaultEditorKit())` after `updateUI()` is executed, override `JTextPane#createDefaultEditorKit()` to return a non-wrapping `EditorKit`
+        - For the same reason, the `DocumentFilter` is set after the `JTextPane` is created
+    - Since the `Document` cannot be shared between `JPasswordField` and `JTextPane`, the password is copied with `Document#getText(...)` and `Document#insertString(...)` when switching
+}}
+
+- 表示切り替え用`JToggleButton`の`LookAndFeel`変更対応
+-- `WindowsLookAndFeel`の`WindowsToggleButtonUI`や`WindowsButtonUI`は`UIResource`ではない`Border`が設定されていても`XP`用の`Border`で置き換えるため、一度`WindowsLookAndFeel`に切り替えるとそれ以降の`LookAndFeel`ではデフォルトの`Border`が使用されてボタンの内余白が大きくなる
+--- このため`JToggleButton#updateUI()`などをオーバーライドし、`LookAndFeel`変更のたびに`EmptyBorder`を再設定するよう変更
+--- `WindowsButtonUI`はフォーカス描画が有効な場合、推奨サイズが偶数なら奇数に拡大するので、`AbstractButton#setFocusPainted(false)`でフォーカス描画を無効化
+-- アイコン色は`UIManager.getColor("List.selectionBackground")`で取得しているので、`JToggleButton#updateUI()`内でアイコンを再生成して`LookAndFeel`変更に追従
+--- `NimbusLookAndFeel`では`List.selectionBackground`が未定義で`null`になるので`Color.BLUE`を使用
+
+#en{{
+- Support for `LookAndFeel` changes in the `JToggleButton` for switching the visibility
+    - `WindowsToggleButtonUI` and `WindowsButtonUI` of the `WindowsLookAndFeel` replace the `Border` with an XP `Border` even if a non-`UIResource` `Border` is set, so once the `WindowsLookAndFeel` is applied, the default `Border` of each subsequent `LookAndFeel` is used and the margins of the button become larger
+        - Therefore, override `JToggleButton#updateUI()` and others to reapply the `EmptyBorder` every time the `LookAndFeel` changes
+        - `WindowsButtonUI` enlarges an even preferred size to an odd one when focus painting is enabled, so disable it with `AbstractButton#setFocusPainted(false)`
+    - Since the icon color is obtained with `UIManager.getColor("List.selectionBackground")`, the icons are recreated in `JToggleButton#updateUI()` to follow `LookAndFeel` changes
+        - `List.selectionBackground` is not defined in the `NimbusLookAndFeel` and is `null`, so `Color.BLUE` is used instead
+}}
+
+#code{{
+public static AbstractButton createVisibilityToggleButton() {
+  AbstractButton b = new JToggleButton() {
+    @Override public void updateUI() {
+      super.updateUI();
+      // WindowsToggleButtonUI replaces even a non-UIResource border with an XP border,
+      // so reapply the empty border every time the LookAndFeel is changed
+      setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4));
+      // Recreate the icons with the selection color of the new LookAndFeel
+      // (NimbusLookAndFeel does not define List.selectionBackground)
+      Color fgc = Optional.ofNullable(UIManager.getColor("List.selectionBackground"))
+          .orElse(Color.BLUE);
+      setIcon(new EyeIcon(fgc));
+      setRolloverIcon(new EyeIcon(Color.DARK_GRAY));
+      setSelectedIcon(new EyeIcon(fgc));
+      setRolloverSelectedIcon(new EyeIcon(fgc));
+    }
+  };
+  b.setFocusable(false);
+  // WindowsButtonUI enlarges an even preferred size to an odd one when the focus is painted
+  b.setFocusPainted(false);
+  b.setOpaque(false);
+  b.setContentAreaFilled(false);
+  b.setAlignmentX(Component.RIGHT_ALIGNMENT);
+  b.setAlignmentY(Component.CENTER_ALIGNMENT);
+  return b;
+}
+}}
 
 * Reference [#reference]
 - [[JPasswordFieldでパスワードを可視化する>Swing/ShowHidePasswordField]]

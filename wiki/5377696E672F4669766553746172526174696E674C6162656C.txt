@@ -2,14 +2,21 @@
 category: swing
 folder: FiveStarRatingLabel
 title: GlyphVectorで作成した5段階評価の結果をラベルに描画する
+title-en: Draw a five-star rating created with GlyphVector on a label
 tags: [GlyphVector, Font, JLabel]
 author: aterai
 pubdate: 2022-05-16T02:25:26+09:00
 description: GlyphVectorを使用して5段階評価の★のアウトラインを作成し、その内部を評価値の小数点一位まで塗りつぶします。
+summary-ja: GlyphVectorを使用して5段階評価の★のアウトラインを作成し、その内部を評価値の小数点一位まで塗りつぶします。
+summary-en: Creates the outlines of five stars with GlyphVector and fills their inside up to the first decimal place of the rating value.
 image: https://drive.google.com/uc?id=1qWNar6LNSc0eR0JQQL9exGtmmmNfL-ki
 ---
 * Summary [#summary]
 `GlyphVector`を使用して`5`段階評価の★のアウトラインを作成し、その内部を評価値の小数点一位まで塗りつぶします。
+
+#en{{
+Creates the outlines of five stars with `GlyphVector` and fills their inside up to the first decimal place of the rating value.
+}}
 
 #download(https://drive.google.com/uc?id=1qWNar6LNSc0eR0JQQL9exGtmmmNfL-ki)
 
@@ -18,14 +25,15 @@ image: https://drive.google.com/uc?id=1qWNar6LNSc0eR0JQQL9exGtmmmNfL-ki
 // JComponent label1 = new FiveStarRatingLabel("3.5");
 class FiveStarRatingLabel extends JComponent {
   private static final String STAR = "★★★★★";
-  private final int ip;
-  private final int fp;
+  private final int intPart;
+  private final int fracPart;
 
   protected FiveStarRatingLabel(String rating) {
     super();
     BigDecimal bd = new BigDecimal(rating);
-    ip = bd.intValue();
-    fp = bd.subtract(new BigDecimal(ip)).multiply(BigDecimal.TEN).intValue();
+    intPart = bd.intValue();
+    // the first decimal place of the rating as an integer: "3.5" -> 5
+    fracPart = bd.subtract(new BigDecimal(intPart)).movePointRight(1).intValue();
   }
 
   @Override protected void paintComponent(Graphics g) {
@@ -44,24 +52,27 @@ class FiveStarRatingLabel extends JComponent {
 
     double cx = w / 2d - r.getCenterX();
     double cy = h / 2d - r.getCenterY();
-    AffineTransform toCenterAtf = AffineTransform.getTranslateInstance(cx, cy);
+    AffineTransform toCenterAt = AffineTransform.getTranslateInstance(cx, cy);
 
-    double point = 0d;
-    for (int i = 0; i < gv.getNumGlyphs(); i++) {
-      GlyphMetrics gm = gv.getGlyphMetrics(i);
-      if (i <= ip - 1) {
-        point += gm.getAdvance();
-      } else if (i <= ip) {
-        point += gm.getBounds2D().getWidth() * fp / 10d;
-      }
-    }
+    double fillWidth = getFillWidth(gv);
     g2.setPaint(Color.GREEN);
-    Shape s = toCenterAtf.createTransformedShape(gv.getOutline());
+    Shape s = toCenterAt.createTransformedShape(gv.getOutline());
     g2.draw(s);
-    Rectangle2D clip = new Rectangle2D.Double(r.getX(), r.getY(), point, r.getHeight());
-    g2.setClip(toCenterAtf.createTransformedShape(clip));
+    Rectangle2D clip = new Rectangle2D.Double(r.getX(), r.getY(), fillWidth, r.getHeight());
+    g2.setClip(toCenterAt.createTransformedShape(clip));
     g2.fill(s);
     g2.dispose();
+  }
+
+  private double getFillWidth(GlyphVector gv) {
+    // the glyph position equals the sum of the advances of the preceding glyphs,
+    // and getGlyphPosition(getNumGlyphs()) returns the end position
+    double fillWidth = gv.getGlyphPosition(intPart).getX();
+    if (intPart < gv.getNumGlyphs()) {
+      GlyphMetrics gm = gv.getGlyphMetrics(intPart);
+      fillWidth += gm.getBounds2D().getWidth() * fracPart / 10d;
+    }
+    return fillWidth;
   }
 }
 }}
@@ -69,10 +80,25 @@ class FiveStarRatingLabel extends JComponent {
 * Description [#description]
 - `5`段階評価用に★を`5`文字分用意
 - `Font#createGlyphVector(...)`でその文字列★★★★★から`GlyphVector`を作成
-- `GlyphVector#getGlyphMetrics(index)`で一文字ごとに`GlyphMetrics`を取得
--- 評価値の整数部(★一つ個分)は`GlyphMetrics#getAdvance()`で幅を取得
--- 評価値の小数部は小数点一位を`10`倍して`BigDecimal`で整数として取得し、`GlyphMetrics#getBounds2D()#getWidth() * fractionalPart / 10d`で幅に変換
+- 評価値を`BigDecimal`で整数部と小数点一位の値に分割
+-- 評価値の整数部(★一つ分)の幅は`GlyphVector#getGlyphPosition(int)`で取得
+--- 字形の位置はそれより前の字形の`GlyphMetrics#getAdvance()`の合計に等しいため、`1`文字ずつ幅を合計するループは不要
+--- `GlyphVector#getGlyphPosition(getNumGlyphs())`は末尾の位置を返すので、評価値`5`の場合も同じ式で全体の幅を取得可能
+-- 評価値の小数部は小数点一位を整数として取得し、`GlyphMetrics#getBounds2D()#getWidth() * fracPart / 10d`で幅に変換
+--- 小数点二位以下は切り捨て
 - この合計幅の矩形で`Clip`した領域のみ文字列★のアウトラインを塗りつぶして評価値を描画
+
+#en{{
+- Prepare five ★ characters for a five-star rating
+- Create a `GlyphVector` from the string ★★★★★ with `Font#createGlyphVector(...)`
+- Split the rating value into the integer part and the first decimal place with `BigDecimal`
+    - The width of the integer part of the rating (one ★ each) is obtained with `GlyphVector#getGlyphPosition(int)`
+        - Since the position of a glyph equals the sum of `GlyphMetrics#getAdvance()` of the preceding glyphs, no loop summing the width of each character is needed
+        - `GlyphVector#getGlyphPosition(getNumGlyphs())` returns the end position, so the same expression also gives the whole width for the rating `5`
+    - The first decimal place of the rating is obtained as an integer and converted into a width with `GlyphMetrics#getBounds2D()#getWidth() * fracPart / 10d`
+        - The second and subsequent decimal places are truncated
+- Fill the outline of the ★ string only inside the area clipped by a rectangle of this total width to draw the rating value
+}}
 
 * Reference [#reference]
 - [[RGBImageFilterでアイコンの色調を変更>Swing/RatingLabel]]

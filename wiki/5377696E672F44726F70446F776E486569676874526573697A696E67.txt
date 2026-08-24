@@ -2,10 +2,13 @@
 category: swing
 folder: DropDownHeightResizing
 title: JComboBoxのドロップダウンリストの高さをマウスドラッグで変更する
+title-en: Change the height of the JComboBox dropdown list by dragging with the mouse
 tags: [JComboBox, JList, JPopupMenu]
 author: aterai
 pubdate: 2022-06-20T00:37:46+09:00
 description: JComboBoxのドロップダウンリスト下部にドラッグ可能なアイコンを追加し、その高さをマウスドラッグで変更します。
+summary-ja: JComboBoxのドロップダウンリスト下部にドラッグ可能なアイコンを追加し、その高さをマウスドラッグで変更します。
+summary-en: Add a draggable grip to the bottom of the JComboBox dropdown list so that its height can be changed by dragging it with the mouse.
 image: https://drive.google.com/uc?id=1UN09ThQIcw2H8XpxI6ZpY2HOzFytr1-J
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/06/change-height-of-drop-down-list-of.html
@@ -14,65 +17,97 @@ hreflang:
 * Summary [#summary]
 `JComboBox`のドロップダウンリスト下部にドラッグ可能なアイコンを追加し、その高さをマウスドラッグで変更します。
 
+#en{{
+This example adds a draggable grip to the bottom of the `JComboBox` dropdown list so that its height can be changed by dragging it with the mouse.
+}}
+
 #download(https://drive.google.com/uc?id=1UN09ThQIcw2H8XpxI6ZpY2HOzFytr1-J)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JPopupMenu popup = new JPopupMenu();
-popup.setBorder(BorderFactory.createEmptyBorder());
-popup.setPopupSize(240, 120);
+JPopupMenu popupMenu = new JPopupMenu();
+popupMenu.setBorder(BorderFactory.createEmptyBorder());
+popupMenu.setPopupSize(POPUP_WIDTH, POPUP_HEIGHT);
 
-JLabel bottom = new JLabel("", new DotIcon(), SwingConstants.CENTER);
-MouseInputListener rwl = new ResizeWindowListener(popup);
-bottom.addMouseListener(rwl);
-bottom.addMouseMotionListener(rwl);
-bottom.setCursor(Cursor.getPredefinedCursor(Cursor.S_RESIZE_CURSOR));
-bottom.setOpaque(true);
-bottom.setBackground(new Color(0xE0_E0_E0));
-bottom.setFocusable(false);
+JLabel resizeGripLabel = new JLabel(
+    "", new ResizeGripIcon(), SwingConstants.CENTER);
+MouseInputListener resizeHandler = new PopupMenuResizeHandler();
+resizeGripLabel.addMouseListener(resizeHandler);
+resizeGripLabel.addMouseMotionListener(resizeHandler);
+resizeGripLabel.setCursor(
+    Cursor.getPredefinedCursor(Cursor.S_RESIZE_CURSOR));
+resizeGripLabel.setOpaque(true);
+resizeGripLabel.setBackground(GRIP_BACKGROUND);
+resizeGripLabel.setFocusable(false);
 
-JPanel resizePanel = new JPanel(new BorderLayout());
-resizePanel.add(scroll);
-resizePanel.add(bottom, BorderLayout.SOUTH);
-resizePanel.add(Box.createHorizontalStrut(240), BorderLayout.NORTH);
-resizePanel.setBorder(BorderFactory.createLineBorder(new Color(0x64_64_64)));
-
-JPopupMenu popup = new JPopupMenu();
-popup.add(resizePanel);
+JPanel contentPanel = new JPanel(new BorderLayout());
+contentPanel.add(scrollPane);
+contentPanel.add(resizeGripLabel, BorderLayout.SOUTH);
+// Reserve a fixed width so the popup does not shrink narrower
+// than this while resizing.
+contentPanel.add(
+    Box.createHorizontalStrut(POPUP_WIDTH), BorderLayout.NORTH);
+contentPanel.setBorder(BorderFactory.createLineBorder(BORDER_COLOR));
+popupMenu.add(contentPanel);
 }}
 
 * Description [#description]
+このサンプルでは`JComboBox`本来のドロップダウンリストは最小の高さで表示し、その手前に`JList`とリサイズ用のグリップを配置した`JPopupMenu`を重ねて表示しています。このグリップを`MouseInputListener`でドラッグすると、`JPopupMenu`とその親ウィンドウの高さのみが変更されます。
+
 - `JPopupMenu`
 -- `JPopupMenu`内に`JMenuItem`ではなく`BorderLayout`を設定した`JPanel`をひとつ配置
---- この`JPanel`は`BorderLayout.CENTER`に`JList`、`BorderLayout.SOUTH`に自身の親フレームの高さのみリサイズ可能にする`MouseInputListener`を設定した`JLabel`を追加
+--- この`JPanel`は`BorderLayout.CENTER`にフォント名一覧を表示する`JList`、`BorderLayout.SOUTH`に高さのみリサイズ可能にする`MouseInputListener`を設定した`JLabel`を追加
+--- `BorderLayout.NORTH`に`Box.createHorizontalStrut(POPUP_WIDTH)`を追加してリサイズ中に`JPopupMenu`の幅が縮小しないよう固定
+-- `Invoker`を`JComboBox`に設定して`JPopupMenu#show(...)`で表示しているので、`JComboBox`の親フレームをクリックしたりリサイズした場合は通常の`JPopupMenu`と同様に自動的に非表示になる
+--- `JPopupMenu`が親フレーム領域内に収まって`light weight popup`(`SwingUtilities.getWindowAncestor(JPopupMenu)`で`JComboBox`の親フレームが返ってくる)になる場合は`JPopupMenu#setPreferredSize(...) + JPopupMenu#pack()`でリサイズ
+--- `JPopupMenu`が親フレーム領域外に高さが拡大されて`heavy weight popup`(`SwingUtilities.getWindowAncestor(JPopupMenu)`で`Window.Type.POPUP`の`JWindow`が返ってくる)になる場合は`JPopupMenu#setPreferredSize(...) + JWindow#setSize(...)`でリサイズ
+-- 高さは`JPopupMenu#getMinimumSize()`以下にならないよう制限し、グリップより上にドラッグしても`JPopupMenu`の高さが`0`以下になることを回避
+
+#en{{
+In this example, the original dropdown list of the `JComboBox` is shown with the minimum height, and a `JPopupMenu` that contains a `JList` and a resize grip is shown on top of it. Dragging the grip with a `MouseInputListener` changes only the height of the `JPopupMenu` and its parent window.
+
+- `JPopupMenu`
+    - A single `JPanel` with a `BorderLayout`, instead of `JMenuItem`s, is added to the `JPopupMenu`.
+        - The `JPanel` holds a `JList` that shows the font names at `BorderLayout.CENTER`, and a `JLabel` with a `MouseInputListener` that makes only the height resizable at `BorderLayout.SOUTH`.
+        - `Box.createHorizontalStrut(POPUP_WIDTH)` is added at `BorderLayout.NORTH` so that the width of the `JPopupMenu` does not shrink while resizing.
+    - The `Invoker` is set to the `JComboBox` by showing the popup with `JPopupMenu#show(...)`, so the popup is hidden automatically like a normal `JPopupMenu` when the parent frame of the `JComboBox` is clicked or resized.
+        - When the `JPopupMenu` fits inside the parent frame and becomes a `light weight popup` (`SwingUtilities.getWindowAncestor(JPopupMenu)` returns the parent frame of the `JComboBox`), it is resized with `JPopupMenu#setPreferredSize(...) + JPopupMenu#pack()`.
+        - When the `JPopupMenu` grows beyond the parent frame and becomes a `heavy weight popup` (`SwingUtilities.getWindowAncestor(JPopupMenu)` returns a `JWindow` of `Window.Type.POPUP`), it is resized with `JPopupMenu#setPreferredSize(...) + JWindow#setSize(...)`.
+    - The height is clamped to `JPopupMenu#getMinimumSize()` so that it does not become `0` or less when the grip is dragged above the popup.
+}}
+
 #code{{
-class ResizePopupMenuListener extends MouseInputAdapter {
-  private final Rectangle rect = new Rectangle();
-  private final Point startPt = new Point();
-  private final Dimension startDim = new Dimension();
+class PopupMenuResizeHandler extends MouseInputAdapter {
+  private final Point dragStartPoint = new Point();
+  private final Dimension dragStartSize = new Dimension();
 
   @Override public void mousePressed(MouseEvent e) {
     Container popup = SwingUtilities.getAncestorOfClass(
         JPopupMenu.class, e.getComponent());
-    rect.setSize(popup.getSize());
-    startDim.setSize(popup.getSize());
-    startPt.setLocation(e.getComponent().getLocationOnScreen());
+    if (popup != null) {
+      dragStartSize.setSize(popup.getSize());
+      dragStartPoint.setLocation(e.getLocationOnScreen());
+    }
   }
 
   @Override public void mouseDragged(MouseEvent e) {
-    rect.height = startDim.height + e.getLocationOnScreen().y - startPt.y;
     Container c = SwingUtilities.getAncestorOfClass(
         JPopupMenu.class, e.getComponent());
     if (c instanceof JPopupMenu) {
-      JPopupMenu popup = (JPopupMenu) c;
-      popup.setPreferredSize(rect.getSize());
-      Window w = SwingUtilities.getWindowAncestor(popup);
-      if (w != null && w.getType() == Window.Type.POPUP) {
+      JPopupMenu popupMenu = (JPopupMenu) c;
+      int dy = e.getLocationOnScreen().y - dragStartPoint.y;
+      int minHeight = popupMenu.getMinimumSize().height;
+      Dimension size = new Dimension(
+          dragStartSize.width,
+          Math.max(minHeight, dragStartSize.height + dy));
+      popupMenu.setPreferredSize(size);
+      Window window = SwingUtilities.getWindowAncestor(popupMenu);
+      if (window != null && window.getType() == Window.Type.POPUP) {
         // Popup$HeavyWeightWindow
-        w.setSize(rect.width, rect.height);
+        window.setSize(size);
       } else {
         // Popup$LightWeightWindow
-        popup.pack();
+        popupMenu.pack();
       }
     }
   }
@@ -80,19 +115,30 @@ class ResizePopupMenuListener extends MouseInputAdapter {
 }}
 
 - `JComboBox`
--- `JComboBox`本来のドロップダウンリストは`JComboBox.setMaximumRowCount(1)`で高さ最小、`JComboBox#getPreferredSize()`をオーバーライドして幅が上記の`JPopupMenu`以下になるよう設定し、`PopupMenuListener#popupMenuWillBecomeVisible(...)`で`JPopupMenu`を手前に重ねて表示
--- %%手前に表示する`JPopupMenu`は`Invoker`を`JComboBox`ではなく`null`に設定しているので`SwingUtilities.getWindowAncestor(JLabel)`で`JPopupMenu`の親フレームが取得可能%%
---- %%`Invoker`を`JComboBox`に設定すると`JComboBox`の親フレームが返ってきてしまう%%
--- %%`Invoker`が`null`なので`JComboBox`の親フレームをクリックしたりリサイズしても`JPopupMenu`は自動的に非表示にはならない%%
---- %%このサンプルではその親フレームに`ComponentListener`などを追加して`JPopupMenu`を非表示に変更している%%
--- `Invoker`を`JComboBox`に設定
---- `JPopupMenu`が親フレーム領域内に収まって`light weight popup`(`JPopupMenu#getTopLevelAncestor()`で`JComboBox`の親フレームが返ってくる)になる場合は`JPopupMenu#setPreferredSize(...) + JPopupMenu#pack()`でリサイズ
---- `JPopupMenu`が親フレーム領域外に高さが拡大されて`heavy weight popup`(`JPopupMenu#getTopLevelAncestor()`で共用の`JWindow`が返ってくる)になる場合は`JPopupMenu#setPreferredSize(...) + JWindow#setSize(...)`でリサイズ
+-- `JComboBox`本来のドロップダウンリストは`JComboBox#setMaximumRowCount(1)`で高さ最小、`JComboBox#getPreferredSize()`をオーバーライドして幅が上記の`JPopupMenu`以下になるよう設定
+-- `PopupMenuListener#popupMenuWillBecomeVisible(...)`で`JList`の選択状態を`JComboBox`と同期し、`EventQueue.invokeLater(...)`で`JComboBox`本来のドロップダウンリストより後に上記の`JPopupMenu`を手前に重ねて表示
+-- `JComboBox#updateUI()`をオーバーライドして`LookAndFeel`変更時に`PopupMenuListener`を再設定
+
+#en{{
+- `JComboBox`
+    - The original dropdown list of the `JComboBox` is kept at the minimum height with `JComboBox#setMaximumRowCount(1)`, and `JComboBox#getPreferredSize()` is overridden so that its width does not exceed the `JPopupMenu` above.
+    - `PopupMenuListener#popupMenuWillBecomeVisible(...)` synchronizes the selection of the `JList` with the `JComboBox`, and shows the `JPopupMenu` above the original dropdown list with `EventQueue.invokeLater(...)` so that it appears after it.
+    - `JComboBox#updateUI()` is overridden to reinstall the `PopupMenuListener` when the `LookAndFeel` changes.
+}}
 
 - `JList`
--- 手前に表示する`JPopupMenu`に追加した`JList`のアイテム選択と`JComboBox`のドロップダウンリストの選択状態を`ItemListener`を追加して同期
--- `JList`に`MouseListener`を追加してダブルクリックで`JComboBox`の選択状態更新と`JPopupMenu`の非表示化を実行
+-- `JList`に`ListSelectionListener`を追加してアイテム選択時に`JComboBox`の選択状態を同期
+-- `JComboBox`に`ItemListener`を追加してアイテム選択時に`JList`の選択状態を同期し、`JList#scrollRectToVisible(...)`で選択アイテムまでスクロール
+-- `JList`に`MouseListener`を追加してダブルクリックで`JPopupMenu`を非表示化
 -- `GraphicsEnvironment#getAllFonts()`で取得したフォント名を一覧表示
+
+#en{{
+- `JList`
+    - A `ListSelectionListener` added to the `JList` synchronizes the selection of the `JComboBox` when an item is selected.
+    - An `ItemListener` added to the `JComboBox` synchronizes the selection of the `JList` when an item is selected, and scrolls to the selected item with `JList#scrollRectToVisible(...)`.
+    - A `MouseListener` added to the `JList` hides the `JPopupMenu` on double-click.
+    - The font names obtained with `GraphicsEnvironment#getAllFonts()` are listed.
+}}
 
 * Reference [#reference]
 - [[JToggleButtonからポップアップメニューを開く>Swing/ToolButtonPopup]]

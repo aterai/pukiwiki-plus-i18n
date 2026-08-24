@@ -2,30 +2,40 @@
 category: swing
 folder: ResizeRowHeightByDragging
 title: JTableの行の高さをマウスドラッグで変更する
+title-en: Change the row height of a JTable by dragging with the mouse
 tags: [JTable, JLayer]
 author: aterai
 pubdate: 2021-03-15T01:13:19+09:00
 description: JLayerを使用してJTableの行の高さをマウスでドラッグして変更可能にします。
+summary-ja: JLayerを使用してJTableの行の高さをマウスでドラッグして変更可能にします。
+summary-en: Use JLayer to allow you to change the row height of a JTable by dragging it with the mouse.
 image: https://drive.google.com/uc?id=13pGaQRMVHPUjiHSb-vmtYiQP14rpzJ6Y
 ---
 * Summary [#summary]
 `JLayer`を使用して`JTable`の行の高さをマウスでドラッグして変更可能にします。
 
+#en{{
+Use `JLayer` to allow you to change the row height of a `JTable` by dragging it with the mouse.
+}}
+
 #download(https://drive.google.com/uc?id=13pGaQRMVHPUjiHSb-vmtYiQP14rpzJ6Y)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class RowHeightResizeLayer extends LayerUI<JScrollPane> {
+// Resizes a JTable row by dragging near its bottom edge
+class RowHeightResizeLayerUI extends LayerUI<JScrollPane> {
   private static final int MIN_ROW_HEIGHT = 16;
-  private static final Cursor RESIZE_CURSOR = Cursor.getPredefinedCursor(Cursor.N_RESIZE_CURSOR);
-  private int mouseYOffset;
+  private static final Cursor RESIZE_CURSOR = Cursor.getPredefinedCursor(
+      Cursor.N_RESIZE_CURSOR);
+  private int pressOffsetY;
   private int resizingRow = -1;
-  private Cursor otherCursor = RESIZE_CURSOR;
+  private Cursor previousCursor = RESIZE_CURSOR;
 
   @Override public void installUI(JComponent c) {
     super.installUI(c);
     if (c instanceof JLayer) {
-      ((JLayer<?>) c).setLayerEventMask(AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+      ((JLayer<?>) c).setLayerEventMask(
+          AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
     }
   }
 
@@ -36,49 +46,59 @@ class RowHeightResizeLayer extends LayerUI<JScrollPane> {
     super.uninstallUI(c);
   }
 
-  @Override protected void processMouseEvent(MouseEvent e, JLayer<? extends JScrollPane> l) {
+  @Override protected void processMouseEvent(
+      MouseEvent e, JLayer<? extends JScrollPane> l) {
     Component c = e.getComponent();
-    if (c instanceof JTable) {
+    if (c instanceof JTable && e.getID() == MouseEvent.MOUSE_PRESSED) {
       JTable table = (JTable) c;
       resizingRow = getResizeTargetRow(table, e.getPoint());
-      if (e.getID() == MouseEvent.MOUSE_PRESSED && resizingRow >= 0) {
-        mouseYOffset = e.getY() - table.getRowHeight(resizingRow);
+      if (resizingRow >= 0) {
+        pressOffsetY = e.getY() - table.getRowHeight(resizingRow);
+        // Consume so the boundary press does not change the row selection
         e.consume();
       }
     }
   }
 
-  @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends JScrollPane> l) {
+  @Override protected void processMouseMotionEvent(
+      MouseEvent e, JLayer<? extends JScrollPane> l) {
     Component c = e.getComponent();
-    if (!(c instanceof JTable)) {
-      return;
+    if (c instanceof JTable) {
+      handleMouseMotion(e, (JTable) c);
     }
-    JTable table = (JTable) c;
+  }
+
+  private void handleMouseMotion(MouseEvent e, JTable table) {
     if (e.getID() == MouseEvent.MOUSE_MOVED) {
-      boolean isResizing = RESIZE_CURSOR.equals(table.getCursor());
+      // Swap in the resize cursor near a row boundary, restore it otherwise
+      Cursor curCursor = table.getCursor();
+      boolean isResizing = RESIZE_CURSOR.equals(curCursor);
       int row = getResizeTargetRow(table, e.getPoint());
       if (row >= 0 != isResizing) {
-        Cursor tmp = table.getCursor();
-        table.setCursor(otherCursor);
-        otherCursor = tmp;
+        table.setCursor(previousCursor);
+        previousCursor = curCursor;
       }
-    } else if (e.getID() == MouseEvent.MOUSE_DRAGGED && resizingRow >= 0) {
-      int newHeight = e.getY() - mouseYOffset;
-      if (newHeight > MIN_ROW_HEIGHT) {
+    } else if (e.getID() == MouseEvent.MOUSE_DRAGGED) {
+      int newHeight = e.getY() - pressOffsetY;
+      if (newHeight > MIN_ROW_HEIGHT && resizingRow >= 0) {
         table.setRowHeight(resizingRow, newHeight);
       }
+      // Consume so dragging does not change the row selection
       e.consume();
     }
   }
 
+  // Returns the row whose boundary is under p, or -1 if not near one
   private int getResizeTargetRow(JTable table, Point p) {
     int row = table.rowAtPoint(p);
     int col = table.columnAtPoint(p);
     Rectangle r = table.getCellRect(row, col, false);
-    r.grow(0, -2);
-    if (r.contains(p)) {
-      return -1;
-    }
+    r.grow(0, -2); // Shrink the hit area so only the edge counts as a boundary
+    return r.contains(p) ? -1 : resolveRowIndex(p, r, row);
+  }
+
+  // Above center resizes the row above, below center resizes this row
+  private static int resolveRowIndex(Point p, Rectangle r, int row) {
     return p.y < r.getCenterY() ? row - 1 : row;
   }
 }
@@ -94,6 +114,18 @@ class RowHeightResizeLayer extends LayerUI<JScrollPane> {
 -- `JTableHeader`の高さも同様の`JLayer`でリサイズ可能だが拡大するときにフォーカスの描画が乱れる場合がある
 -- `Excel`風に現在の行の高さを表示したい場合は`JToolTip`が[[TableColumnのリサイズ中にその幅をJToolTipで表示する>Swing/ColumnWidthTooltip]]のように使用可能
 -- 列幅のリサイズと同様に`JTable`外の`JTableHeader`領域などにドラッグしてもリサイズを継続するよう修正
+
+#en{{
+- The height of each `JTable` row can be set with `JTable#setRowHeight(row, height)`
+-- [[Change the row height of a JTable>Swing/FishEyeTable]]
+- Another approach is to add a `MouseMotionListener` and `MouseListener` directly to the `JTable`
+-- [https://stackoverflow.com/questions/4387995/adjusting-individual-row-height-using-cursor-on-jtable java - Adjusting individual row height using cursor on JTable - Stack Overflow]
+-- In this case, the cell selection state may change depending on the drag direction used to resize the height
+- Attach a `JLayer` to the `JTable`'s parent `JScrollPane` to intercept mouse events for the `JTable`, and call `MouseEvent#consume()` while dragging to resize so the events are not passed to the `JTable`, keeping the cell selection state unchanged
+-- The `JTableHeader` height can be resized with the same kind of `JLayer`, but the focus painting may be disturbed when it is enlarged
+-- To show the current row height Excel-style, a `JToolTip` can be used as in [[Display the width of a TableColumn using a JToolTip while it is being resized>Swing/ColumnWidthTooltip]]
+-- As with column width resizing, this is adjusted so dragging outside the `JTable`, such as into the `JTableHeader` area, continues the resize
+}}
 
 * Reference [#reference]
 - [[JTableの行の高さを変更する>Swing/FishEyeTable]]

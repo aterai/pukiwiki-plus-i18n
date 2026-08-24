@@ -2,72 +2,103 @@
 category: swing
 folder: TextOnPath
 title: Shape上に文字列を配置する
+title-en: Place text along a Shape
 tags: [Font, GlyphVector, Shape, Path2D, FlatteningPathIterator]
 author: aterai
 pubdate: 2024-09-23T07:31:47+09:00
-description: Path2Dなどの曲線上に添うよう文字列を移動・回転して配置します。
+description: Path2Dなどの曲線上に沿うよう文字列を移動・回転して配置します。
+summary-ja: Path2Dなどの曲線上に沿うよう文字列を移動・回転して配置します。
+summary-en: Moves and rotates the characters of a string to place them along a curve such as a Path2D.
 image: https://drive.google.com/uc?id=1kBK9anV1EnAjXes9rjN3o57Cyk_Qinnw
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/10/move-and-rotate-strings-to-place-them.html
     lang: en
 ---
 * Summary [#summary]
-`Path2D`などの曲線上に添うよう文字列を移動・回転して配置します。
+`Path2D`などの曲線上に沿うよう文字列を移動・回転して配置します。
+
+#en{{
+Moves and rotates the characters of a string to place them along a curve such as a `Path2D`.
+}}
 
 #download(https://drive.google.com/uc?id=1kBK9anV1EnAjXes9rjN3o57Cyk_Qinnw)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+// Mutable state shared while walking along the flattened path
+private static final class PathState {
+  // index of the next glyph to place
+  private int idx;
+  // distance from prevPt to the center of the next glyph
+  private double next;
+  // half the advance of the next glyph
+  private double nextAdvance;
+  // start point of the current subpath, used for SEG_CLOSE
+  private final Point2D startPt = new Point2D.Double();
+  private final Point2D prevPt = new Point2D.Double();
+}
+
+// Based on ShapeStroke.java from "Fun with Java2D - Strokes"
+// http://www.jhlabs.com/java/java2d/strokes/
+// (no repetition, no extra character spacing)
 public static Shape createTextOnPath(Shape shape, GlyphVector gv) {
-  double[] points = new double[6];
-  Point2D prevPt = new Point2D.Double();
-  double nextAdvance = 0d;
-  double next = 0d;
   Path2D result = new Path2D.Double();
+  PathState state = new PathState();
   int length = gv.getNumGlyphs();
-  int idx = 0;
-  PathIterator pi = new FlatteningPathIterator(
-      shape.getPathIterator(null), 1d);
-  while (idx < length && !pi.isDone()) {
-    switch (pi.currentSegment(points)) {
-      case PathIterator.SEG_MOVETO:
-        result.moveTo(points[0], points[1]);
-        prevPt.setLocation(points[0], points[1]);
-        nextAdvance = gv.getGlyphMetrics(idx).getAdvance() * .5;
-        next = nextAdvance;
-        break;
-
-      case PathIterator.SEG_LINETO:
-        double dx = points[0] - prevPt.getX();
-        double dy = points[1] - prevPt.getY();
-        double distance = Math.hypot(dx, dy);
-        if (distance >= next) {
-          double r = 1d / distance;
-          double angle = Math.atan2(dy, dx);
-          while (idx < length && distance >= next) {
-            double x = prevPt.getX() + next * dx * r;
-            double y = prevPt.getY() + next * dy * r;
-            double advance = nextAdvance;
-            nextAdvance = getNextAdvance(gv, idx, length);
-            AffineTransform at = AffineTransform.getTranslateInstance(x, y);
-            at.rotate(angle);
-            Point2D pt = gv.getGlyphPosition(idx);
-            at.translate(-pt.getX() - advance, -pt.getY());
-            Shape s = gv.getGlyphOutline(idx);
-            result.append(at.createTransformedShape(s), false);
-            next += advance + nextAdvance;
-            idx++;
-          }
-        }
-        next -= distance;
-        prevPt.setLocation(points[0], points[1]);
-        break;
-
-      default:
+  double[] points = new double[6];
+  PathIterator pi = new FlatteningPathIterator(shape.getPathIterator(null), 1d);
+  while (state.idx < length && !pi.isDone()) {
+    int type = pi.currentSegment(points);
+    if (type == PathIterator.SEG_MOVETO) {
+      state.startPt.setLocation(points[0], points[1]);
+      state.prevPt.setLocation(points[0], points[1]);
+      state.nextAdvance = gv.getGlyphMetrics(state.idx).getAdvance() * .5;
+      state.next = state.nextAdvance;
+    } else if (type == PathIterator.SEG_LINETO) {
+      appendGlyphsOnLine(result, state, points[0], points[1], gv);
+    } else if (type == PathIterator.SEG_CLOSE) {
+      // SEG_CLOSE has no coordinates, so treat it as a line
+      // back to the start point of the current subpath
+      appendGlyphsOnLine(result, state, state.startPt.getX(), state.startPt.getY(), gv);
     }
     pi.next();
   }
   return result;
+}
+
+private static void appendGlyphsOnLine(
+    Path2D result, PathState state, double toX, double toY, GlyphVector gv) {
+  double dx = toX - state.prevPt.getX();
+  double dy = toY - state.prevPt.getY();
+  double distance = Math.hypot(dx, dy);
+  // Skip zero-length segments to avoid division by zero
+  if (distance > 0d && distance >= state.next) {
+    double angle = Math.atan2(dy, dx);
+    int length = gv.getNumGlyphs();
+    while (state.idx < length && distance >= state.next) {
+      double ratio = state.next / distance;
+      double x = state.prevPt.getX() + dx * ratio;
+      double y = state.prevPt.getY() + dy * ratio;
+      double advance = state.nextAdvance;
+      state.nextAdvance = getNextAdvance(gv, state.idx);
+      // Rotate the glyph around its horizontal center
+      AffineTransform at = AffineTransform.getTranslateInstance(x, y);
+      at.rotate(angle);
+      Point2D pt = gv.getGlyphPosition(state.idx);
+      at.translate(-pt.getX() - advance, -pt.getY());
+      result.append(at.createTransformedShape(gv.getGlyphOutline(state.idx)), false);
+      state.next += advance + state.nextAdvance;
+      state.idx++;
+    }
+  }
+  state.next -= distance;
+  state.prevPt.setLocation(toX, toY);
+}
+
+// Returns half the advance of the glyph following idx, or 0 for the last glyph
+private static double getNextAdvance(GlyphVector gv, int idx) {
+  int nextIdx = idx + 1;
+  return nextIdx < gv.getNumGlyphs() ? gv.getGlyphMetrics(nextIdx).getAdvance() * .5 : 0d;
 }
 }}
 
@@ -78,7 +109,23 @@ public static Shape createTextOnPath(Shape shape, GlyphVector gv) {
 - `GlyphVector#getGlyphOutline(...)`で文字のアウトライン図形を取得
 - `Math.hypot(dx, dy)`で移動距離、`Math.atan2(dy, dx)`で回転角度を取得して`AffineTransform`で文字のアウトライン図形を変換
 -- [http://www.jhlabs.com/java/java2d/strokes/ Fun with Java2D - Strokes]の[http://www.jhlabs.com/java/java2d/strokes/ShapeStroke.java ShapeStroke.java]から繰り返しなし、文字間拡張なしを参考
+-- 文字の中心がパス上の位置に来るよう、各文字の幅(`advance`)の半分ずつを前後の文字間隔として使用
+-- `Ellipse2D`などの閉じた図形にも対応するため、座標を持たない`SEG_CLOSE`はサブパスの始点へ戻る直線として処理
+-- 長さ`0`の線分はゼロ除算を避けるためスキップ
 - `Path2D#append(...)`で変換した文字アウトラインを追加して、`Shape`上に文字列を配置した`Path2D`を生成
+
+#en{{
+- Convert a curve created with `Arc2D` into a `PathIterator` flattened (path segments converted to straight lines) with [https://docs.oracle.com/javase/8/docs/api/java/awt/geom/FlatteningPathIterator.html FlatteningPathIterator]
+    - [[FlatteningPathIteratorでShape上の点を取得する>Swing/FlatteningPathIterator]]
+- Convert the string into a `GlyphVector` with `Font#createGlyphVector(...)`
+- Get the outline shape of each character with `GlyphVector#getGlyphOutline(...)`
+- Get the distance with `Math.hypot(dx, dy)` and the rotation angle with `Math.atan2(dy, dx)`, and transform the character outline with an `AffineTransform`
+    - Based on [http://www.jhlabs.com/java/java2d/strokes/ShapeStroke.java ShapeStroke.java] from [http://www.jhlabs.com/java/java2d/strokes/ Fun with Java2D - Strokes], without repetition and without extra character spacing
+    - Half of each character's width (`advance`) is used as the spacing before and after it, so that the center of each character lies on the path
+    - To support closed shapes such as `Ellipse2D`, `SEG_CLOSE`, which has no coordinates, is processed as a straight line back to the start point of the subpath
+    - Zero-length segments are skipped to avoid division by zero
+- Append the transformed character outlines with `Path2D#append(...)` to create a `Path2D` with the string placed along the `Shape`
+}}
 
 * Reference [#reference]
 - [http://www.jhlabs.com/java/java2d/strokes/ Fun with Java2D - Strokes]

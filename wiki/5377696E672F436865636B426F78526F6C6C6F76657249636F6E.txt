@@ -2,14 +2,21 @@
 category: swing
 folder: CheckBoxRolloverIcon
 title: JCheckBoxのRolloverIconを変更する
+title-en: Change the RolloverIcon of a JCheckBox
 tags: [JCheckBox, Icon, UIManager, UIDefaults]
 author: aterai
 pubdate: 2023-08-07T00:47:37+09:00
 description: JCheckBoxがマウスオーバー状態になったときに表示されるRolloverIconを変更します。
+summary-ja: JCheckBoxがマウスオーバー状態になったときに表示されるRolloverIconを変更します。
+summary-en: Change the RolloverIcon displayed when the mouse hovers over a JCheckBox.
 image: https://drive.google.com/uc?id=1q_EVtkUi9y7ZaFQtmAwu4HJD4zy-qWlz
 ---
 * Summary [#summary]
 `JCheckBox`がマウスオーバー状態になったときに表示される`RolloverIcon`を変更します。
+
+#en{{
+Change the `RolloverIcon` displayed when the mouse hovers over a `JCheckBox`.
+}}
 
 #download(https://drive.google.com/uc?id=1q_EVtkUi9y7ZaFQtmAwu4HJD4zy-qWlz)
 
@@ -88,6 +95,22 @@ JCheckBox check3 = new JCheckBox("CheckBox[MouseOver].iconPainter") {
 -- 取得した`Painter`をラップする`Painter`を作成して`Painter#paint(...)`をオーバーライドし、透明化したチェックアイコンを上書きするよう設定
 -- `CheckBox[MouseOver].iconPainter`状態で使用する`Painter`をこのラップした`Painter`で置き換え
 -- `SynthLookAndFeel`系の`NimbusLookAndFeel`などでのみこの方法は有効
+
+#en{{
+- `JCheckBox.setRolloverIcon(...)`
+    - Changes the `RolloverIcon` with `JCheckBox#setRolloverIcon(...)`
+    - In `MetalLookAndFeel` and `WindowsLookAndFeel`, the `RolloverIcon` set with `JCheckBox#setRolloverIcon(...)` does not seem to be used unless the default `Icon` is changed with `JCheckBox#setIcon(...)`
+    - In `NimbusLookAndFeel`, `JCheckBox#setRolloverIcon(...)` works on its own
+- `UIManager CheckBox.icon`
+    - Gets the check icon with `UIManager.getIcon("CheckBox.icon")` and sets an icon that wraps it with `JCheckBox#setIcon(...)`
+    - Overrides `Icon#paintIcon(...)` of the wrapper icon to paint a translucent check icon on top when `ButtonModel#isRollover()` is `true`
+    - This method cannot be used with the `NimbusIcon` of `NimbusLookAndFeel`
+- `UIDefaults CheckBox[MouseOver].iconPainter`
+    - Gets the `UIDefaults` with `UIManager.getLookAndFeelDefaults()` and then gets the `Painter`s used in states such as `CheckBox[Focused+Selected].iconPainter`
+    - Creates a `Painter` that wraps the obtained `Painter`s and overrides `Painter#paint(...)` to paint a translucent check icon on top
+    - Replaces the `Painter` used in the `CheckBox[MouseOver].iconPainter` state with this wrapper `Painter`
+    - This method works only in `SynthLookAndFeel`-based look and feels such as `NimbusLookAndFeel`
+}}
 
 * Reference [#reference]
 - [[JCheckBoxのチェックアイコンを変更>Swing/CheckBoxColor]]

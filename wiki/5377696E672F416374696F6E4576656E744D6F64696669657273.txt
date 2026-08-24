@@ -2,14 +2,21 @@
 category: swing
 folder: ActionEventModifiers
 title: JButtonがクリックされたときにShiftキーなどが押下されているかをテストする
+title-en: Test whether a key such as Shift is held down when a JButton is clicked
 tags: [JButton, ActionListener, ActionEvent, InputEvent]
 author: aterai
 pubdate: 2018-01-01T18:58:15+09:00
 description: JButtonやJMenuItemがクリックされたとき、同時にShiftキーなどが押下されているかをテストします。
+summary-ja: JButtonやJMenuItemがクリックされたとき、同時にShiftキーなどが押下されているかをテストします。
+summary-en: Test whether a key such as Shift is held down when a JButton or JMenuItem is clicked.
 image: https://drive.google.com/uc?id=1OqGPANokzyj1ocWyhI1StYYYEm0o0fCAKw
 ---
 * Summary [#summary]
 `JButton`や`JMenuItem`がクリックされたとき、同時にKBD{Shift}キーなどが押下されているかをテストします。
+
+#en{{
+Test whether a key such as KBD{Shift} is held down when a `JButton` or `JMenuItem` is clicked.
+}}
 
 #download(https://drive.google.com/uc?id=1OqGPANokzyj1ocWyhI1StYYYEm0o0fCAKw)
 
@@ -47,6 +54,23 @@ button.addActionListener(e -> {
 
 ----
 - `JMenuItem`などがキー入力ではなくマウスでクリックされたかどうかは`(ActionEvent#getModifiers() & AWTEvent.MOUSE_EVENT_MASK) != 0`で判断可能
+
+#en{{
+- `JButton` + `ActionListener`
+    - Determines whether the KBD{Shift} key is held down with `(e.getModifiers() & ActionEvent.SHIFT_MASK) != 0`
+    - `InputEvent.SHIFT_MASK` should not be used in an `ActionListener`, as in `(e.getModifiers() & InputEvent.SHIFT_MASK) != 0`
+    - Both constants have the value `1`, but `InputEvent.SHIFT_MASK` is for keystrokes, and since `Java 9`, `InputEvent.SHIFT_MASK` has been deprecated and `InputEvent.SHIFT_DOWN_MASK` should be used instead
+    - `InputEvent.SHIFT_DOWN_MASK` is used together with `InputEvent.getModifiersEx()`
+    - `MouseEvent` and `KeyEvent` extend `InputEvent`, but `ActionEvent` does not, so it has no `getModifiersEx()` method
+        - [https://docs.oracle.com/javase/jp/9/docs/api/constant-values.html#java.awt.event.ActionEvent.SHIFT_MASK ActionEvent.SHIFT_MASK]: `1`
+        - [https://docs.oracle.com/javase/jp/9/docs/api/constant-values.html#java.awt.event.InputEvent.SHIFT_MASK InputEvent.SHIFT_MASK]: `1` `@Deprecated(since="9")`
+        - [https://docs.oracle.com/javase/jp/9/docs/api/constant-values.html#java.awt.event.InputEvent.SHIFT_DOWN_MASK InputEvent.SHIFT_DOWN_MASK]: `64`
+- `JTextField` + `InputMap`, `KeyListener`, or `MouseListener`
+    - Determines whether the KBD{Shift} key is held down with `(e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) != 0`
+    - `MouseEvent` extends `InputEvent`, so methods such as `InputEvent#isShiftDown()` can also be used inside a `MouseListener`
+
+- Whether a `JMenuItem` or similar was clicked with the mouse rather than activated by key input can be determined with `(ActionEvent#getModifiers() & AWTEvent.MOUSE_EVENT_MASK) != 0`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/ActionEvent.html ActionEvent (Java Platform SE 8)]

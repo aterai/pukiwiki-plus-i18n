@@ -2,46 +2,56 @@
 category: swing
 folder: TableHeaderRolloverSeparator
 title: JTableHeaderのTableColumn間にロールオーバーするSeparatorを追加
+title-en: Add separators that appear on rollover between the TableColumns of a JTableHeader
 tags: [JTableHeader, JLayer]
 author: aterai
 pubdate: 2024-09-16T06:28:08+09:00
 description: JTableHeaderの各TableColumn間にロールオーバー時のみ出現するSeparatorをJLayerを使用して描画します。
+summary-ja: JTableHeaderの各TableColumn間にロールオーバー時のみ出現するSeparatorをJLayerを使用して描画します。
+summary-en: Uses a JLayer to paint Separators between the TableColumns of a JTableHeader that appear only on rollover.
 image: https://drive.google.com/uc?id=1jKFaoPm60O8pk452XYFwtC1NgNvCwPp4
 ---
 * Summary [#summary]
 `JTableHeader`の各`TableColumn`間にロールオーバー時のみ出現する`Separator`を`JLayer`を使用して描画します。
+
+#en{{
+Uses a `JLayer` to paint `Separator`s between the `TableColumn`s of a `JTableHeader` that appear only on rollover.
+}}
 
 #download(https://drive.google.com/uc?id=1jKFaoPm60O8pk452XYFwtC1NgNvCwPp4)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class TableHeaderRolloverLayerUI extends LayerUI<JScrollPane> {
+  // Each JLayer needs its own instance, because the rollover state is held per LayerUI
   private boolean rollover;
 
   @Override public void paint(Graphics g, JComponent c) {
     super.paint(g, c);
-    if (c instanceof JLayer && rollover) {
-      JScrollPane scroll = (JScrollPane) ((JLayer<?>) c).getView();
-      JTable table = (JTable) scroll.getViewport().getView();
-      JTableHeader header = table.getTableHeader();
-      TableColumnModel cm = header.getColumnModel();
+    JTableHeader header = c instanceof JLayer ? getTableHeader((JLayer<?>) c) : null;
+    if (rollover && header != null) {
       Graphics2D g2 = (Graphics2D) g.create();
+      // The header rectangles are in JTableHeader coordinates, so convert them to
+      // JLayer coordinates and clip to the visible area of the column header viewport
+      g2.clip(SwingUtilities.convertRectangle(header, header.getVisibleRect(), c));
+      Point pt = SwingUtilities.convertPoint(header, 0, 0, c);
+      g2.translate(pt.x, pt.y);
       g2.setPaint(Color.GRAY);
-      Line2D s = new Line2D.Double();
-      int size = cm.getColumnCount();
+      Line2D line = new Line2D.Double();
+      int columnCount = header.getColumnModel().getColumnCount();
       double gap = 2d;
-      for (int i = 0; i < size; i++) {
+      for (int i = 0; i < columnCount; i++) {
         Rectangle r = header.getHeaderRect(i);
         double y1 = r.getY() + gap;
         double y2 = r.getY() + r.getHeight() - gap - gap;
-        s.setLine(r.getX(), y1, r.getX(), y2);
         if (i != 0) {
-          g2.draw(s);
+          line.setLine(r.getX(), y1, r.getX(), y2);
+          g2.draw(line);
         }
-        if (i < size - 1) {
-          double xx = r.getX() + r.getWidth() - gap;
-          s.setLine(xx, y1, xx, y2);
-          g2.draw(s);
+        if (i < columnCount - 1) {
+          double rightX = r.getX() + r.getWidth() - gap;
+          line.setLine(rightX, y1, rightX, y2);
+          g2.draw(line);
         }
       }
       g2.dispose();
@@ -63,24 +73,51 @@ class TableHeaderRolloverLayerUI extends LayerUI<JScrollPane> {
     super.uninstallUI(c);
   }
 
-  @Override protected void processMouseEvent(
-      MouseEvent e, JLayer<? extends JScrollPane> l) {
+  @Override protected void processMouseEvent(MouseEvent e, JLayer<? extends JScrollPane> l) {
     super.processMouseEvent(e, l);
     Component c = e.getComponent();
-    if (e.getID() == MouseEvent.MOUSE_RELEASED) {
-      rollover = c.getBounds().contains(e.getPoint());
-      c.repaint();
+    int id = e.getID();
+    if (id == MouseEvent.MOUSE_RELEASED) {
+      // e.getPoint() is in the source component coordinates, so use contains(...)
+      // instead of getBounds().contains(...)
+      setRollover(l, c instanceof JTableHeader && c.contains(e.getPoint()));
+    } else if (id == MouseEvent.MOUSE_EXITED && c instanceof JTableHeader) {
+      // Keep the separators while dragging (e.g. resizing a TableColumn)
+      boolean dragging = (e.getModifiersEx() & InputEvent.BUTTON1_DOWN_MASK) != 0;
+      if (!dragging) {
+        setRollover(l, false);
+      }
     }
   }
 
-  @Override protected void processMouseMotionEvent(
-      MouseEvent e, JLayer<? extends JScrollPane> l) {
+  @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends JScrollPane> l) {
     super.processMouseMotionEvent(e, l);
-    Component c = e.getComponent();
     int id = e.getID();
-    boolean b = id == MouseEvent.MOUSE_MOVED || id == MouseEvent.MOUSE_DRAGGED;
-    rollover = b && c instanceof JTableHeader;
-    l.repaint(c.getBounds());
+    boolean moved = id == MouseEvent.MOUSE_MOVED || id == MouseEvent.MOUSE_DRAGGED;
+    setRollover(l, moved && e.getComponent() instanceof JTableHeader);
+  }
+
+  private void setRollover(JLayer<?> layer, boolean newRollover) {
+    // Repaint only when the rollover state changes
+    if (rollover != newRollover) {
+      rollover = newRollover;
+      JTableHeader header = getTableHeader(layer);
+      if (header != null) {
+        header.repaint();
+      }
+    }
+  }
+
+  private static JTableHeader getTableHeader(JLayer<?> layer) {
+    JTableHeader header = null;
+    Component view = layer.getView();
+    if (view instanceof JScrollPane) {
+      JViewport columnHeader = ((JScrollPane) view).getColumnHeader();
+      if (columnHeader != null && columnHeader.getView() instanceof JTableHeader) {
+        header = (JTableHeader) columnHeader.getView();
+      }
+    }
+    return header;
   }
 }
 }}
@@ -90,9 +127,25 @@ class TableHeaderRolloverLayerUI extends LayerUI<JScrollPane> {
 -- `JTable#setShowGrid(false)`などは`JTableHeader`のグリッド表示などには影響しない
 - `JTable`を配置した`JScrollPane`に`JLayer`をラップして現在ロールオーバー状態の`TableColumn`だけではなくすべての`TableColumn`間に`Separator`を描画する
 -- `LayerUI#installUI()`で`AWTEvent.MOUSE_EVENT_MASK`と`AWTEvent.MOUSE_MOTION_EVENT_MASK`を設定してマウスイベントを`JLayer`で取得するよう設定
--- `LayerUI#processMouseMotionEvent(...)`などで`JTableHeader`上にマウスカーソルが乗ったらロールオーバー状態を`true`に設定して`JTableHeader`をリペイント
+-- `LayerUI#processMouseMotionEvent(...)`などで`JTableHeader`上にマウスカーソルが乗ったらロールオーバー状態を`true`に設定し、状態が変化した場合のみ`JTableHeader`をリペイント
 -- `LayerUI#paint()`をオーバーライドして`JTableHeader`がロールオーバー状態の場合は`JTableHeader#getHeaderRect(int)`で取得した各領域の左右辺に`Line2D`で`Separator`を描画
+--- `JTableHeader#getHeaderRect(int)`の座標は`JTableHeader`基準なので、`SwingUtilities.convertPoint(...)`で`JLayer`基準に変換し、`JScrollPane`の`Border`や水平スクロールでずれないよう修正
 -- `TableColumn`をリサイズ中に`JTableHeader`外でマウスリリースした場合は`Separator`を非表示に変更
+-- マウスボタンを押さずに`JTableHeader`から`JLayer`の外へ直接マウスカーソルが移動した場合も`MOUSE_EXITED`イベントで`Separator`を非表示に変更
+-- ロールオーバー状態は`LayerUI`のフィールドで保持しているので、`JLayer`ごとに別の`LayerUI`インスタンスを使用する
+
+#en{{
+- Set a flat cell renderer without the `LookAndFeel` default `Border` and focus painting with `JTableHeader#setDefaultRenderer(...)`
+    - `JTable#setShowGrid(false)` and similar settings do not affect the grid display of the `JTableHeader`
+- Wrap the `JScrollPane` containing the `JTable` in a `JLayer` and paint `Separator`s between all `TableColumn`s, not only the one currently in the rollover state
+    - Set `AWTEvent.MOUSE_EVENT_MASK` and `AWTEvent.MOUSE_MOTION_EVENT_MASK` in `LayerUI#installUI()` so that the `JLayer` receives mouse events
+    - In `LayerUI#processMouseMotionEvent(...)` and similar methods, set the rollover state to `true` when the mouse cursor is over the `JTableHeader`, and repaint the `JTableHeader` only when the state changes
+    - Override `LayerUI#paint()` to paint `Separator`s with `Line2D` on the left and right edges of each area obtained by `JTableHeader#getHeaderRect(int)` when the `JTableHeader` is in the rollover state
+        - Since the coordinates returned by `JTableHeader#getHeaderRect(int)` are relative to the `JTableHeader`, convert them to `JLayer` coordinates with `SwingUtilities.convertPoint(...)` so that the separators are not misaligned by the `Border` of the `JScrollPane` or by horizontal scrolling
+    - If the mouse is released outside the `JTableHeader` while a `TableColumn` is being resized, the `Separator`s are hidden
+    - The `Separator`s are also hidden by the `MOUSE_EXITED` event when the mouse cursor moves directly from the `JTableHeader` to outside the `JLayer` without pressing a mouse button
+    - Since the rollover state is held in a field of the `LayerUI`, a separate `LayerUI` instance is used for each `JLayer`
+}}
 
 * Reference [#reference]
 - [[JTableHeaderの余白にヘッダを描画する>Swing/TableHeaderFiller]]

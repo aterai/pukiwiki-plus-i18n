@@ -2,10 +2,13 @@
 category: swing
 folder: HorizontalVisibility
 title: JTextFieldの表示領域をJScrollBarでスクロールする
+title-en: Scroll the display area of a JTextField using a JScrollBar
 tags: [JTextField, JScrollBar, BoundedRangeModel]
 author: aterai
 pubdate: 2014-05-12T00:05:11+09:00
 description: JTextFieldの表示領域をJScrollBarでスクロール可能にします。
+summary-ja: JTextFieldの表示領域をJScrollBarでスクロール可能にします。
+summary-en: This makes the display area of a JTextField scrollable using a JScrollBar.
 image: https://lh3.googleusercontent.com/-e-5Z2Ze6fmU/U4Q5K7nrzqI/AAAAAAAACGQ/9vdUHpxI2VA/s800/HorizontalVisibility.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2015/04/scrollbar-for-jtextfield.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTextField`の表示領域を`JScrollBar`でスクロール可能にします。
+
+#en{{
+This makes the display area of a `JTextField` scrollable using a `JScrollBar`.
+}}
 
 #download(https://lh3.googleusercontent.com/-e-5Z2Ze6fmU/U4Q5K7nrzqI/AAAAAAAACGQ/9vdUHpxI2VA/s800/HorizontalVisibility.png)
 
@@ -32,37 +39,56 @@ scroller.setModel(textField.getHorizontalVisibility());
 - `BoundedRangeModel+textField.ArrowButtonlessScrollBarUI`
 -- 上の`JScrollBar`に矢印ボタンなどを非表示化とノブの半透明化などを行う`ScrollBarUI`を設定
 
+#en{{
+In the above example, setting the `BoundedRangeModel` (the model of the visible area) obtained from `JTextField#getHorizontalVisibility()` on a `JScrollBar` makes it possible to use the `JScrollBar` to scroll, and to display the current position and width of the visible area.
+
+- `JScrollPane + VERTICAL_SCROLLBAR_NEVER`
+    - Adds the `JTextField` to a `JScrollPane` whose scrollbar is always hidden
+- `BoundedRangeModel: textField.getHorizontalVisibility()`
+    - Places the `JTextField` and a horizontal `JScrollBar(Adjustable.HORIZONTAL)` separately
+    - Gets the `BoundedRangeModel` with `JTextField#getHorizontalVisibility()` and sets it via `JScrollBar#setModel(...)` to keep the two in sync
+- `BoundedRangeModel+textField.ArrowButtonlessScrollBarUI`
+    - Sets a `ScrollBarUI` on the `JScrollBar` above that hides the arrow buttons and makes the thumb semi-transparent
+}}
+
 ----
+
 - `setCaretPosition: 0`: `JTextField#setCaretPosition(0);`は`JTextField`にフォーカスが無い場合無効？
 -- `JScrollBar`が同期しない場合がある
 - `setScrollOffset: 0`: `JScrollBar`のノブがマウスドラッグに反応しなくなる場合がある？
 - ノブの表示: 文字列をすべて削除するなどしても、ノブが非表示にならない
 -- `1px`の余白(`Caret`の幅？)を以下のようなリスナーで回避するテストを追加
 
+#en{{
+- `setCaretPosition: 0`: does `JTextField#setCaretPosition(0);` have no effect when the `JTextField` doesn't have focus?
+    - The `JScrollBar` may fail to stay in sync
+- `setScrollOffset: 0`: the `JScrollBar`'s thumb sometimes stops responding to mouse dragging?
+- Thumb display: the thumb doesn't disappear even after deleting all the text
+    - Added a test with the listener below, which works around a `1px` margin (the `Caret`'s width?)
+}}
+
 #code{{
 class EmptyThumbHandler extends ComponentAdapter implements DocumentListener {
-  private final BoundedRangeModel emptyThumbModel
-    = new DefaultBoundedRangeModel(0, 1, 0, 1);
+  private final BoundedRangeModel emptyThumbModel = new DefaultBoundedRangeModel(0, 1, 0, 1);
   private final JTextField textField;
-  private final JScrollBar scroller;
-  public EmptyThumbHandler(JTextField textField, JScrollBar scroller) {
+  private final JScrollBar scrollbar;
+
+  protected EmptyThumbHandler(JTextField textField, JScrollBar scrollbar) {
     super();
     this.textField = textField;
-    this.scroller = scroller;
+    this.scrollbar = scrollbar;
   }
 
   private void changeThumbModel() {
-    EventQueue.invokeLater(new Runnable() {
-      @Override public void run() {
-        BoundedRangeModel m = textField.getHorizontalVisibility();
-        int iv = m.getMaximum() - m.getMinimum() - m.getExtent() - 1;
-        if (iv <= 0) {
-          scroller.setModel(emptyThumbModel);
-        } else {
-          scroller.setModel(textField.getHorizontalVisibility());
-        }
-      }
+    EventQueue.invokeLater(() -> {
+      BoundedRangeModel m = textField.getHorizontalVisibility();
+      scrollbar.setModel(isScrollable(m) ? m : emptyThumbModel);
     });
+  }
+
+  // Ignore the caret's 1px margin so fully-visible text doesn't leave a spurious thumb.
+  /* default */ static boolean isScrollable(BoundedRangeModel m) {
+    return m.getMaximum() - m.getMinimum() - m.getExtent() - 1 > 0;
   }
 
   @Override public void componentResized(ComponentEvent e) {
@@ -84,19 +110,25 @@ class EmptyThumbHandler extends ComponentAdapter implements DocumentListener {
 }}
 
 ----
+
 - 以下は、サイズ`0`の`ArrowButton`を使用する`ScrollBarUI`を設定する方法
+
+#en{{
+- Below is a way to set a `ScrollBarUI` that uses zero-size `ArrowButton`s
+}}
 
 #code{{
 class ArrowButtonlessScrollBarUI extends BasicScrollBarUI {
-  private static final Color DEFAULT_COLOR  = new Color(220, 100, 100, 100);
+  private static final Color DEFAULT_COLOR = new Color(220, 100, 100, 100);
   private static final Color DRAGGING_COLOR = new Color(200, 100, 100, 100);
   private static final Color ROLLOVER_COLOR = new Color(255, 120, 100, 100);
+
   @Override protected JButton createDecreaseButton(int orientation) {
-    return new ZeroSizeButton();
+    return new InvisibleButton();
   }
 
   @Override protected JButton createIncreaseButton(int orientation) {
-    return new ZeroSizeButton();
+    return new InvisibleButton();
   }
 
   @Override protected void paintTrack(Graphics g, JComponent c, Rectangle r) {
@@ -107,36 +139,44 @@ class ArrowButtonlessScrollBarUI extends BasicScrollBarUI {
   }
 
   @Override protected void paintThumb(Graphics g, JComponent c, Rectangle r) {
-    JScrollBar sb = (JScrollBar) c;
-    if (!sb.isEnabled()) {
-      return;
-    }
-    BoundedRangeModel m = sb.getModel();
-    int iv = m.getMaximum() - m.getMinimum() - m.getExtent() - 1;
-    if (iv > 0) {
-      Graphics2D g2 = (Graphics2D) g.create();
-      g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                          RenderingHints.VALUE_ANTIALIAS_ON);
-      Color color;
-      if (isDragging) {
-        color = DRAGGING_COLOR;
-      } else if (isThumbRollover()) {
-        color = ROLLOVER_COLOR;
-      } else {
-        color = DEFAULT_COLOR;
+    if (c instanceof JScrollBar && c.isEnabled() && !r.isEmpty()) {
+      BoundedRangeModel m = ((JScrollBar) c).getModel();
+      if (EmptyThumbHandler.isScrollable(m)) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(
+            RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setPaint(getThumbColor());
+        g2.fill(r);
+        g2.dispose();
       }
-      g2.setPaint(color);
-      g2.fillRect(r.x, r.y, r.width - 1, r.height - 1);
-      g2.dispose();
     }
+  }
+
+  private Color getThumbColor() {
+    Color color;
+    if (isDragging) {
+      color = DRAGGING_COLOR;
+    } else if (isThumbRollover()) {
+      color = ROLLOVER_COLOR;
+    } else {
+      color = DEFAULT_COLOR;
+    }
+    return color;
   }
 }
 }}
 
 ----
+
 - `JScrollPane scroll = new JScrollPane(new JTextField(TEXT), ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS);`
 -- 縦スクロールバーを非表示にした`JScrollPane`を使用する場合、`JTextField`内の文字列選択でスクロールしない
 -- 文字列を適当な長さまで削除するとノブが非表示になる
+
+#en{{
+- `JScrollPane scroll = new JScrollPane(new JTextField(TEXT), ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS);`
+    - When using a `JScrollPane` with the vertical scrollbar hidden, selecting text inside the `JTextField` doesn't scroll
+    - Deleting the text down to a suitable length hides the thumb
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTextField.html#getHorizontalVisibility-- JTextField#getHorizontalVisibility() (Java Platform SE 8)]

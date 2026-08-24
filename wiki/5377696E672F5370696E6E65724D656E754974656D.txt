@@ -2,20 +2,27 @@
 category: swing
 folder: SpinnerMenuItem
 title: JPopupMenuのMenuItemとしてJSpinnerを配置する
+title-en: Place JSpinner as a MenuItem in JPopupMenu
 tags: [JSpinner, JMenuItem, JPopupMenu, JSlider, LayoutManager]
 author: aterai
 pubdate: 2025-01-27T07:43:46+09:00
 description: JPopupMenuのMenuItemとしてMenuElementを実装しないJSpinnerやJSliderなどのコンポーネントを使用します。
+summary-ja: JPopupMenuのMenuItemとしてMenuElementを実装しないJSpinnerやJSliderなどのコンポーネントを使用します。
+summary-en: Use components such as JSpinner or JSlider that do not implement MenuElement as MenuItems in JPopupMenu.
 image: https://drive.google.com/uc?id=1QqtQjPQ5KaFOGQr-RBfKkE-gkwyRmg8r
 ---
 * Summary [#summary]
 `JPopupMenu`の`MenuItem`として`MenuElement`を実装しない`JSpinner`や`JSlider`などのコンポーネントを使用します。
 
+#en{{
+Use components such as `JSpinner` or `JSlider` that do not implement `MenuElement` as `MenuItem`s in `JPopupMenu`.
+}}
+
 #download(https://drive.google.com/uc?id=1QqtQjPQ5KaFOGQr-RBfKkE-gkwyRmg8r)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static Component makeSpinnerMenuItem(String title, Component c) {
+private static Component createComponentMenuItem(String title, Component c) {
   JMenuItem item = new JMenuItem() {
     @Override public void updateUI() {
       super.updateUI();
@@ -25,8 +32,13 @@ private static Component makeSpinnerMenuItem(String title, Component c) {
     }
 
     @Override public Dimension getPreferredSize() {
+      // BasicMenuItemUI ignores child components when computing the size,
+      // so merge in the layout size (label, component and border insets)
+      // to avoid clipping the bottom border area or the leading label.
       Dimension d = super.getPreferredSize();
-      d.height = Math.max(d.height, c.getPreferredSize().height);
+      Dimension p = getLayout().preferredLayoutSize(this);
+      d.width = Math.max(d.width, p.width);
+      d.height = Math.max(d.height, p.height);
       return d;
     }
   };
@@ -35,15 +47,15 @@ private static Component makeSpinnerMenuItem(String title, Component c) {
   return item;
 }
 
-private static JMenu makeSpinnerMenu() {
+private static JMenu createSpinnerMenu() {
   SpinnerNumberModel model1 = new SpinnerNumberModel(100, 10, 300, 10);
   SpinnerNumberModel model2 = new SpinnerNumberModel(150, 10, 300, 10);
   JMenu menu = new JMenu("JSpinner");
-  menu.add(makeMenuBox("L: ", makeSpinner(model1)));
-  menu.add(makeMenuBox("R: ", makeSpinner(model2)));
+  menu.add(createMenuBox("L: ", createSpinner(model1)));
+  menu.add(createMenuBox("R: ", createSpinner(model2)));
   menu.add(new JSeparator());
-  menu.add(makeSpinnerMenuItem("Left: ", makeSpinner(model1)));
-  menu.add(makeSpinnerMenuItem("Right: ", makeSpinner(model2)));
+  menu.add(createComponentMenuItem("Left: ", createSpinner(model1)));
+  menu.add(createComponentMenuItem("Right: ", createSpinner(model2)));
   menu.addSeparator();
   menu.add("JMenuItem1");
   menu.add("JMenuItem2");
@@ -51,19 +63,31 @@ private static JMenu makeSpinnerMenu() {
   return menu;
 }
 
-private static JSpinner makeSpinner(SpinnerModel model) {
+private static JSpinner createSpinner(SpinnerModel model) {
   JSpinner spinner = new JSpinner(model);
   ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setColumns(8);
   spinner.addMouseWheelListener(e -> {
     JSpinner s = (JSpinner) e.getComponent();
-    SpinnerModel o = s.getModel();
-    if (s.isEnabled() && o instanceof SpinnerNumberModel) {
-      SpinnerNumberModel m = (SpinnerNumberModel) o;
-      m.setValue(m.getNumber().intValue() - e.getWheelRotation());
+    if (s.isEnabled()) {
+      spin(s.getModel(), e.getWheelRotation());
     }
     e.consume();
   });
   return spinner;
+}
+
+private static void spin(SpinnerModel model, int rotation) {
+  // getNextValue()/getPreviousValue() respect the step size and bounds,
+  // whereas SpinnerNumberModel#setValue(...) does not check the bounds
+  Object value = null;
+  if (rotation < 0) {
+    value = model.getNextValue();
+  } else if (rotation > 0) {
+    value = model.getPreviousValue();
+  }
+  if (value != null) {
+    model.setValue(value);
+  }
 }
 }}
 
@@ -72,8 +96,10 @@ private static JSpinner makeSpinner(SpinnerModel model) {
 -- `MenuElement`を実装しないコンポーネントなのでKBD{↑}キー入力などでのメニュー選択などは不可だが、`JSpinner`自体のマウス入力での操作やKBD{Tab}キー入力によるフォーカス移動は可能
 - `JSpinner`メニュー下: 無効化した`JMenuItem`のタイトルを空、かつ右寄せの`FlowLayout`を設定し、別途タイトル表示用の`JLabel`と`JSpinner`を配置して`JMenu#add(...)`で`JPopupMenu`に配置
 -- `MenuElement`を実装する`JMenuItem`なのでKBD{↑}キー入力などでのメニュー選択が可能で、かつ`JSpinner`自体のマウス入力での操作やKBD{Tab}キー入力によるフォーカス移動も可能
+-- `BasicMenuItemUI`は子コンポーネントを考慮せずに`JMenuItem`の推奨サイズを計算するため、`JMenuItem#getPreferredSize()`をオーバーライドして`FlowLayout`の推奨サイズ(`JLabel`、`JSpinner`、余白を含む)との大きい方を使用し、下端やタイトルの`JLabel`が欠けないよう設定
 -- 無効化した`JMenuItem`の選択状態表示は[[DisabledなJMenuItemのハイライトをテスト>Swing/DisabledAreNavigable]]のように`LookAndFeel`に依存する
 -- `JSpinner`に追加した`MouseWheelListener`でホイール回転による値の変更も可能
+--- `SpinnerNumberModel#setValue(...)`は最小値、最大値のチェックを行わないため、`SpinnerModel#getNextValue()`、`SpinnerModel#getPreviousValue()`で取得したステップサイズと範囲を考慮した値を設定している
 --- `Java 8`では`JSpinner`や`JMenuItem`上でホイールを回転すると`JPopupMenu`が閉じてしまうので[[JPopupMenuに追加したJSliderの表示・非表示をチェックボックスで切り替える>Swing/SliderMenuItem]]のようにホイールイベントを消費する`MouseWheelListener`を追加する必要があったが、`Java 9`では修正されて不要になった
 -- 無効化した`JMenuItem`でクリックしても`JPopupMenu`を閉じないよう設定するのではなく、選択アイコンを非表示化した`JCheckBoxMenuItem`に`putClientProperty("CheckBoxMenuItem.doNotCloseOnMouseClick", true)`を設定して使用する方法も`Java 9`以降では可能
 --- [[JCheckBoxMenuItemをクリックしてもJPopupMenuを閉じないように設定する>Swing/StayOpenCheckBoxMenuItem]]
@@ -89,6 +115,32 @@ private static JSpinner makeSpinner(SpinnerModel model) {
 - `JComboBox`も配置可能だが`JComboBox`のドロップダウンリストが開くとその親の`JPopupMenu`が閉じてしまう
 - `JMenuItem`の代わりに`JScrollPane`に`JList`を配置してスクロール可能なメニューにすることも可能
 -- [[JMenuのJPopupMenuにスクロール可能なJListを配置する>Swing/ScrollableListMenu]]
+
+#en{{
+- Upper part of the `JSpinner` menu: A `JLabel` for the title and a `JSpinner` are placed in a `Box.createHorizontalBox()`, which is added to the `JPopupMenu` with `JMenu#add(...)`
+    - Since this component does not implement `MenuElement`, menu selection with the KBD{Up} key is not possible, but the `JSpinner` itself can be operated with the mouse and the focus can be moved with the KBD{Tab} key
+- Lower part of the `JSpinner` menu: A disabled `JMenuItem` with an empty title and a right-aligned `FlowLayout` holds a separate `JLabel` for the title and a `JSpinner`, and is added to the `JPopupMenu` with `JMenu#add(...)`
+    - Since it is a `JMenuItem` that implements `MenuElement`, menu selection with the KBD{Up} key is possible, and the `JSpinner` itself can still be operated with the mouse and the focus can be moved with the KBD{Tab} key
+    - `BasicMenuItemUI` computes the preferred size of a `JMenuItem` without considering its child components, so `JMenuItem#getPreferredSize()` is overridden to use the larger of it and the preferred size of the `FlowLayout` (including the `JLabel`, the `JSpinner` and the insets) so that the bottom edge and the title `JLabel` are not clipped
+    - How the selection state of a disabled `JMenuItem` is displayed depends on the `LookAndFeel`, as shown in [[Testing highlighting for disabled JMenuItem>Swing/DisabledAreNavigable]]
+    - The value can also be changed by rotating the mouse wheel with the `MouseWheelListener` added to the `JSpinner`
+        - Since `SpinnerNumberModel#setValue(...)` does not check the minimum and maximum values, the value obtained with `SpinnerModel#getNextValue()` or `SpinnerModel#getPreviousValue()`, which respects the step size and the bounds, is set instead
+        - In `Java 8`, rotating the mouse wheel over a `JSpinner` or `JMenuItem` closed the `JPopupMenu`, so a `MouseWheelListener` that consumes the wheel event was required as in [[Use the checkbox to toggle the display of the JSlider added to JPopupMenu>Swing/SliderMenuItem]], but this was fixed in `Java 9` and is no longer necessary
+    - Instead of preventing the disabled `JMenuItem` from closing the `JPopupMenu` on click, it is also possible in `Java 9` or later to use a `JCheckBoxMenuItem` with a hidden check icon and `putClientProperty("CheckBoxMenuItem.doNotCloseOnMouseClick", true)`
+        - [[Configure the system so that clicking the JCheckBoxMenuItem does not close the JPopupMenu>Swing/StayOpenCheckBoxMenuItem]]
+- `JSlider` menu
+    - A `JSlider` can be placed and used in the same way
+    - [[Use the checkbox to toggle the display of the JSlider added to JPopupMenu>Swing/SliderMenuItem]]
+
+----
+- Similarly, a clickable `JButton` can be placed in a disabled `JMenuItem`
+    - [[Change the layout of JPopupMenu and add a menu button to the top>Swing/PopupMenuLayout]]
+- It is also possible to place a `JLabel` that ignores mouse clicks and only accepts mouse drags
+    - [[Add a header to JPopupMenu that allows you to change its position by dragging with the mouse>Swing/DraggablePopupMenu]]
+- A `JComboBox` can also be placed, but the parent `JPopupMenu` closes when the drop-down list of the `JComboBox` opens
+- Instead of `JMenuItem`s, a `JList` can be placed in a `JScrollPane` to make a scrollable menu
+    - [[Place a scrollable JList in the JPopupMenu of the JMenu>Swing/ScrollableListMenu]]
+}}
 
 * Reference [#reference]
 - [[JPopupMenuのレイアウトを変更して上部にメニューボタンを追加する>Swing/PopupMenuLayout]]

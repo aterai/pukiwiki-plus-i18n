@@ -2,14 +2,21 @@
 category: swing
 folder: CellEditorLayout
 title: TableCellEditorのレイアウトを変更
+title-en: Change the layout of a TableCellEditor
 tags: [JTable, TableCellEditor, BorderLayout, JTextField, JButton, Focus, KeyboardFocusManager]
 author: aterai
 pubdate: 2009-02-02T14:08:34+09:00
 description: TableCellEditorのレイアウトを変更して、CellEditorの隣にJButtonを配置します。
+summary-ja: TableCellEditorのレイアウトを変更して、CellEditorの隣にJButtonを配置します。
+summary-en: Changes the layout of a TableCellEditor to place a JButton next to the CellEditor.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTIlcF-6vI/AAAAAAAAATA/mS6Q_BfuY6c/s800/CellEditorLayout.png
 ---
 * Summary [#summary]
 `TableCellEditor`のレイアウトを変更して、`CellEditor`の隣に`JButton`を配置します。
+
+#en{{
+Changes the layout of a `TableCellEditor` to place a `JButton` next to the `CellEditor`.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTIlcF-6vI/AAAAAAAAATA/mS6Q_BfuY6c/s800/CellEditorLayout.png)
 
@@ -83,6 +90,22 @@ class CustomComponentCellEditor extends DefaultCellEditor {
 -- `JTextField`が表示されたときに、余白に`JButton`を`setBounds`で配置
 -- 参考: [[JTextField内にアイコンを追加>Swing/IconTextField]]
 
+#en{{
+- Column `0`
+    - Creates a `CustomComponentCellEditor` that extends `DefaultCellEditor`
+    - A `JTextField` is passed to the constructor but is not used as the editor; the actual cell editor is created with a `JPanel`
+        - `TableCellEditor#getTableCellEditorComponent` returns the `JPanel`
+    - Sets the layout of this `JPanel` to `BorderLayout` and places the `JTextField` and a `JButton` in it
+    - `TableCellEditor#getCellEditorValue` is changed to return the value of the `JTextField`, and the focus, the start of editing by key input, and so on are also directed to the `JTextField`
+    - Reference: the post by Darryl.Burke in [https://community.oracle.com/thread/1354286 Swing - JTable editor issue] (2009/01/27 20:12 (reply 6 of 8))
+- Column `1`
+    - Creates a `CustomCellEditor` that extends `DefaultCellEditor`
+    - Passes a `JTextField` to the constructor and uses it as the actual cell editor
+    - Sets a right margin as wide as the `JButton` on the `JTextField`
+    - Places the `JButton` in the margin with `setBounds` when the `JTextField` is displayed
+    - Reference: [[JTextField内にアイコンを追加>Swing/IconTextField]]
+}}
+
 #code{{
 class CustomCellEditor extends DefaultCellEditor {
   private static final int BUTTON_WIDTH = 20;
@@ -117,6 +140,14 @@ class CustomCellEditor extends DefaultCellEditor {
 --- `JTextField`を`DefaultCellEditor`のコンストラクタの引数にしているがこれは使用せず、実際のセルエディタは`JPanel`を継承する`CustomComponent`で作成して使用
 -- `CustomComponent#processKeyBinding(...)`をオーバーライドしてキー入力開始時に`KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(field, e);`を呼び出している
 -- `0`列目の`CustomComponentCellEditor`と同様
+
+#en{{
+- Column `2`
+    - Creates a `CustomComponentCellEditor2` that extends `DefaultCellEditor`
+        - A `JTextField` is passed to the `DefaultCellEditor` constructor but is not used as the editor; the actual cell editor is created with a `CustomComponent` that extends `JPanel`
+    - Overrides `CustomComponent#processKeyBinding(...)` to call `KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(field, e);` when key input starts
+    - Otherwise the same as the `CustomComponentCellEditor` in column `0`
+}}
 
 #code{{
 class CustomComponent extends JPanel {
@@ -166,6 +197,11 @@ class CustomComponentCellEditor2 extends DefaultCellEditor {
 
 - `3`列目
 -- デフォルト
+
+#en{{
+- Column `3`
+    - Default
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1354286 Swing - JTable editor issue]

@@ -2,43 +2,61 @@
 category: swing
 folder: GridScrollAnimation
 title: GridLayoutとJScrollPaneを使ったグリッド単位での表示切り替え
+title-en: Switch the view cell by cell with a GridLayout and a JScrollPane
 tags: [JScrollPane, JPanel, GridLayout, Animation]
 author: aterai
 pubdate: 2012-08-13T16:28:05+09:00
-description: JPanelにGridLayoutでコンポーネントを追加し、これをJScrollPaneに配置して、グリッド単位での表示、スクロールアニメーションによる切り替えを行います。
+description: JPanelにGridLayoutでコンポーネントを配置してJScrollPaneに追加し、グリッドのセル単位での表示とスクロールアニメーションによる切り替えを行います。
+summary-ja: JPanelにGridLayoutでコンポーネントを配置してJScrollPaneに追加し、グリッドのセル単位での表示とスクロールアニメーションによる切り替えを行います。
+summary-en: This example arranges components in a JPanel with a GridLayout, adds it to a JScrollPane, shows one cell of the grid at a time, and switches between cells with a scroll animation.
 image: https://lh4.googleusercontent.com/-V2E4xmdHmBE/UCiUOuOlrLI/AAAAAAAABQg/IYqzH9-WdsI/s800/GridScrollAnimation.png
 ---
 * Summary [#summary]
-`JPanel`に`GridLayout`でコンポーネントを追加し、これを`JScrollPane`に配置して、グリッド単位での表示、スクロールアニメーションによる切り替えを行います。
+`JPanel`に`GridLayout`でコンポーネントを配置して`JScrollPane`に追加し、グリッドのセル単位での表示とスクロールアニメーションによる切り替えを行います。
+
+#en{{
+This example arranges components in a `JPanel` with a `GridLayout`, adds it to a `JScrollPane`, shows one cell of the grid at a time, and switches between cells with a scroll animation.
+}}
 
 #download(https://lh4.googleusercontent.com/-V2E4xmdHmBE/UCiUOuOlrLI/AAAAAAAABQg/IYqzH9-WdsI/s800/GridScrollAnimation.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class GridPanel extends JPanel implements Scrollable {
-  public static int cols = 3, rows = 4;
-  public static Dimension size = new Dimension(160 * cols, 120 * rows);
+  private final Dimension cellSize;
 
-  public GridPanel() {
+  protected GridPanel(int rows, int cols, Dimension cellSize) {
     super(new GridLayout(rows, cols, 0, 0));
-    // scrollBar.putClientProperty("JScrollBar.fastWheelScrolling", Boolean.FALSE);
+    this.cellSize = new Dimension(cellSize);
+  }
+
+  public int getRows() {
+    return ((GridLayout) getLayout()).getRows();
+  }
+
+  public int getColumns() {
+    return ((GridLayout) getLayout()).getColumns();
+  }
+
+  @Override public Dimension getPreferredSize() {
+    return new Dimension(cellSize.width * getColumns(), cellSize.height * getRows());
   }
 
   @Override public Dimension getPreferredScrollableViewportSize() {
-    Dimension d = getPreferredSize();
-    return new Dimension(d.width / cols, d.height / rows);
+    // Show one cell of the grid at a time
+    return new Dimension(cellSize);
   }
 
   @Override public int getScrollableUnitIncrement(
-    Rectangle visibleRect, int orientation, int direction) {
-    return orientation == SwingConstants.HORIZONTAL ?
-           visibleRect.width : visibleRect.height;
+      Rectangle visibleRect, int orientation, int direction) {
+    return orientation == SwingConstants.HORIZONTAL
+        ? visibleRect.width : visibleRect.height;
   }
 
   @Override public int getScrollableBlockIncrement(
-    Rectangle visibleRect, int orientation, int direction) {
-    return orientation == SwingConstants.HORIZONTAL ?
-           visibleRect.width : visibleRect.height;
+      Rectangle visibleRect, int orientation, int direction) {
+    return orientation == SwingConstants.HORIZONTAL
+        ? visibleRect.width : visibleRect.height;
   }
 
   @Override public boolean getScrollableTracksViewportWidth() {
@@ -48,75 +66,90 @@ class GridPanel extends JPanel implements Scrollable {
   @Override public boolean getScrollableTracksViewportHeight() {
     return false;
   }
-
-  @Override public Dimension getPreferredSize() {
-    return size;
-  }
 }
 
-class ScrollAction extends AbstractAction {
-  private static Timer scroller;
-  private final Point vec;
-  private final JScrollPane scrollPane;
+class GridScrollAnimator {
+  private static final int STEPS = 32;
+  private final Timer timer = new Timer(5, e -> step());
+  private final JViewport viewport;
+  private final Point start = new Point();
+  private final Point end = new Point();
+  private int count;
 
-  public ScrollAction(String name, JScrollPane scrollPane, Point vec) {
-    super(name);
-    this.scrollPane = scrollPane;
-    this.vec = vec;
+  protected GridScrollAnimator(JViewport viewport) {
+    this.viewport = viewport;
   }
 
-  @Override public void actionPerformed(ActionEvent e) {
-    final JViewport vport = scrollPane.getViewport();
-    final JComponent v = (JComponent) vport.getView();
-    final int w   = vport.getWidth(),
-              h   = vport.getHeight(),
-              sx  = vport.getViewPosition().x,
-              sy  = vport.getViewPosition().y;
-    final Rectangle rect = new Rectangle(w, h);
-    if (scroller != null && scroller.isRunning()) return;
-    scroller = new Timer(5, new ActionListener() {
-      double MAX = 100d;
-      int count = (int) MAX;
-      @Override public void actionPerformed(ActionEvent e) {
-        double a = easeInOut(--count / MAX);
-        int dx = (int) (w - a * w + .5);
-        int dy = (int) (h - a * h + .5);
-        if (count <= 0) {
-          dx = w;
-          dy = h;
-          scroller.stop();
-        }
-        rect.setLocation(sx + vec.x * dx, sy + vec.y * dy);
-        v.scrollRectToVisible(rect);
-      }
-    });
-    scroller.start();
-  }
-
-  private static double easeInOut(double t) {
-    // range: 0.0<=t<=1.0
-    if (t < .5) {
-      return .5 * pow3(t * 2d);
-    } else {
-      return .5 * (pow3(t * 2d - 2d) + 2d);
+  public void scrollBy(int dx, int dy) {
+    if (timer.isRunning() || viewport.getView() == null) {
+      return;
+    }
+    Dimension extent = viewport.getExtentSize();
+    Dimension viewSize = viewport.getViewSize();
+    start.setLocation(viewport.getViewPosition());
+    end.setLocation(
+        clamp(start.x + dx * extent.width, viewSize.width - extent.width),
+        clamp(start.y + dy * extent.height, viewSize.height - extent.height));
+    if (!end.equals(start)) {
+      count = 0;
+      timer.start();
     }
   }
 
+  private void step() {
+    count++;
+    double a = easeInOut(count / (double) STEPS);
+    if (count >= STEPS) {
+      a = 1d;
+      timer.stop();
+    }
+    int x = start.x + (int) Math.round(a * (end.x - start.x));
+    int y = start.y + (int) Math.round(a * (end.y - start.y));
+    viewport.setViewPosition(new Point(x, y));
+  }
+
+  private static int clamp(int value, int max) {
+    return Math.max(0, Math.min(value, max));
+  }
+
+  public static double easeInOut(double t) {
+    // range: 0.0 <= t <= 1.0
+    boolean isFirstHalf = t < .5;
+    return isFirstHalf ? .5 * pow3(t * 2d) : .5 * (pow3(t * 2d - 2d) + 2d);
+  }
+
   private static double pow3(double a) {
-    // return Math.pow(a, 3d);
     return a * a * a;
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`GridLayout`を使ってグリッド状に配置したコンポーネントを`JScrollPane`と`scrollRectToVisible(...)`メソッドを使用して、スクロールアニメーション付きでグリッド単位の表示切り替えを行なっています。
-
-- 最初に表示されるコンポーネントは、左上にある(一番最初に`JPanel`に追加した)コンポーネント
-- `PreferredScrollableViewportSize`の変更(グリッドのサイズ変更)には対応していない
+- `GridLayout`でグリッド状にコンポーネントを配置した`JPanel`に`Scrollable`インターフェイスを実装し、`getPreferredScrollableViewportSize()`がセル`1`個分のサイズを返すよう設定
+-- `JScrollPane`のビューポートにはグリッドのセルが`1`個だけ表示される
+-- 最初に表示されるのは左上の(一番最初に`JPanel`に追加した)コンポーネント
+- 上下左右のボタンで`JViewport#setViewPosition(...)`を使用してビューポートの表示位置を変更し、グリッドのセル単位での表示切り替えを実行
+-- 移動先の表示位置は現在の表示位置にビューポートのサイズを加減算して計算し、ビューの範囲内に収まるよう制限する
+-- 移動先が現在の表示位置と同じ(グリッドの端で外側に移動しようとした)場合はアニメーションを開始しない
+-- `javax.swing.Timer`で表示位置を移動元から移動先へ`EaseInOut`関数で補間しながら`32`段階で変更してスクロールアニメーションを実行
+-- `4`個のボタンで`1`個の`GridScrollAnimator`(`Timer`)を共有し、アニメーション中に別のボタンがクリックされても無視することで複数のアニメーションが同時に実行されて表示位置が競合するのを防止
 - `JScrollPane`の各スクロールバーは常に非表示なので、マウスホイールによるスクロールには対応していない
-- フォーカスの移動に表示切り替えは対応していない
-- `CardLayout`+スクロールアニメーションでも同様の動作が可能？
+- `PreferredScrollableViewportSize`の変更(グリッドのセルサイズ変更)やフォーカスの移動による表示切り替えには対応していない
+- `CardLayout`+スクロールアニメーションでも同様の動作が可能
+
+#en{{
+- The `JPanel` that arranges components in a grid with a `GridLayout` implements the `Scrollable` interface, and its `getPreferredScrollableViewportSize()` returns the size of one cell.
+    - The viewport of the `JScrollPane` shows only one cell of the grid.
+    - The component shown first is the one at the top left (the first component added to the `JPanel`).
+- The up, down, left and right buttons change the view position of the viewport with `JViewport#setViewPosition(...)` to switch the view cell by cell.
+    - The target position is calculated by adding or subtracting the viewport size to or from the current view position, and is clamped to the bounds of the view.
+    - If the target position is the same as the current one (moving outward at the edge of the grid), the animation does not start.
+    - A `javax.swing.Timer` moves the view position from the start to the target in `32` steps, interpolated with an `EaseInOut` function, to perform the scroll animation.
+    - The four buttons share a single `GridScrollAnimator` (`Timer`) and clicks on other buttons are ignored during the animation, which prevents multiple animations from running at the same time and fighting over the view position.
+- Since both scroll bars of the `JScrollPane` are always hidden, scrolling with the mouse wheel is not supported.
+- Changing the `PreferredScrollableViewportSize` (the cell size of the grid) and switching the view by moving the focus are not supported.
+- A `CardLayout` with a scroll animation can achieve a similar behavior.
+}}
 
 * Reference [#reference]
 - [[JTextAreaをキャプションとして画像上にスライドイン>Swing/EaseInOut]]

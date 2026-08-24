@@ -2,10 +2,13 @@
 category: swing
 folder: TreeNodeExpandCollapseAnimations
 title: JTreeにノード展開、折り畳みアニメーションを実装する
+title-en: Animate node expansion and collapse in a JTree
 tags: [JTree, Animation, TreeWillExpandListener]
 author: aterai
 pubdate: 2024-07-22T02:27:36+09:00
 description: JTreeのノード展開、折り畳みでその子ノードの高さを増減するアニメーションを実行します。
+summary-ja: JTreeのノード展開、折り畳みでその子ノードの高さを増減するアニメーションを実行します。
+summary-en: Runs an animation that increases or decreases the height of the child nodes when a JTree node is expanded or collapsed.
 image: https://drive.google.com/uc?id=1hHsf6k4Zt-UnrvuI-GIZWmu8NDCd6Yii
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/07/animates-effect-of-expanding-and.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTree`のノード展開、折り畳みでその子ノードの高さを増減するアニメーションを実行します。
+
+#en{{
+Runs an animation that increases or decreases the height of the child nodes when a `JTree` node is expanded or collapsed.
+}}
 
 #download(https://drive.google.com/uc?id=1hHsf6k4Zt-UnrvuI-GIZWmu8NDCd6Yii)
 
@@ -25,38 +32,37 @@ JTree tree = new JTree() {
     setCellRenderer(new HeightTreeCellRenderer());
   }
 };
-tree.addTreeWillExpandListener(new TreeWillExpandListener() {
+tree.addTreeWillExpandListener(new AnimatedTreeWillExpandListener());
+
+private static final class AnimatedTreeWillExpandListener
+    implements TreeWillExpandListener {
+  // Running animations, keyed by the path of the parent node
+  private final Map<TreePath, Timer> timers = new ConcurrentHashMap<>();
+
   @Override public void treeWillExpand(TreeExpansionEvent e) {
-    Object o = e.getPath().getLastPathComponent();
-    if (o instanceof DefaultMutableTreeNode) {
-      DefaultMutableTreeNode parent = (DefaultMutableTreeNode) o;
-      List<DefaultMutableTreeNode> list = getTreeNodes(parent);
-      parent.setUserObject(makeUserObject(parent, END_HEIGHT));
-      list.forEach(n -> n.setUserObject(makeUserObject(n, START_HEIGHT)));
-      startExpandTimer(e, list);
-    }
+    TreePath path = e.getPath();
+    stopAnimation(path);
+    List<DefaultMutableTreeNode> children = getChildNodes(path);
+    // The children are not visible yet, so there is no need to notify the TreeModel
+    children.forEach(n -> n.setUserObject(makeUserObject(n, START_HEIGHT)));
+    startExpandAnimation((JTree) e.getSource(), path, children);
   }
 
   @Override public void treeWillCollapse(TreeExpansionEvent e)
       throws ExpandVetoException {
-    Object c = e.getPath().getLastPathComponent();
-    if (c instanceof DefaultMutableTreeNode) {
-      DefaultMutableTreeNode p = (DefaultMutableTreeNode) o;
-      List<DefaultMutableTreeNode> list = getTreeNodes(p);
-      boolean b = list
-          .stream()
-          .anyMatch(n -> {
-            Object obj = n.getUserObject();
-            return obj instanceof SizeNode
-              && ((SizeNode) obj).height == END_HEIGHT;
-          });
-      if (b) {
-        startCollapseTimer(e, list);
-        throw new ExpandVetoException(e);
-      }
+    TreePath path = e.getPath();
+    // If an animation is still running, cancel it and collapse the node immediately
+    boolean animating = stopAnimation(path);
+    List<DefaultMutableTreeNode> children = getChildNodes(path);
+    if (!animating && children.stream()
+          .anyMatch(AnimatedTreeWillExpandListener::isFullHeight)) {
+      startCollapseAnimation((JTree) e.getSource(), path, children);
+      throw new ExpandVetoException(e);
     }
   }
-});
+
+  // ...
+}
 
 class HeightTreeCellRenderer extends DefaultTreeCellRenderer {
   @Override public Component getTreeCellRendererComponent(
@@ -74,10 +80,12 @@ class HeightTreeCellRenderer extends DefaultTreeCellRenderer {
     if (c instanceof JLabel && uo instanceof SizeNode) {
       JLabel l = (JLabel) c;
       SizeNode n = (SizeNode) uo;
-      l.setPreferredSize(null); // reset prev preferred size
-      l.setText(n.label); // recalculate preferred size
+      // The renderer is shared by all nodes,
+      // so clear the size set for the previous node
+      l.setPreferredSize(null);
+      l.setText(n.getLabel());
       Dimension d = l.getPreferredSize();
-      d.height = n.height;
+      d.height = n.getHeight();
       l.setPreferredSize(d);
     }
     return c;
@@ -85,12 +93,20 @@ class HeightTreeCellRenderer extends DefaultTreeCellRenderer {
 }
 
 class SizeNode {
-  public final String label;
-  public final int height;
+  private final String label;
+  private final int height;
 
   protected SizeNode(String label, int height) {
     this.label = label;
     this.height = height;
+  }
+
+  public int getHeight() {
+    return height;
+  }
+
+  public String getLabel() {
+    return label;
   }
 
   @Override public String toString() {
@@ -100,54 +116,82 @@ class SizeNode {
 }}
 
 * Description [#description]
-- `JTree#setRowHeight(-1)`を設定して各表示行の高さを固定サイズではなくセルレンダラーの推奨サイズの高さを使用するよう設定
+- `JTree#setRowHeight(-1)`を設定して各表示行の高さを固定サイズではなくセルレンダラーの推奨サイズの高さになるよう設定
 -- [[JTreeのノードを名前で検索して表示のフィルタリングを行う>Swing/TreeNodeFilter]]
-- セルレンダラーの推奨サイズを`DefaultMutableTreeNode`のユーザーオブジェクトで指定した高さを指定することで展開・折り畳み中のアニメーションを実行
+- セルレンダラーの推奨サイズを`DefaultMutableTreeNode`のユーザーオブジェクトで指定した高さに変更することで展開・折り畳み中のアニメーションを実行
 -- ユーザーオブジェクトの設定は`DefaultMutableTreeNode#setUserObject(obj)`ではなく`TreeModel#valueForPathChanged(path, obj)`を使用しないと`TreeModelListener`などにノード更新イベントが伝わらない
+--- 展開前の子ノードはまだ表示されていないため、高さの初期化には`DefaultMutableTreeNode#setUserObject(obj)`を使用している
 --- [[JTreeのノード追加、削除>Swing/AddNode]]
--- `JLabel#setPreferredSize(null)`を実行してからノードの文字列を設定しないと推奨サイズの幅が正しく取得できない
--- `JTree`のノードサイズキャッシュが影響している？
+-- セルレンダラーはすべてのノードで共有されるため、`JLabel#setPreferredSize(null)`で直前のノード用に設定した推奨サイズをクリアしないと推奨サイズの幅が正しく取得できない
 - `JTree`に`TreeWillExpandListener`を追加してノードの展開・折り畳み前にその子ノードの高さを増減するアニメーションを実行
 -- `TreeWillExpandListener#treeWillExpand(...)`で展開前に子ノードすべての高さを縮小してから、`Timer`をスタートして段階的に元の高さに戻すことでアニメーションを表現
--- `TreeWillExpandListener#treeWillCollapse(...)`で子ノードの高さが元の高さの場合は、一旦`throw new ExpandVetoException(...)`で折り畳みを中止してから`Timer`をスタートして段階的に高さを縮小するアニメーションを実行し、一定の高さまで縮小されたら`JTree#collapsePath(TreePath)`で再度アニメーションなしの折り畳みを実行
+-- `TreeWillExpandListener#treeWillCollapse(...)`で子ノードの高さが元の高さでアニメーションも実行中でない場合は、一旦`throw new ExpandVetoException(...)`で折り畳みを中止してから`Timer`をスタートして段階的に高さを縮小するアニメーションを実行し、一定の高さまで縮小されたら`JTree#collapsePath(TreePath)`で再度アニメーションなしの折り畳みを実行
+-- アニメーション実行中のノードがふたたび展開・折り畳みされた場合は、実行中の`Timer`を停止してから新しい展開アニメーション、またはアニメーションなしの折り畳みを実行
+--- `Timer`を停止しないと、折り畳みアニメーション中に展開し直したノードが古い`Timer`によって折り畳まれてしまう
+
+#en{{
+- Set `JTree#setRowHeight(-1)` so that the height of each row is the preferred height of the cell renderer instead of a fixed size
+    - [[JTreeのノードを名前で検索して表示のフィルタリングを行う>Swing/TreeNodeFilter]]
+- Run the expand and collapse animations by setting the preferred height of the cell renderer to the height specified in the user object of the `DefaultMutableTreeNode`
+    - The user object must be set with `TreeModel#valueForPathChanged(path, obj)` instead of `DefaultMutableTreeNode#setUserObject(obj)`; otherwise, node change events are not delivered to `TreeModelListener`s and others
+        - `DefaultMutableTreeNode#setUserObject(obj)` is used to initialize the height before expansion because the child nodes are not visible yet
+        - [[JTreeのノード追加、削除>Swing/AddNode]]
+    - Because the cell renderer is shared by all nodes, the preferred width cannot be obtained correctly unless the preferred size set for the previous node is cleared with `JLabel#setPreferredSize(null)`
+- Add a `TreeWillExpandListener` to the `JTree` to run the animation that increases or decreases the height of the child nodes before a node is expanded or collapsed
+    - In `TreeWillExpandListener#treeWillExpand(...)`, shrink the height of all child nodes before expansion, and then start a `Timer` that gradually restores their original height to create the animation
+    - In `TreeWillExpandListener#treeWillCollapse(...)`, if the child nodes have their original height and no animation is running, first cancel the collapse with `throw new ExpandVetoException(...)`, then start a `Timer` that gradually shrinks the height, and when it has shrunk to a certain height, collapse the node again without animation with `JTree#collapsePath(TreePath)`
+    - If a node is expanded or collapsed again while its animation is running, stop the running `Timer`, and then start a new expand animation or collapse the node without animation
+        - If the `Timer` is not stopped, a node that is re-expanded during its collapse animation will be collapsed by the old `Timer`
+}}
 
 #code{{
-private static void startExpandTimer(
-    TreeExpansionEvent e, List<DefaultMutableTreeNode> list) {
-  JTree tree = (JTree) e.getSource();
-  TreeModel model = tree.getModel();
+private void startExpandAnimation(
+    JTree tree, TreePath path, List<DefaultMutableTreeNode> children) {
   AtomicInteger height = new AtomicInteger(START_HEIGHT);
-  new Timer(DELAY, ev -> {
-    int h = height.getAndIncrement();
-    if (h <= END_HEIGHT) {
-      list.forEach(n -> {
-        Object uo = makeUserObject(n, h);
-        model.valueForPathChanged(new TreePath(n.getPath()), uo);
-      });
-    } else {
-      ((Timer) ev.getSource()).stop();
+  startAnimation(path, e -> {
+    int h = height.incrementAndGet();
+    updateNodeHeight(tree.getModel(), children, h);
+    if (h >= END_HEIGHT) {
+      stopAnimation(path);
     }
-  }).start();
+  });
 }
 
-private static void startCollapseTimer(
-    TreeExpansionEvent e, List<DefaultMutableTreeNode> list) {
-  JTree tree = (JTree) e.getSource();
-  TreePath path = e.getPath();
-  TreeModel model = tree.getModel();
+private void startCollapseAnimation(
+    JTree tree, TreePath path, List<DefaultMutableTreeNode> children) {
   AtomicInteger height = new AtomicInteger(END_HEIGHT);
-  new Timer(DELAY, ev -> {
-    int h = height.getAndDecrement();
-    if (h >= START_HEIGHT) {
-      list.forEach(n -> {
-        Object uo = makeUserObject(n, h);
-        model.valueForPathChanged(new TreePath(n.getPath()), uo);
-      });
-    } else {
-      ((Timer) ev.getSource()).stop();
+  startAnimation(path, e -> {
+    int h = height.decrementAndGet();
+    updateNodeHeight(tree.getModel(), children, h);
+    if (h <= START_HEIGHT) {
+      stopAnimation(path);
+      // The children are no longer full height, so this collapse is not vetoed
       tree.collapsePath(path);
     }
-  }).start();
+  });
+}
+
+private void startAnimation(TreePath path, ActionListener listener) {
+  Timer timer = new Timer(DELAY, listener);
+  timers.put(path, timer);
+  timer.start();
+}
+
+private boolean stopAnimation(TreePath path) {
+  Timer timer = timers.remove(path);
+  boolean running = timer != null;
+  if (running) {
+    timer.stop();
+  }
+  return running;
+}
+
+private static void updateNodeHeight(
+    TreeModel model, List<DefaultMutableTreeNode> nodes, int height) {
+  nodes.forEach(n -> {
+    Object uo = makeUserObject(n, height);
+    model.valueForPathChanged(new TreePath(n.getPath()), uo);
+  });
 }
 }}
 

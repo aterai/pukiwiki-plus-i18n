@@ -2,49 +2,103 @@
 category: swing
 folder: SurrogatePair
 title: JTextComponentでサロゲートペアのテスト
+title-en: Testing surrogate pairs in JTextComponent
 tags: [JEditorPane, JTextComponent, Unicode, Fixed]
 author: aterai
 pubdate: 2012-05-14T11:54:26+09:00
 description: JEditorPaneなどで数値文字参照やUnicodeエスケープを使ってサロゲートペアのテストをします。
+summary-ja: JEditorPaneなどで数値文字参照やUnicodeエスケープを使ってサロゲートペアのテストをします。
+summary-en: Test surrogate pairs in JEditorPane and other components using numeric character references and Unicode escapes.
 image: https://lh5.googleusercontent.com/-BY6N3kDDUG8/T7ByWIn0mgI/AAAAAAAABMo/4dpU-rm8zAQ/s800/SurrogatePair.png
 ---
 * Summary [#summary]
 `JEditorPane`などで数値文字参照や`Unicode`エスケープを使ってサロゲートペアのテストをします。
 
+#en{{
+Test surrogate pairs in `JEditorPane` and other components using numeric character references and `Unicode` escapes.
+}}
+
 #download(https://lh5.googleusercontent.com/-BY6N3kDDUG8/T7ByWIn0mgI/AAAAAAAABMo/4dpU-rm8zAQ/s800/SurrogatePair.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-URL url = getClass().getResource("SurrogatePair.html");
-try (Reader reader = new InputStreamReader(url.openStream(), StandardCharsets.UTF_8)) {
-  editor1.read(reader , "html");
-} catch (Exception ex) {
-  editor1.setText(
-    "<html><p>(&#xD85B;&#xDE40;) (&#x26E40;)<br />(&#xD842;&#xDF9F;) (&#x00020B9F;)</p></html>");
+ClassLoader cl = Thread.currentThread().getContextClassLoader();
+URL url = cl.getResource("example/SurrogatePair.html");
+if (url == null) {
+  editor1.setText(makeTestHtml());
+} else {
+  // Read via URL#openStream() instead of Paths.get(url.toURI()),
+  // which throws FileSystemNotFoundException if the resource is inside a jar file
+  try (Reader reader = new InputStreamReader(url.openStream(), StandardCharsets.UTF_8)) {
+    editor1.read(reader, "html");
+  } catch (IOException ex) {
+    editor1.setText(makeTestHtml());
+  }
 }
 
 JEditorPane editor2 = new JEditorPane();
 // editor2.setFont(new Font("IPAexGothic", Font.PLAIN, 24));
-editor2.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+editor2.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true);
 editor2.setText("(\uD85B\uDE40) (\u26E40)\n(\uD842\uDF9F) (\u20B9F)");
+// ...
+private static String makeTestHtml() {
+  String s1 = "&#xD85B;&#xDE40;";
+  String s2 = "&#x26E40;";
+  String s3 = "&#xD842;&#xDF9F;";
+  String s4 = "&#x00020B9F;";
+  return String.format("<html><p>(%s) (%s)<br/>(%s) (%s)", s1, s2, s3, s4);
+}
+
+private static void browseCacheFile(URL url) {
+  // Copy the resource to a temporary file, since a browser cannot open a file inside a jar
+  try (InputStream in = url.openStream()) {
+    Path path = Files.createTempFile("_tmp", ".html");
+    path.toFile().deleteOnExit();
+    Files.copy(in, path, StandardCopyOption.REPLACE_EXISTING);
+    Desktop.getDesktop().browse(path.toUri());
+  } catch (IOException ex) {
+    Toolkit.getDefaultToolkit().beep();
+  }
+}
 }}
 
 * Description [#description]
-以下、サロゲートペア対応フォントを使えるようにしてテストしています。`Java Web Start`で起動した場合、このサンプルの`browse`ボタンで`jar`ファイル内の`SurrogatePair.html`を表示することはできません。
+以下、サロゲートペア対応フォントを使えるようにしてテストしています。
 
 - 上: 数値文字参照(`Numeric character reference`)
+-- `jar`ファイル内の`SurrogatePair.html`を`URL#openStream()`で`UTF-8`の`Reader`として開き、`JEditorPane#read(...)`で読み込む
+--- `Paths.get(url.toURI())`を使用すると`jar`ファイル内のリソースでは`FileSystemNotFoundException`が発生するため使用しない
 -- [https://bugs.openjdk.org/browse/JDK-6836089 Bug ID: 6836089 Swing HTML parser can't properly decode codepoints outside the Unicode Plane 0 into a surrogate pair]で修正されたので、`&#x26E40;`などでも正常に文字が表示される(上記のスクリーンショットのように文字化けしない)
 -- `JEditorPane(HTMLEditorKit)`の場合
 --- `JEditorPane` + `&#xD85B;&#xDE40;`: `OK`
 --- `JEditorPane` + `&#x26E40;`: `%%NG%%` `OK`
-
 -- ブラウザ(試したのは`IE`, `FireFox`, `Chrome`, `Opera`)の場合
 --- `Browser` + `&#xD85B;&#xDE40;`: `NG`
 --- `Browser` + `&#x26E40;`: `OK`
+-- `browse`ボタンでは`jar`ファイル内の`SurrogatePair.html`を一時ファイルにコピーしてから`Desktop#browse(...)`でブラウザに表示する
 
 - 下: `Unicode`エスケープ(`Unicode escapes`)
---- `JEditorPane` + `\uD85B\uDE40`: `OK`
---- `JEditorPane` + `\u26E40`: `NG`
+-- `JEditorPane` + `\uD85B\uDE40`: `OK`
+-- `JEditorPane` + `\u26E40`: `NG`
+
+#en{{
+The following tests are performed with a font that supports surrogate pairs.
+
+- Top: Numeric character reference
+    - Opens `SurrogatePair.html` inside the `jar` file as a `UTF-8` `Reader` with `URL#openStream()` and loads it with `JEditorPane#read(...)`
+        - `Paths.get(url.toURI())` is not used because it throws a `FileSystemNotFoundException` for a resource inside a `jar` file
+    - Since [https://bugs.openjdk.org/browse/JDK-6836089 Bug ID: 6836089 Swing HTML parser can't properly decode codepoints outside the Unicode Plane 0 into a surrogate pair] has been fixed, characters such as `&#x26E40;` are now displayed correctly (they are not garbled as in the screenshot above)
+    - In `JEditorPane(HTMLEditorKit)`
+        - `JEditorPane` + `&#xD85B;&#xDE40;`: `OK`
+        - `JEditorPane` + `&#x26E40;`: `%%NG%%` `OK`
+    - In browsers (tested with `IE`, `FireFox`, `Chrome`, and `Opera`)
+        - `Browser` + `&#xD85B;&#xDE40;`: `NG`
+        - `Browser` + `&#x26E40;`: `OK`
+    - The `browse` button copies `SurrogatePair.html` inside the `jar` file to a temporary file and then displays it in a browser with `Desktop#browse(...)`
+- Bottom: Unicode escapes
+    - `JEditorPane` + `\uD85B\uDE40`: `OK`
+    - `JEditorPane` + `\u26E40`: `NG`
+}}
 
 ----
 - `JTextComponent`とブラウザでサロゲートペアの表現が異なるためこれらの文字をどちらの環境でも正しく表示したい場合は数値文字参照や`Unicode`エスケープは使用せずソースコードなどを`UTF-8`にしてそのまま𦹀や𠮟と書く(メモ帳などの対応済みエディタで)ほうが良さそう
@@ -71,6 +125,24 @@ editor2.setText("(\uD85B\uDE40) (\u26E40)\n(\uD842\uDF9F) (\u20B9F)");
 
  Exception in thread "AWT-EventQueue-0" java.lang.IllegalArgumentException: Length must be >= 0.
     at javax.swing.text.GlyphPainter2.getBoundedPosition(GlyphPainter2.java: 205)
+
+#en{{
+- Because `JTextComponent` and browsers represent surrogate pairs differently, if you want these characters to display correctly in both environments, it seems better not to use numeric character references or `Unicode` escapes, but to save the source code in `UTF-8` and write 𦹀 or 𠮟 directly (with a supporting editor such as Notepad)
+- In `Windows 7` with `JDK 1.7.0_02`, surrogate pair characters can be copied and pasted from a `JTextComponent` into Notepad, but not from Notepad or a browser into a `JTextComponent`
+- `JTextComponent` does not support variation selectors
+    - Even if the font is changed to one that supports `IVS`, such as `IPAmj Mincho`, and `UTF-8` text containing variation selectors is loaded into a `JTextArea`, the variation selectors are displayed as 〓
+    - They are also displayed as 〓 when using numeric character references or `Unicode` escapes
+    - Converting the `VS` to `UTF-16` (for example, `U+E0101` to `\uDB40\uDD01`), as in [https://terazzo.hatenadiary.org/entry/20110115/1295047469 Java IVSの異体字を元の字と同一視して比較する - terazzoの日記], does not work in `JTextComponent` either
+- Reference note: [https://chiku-chiku-nikki.hatenablog.com/entry/20121115/1352932112 MS IVSアドインでDTPにはどんな影響があるのか - ちくちく日記]
+    - `Adobe-Japan1 collection`: `Kozuka Mincho Pr6N`, etc.
+    - `Hanyo-Denshi collection`: `IPAmj Mincho`, etc.
+- %%In `Windows 10 64bit` with `JDK 1.8.0_112`, creating a `Font` from `Kozuka Mincho Pr6N R` (`KozMinPr6N-Regular.otf`) with `Font.createFont(...)` may throw an `IllegalArgumentException`%%
+    - %%Even if no exception is thrown, the characters are not displayed correctly%%
+    - [https://bugs.openjdk.org/browse/JDK-5092191 JDK-5092191 RFE: CFF/Type2 embedded fonts not supported with Font.createFont() - Java Bug System]
+    - [https://bugs.openjdk.org/browse/JDK-8074562 JDK-8074562 CID keyed OpenType fonts are not supported by T2K - Java Bug System]
+    - [https://bugs.openjdk.org/browse/JDK-8168288 JDK-8168288 Dubious FontMetrics values from NullFontScaler - Java Bug System]
+        - Fixed in `Java 9` and `8u152`
+}}
 
 #code{{
 import java.awt.*;

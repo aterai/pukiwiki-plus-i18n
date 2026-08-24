@@ -2,14 +2,21 @@
 category: swing
 folder: CellEditorInputVerifier
 title: JTableのセルエディタへの入力を検証する
+title-en: Validate the input of a JTable cell editor
 tags: [JTable, CellEditor, InputVerifier, DocumentFilter, JFormattedTextField]
 author: aterai
 pubdate: 2019-08-05T16:10:21+09:00
 description: JTableのセルエディタへの入力が妥当かをInputVerifierなどを使用して検証します。
+summary-ja: JTableのセルエディタへの入力が妥当かをInputVerifierなどを使用して検証します。
+summary-en: Use an InputVerifier and other techniques to verify whether the input in a JTable cell editor is valid.
 image: https://drive.google.com/uc?id=1a1Hfeov5wRU2B59t5ea3zVRm8m-6PkLW
 ---
 * Summary [#summary]
 `JTable`のセルエディタへの入力が妥当かを`InputVerifier`などを使用して検証します。
+
+#en{{
+Use an `InputVerifier` and other techniques to verify whether the input in a `JTable` cell editor is valid.
+}}
 
 #download(https://drive.google.com/uc?id=1a1Hfeov5wRU2B59t5ea3zVRm8m-6PkLW)
 
@@ -46,17 +53,35 @@ table.getColumnModel().getColumn(2).setCellEditor(new DefaultCellEditor(textFiel
 -- デフォルトの`JTable.NumberEditor`(`JTable.GenericEditor`を継承)を使用
 -- 数値以外を入力し、KBD{Enter}やKBD{Tab}キーで編集確定を実行するとエディタの縁が赤くなりフォーカス移動がキャンセルされる
 - `DocumentFilter`
--- セルエディタに数値以外の入力を禁止する`DocumentFilter`を`AbstractDocument#setDocumentFilter(...)`でメソッドで設定し、TableColumn#setCellEditor(...)で`1`列目のセルエディタとして設定
+-- セルエディタに数値以外の入力を禁止する`DocumentFilter`を`AbstractDocument#setDocumentFilter(...)`メソッドで設定し、`TableColumn#setCellEditor(...)`で`1`列目のセルエディタとして設定
 - `InputVerifier`
--- セルエディタに`InputVerifier`を設定し、TableColumn#setCellEditor(...)で`2`列目のセルエディタとして設定
+-- セルエディタに`InputVerifier`を設定し、`TableColumn#setCellEditor(...)`で`2`列目のセルエディタとして設定
 -- KBD{Enter}やKBD{Tab}キーで編集確定する`CellEditor#stopCellEditing()`メソッドを実行したとき自然数、または空文字以外が入力されている場合はエディタの縁を赤に変更してフォーカス移動をキャンセルする
 - `JFormattedTextField`
--- セルエディタに`JFormattedTextField`を設定し、TableColumn#setCellEditor(...)で`3`列目のセルエディタとして設定
+-- セルエディタに`JFormattedTextField`を設定し、`TableColumn#setCellEditor(...)`で`3`列目のセルエディタとして設定
 -- KBD{Tab}キーで編集確定する`CellEditor#stopCellEditing()`メソッドを実行したとき、数値以外が入力されている場合はエディタの縁を赤に変更してフォーカス移動をキャンセルする
 --- デフォルトの`JFormattedTextField`の場合、KBD{Enter}キーの入力で`JFormattedTextField`側の`InputMap`で定義されたアクションでフォーカス移動がキャンセルされ、`CellEditor#stopCellEditing()`は実行されないのでエディタの縁は変化しない
 
 ----
 - KBD{ESC}でセルエディタの編集をキャンセルしたときエディタの縁が赤のまま残ってしまう場合があるので、`JTable#prepareEditor(...)`メソッドをオーバーライドして縁を初期化
+
+#en{{
+- `Default`
+    - Uses the default `JTable.NumberEditor` (which extends `JTable.GenericEditor`)
+    - If a non-numeric value is entered and the edit is committed with the KBD{Enter} or KBD{Tab} key, the editor border turns red and the focus movement is canceled
+- `DocumentFilter`
+    - Sets a `DocumentFilter` that prohibits non-numeric input on the cell editor with the `AbstractDocument#setDocumentFilter(...)` method, and sets it as the cell editor of column `1` with `TableColumn#setCellEditor(...)`
+- `InputVerifier`
+    - Sets an `InputVerifier` on the cell editor, and sets it as the cell editor of column `2` with `TableColumn#setCellEditor(...)`
+    - When the `CellEditor#stopCellEditing()` method is executed to commit the edit with the KBD{Enter} or KBD{Tab} key, if the input is neither a natural number nor an empty string, the editor border is changed to red and the focus movement is canceled
+- `JFormattedTextField`
+    - Sets a `JFormattedTextField` on the cell editor, and sets it as the cell editor of column `3` with `TableColumn#setCellEditor(...)`
+    - When the `CellEditor#stopCellEditing()` method is executed to commit the edit with the KBD{Tab} key, if a non-numeric value has been entered, the editor border is changed to red and the focus movement is canceled
+        - With the default `JFormattedTextField`, pressing the KBD{Enter} key triggers an action defined in the `InputMap` of the `JFormattedTextField`, which cancels the focus movement, and `CellEditor#stopCellEditing()` is not executed, so the editor border does not change
+
+- The editor border may remain red when editing is canceled with the KBD{ESC} key, so the `JTable#prepareEditor(...)` method is overridden to reset the border
+}}
+
 #code{{
 JTable table = new JTable(model) {
   @Override public Component prepareEditor(TableCellEditor editor, int row, int column) { 

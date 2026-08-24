@@ -2,17 +2,24 @@
 category: swing
 folder: RemoveButtonInComboItem
 title: JComboBoxのドロップダウンリストに追加したJButtonで項目を削除する
+title-en: Delete an item using a JButton added to the dropdown list of a JComboBox
 tags: [JComboBox, JButton, JList, BasicComboPopup, ListCellRenderer, MouseListener]
 author: aterai
 pubdate: 2012-07-09T12:02:11+09:00
-description: JButtonのドロップダウンリストで、各アイテムにクリック可能なJButtonを追加しこれを削除します。
+description: JComboBoxのドロップダウンリストで、各アイテムにクリック可能なJButtonを追加し、そのボタンでアイテムを削除します。
+summary-ja: JComboBoxのドロップダウンリストで、各アイテムにクリック可能なJButtonを追加し、そのボタンでアイテムを削除します。
+summary-en: Add a clickable JButton to each item in the dropdown list of a JComboBox and use it to delete the item.
 image: https://lh6.googleusercontent.com/-x9uTOO9fSds/T_pElwy8GBI/AAAAAAAABPM/Jx30phjG3bM/s800/RemoveButtonInComboItem.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2012/10/delete-button-in-jcombobox-popup-menu.html
     lang: en
 ---
 * Summary [#summary]
-`JButton`のドロップダウンリストで、各アイテムにクリック可能な`JButton`を追加しこれを削除します。
+`JComboBox`のドロップダウンリストで、各アイテムにクリック可能な`JButton`を追加し、そのボタンでアイテムを削除します。
+
+#en{{
+Add a clickable `JButton` to each item in the dropdown list of a `JComboBox` and use it to delete the item.
+}}
 
 #download(https://lh6.googleusercontent.com/-x9uTOO9fSds/T_pElwy8GBI/AAAAAAAABPM/Jx30phjG3bM/s800/RemoveButtonInComboItem.png)
 
@@ -23,13 +30,13 @@ class CellButtonsMouseListener extends MouseAdapter {
     JList<?> list = (JList<?>) e.getComponent();
     Point pt = e.getPoint();
     int index = list.locationToIndex(pt);
-    ButtonsRenderer<?> renderer = (ButtonsRenderer<?>) list.getCellRenderer();
-    renderer.rolloverIndex = Objects.nonNull(getButton(list, pt, index)) ? index : -1;
-    list.repaint();
+    boolean isOnButton = index >= 0 && Objects.nonNull(getButton(list, pt, index));
+    getButtonsRenderer(list).setRolloverIndex(isOnButton ? index : -1);
+    list.repaint(); // repaint all cells
   }
 
   @Override public void mousePressed(MouseEvent e) {
-    e.getComponent().repaint();
+    e.getComponent().repaint(); // repaint all cells
   }
 
   @Override public void mouseReleased(MouseEvent e) {
@@ -42,22 +49,29 @@ class CellButtonsMouseListener extends MouseAdapter {
         button.doClick();
       }
     }
-    ((ButtonsRenderer<?>) list.getCellRenderer()).rolloverIndex = -1;
-    list.repaint();
+    getButtonsRenderer(list).setRolloverIndex(-1);
+    list.repaint(); // repaint all cells
   }
 
   @Override public void mouseExited(MouseEvent e) {
     JList<?> list = (JList<?>) e.getComponent();
-    ((ButtonsRenderer<?>) list.getCellRenderer()).rolloverIndex = -1;
+    getButtonsRenderer(list).setRolloverIndex(-1);
+    // Repaint so that the rollover highlight of the delete button is cleared
+    list.repaint();
+  }
+
+  private static ButtonsRenderer<?> getButtonsRenderer(JList<?> list) {
+    return (ButtonsRenderer<?>) list.getCellRenderer();
   }
 
   private static <E> JButton getButton(JList<E> list, Point pt, int index) {
     E proto = list.getPrototypeCellValue();
-    Component c = list.getCellRenderer().getListCellRendererComponent(
-        list, proto, index, false, false);
+    ListCellRenderer<? super E> renderer = list.getCellRenderer();
+    // Calling the renderer also updates the target index of the delete button
+    Component c = renderer.getListCellRendererComponent(list, proto, index, false, false);
     Rectangle r = list.getCellBounds(index, index);
     c.setBounds(r);
-    // c.doLayout(); // may be needed for other layout managers (eg. FlowLayout)
+    // c.doLayout(); // may be needed for other layout managers (e.g. FlowLayout) // *1
     pt.translate(-r.x, -r.y);
     return Optional.ofNullable(SwingUtilities.getDeepestComponentAt(c, pt.x, pt.y))
         .filter(JButton.class::isInstance).map(JButton.class::cast).orElse(null);
@@ -66,23 +80,69 @@ class CellButtonsMouseListener extends MouseAdapter {
 }}
 
 * Description [#description]
-`JComboBox`のドロップダウンリスト(`ComboPopup`)から`JList`を取得し、これに上記のような`MouseListener`を追加しています。
+`JComboBox`のドロップダウンリスト(`ComboPopup`)から`JList`を取得し、これに上記のような`MouseListener`、`MouseMotionListener`を追加しています。
 
 - `JList`がクリックされた場合、レンダラーから対応するセルに表示されている`JButton`を取得して`JButton#doClick()`メソッドを実行
+- マウスカーソルが削除ボタン上にある場合はそのセルのインデックスをレンダラーに設定し、ボタンの文字色を変更してロールオーバー状態を表現
+- `JComboBox#updateUI()`で`ComboPopup`が作り直されるため、古い`JList`からリスナーを削除してから新しい`JList`に追加し直す
+
+#en{{
+The `JList` is obtained from the dropdown list (`ComboPopup`) of the `JComboBox`, and the `MouseListener` and `MouseMotionListener` shown above are added to it.
+
+- When the `JList` is clicked, the `JButton` displayed in the corresponding cell is obtained from the renderer and its `JButton#doClick()` method is executed
+- When the mouse cursor is over a delete button, the index of that cell is set to the renderer, and the button's foreground color is changed to indicate the rollover state
+- Since `JComboBox#updateUI()` recreates the `ComboPopup`, the listeners are removed from the old `JList` and added again to the new `JList`
+}}
+
 #code{{
-Accessible a = getAccessibleContext().getAccessibleChild(0);
-if (a instanceof ComboPopup) {
-  ComboPopup pop = (ComboPopup) a;
-  JList list = pop.getList();
-  CellButtonsMouseListener cbml = new CellButtonsMouseListener();
-  list.addMouseListener(cbml);
-  list.addMouseMotionListener(cbml);
+@Override public void updateUI() {
+  if (Objects.nonNull(listener)) {
+    getList().ifPresent(list -> {
+      list.removeMouseListener(listener);
+      list.removeMouseMotionListener(listener);
+    });
+  }
+  super.updateUI();
+  setRenderer(new ButtonsRenderer<>(this));
+  getList().ifPresent(list -> {
+    listener = new CellButtonsMouseListener();
+    list.addMouseListener(listener);
+    list.addMouseMotionListener(listener);
+  });
+}
+
+protected Optional<JList<?>> getList() {
+  Accessible a = getAccessibleContext().getAccessibleChild(0);
+  return a instanceof ComboPopup
+      ? Optional.ofNullable(((ComboPopup) a).getList())
+      : Optional.empty();
 }
 }}
 
 - 削除ボタンがクリックされてもドロップダウンリスト(`ComboPopup`)は表示状態のまま残したい
 -- `MutableComboBoxModel#removeElementAt(index)`のあとで`JComboBox#showPopup()`を実行して開き直す
 -- `ComboPopup`が`JFrame`の外に表示されている(`Heavy weight`)場合、一旦閉じてから再度開く様子が見えてしまう
+- アイテムが`1`個のみの場合は削除ボタンを非表示にして、すべてのアイテムが削除されないよう制限
+
+#en{{
+- Keep the dropdown list (`ComboPopup`) visible even after the delete button is clicked
+    - Reopen it by calling `JComboBox#showPopup()` after `MutableComboBoxModel#removeElementAt(index)`
+    - If the `ComboPopup` is displayed outside the `JFrame` (`Heavy weight`), it can be seen closing and then reopening
+- When only one item remains, the delete button is hidden so that not all items can be deleted
+}}
+
+#code{{
+deleteButton.addActionListener(e -> {
+  ComboBoxModel<E> m = comboBox.getModel();
+  // Keep at least one item in the model
+  boolean hasMultipleItems = m.getSize() > 1;
+  if (hasMultipleItems && m instanceof MutableComboBoxModel) {
+    ((MutableComboBoxModel<?>) m).removeElementAt(targetIndex);
+    comboBox.setSelectedIndex(-1);
+    comboBox.showPopup(); // reopen the popup to keep it visible
+  }
+});
+}}
 
 * Reference [#reference]
 - [[JListのセル内にJButtonを配置する>Swing/ButtonsInListCell]]

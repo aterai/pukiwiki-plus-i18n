@@ -2,14 +2,21 @@
 category: swing
 folder: CellEditorTogglePopup
 title: JComboBoxセルエディタのドロップダウンリストを編集開始直後は表示しないよう設定する
+title-en: Do not open the dropdown list of a JComboBox cell editor immediately after editing starts
 tags: [JTable, JComboBox, TableCellEditor, AncestorListener]
 author: aterai
 pubdate: 2015-12-21T00:46:38+09:00
 description: JTableのセルエディタとしてJComboBoxを設定し、そのセルを編集開始した場合、すぐにはドロップダウンリストを表示せず、選択状態になるように変更します。
+summary-ja: JTableのセルエディタとしてJComboBoxを設定し、そのセルを編集開始した場合、すぐにはドロップダウンリストを表示せず、選択状態になるように変更します。
+summary-en: When editing starts in a JTable cell that uses a JComboBox as its cell editor, the cell becomes selected without the dropdown list being opened immediately.
 image: https://lh3.googleusercontent.com/-F2cSZ7OFy4Y/VnbEpVP-sUI/AAAAAAAAOJc/L25fo3nesxE/s800-Ic42/CellEditorTogglePopup.png
 ---
 * Summary [#summary]
 `JTable`のセルエディタとして`JComboBox`を設定し、そのセルを編集開始した場合、すぐにはドロップダウンリストを表示せず、選択状態になるように変更します。
+
+#en{{
+When editing starts in a `JTable` cell that uses a `JComboBox` as its cell editor, the cell becomes selected without the dropdown list being opened immediately.
+}}
 
 #download(https://lh3.googleusercontent.com/-F2cSZ7OFy4Y/VnbEpVP-sUI/AAAAAAAAOJc/L25fo3nesxE/s800-Ic42/CellEditorTogglePopup.png)
 
@@ -50,6 +57,19 @@ table.getColumnModel().getColumn(1).setCellEditor(new DefaultCellEditor(combo));
 -- そのため、セルエディタとして設定する`JComboBox`に`AncestorListener`を追加
 -- 編集開始で`JTable`にこのセルエディタが追加されて`AncestorListener#ancestorAdded(...)`が発生するが、`JComboBox#setEnabled(false)`として`BasicComboPopup#togglePopup()`が実行されないようにブロック
 -- `EventQueue.invokeLater(...)`を使用してマウス操作による一連のイベントの最後に`JComboBox#setEnabled(true)`を設定し、すでに編集開始状態にある同セルをもう一度押すとドロップダウンリストが表示されるように設定
+
+#en{{
+- `Default`
+    - Creates a cell editor with the default `JComboBox`; the following happens when a `mousePressed(...)` event occurs in its cell
+    - If a cell in another column has the focus, or no cell has the focus, the dropdown list is displayed
+    - If a cell in the same column has the focus, the cell becomes selected (the dropdown list is not displayed)
+- `setEnabled`
+    - To make the behavior consistent, the cell is always put into the selected state the first time
+    - `BasicComboPopup.Handler#mousePressed(...)` calls `BasicComboPopup#togglePopup()` when the left mouse button is pressed and `JComboBox#isEnabled()==true`
+    - Therefore, an `AncestorListener` is added to the `JComboBox` used as the cell editor
+    - When editing starts, this cell editor is added to the `JTable` and `AncestorListener#ancestorAdded(...)` is called, where `JComboBox#setEnabled(false)` prevents `BasicComboPopup#togglePopup()` from being called
+    - `EventQueue.invokeLater(...)` is used to call `JComboBox#setEnabled(true)` at the end of the series of events caused by the mouse operation, so that pressing the same cell again while it is already being edited displays the dropdown list
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/34284553/jtable-with-jcombobox-editor-handle-mouse-clicks java - JTable with JCombobox editor: handle mouse clicks - Stack Overflow]

@@ -2,14 +2,21 @@
 category: swing
 folder: RowGroupInTable
 title: JTableで同一内容のセルを空表示にしてグループ化を表現する
+title-en: Represent grouping in a JTable by blanking out cells with the same content
 tags: [JTable, TableRowSorter, TableCellRenderer]
 author: aterai
 pubdate: 2017-06-05T16:09:45+09:00
 description: JTableで直上のセルと同一内容のセルを空表示にして、行のグループ化を表現します。
+summary-ja: JTableで直上のセルと同一内容のセルを空表示にして、行のグループ化を表現します。
+summary-en: Represents row grouping in a JTable by leaving a cell blank when its content is the same as that of the cell directly above it.
 image: https://drive.google.com/uc?id=1BtPc00VYQd5w5UwghwQc6KYrIoZCZ0W_EQ
 ---
 * Summary [#summary]
 `JTable`で直上のセルと同一内容のセルを空表示にして、行のグループ化を表現します。
+
+#en{{
+Represents row grouping in a `JTable` by leaving a cell blank when its content is the same as that of the cell directly above it.
+}}
 
 #download(https://drive.google.com/uc?id=1BtPc00VYQd5w5UwghwQc6KYrIoZCZ0W_EQ)
 
@@ -76,6 +83,18 @@ class RowDataRenderer implements TableCellRenderer {
 --- 表示上の`0`行目には直上セルは存在しないので、常にそのまま`RowData.getGroup()`の値を表示する
 - `TableRowSorter`
 -- ソートでグループ化が変化しないようにグループ化しない第`1`列目と第`2`列目は、まず第`0`列目をソートしてからその列の比較を行う以下のような`Comparator`を使用する
+
+#en{{
+- `TableModel`
+    - Sets a copy of the `RowData` instance in every column as the data
+    - The cell renderer displays the value of `RowData.getGroup()` in column `0`, `RowData.getName()` in column `1`, and `RowData.getCount()` in column `2`
+- `RowDataRenderer`
+    - In column `0` of the `JTable`, if the value returned by `RowData.getGroup()` is the same as that of the cell displayed directly above, displays a space instead of the value
+        - The displayed row `0` has no cell above it, so the value of `RowData.getGroup()` is always displayed as is
+- `TableRowSorter`
+    - To keep the grouping unchanged when sorting, the ungrouped columns `1` and `2` use the following `Comparator`s, which compare column `0` first and then the column itself
+}}
+
 #code{{
 TableRowSorter<TableModel> sorter = new TableRowSorter<>(table.getModel());
 Comparator<RowData> c = Comparator.comparing(RowData::getGroup);

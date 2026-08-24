@@ -1,15 +1,22 @@
 ---
 category: swing
 folder: ScrollCellEditorToVisible
-title: JTableのセル編集が開始でセルエディタ全体が表示される位置までスクロールする
+title: JTableのセル編集開始でセルエディタ全体が表示される位置までスクロールする
+title-en: Scroll to show the entire cell editor when JTable cell editing starts
 tags: [JTable, JScrollPane, JViewport, TableCellEditor]
 author: aterai
 pubdate: 2024-05-06T05:18:36+09:00
 description: JTableへのキー入力でセル編集が開始したとき、セルエディタ全体が表示される位置までスクロールするよう設定します。
+summary-ja: JTableへのキー入力でセル編集が開始したとき、セルエディタ全体が表示される位置までスクロールするよう設定します。
+summary-en: When cell editing in a JTable is started by key input, scrolls to a position where the entire cell editor is visible.
 image: https://drive.google.com/uc?id=1cqUhtVPjoPu6nyHG7qeLj_uRBChIQpoW
 ---
 * Summary [#summary]
 `JTable`へのキー入力でセル編集が開始したとき、セルエディタ全体が表示される位置までスクロールするよう設定します。
+
+#en{{
+When cell editing in a `JTable` is started by key input, scrolls to a position where the entire cell editor is visible.
+}}
 
 #download(https://drive.google.com/uc?id=1cqUhtVPjoPu6nyHG7qeLj_uRBChIQpoW)
 
@@ -48,8 +55,7 @@ table2.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 - `Default: F2:startEditing not scroll`
 -- デフォルトでは、たとえば`A`列のセルを選択したあと水平スクロールバーで`AX`列が表示されるまで移動してKBD{F2}キーなどでセル編集を開始してもスクロールは発生しない
 -- KBD{Tab}キーやカーソルキーで選択状態が変化したときデフォルトでは、たとえば右方向にセル選択を変更した場合新規選択セルの右辺が`JViewport`の右辺に重なる位置までスクロール
--- `JTree`はキー入力でセル編集が開始したとき、`BasicTreeUI#startEditingAtPath(...)`で`JTree#scrollPathToVisible(...)`
-を実行しているため、デフォルトでセルエディタ全体が表示される位置までスクロール
+-- `JTree`はキー入力でセル編集が開始したとき、`BasicTreeUI#startEditingAtPath(...)`で`JTree#scrollPathToVisible(...)`を実行しているため、デフォルトでセルエディタ全体が表示される位置までスクロール
 - `F2:startEditing scrollRectToVisible(...)`
 -- `JTable#prepareEditor(...)`をオーバーライドしてセルエディタ全体が表示される位置までスクロール
 -- セルエディタが水平方向に見切れている場合はセル幅の`1/4`だけ拡大した領域が表示されるまで`JTable#scrollRectToVisible(...)`でスクロール
@@ -57,6 +63,20 @@ table2.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 --- 垂直方向は上記の水平方向のような補正は適用せず、`JTable#getCellRect(...)`で取得した領域までスクロール
 -- KBD{Tab}キーやカーソルキーで選択状態が変化したとき余白を持った位置までスクロールするように変更
 -- マウスクリック、またはカーソルキー入力などによるセル選択状態変化のスクロールは`JTable#changeSelection(...)`内で`JTable#scrollRectToVisible(...)`を実行することで発生するので、`JTable#changeSelection(...)`をオーバーライドして水平方向にセル幅の`1/4`だけ拡大した領域が表示されるまで`JTable#scrollRectToVisible(...)`でスクロール
+
+#en{{
+- `Default: F2:startEditing not scroll`
+    - By default, for example, if a cell in column `A` is selected, the horizontal scroll bar is moved until column `AX` is visible, and then cell editing is started with the KBD{F2} key or similar, no scrolling occurs
+    - By default, when the selection is changed with the KBD{Tab} key or the cursor keys, for example to the right, the view scrolls until the right edge of the newly selected cell overlaps the right edge of the `JViewport`
+    - When cell editing in a `JTree` is started by key input, `BasicTreeUI#startEditingAtPath(...)` calls `JTree#scrollPathToVisible(...)`, so by default it scrolls to a position where the entire cell editor is visible
+- `F2:startEditing scrollRectToVisible(...)`
+    - Override `JTable#prepareEditor(...)` to scroll to a position where the entire cell editor is visible
+    - If the cell editor is partially cut off horizontally, scroll with `JTable#scrollRectToVisible(...)` until an area enlarged by `1/4` of the cell width is visible
+    - If the cell editor is completely out of view, scroll so that the cell editor is displayed as close to the horizontal center of the `JViewport` as possible
+        - Vertically, the above horizontal correction is not applied, and it scrolls to the area obtained by `JTable#getCellRect(...)`
+    - When the selection is changed with the KBD{Tab} key or the cursor keys, scroll to a position with some margin
+    - Scrolling on selection changes by mouse clicks or cursor key input occurs because `JTable#scrollRectToVisible(...)` is called in `JTable#changeSelection(...)`, so `JTable#changeSelection(...)` is overridden to scroll with `JTable#scrollRectToVisible(...)` until an area enlarged horizontally by `1/4` of the cell width is visible
+}}
 
 * Reference [#reference]
 - [[JTreeの選択されたノードが表示される位置まで水平スクロールする>Swing/TreeScrollsHorizontallyAndVertically]]

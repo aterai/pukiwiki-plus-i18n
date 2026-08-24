@@ -2,80 +2,111 @@
 category: swing
 folder: PaddingComboBox
 title: JComboBoxの内余白
+title-en: Inner margins of JComboBox
 tags: [JComboBox, Border, LookAndFeel, JTextField]
 author: aterai
 pubdate: 2007-05-28T05:42:18+09:00
 description: JComboBoxのエディタなどに内余白を設定します。
+summary-ja: JComboBoxのエディタなどに内余白を設定します。
+summary-en: This sets the inner margins for the editor and other elements of the JComboBox.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTQv1E_b9I/AAAAAAAAAgE/nxvnwwFoDyU/s800/PaddingComboBox.png
 ---
 * Summary [#summary]
 `JComboBox`のエディタなどに内余白を設定します。
 
+#en{{
+This sets the inner margins for the editor and other elements of the `JComboBox`.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTQv1E_b9I/AAAAAAAAAgE/nxvnwwFoDyU/s800/PaddingComboBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-static Border padding = BorderFactory.createEmptyBorder(0, 5, 0, 0);
-// ...
-DefaultComboBoxModel<String> model = new DefaultComboBoxModel<>();
-model.addElement("aaaaaaaaaaaaaaaaaaaaaaaaa");
-model.addElement("aaaabbb");
-model.addElement("aaaabbbcc");
-model.addElement("bbb1");
-model.addElement("bbb12");
+private static Border getPaddingBorder(boolean isColor) {
+  return isColor
+      ? BorderFactory.createMatteBorder(0, 5, 0, 0, new Color(1f, .8f, .8f, .5f))
+      : BorderFactory.createEmptyBorder(0, 5, 0, 0);
+}
 
-JComboBox<String> combo = new JComboBox<String>(model) {
-  @Override public void updateUI() {
-    setRenderer(null);
-    super.updateUI();
-    ListCellRenderer<? super String> lcr = getRenderer();
-    setRenderer(new ListCellRenderer<String>() {
-      @Override public Component getListCellRendererComponent(
-          JList<? extends String> list, String value, int index,
-          boolean isSelected, boolean hasFocus) {
-        JLabel l = (JLabel) lcr.getListCellRendererComponent(
-            list, value, index, isSelected, hasFocus);
-        l.setBorder(padding);
-        return l;
+private static JComboBox<String> createComboBox() {
+  DefaultComboBoxModel<String> model = new DefaultComboBoxModel<>();
+  model.addElement("11111111111111111111111111111");
+  model.addElement("222222222222");
+  model.addElement("3333333333");
+  model.addElement("444444");
+  model.addElement("555");
+
+  JComboBox<String> combo = new JComboBox<String>(model) {
+    @Override public void updateUI() {
+      // A border that is not a UIResource (e.g. a CompoundBorder wrapping
+      // the SynthBorder of NimbusLookAndFeel) is not replaced by the new UI.
+      if (!(getBorder() instanceof UIResource)) {
+        setBorder(null);
       }
-    });
-    // XXX JDK 1.7.0 ?: ((JLabel) lcr).setBorder(padding);
-  }
-};
+      setRenderer(null);
+      super.updateUI();
+      ListCellRenderer<? super String> renderer = getRenderer();
+      setRenderer((list, value, index, isSelected, cellHasFocus) -> {
+        Component c = renderer.getListCellRendererComponent(
+            list, value, index, isSelected, cellHasFocus);
+        if (c instanceof JComponent) {
+          ((JComponent) c).setBorder(getPaddingBorder(false));
+        }
+        return c;
+      });
+    }
+  };
+  combo.setEditable(true);
+  return combo;
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`JComboBox`に`Border`(`EmptyBorder`と`MatteBorder`を切り替え可能)を設定した`ListCellRenderer`を設定して、ドロップダウンリストの左余白をすこし広げています。`JComboBox`が編集不可の場合、エディタ部分もこの余白が自動的に適用されます。
+上記のサンプルでは、すべての`JComboBox`に左余白`5px`の`EmptyBorder`を設定した`ListCellRenderer`を設定して、ドロップダウンリストの左余白をすこし広げています。`JComboBox`が編集不可の場合、エディタ部分にもこの余白が自動的に適用されます。`1`以降の`JComboBox`は編集可能で、それぞれ異なる方法でエディタなどに余白を追加しています。
 
-- `0`:編集不可
--- `ListCellRenderer`で余白を指定
+- メニューバーの`color`チェックボックスで、追加する余白を`EmptyBorder`と半透明の`MatteBorder`で切り替え可能
+-- 余白の範囲を確認するため`JComboBox`とエディタの背景色も変更する
+- `LookAndFeel`を切り替えると、`UIResource`であるデフォルトのエディタが新しく作成されて余白が失われるため、`JPanel#updateUI()`をオーバーライドして`LookAndFeel`変更後にすべての`JComboBox`を再作成している
+- `JComboBox`に設定した`CompoundBorder`は`UIResource`ではないため`LookAndFeel`を切り替えても置き換えられず、内側に元の`LookAndFeel`の`Border`が残ってしまう
+-- `NimbusLookAndFeel`の`SynthBorder`は自身を作成した`SynthComboBoxUI`を参照しているため、`MetalLookAndFeel`などに切り替えると、アンインストール済みの`SynthComboBoxUI`で`Border`を描画しようとして`NullPointerException`が発生する
+-- このため`JComboBox#updateUI()`をオーバーライドし、`super.updateUI()`を実行する前に`UIResource`ではない`Border`を`null`でクリアして、新しい`LookAndFeel`の`Border`が設定されるように修正
+
+#en{{
+In the above example, a `ListCellRenderer` that sets an `EmptyBorder` with a 5px left margin is set on every `JComboBox` to slightly widen the left margin of the drop-down list. If the `JComboBox` is not editable, this margin is also applied automatically to the editor area. The `JComboBox`es from `1` onward are editable and add a margin to the editor or other parts in different ways.
+
+- The `color` check box in the menu bar switches the added margin between an `EmptyBorder` and a translucent `MatteBorder`
+    - The background colors of the `JComboBox` and its editor are also changed to make the margin area visible
+- Switching the `LookAndFeel` creates a new default editor (a `UIResource`) and the margin is lost, so `JPanel#updateUI()` is overridden to recreate all `JComboBox`es after the `LookAndFeel` has been changed
+- A `CompoundBorder` set on the `JComboBox` is not a `UIResource`, so it is not replaced when the `LookAndFeel` is switched and the `Border` of the previous `LookAndFeel` remains inside it
+    - The `SynthBorder` of `NimbusLookAndFeel` refers to the `SynthComboBoxUI` that created it, so switching to `MetalLookAndFeel` or another `LookAndFeel` throws a `NullPointerException` when the `Border` is painted with the uninstalled `SynthComboBoxUI`
+    - To fix this, `JComboBox#updateUI()` is overridden to clear a `Border` that is not a `UIResource` by setting it to `null` before calling `super.updateUI()`, so that the `Border` of the new `LookAndFeel` is installed
+}}
 
 ----
+
+- `0`: 編集不可
+-- `ListCellRenderer`で余白を指定
 
 - `1`: `JComboBox`が編集可 + テキストフィールドの元`Border` + 任意の`Border`で余白を設定
 -- `editor.setBorder(BorderFactory.createCompoundBorder(editor.getBorder(), padding));`
 -- `JComboBox#getEditor()#getEditorComponent()`で取得した`JTextField`に余白を指定
 -- `JDK 1.5`では余白を指定しても反映されない
--- `JDK 1.6`では取得した`JTextFieldをsetOpaque(true)`としないと背景色は反映されない
+-- `JDK 1.6`では取得した`JTextField`を`setOpaque(true)`としないと背景色は反映されない
 
 - `2`: `JComboBox`が編集可 + テキストフィールドの元`Border`は無視して任意の`Border`のみで余白を設定
 -- `editor.setBorder(padding);`
 -- `JComboBox#getEditor()#getEditorComponent()`で取得した`JTextField`に余白を指定
 -- `MetalLookAndFeel`でテキストフィールドの枠が描画できない
 
-----
-
 - `3`: `JComboBox`が編集可 + テキストフィールドの`Insets` + `5`ピクセル余白を設定
--- `editor.setMargin(new Insets(i.top,i.left+5,i.bottom,i.right));`
+-- `editor.setMargin(new Insets(i.top, i.left + 5, i.bottom, i.right));`
 -- `MetalLookAndFeel`、`MotifLookAndFeel`、`WindowsLookAndFeel`などでは無効
 -- `NimbusLookAndFeel`では有効だが`JComboBox`の高さなども変化してしまう
 
 - `4`: `JComboBox`が編集可 + テキストフィールドの`Margin` + `5`ピクセル余白を設定
--- `editor.setMargin(new Insets(m.top,m.left+5,m.bottom,m.right));`
+-- `editor.setMargin(new Insets(m.top, m.left + 5, m.bottom, m.right));`
 -- `MetalLookAndFeel`、`MotifLookAndFeel`、`WindowsLookAndFeel`などでは無効
 -- `NimbusLookAndFeel`では有効
-
-----
 
 - `5`: `JComboBox`が編集可 + `JComboBox`の`Border` + 任意の`Border`で余白を`JComboBox`自身に設定
 -- `JComboBox#setBorder()`で元の`Border`の内側に余白を指定
@@ -86,15 +117,55 @@ JComboBox<String> combo = new JComboBox<String>(model) {
 -- `JComboBox#setBorder()`で元の`Border`の外側に余白を指定
 -- `WindowsLookAndFeel`で余計な枠が表示される？
 
+#en{{
+- `0`: Not editable
+    - The margin is specified with the `ListCellRenderer`
+- `1`: Editable `JComboBox` + the original `Border` of the text field + an arbitrary `Border` as the margin
+    - `editor.setBorder(BorderFactory.createCompoundBorder(editor.getBorder(), padding));`
+    - Sets the margin on the `JTextField` obtained with `JComboBox#getEditor()#getEditorComponent()`
+    - In `JDK 1.5`, the margin is not reflected even if it is specified
+    - In `JDK 1.6`, the background color is not reflected unless the obtained `JTextField` is set to `setOpaque(true)`
+- `2`: Editable `JComboBox` + ignores the original `Border` of the text field and sets the margin with an arbitrary `Border` only
+    - `editor.setBorder(padding);`
+    - Sets the margin on the `JTextField` obtained with `JComboBox#getEditor()#getEditorComponent()`
+    - In `MetalLookAndFeel`, the frame of the text field is not painted
+- `3`: Editable `JComboBox` + the `Insets` of the text field + a 5-pixel margin
+    - `editor.setMargin(new Insets(i.top, i.left + 5, i.bottom, i.right));`
+    - Has no effect in `MetalLookAndFeel`, `MotifLookAndFeel`, `WindowsLookAndFeel`, etc.
+    - Works in `NimbusLookAndFeel`, but the height of the `JComboBox` also changes
+- `4`: Editable `JComboBox` + the `Margin` of the text field + a 5-pixel margin
+    - `editor.setMargin(new Insets(m.top, m.left + 5, m.bottom, m.right));`
+    - Has no effect in `MetalLookAndFeel`, `MotifLookAndFeel`, `WindowsLookAndFeel`, etc.
+    - Works in `NimbusLookAndFeel`
+- `5`: Editable `JComboBox` + the `Border` of the `JComboBox` + an arbitrary `Border` as the margin of the `JComboBox` itself
+    - Uses `JComboBox#setBorder()` to add the margin inside the original `Border`
+    - Seems to work in `WindowsLookAndFeel` and `MotifLookAndFeel`
+    - In `MetalLookAndFeel` and `NimbusLookAndFeel`, the margin is added outside the `JComboBox`
+- `6`: Editable `JComboBox` + the `Border` of the `JComboBox` + an arbitrary `Border` as the margin of the `JComboBox` itself
+    - Uses `JComboBox#setBorder()` to add the margin outside the original `Border`
+    - An extra frame seems to be painted in `WindowsLookAndFeel`
+}}
+
 ----
 - %%その他にも、以下のように`UIManager`で余白を設定する方法もあるが`LookAndFeel`によって対応が異なる？%% `ComboBox.padding`は無くなっている？
 -- `JComboBox`が編集可能の場合は`ComboBox.editorBorder`が有効かもしれない
+
+#en{{
+- %%Alternatively, the margin can be set with the `UIManager` as shown below, but the support may differ depending on the `LookAndFeel`?%% `ComboBox.padding` seems to have been removed
+    - If the `JComboBox` is editable, `ComboBox.editorBorder` may be effective
+}}
+
 #code{{
 // UIManager.put("ComboBox.padding", new InsetsUIResource(insets));
 UIManager.put("ComboBox.editorBorder", BorderFactory.createEmptyBorder(0, 5, 0, 0));
 }}
 
 - %%上記のサンプルを余白に色無しにして`Ubuntu 7.04`(`GNOME 2.18.1`)、`JDK 1.6.0`で実行すると、以下のように表示される%%
+
+#en{{
+- %%Running the above example with colorless margins on `Ubuntu 7.04` (`GNOME 2.18.1`) and `JDK 1.6.0` displays it as follows%%
+}}
+
 #ref(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQyV_2TnI/AAAAAAAAAgI/yqGoi_zqsgI/s800/PaddingComboBox1.png)
 
 ----
@@ -102,6 +173,13 @@ UIManager.put("ComboBox.editorBorder", BorderFactory.createEmptyBorder(0, 5, 0, 
 - `BasicComboBoxUI`も、`ComboBox.buttonDarkShadow`が`ArrowButton`の三角とボタンの影に使われていて微妙
 -- `BasicComboBoxUI#createArrowButton()`をオーバーライドして別途三角形アイコンを使う方がよさそう
 -- コードは、[[JComboBoxのBorderを変更する>Swing/ComboBoxBorder]]に移動
+
+#en{{
+- The painting of the `JComboBox` margins seems to differ for each `LookAndFeel`, so it is difficult to remove them all at once?
+- In `BasicComboBoxUI`, `ComboBox.buttonDarkShadow` is used for both the triangle of the `ArrowButton` and the shadow of the button, which is awkward
+    - It seems better to override `BasicComboBoxUI#createArrowButton()` and use a separate triangle icon
+    - The code has been moved to [[JComboBoxのBorderを変更する>Swing/ComboBoxBorder]]
+}}
 
 * Reference [#reference]
 - [[JComboBoxにアイコンを表示>Swing/IconComboBox]]
@@ -114,6 +192,6 @@ UIManager.put("ComboBox.editorBorder", BorderFactory.createEmptyBorder(0, 5, 0, 
 - %%なんだか、よく分からなくなってきましたorz。%% `JDK 1.6.0_10-beta-b22`で、`BasicComboBoxUI`の`padding`にすこし修正が入っている？ようです。 -- &user(aterai); &new{2008-03-11 (火) 21:38:58};
 - `LookAndFeel`の切り替えなどを追加しました。 -- &user(aterai); &new{2008-04-02 (水) 20:08:01};
 - `1.7.0_06`で`Nimbus`などの`ComboBox.popupInsets`が修正？ [https://bugs.openjdk.org/browse/JDK-7158712 Bug ID: 7158712 Synth Property "ComboBox.popupInsets" is ignored] -- &user(aterai); &new{2012-08-15 (水) 13:58:34};
-- `Windows 7`の`LookAndFeel`、編集不可の`JComboBox`で、`((JLabel) combo.getRenderer() ).setBorder(padding);`が`JComboBox`本体に効かない(フォーカスのための`Border`のせい？)ため、セルレンダラーを作成して毎回余白を適用するように変更。このため、`Windows 7`の`LookAndFeel`では、`JComboBox`本体の点線によるフォーカス表示が無くなる。 -- &user(aterai); &new{2013-11-19 (火) 15:37:19};
+- `Windows 7`の`LookAndFeel`、編集不可の`JComboBox`で、`((JLabel) combo.getRenderer()).setBorder(padding);`が`JComboBox`本体に効かない(フォーカスのための`Border`のせい？)ため、セルレンダラーを作成して毎回余白を適用するように変更。このため、`Windows 7`の`LookAndFeel`では、`JComboBox`本体の点線によるフォーカス表示が無くなる。 -- &user(aterai); &new{2013-11-19 (火) 15:37:19};
 
 #comment

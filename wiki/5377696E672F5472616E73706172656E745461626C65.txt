@@ -2,10 +2,13 @@
 category: swing
 folder: TransparentTable
 title: JTableを半透明にする
+title-en: Make a JTable translucent
 tags: [JTable, Transparent, Translucent, TableCellEditor, JViewport, JCheckBox]
 author: aterai
 pubdate: 2010-08-02T19:24:12+09:00
-description: JTable自体をsetOpaque(false)で透明に、またセル描画に使用されるJTableの背景色を半透明にするなどの設定で、半透明のJTableを作成します。
+description: JTable自体は完全に透明化し、そのセルレンダラーを半透明化することで半透明のJTableを作成します。
+summary-ja: JTable自体は完全に透明化し、そのセルレンダラーを半透明化することで半透明のJTableを作成します。
+summary-en: Creates a translucent JTable by making the JTable itself completely transparent and its cell renderers translucent.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTV-0biw5I/AAAAAAAAAog/GI9-wLqeOK8/s800/TransparentTable.png
 
 hreflang:
@@ -13,7 +16,11 @@ hreflang:
     lang: en
 ---
 * Summary [#summary]
-`JTable`自体を`setOpaque(false)`で透明に、またセル描画に使用される`JTable`の背景色を半透明にするなどの設定で、半透明の`JTable`を作成します。
+`JTable`自体は完全に透明化し、そのセルレンダラーを半透明化することで半透明の`JTable`を作成します。
+
+#en{{
+Creates a translucent `JTable` by making the `JTable` itself completely transparent and its cell renderers translucent.
+}}
 
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTV-0biw5I/AAAAAAAAAog/GI9-wLqeOK8/s800/TransparentTable.png)
 
@@ -53,6 +60,18 @@ scroll.getViewport().setBackground(alphaZero);
 
 ----
 - `JTable`の背景色にアルファ値を設定して透過性を持たせた場合、デフォルトの`BooleanRenderer`では色が濃くなる(重複して描画されてしまう)ので`paintComponent(...)`メソッドを以下のようにオーバーライドして回避
+
+#en{{
+In the example above, a transparent `JTable` is created by setting `setOpaque(false)` and `setBackground(new Color(0x0, true));` on both the `JViewport` and the `JTable`. The texture image is displayed by overriding the `paintComponent(...)` method of the `JViewport`.
+
+- The `CellEditor`s of the `JTable` are configured as follows by overriding `JTable#prepareEditor(...)`
+    - `JTextField`: the default for `Object.class`
+        - Always `setOpaque(false);`
+    - `JCheckBox`: the default for `Boolean.class`
+        - Always `setBackground(JTable#getSelectionBackground());`
+
+- If the background color of the `JTable` has an alpha value to make it translucent, the default `BooleanRenderer` appears darker (because the background is painted twice), so the `paintComponent(...)` method is overridden as follows to avoid this
+}}
 
 #code{{
 class TranslucentBooleanRenderer extends JCheckBox implements TableCellRenderer {

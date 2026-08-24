@@ -2,58 +2,66 @@
 category: swing
 folder: AutomaticallyCloseDialog
 title: JOptionPaneを自動的に閉じる
+title-en: Automatically close JOptionPane
 tags: [JOptionPane, Timer, HierarchyListener, JLabel]
 author: aterai
 pubdate: 2013-09-02T00:27:47+09:00
 description: JOptionPaneにカウントダウンと自動クローズを行うためのJLabelを追加します。
+summary-ja: JOptionPaneにカウントダウンと自動クローズを行うためのJLabelを追加します。
+summary-en: Add a JLabel to the JOptionPane to implement a countdown and auto-close functionality.
 image: https://lh6.googleusercontent.com/-NvrpIdRXy8M/UiMOJmS8OMI/AAAAAAAABzg/6QK49B0s-NE/s800/AutomaticallyCloseDialog.png
 ---
 * Summary [#summary]
 `JOptionPane`にカウントダウンと自動クローズを行うための`JLabel`を追加します。
 
+#en{{
+Add a `JLabel` to the `JOptionPane` to implement a countdown and auto-close functionality.
+}}
+
 #download(https://lh6.googleusercontent.com/-NvrpIdRXy8M/UiMOJmS8OMI/AAAAAAAABzg/6QK49B0s-NE/s800/AutomaticallyCloseDialog.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-label.addHierarchyListener(new HierarchyListener() {
-  private Timer timer = null;
-  private AtomicInteger atomicDown = new AtomicInteger(SECONDS);
+class AutomaticallyCloseListener implements HierarchyListener {
+  public static final int SECONDS = 5;
+  private final Timer timer = new Timer(1000, e -> countDown());
+  // javax.swing.Timer fires on the EDT, so a plain int is enough (no AtomicInteger needed)
+  private int remaining;
+  private JLabel label;
+
   @Override public void hierarchyChanged(HierarchyEvent e) {
-    JLabel l = (JLabel) e.getComponent();
-    if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
-      if (l.isShowing()) {
-        textArea.append("isShowing=true\n");
-        atomicDown.set(SECONDS);
-        l.setText(String.format("Closing in %d seconds", SECONDS));
-        timer = new Timer(1000, new ActionListener() {
-          // private int countdown = SECONDS;
-          @Override public void actionPerformed(ActionEvent e) {
-            // int i = --countdown;
-            int i = atomicDown.decrementAndGet();
-            l.setText(String.format("Closing in %d seconds", i));
-            if (i <= 0) {
-              Window w = SwingUtilities.getWindowAncestor(l);
-              if (w != null && timer != null && timer.isRunning()) {
-                textArea.append("Timer: timer.stop()\n");
-                timer.stop();
-                textArea.append("window.dispose()\n");
-                w.dispose();
-              }
-            }
-          }
-        });
-        timer.start();
+    boolean showingChanged = (e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0;
+    Component c = e.getComponent();
+    if (showingChanged && c instanceof JLabel) {
+      if (c.isShowing()) {
+        label = (JLabel) c;
+        remaining = SECONDS;
+        label.setText(makeMessage(remaining));
+        timer.restart();
       } else {
-        textArea.append("isShowing=false\n");
-        if (timer != null && timer.isRunning()) {
-          textArea.append("timer.stop()\n");
-          timer.stop();
-          timer = null;
-        }
+        // The dialog was closed (by the user or by dispose()) before the countdown ended
+        timer.stop();
       }
     }
   }
-});
+
+  private void countDown() {
+    remaining--;
+    label.setText(makeMessage(remaining));
+    if (remaining <= 0) {
+      timer.stop();
+      // Window#dispose() makes JOptionPane.showConfirmDialog(...) return CLOSED_OPTION
+      Window window = SwingUtilities.getWindowAncestor(label);
+      if (window != null) {
+        window.dispose();
+      }
+    }
+  }
+
+  public static String makeMessage(int seconds) {
+    return String.format("Closing in %d seconds", seconds);
+  }
+}
 }}
 
 * Description [#description]
@@ -61,10 +69,29 @@ label.addHierarchyListener(new HierarchyListener() {
 -- `HierarchyListener`を使用して`JLabel`の表示状態の変化を監視
 --- [[JOptionPaneのデフォルトフォーカス>Swing/OptionPaneDefaultFocus]]
 - `javax.swing.Timer`
--- 親の`JOptionPane`が表示されて`JLabel#isShowing()`が`true`になったら`Timer#start()`でカウントダウンを開始
+-- 親の`JOptionPane`が表示されて`JLabel#isShowing()`が`true`になったら`Timer#restart()`でカウントダウンを開始
 --- [[JComponentの表示状態>Swing/ShowingDisplayableVisible]]
+-- `Timer`のイベントはイベントディスパッチスレッドで実行されるので、残り秒数のカウンタは`AtomicInteger`ではなく`int`で十分
+-- ユーザーが`OK`、`Cancel`ボタンなどで先に`JOptionPane`を閉じた場合は`JLabel#isShowing()`が`false`になるので`Timer#stop()`でカウントダウンを停止
 -- 指定した時間が経過したら`Window#dispose()`メソッドを使用して親の`JOptionPane`を自動的に閉じる
 --- `Window#dispose()`を使用するので`JOptionPane.showConfirmDialog(...)`の戻り値は`JOptionPane.CLOSED_OPTION`になる
+- `JLabel`の初期文字列
+-- `JOptionPane`は表示前に`pack()`でサイズが決まるため、空文字列の`JLabel`ではなくカウントダウン文字列を設定した`JLabel`を使用してダイアログのサイズを確保
+
+#en{{
+- `java.awt.event.HierarchyListener`
+    - Use a `HierarchyListener` to monitor changes in the showing state of the `JLabel`
+        - [[JOptionPaneのデフォルトフォーカス>Swing/OptionPaneDefaultFocus]]
+- `javax.swing.Timer`
+    - When the parent `JOptionPane` is displayed and `JLabel#isShowing()` becomes `true`, start the countdown with `Timer#restart()`
+        - [[JComponentの表示状態>Swing/ShowingDisplayableVisible]]
+    - Since `Timer` events are executed on the event dispatch thread, a plain `int` is sufficient for the remaining seconds counter instead of `AtomicInteger`
+    - If the user closes the `JOptionPane` first with the `OK` or `Cancel` button, `JLabel#isShowing()` becomes `false`, so the countdown is stopped with `Timer#stop()`
+    - When the specified time has elapsed, the parent `JOptionPane` is automatically closed using the `Window#dispose()` method
+        - Since `Window#dispose()` is used, the return value of `JOptionPane.showConfirmDialog(...)` is `JOptionPane.CLOSED_OPTION`
+- Initial text of the `JLabel`
+    - Since the size of the `JOptionPane` is determined by `pack()` before it is displayed, a `JLabel` with the countdown text set, rather than an empty string, is used to secure the size of the dialog
+}}
 
 * Reference [#reference]
 - [[JComponentの表示状態>Swing/ShowingDisplayableVisible]]

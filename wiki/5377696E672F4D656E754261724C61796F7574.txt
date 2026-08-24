@@ -2,14 +2,21 @@
 category: swing
 folder: MenuBarLayout
 title: JMenuBarのJMenuを折り返し
+title-en: Wrap JMenus in a JMenuBar
 tags: [JMenuBar, JMenu, LayoutManager, FlowLayout]
 author: aterai
 pubdate: 2010-12-27T11:25:50+09:00
 description: JMenuBarのレイアウトマネージャーを変更して、JMenuを折り返して表示します。
+summary-ja: JMenuBarのレイアウトマネージャーを変更して、JMenuを折り返して表示します。
+summary-en: Changes the layout manager of a JMenuBar so that its JMenus wrap.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TRf4-liTfjI/AAAAAAAAAwk/CURxxE6iDqk/s800/MenuBarLayout.png
 ---
 * Summary [#summary]
 `JMenuBar`のレイアウトマネージャーを変更して、`JMenu`を折り返して表示します。
+
+#en{{
+Changes the layout manager of a `JMenuBar` so that its `JMenu`s wrap.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TRf4-liTfjI/AAAAAAAAAwk/CURxxE6iDqk/s800/MenuBarLayout.png)
 
@@ -54,6 +61,15 @@ menuBar.setLayout(new FlowLayout(FlowLayout.LEFT, 2, 2) {
 - `BorderLayout`を設定した`JPanel#add(menubar, BorderLayout.NORTH)`として`JMenuBar`を追加して`JFrame#setJMenuBar(...)`メソッドを使用した場合、以下のような不具合が存在する？
 -- `JFrame`の最大化、最小化で折り返しが更新されない
 -- 以下のような`WindowStateListener`を`JFrame`に追加し、`ContentPane`を`revalidate()`して回避
+
+#en{{
+In the example above, a `LayoutManager` that extends `FlowLayout` to support wrapping is set on the `JMenuBar` (the default `LayoutManager` of `JMenuBar` is `BoxLayout`), so that the `JMenu`s inside wrap when they do not fit within the width of the frame.
+
+- If the `JMenuBar` is added to a `JPanel` with a `BorderLayout` by `JPanel#add(menubar, BorderLayout.NORTH)` and the `JFrame#setJMenuBar(...)` method is used, the following problems seem to occur
+    - The wrapping is not updated when the `JFrame` is maximized or minimized
+    - This can be avoided by adding the following `WindowStateListener` to the `JFrame` and calling `revalidate()` on the `ContentPane`
+}}
+
 #code{{
 frame.addWindowStateListener(new WindowStateListener() {
   @Override public void windowStateChanged(final WindowEvent e) {
@@ -73,6 +89,11 @@ frame.addWindowStateListener(new WindowStateListener() {
 // });
 }}
 -- または、以下のように`FlowLayout#layoutContainer`をオーバーライドすることで回避
+
+#en{{
+- Alternatively, this can be avoided by overriding `FlowLayout#layoutContainer` as follows
+}}
+
 #code{{
 // https://tips4java.wordpress.com/2008/11/06/wrap-layout/
 // WrapLayout.java
@@ -94,6 +115,11 @@ private Dimension preferredLayoutSize;
 }}
 -- `JFrame#pack()`しても`JFrame`のサイズが変更されない
 --- `JFrame#setSize(...)`に変更することで回避
+
+#en{{
+- The size of the `JFrame` does not change even when `JFrame#pack()` is called
+    - This can be avoided by using `JFrame#setSize(...)` instead
+}}
 
 * Reference [#reference]
 - [https://tips4java.wordpress.com/2008/11/06/wrap-layout/ Wrap Layout « Java Tips Weblog]

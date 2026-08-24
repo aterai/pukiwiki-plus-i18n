@@ -1,0 +1,245 @@
+---
+category: swing
+folder: DialTimePicker
+title: JPanelに描画したダイヤルのハンドルをマウスドラッグで回転し時刻を選択する
+title-en: Pick a Time by Dragging a Dial Handle Painted on a JPanel
+tags: [Graphics, JPanel, JFormattedTextField, Calendar, MouseListener, MouseMotionListener, AffineTransform]
+author: aterai
+pubdate: 2026-07-20T01:49:55+09:00
+description: JPanelでダイアル式の時刻選択コンポーネントを作成し、マウスドラッグによる時刻選択とJFormattedTextFieldでの時刻表示が同期するよう設定します。
+summary-ja: JPanelに描画したダイヤル型のハンドルをドラッグして時刻を選択するコンポーネントを作成します。
+summary-en: Creates a dial-style time picker on a JPanel whose handle you drag to select a time.
+image: https://drive.google.com/uc?id=1jPsxQ1AEvpf8x1V6Cbj6h-EYrmL-1YGh
+---
+* Summary [#summary]
+`JPanel`に描画したダイヤル型のハンドルをドラッグして時刻を選択するコンポーネントを作成します。
+
+#en{{
+Creates a dial-style time picker on a `JPanel` whose handle you drag to select a time.
+}}
+
+#download(https://drive.google.com/uc?id=1jPsxQ1AEvpf8x1V6Cbj6h-EYrmL-1YGh)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class TimePicker extends JPanel {
+  protected static final String[] HOUR_LABELS = {
+      "12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11",
+  };
+  protected static final String[] MINUTE_LABELS = {
+      "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55",
+  };
+  protected static final double HANDLE_SIZE_RATIO = .25d;
+
+  private static final double MARGIN = 10d;
+  private static final Color BORDER_CLR = Color.LIGHT_GRAY;
+  private static final Color HOVER_BORDER_CLR = Color.WHITE;
+
+  private final String[] labels;
+  private final double stepAngle;
+
+  private transient MouseAdapter listener;
+  private double rotation = Math.toRadians(90d);
+  private double dragStartAngle;
+  private int dragStartIndex; // selected index captured at mousePressed
+  private boolean handleHovered;
+  private final RectangularShape handleShape = new Ellipse2D.Double();
+
+  protected TimePicker() {
+    this(HOUR_LABELS, Math.PI / 6d);
+  }
+
+  protected TimePicker(String[] labels, double stepAngle) {
+    super();
+    this.labels = labels.clone();
+    this.stepAngle = stepAngle;
+    EventQueue.invokeLater(() -> updateHandleShape(rotation));
+  }
+
+  @Override public void updateUI() {
+    removeMouseListener(listener);
+    removeMouseMotionListener(listener);
+    super.updateUI();
+    listener = new DragMouseListener();
+    addMouseListener(listener);
+    addMouseMotionListener(listener);
+  }
+
+  @Override public Dimension getPreferredSize() {
+    return new Dimension(200, 200);
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setRenderingHint(
+        RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+    Rectangle rect = SwingUtilities.calculateInnerArea(this, null);
+    g2.setColor(Color.DARK_GRAY);
+    g2.fill(rect);
+
+    g2.translate(rect.getCenterX(), rect.getCenterY());
+    double radius = DialGeometry.getRadius(rect, MARGIN);
+
+    DialGeometry.paintClockNumbers(g2, radius, labels);
+
+    Color borderColor = handleHovered ? HOVER_BORDER_CLR : BORDER_CLR;
+    Point2D edge = getHandCircleEdgePoint();
+    g2.setColor(borderColor);
+    g2.draw(new Line2D.Double(0d, 0d, edge.getX(), edge.getY()));
+    g2.fill(new Ellipse2D.Double(-2d, -2d, 4d, 4d));
+
+    g2.setColor(new Color(0x64_AA_AA_FF, true));
+    g2.fill(handleShape);
+    g2.setColor(borderColor);
+    g2.draw(handleShape);
+
+    g2.dispose();
+  }
+
+  @Override public void doLayout() {
+    super.doLayout();
+    updateHandleShape(rotation);
+  }
+
+  public int getSelectedIndex() {
+    int stepCount = DialGeometry.getStepCount(stepAngle);
+    int index = (int) Math.round(DialGeometry.normalizeAngle(rotation) / stepAngle);
+    return index % stepCount;
+  }
+
+  public void setSelectedIndex(int index) {
+    int stepCount = DialGeometry.getStepCount(stepAngle);
+    int normalizedIndex = ((index % stepCount) + stepCount) % stepCount;
+    if (normalizedIndex != getSelectedIndex()) {
+      rotation = normalizedIndex * stepAngle;
+      updateHandleShape(rotation);
+      repaint();
+      fireStateChanged();
+    }
+  }
+
+  public void addChangeListener(ChangeListener l) {
+    listenerList.add(ChangeListener.class, l);
+  }
+
+  public void removeChangeListener(ChangeListener l) {
+    listenerList.remove(ChangeListener.class, l);
+  }
+
+  protected void fireStateChanged() {
+    ChangeEvent event = new ChangeEvent(this);
+    for (ChangeListener l : listenerList.getListeners(ChangeListener.class)) {
+      l.stateChanged(event);
+    }
+  }
+
+  private Point2D getHandCircleEdgePoint() {
+    double cx = handleShape.getCenterX();
+    double cy = handleShape.getCenterY();
+    double dist = Math.hypot(cx, cy);
+    double r = handleShape.getWidth() / 2d;
+    Point2D pt = new Point2D.Double(0d, 0d);
+    if (dist > r) {
+      double scale = (dist - r) / dist;
+      pt.setLocation(cx * scale, cy * scale);
+    }
+    return pt;
+  }
+
+  private void updateHandleShape(double angle) {
+    Rectangle rect = SwingUtilities.calculateInnerArea(this, null);
+    double radius = DialGeometry.getRadius(rect, MARGIN);
+    double handSize = radius * HANDLE_SIZE_RATIO;
+    Shape s = new Ellipse2D.Double(
+        -handSize / 2d, -handSize / 2d, handSize, handSize);
+    AffineTransform at = AffineTransform.getRotateInstance(angle);
+    double distance = DialGeometry.getHandleDistance(radius, HANDLE_SIZE_RATIO);
+    Shape transformedShape = DialGeometry.createShapeAtPolarPosition(s, at, distance);
+    handleShape.setFrame(transformedShape.getBounds2D());
+  }
+
+  private final class DragMouseListener extends MouseAdapter {
+    @Override public void mouseMoved(MouseEvent e) {
+      Component c = e.getComponent();
+      if (c instanceof JComponent) {
+        Point2D pt = DialGeometry.toCenterRelativePoint((JComponent) c, e.getPoint());
+        handleHovered = handleShape.contains(pt);
+      }
+      c.repaint();
+    }
+
+    @Override public void mouseReleased(MouseEvent e) {
+      if (handleHovered) {
+        rotation = DialGeometry.snapToNearestStep(rotation, stepAngle);
+        updateHandleShape(rotation);
+        if (getSelectedIndex() != dragStartIndex) {
+          fireStateChanged();
+        }
+      }
+      handleHovered = false;
+      e.getComponent().repaint();
+    }
+
+    @Override public void mousePressed(MouseEvent e) {
+      JComponent c = (JComponent) e.getComponent();
+      Point2D pt = DialGeometry.toCenterRelativePoint(c, e.getPoint());
+      if (handleShape.contains(pt)) {
+        handleHovered = true;
+        dragStartIndex = getSelectedIndex();
+        dragStartAngle = rotation - Math.atan2(pt.getY(), pt.getX());
+        c.repaint();
+      }
+    }
+
+    @Override public void mouseDragged(MouseEvent e) {
+      if (handleHovered) {
+        JComponent c = (JComponent) e.getComponent();
+        Point2D pt = DialGeometry.toCenterRelativePoint(c, e.getPoint());
+        rotation = dragStartAngle + Math.atan2(pt.getY(), pt.getX());
+        updateHandleShape(rotation);
+        c.repaint();
+        fireStateChanged();
+      }
+    }
+  }
+}
+}}
+
+* Description [#description]
+このサンプルでは`JPanel`にダイヤル(円形の時計盤)を描画し、ハンドル(つまみ)をマウスでドラッグして回転させることで時・分を選択するコンポーネントを作成しています。ダイヤルの回転結果は`JFormattedTextField`にも反映され、逆にテキスト入力欄の時刻を直接編集してもダイヤル側に反映が可能になっています。
+
+- ダイヤル型の`TimePicker`(`JPanel`のサブクラス)のハンドルをマウスでドラッグし、その回転角から時・分を選択する
+-- ハンドル(`handleShape`)を掴んで`mouseDragged`で回転させ、`mouseReleased`で最も近いステップ角(`stepAngle`)にスナップする
+-- 時用ダイヤルは`30°`刻み(`12`分割)、分用ダイヤルは`5°`刻み(`60`分割)でスナップするが、ラベル(`MINUTE_LABELS`)は重なりを避けるため`5`分刻みでのみ表示する
+- ハンドルや文字の座標計算は`DialGeometry`ユーティリティクラスに切り出している
+-- `createShapeAtPolarPosition(Shape, AffineTransform, double)`は、図形のバウンディングボックスの中心を極座標上の`1`点に平行移動することで、ハンドルの円やダイヤルの数字を配置する
+-- 数字のフォントサイズはダイヤルの半径(`radius`)に応じて動的に変化するため、コンポーネントをリサイズしても文字が追従する
+- `hourPicker`・`minutePicker`、`AM/PM`ボタン、`JFormattedTextField`(`MaskFormatter("##:##")`を使用)の`4`つのコンポーネントは、`currentTime`を唯一の情報源として相互に同期する
+-- `isSyncing`フラグを使用することで、任意の`UI`更新で発生した再帰的なイベント通知(無限ループ)を防止する
+-- `JFormattedTextField`に不正な時刻文字列が入力された場合は、`DateTimeParseException`を捕捉して直前の値に戻す
+
+#en{{
+This demo paints a dial-shaped clock face on a `JPanel` and lets you drag its handle to pick an hour or a minute. The selected time is reflected immediately in a `JFormattedTextField`, and editing that text field directly updates the dial as well.
+
+- Drag the handle on a dial-shaped `TimePicker` (a `JPanel` subclass) and pick an hour or a minute from its rotation angle.
+    - Dragging the handle (`handleShape`) rotates it live via `mouseDragged`, and releasing the mouse snaps it to the nearest step angle (`stepAngle`) in `mouseReleased`.
+    - The hour dial snaps every 30° (12 steps) and the minute dial every 5° (60 steps), but `MINUTE_LABELS` only draws a label every 5 minutes to avoid overlapping text.
+- The polar-coordinate math for the handle and the numerals is factored out into the `DialGeometry` utility class.
+    - `createShapeAtPolarPosition(Shape, AffineTransform, double)` places the handle circle and the dial numerals by translating a shape so its bounding-box center lands on a given point in polar coordinates.
+    - The numeral font size scales with the dial's `radius`, so the labels keep pace when the component is resized.
+- `hourPicker`, `minutePicker`, the AM/PM buttons, and a `JFormattedTextField` (backed by `MaskFormatter("##:##")`) all stay in sync through `currentTime`, the single source of truth.
+    - An `isSyncing` flag prevents the recursive change events triggered by updating one UI component from re-triggering the others.
+    - Invalid text typed into the `JFormattedTextField` is caught as a `DateTimeParseException` and reverted to the previous value.
+}}
+
+* Reference [#reference]
+- [https://developer.android.com/develop/ui/compose/components/time-pickers Time pickers  |  Jetpack Compose  |  Android Developers]
+- [[Mouseで画像を移動、回転>Swing/MouseDrivenImageRotation]]
+- [[JFormattedTextFieldと増減用JButtonを組み合わせて時間選択コンポーネントを作成する>Swing/TimePicker]]
+- [[JPopupMenu内にJListを配置してドロップダウン時刻ピッカーを作成する>Swing/DropdownTimepicker]]
+
+* Comment [#comment]
+#comment
+#comment

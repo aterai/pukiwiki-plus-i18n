@@ -2,10 +2,13 @@
 category: swing
 folder: CalendarViewTable
 title: JTableにLocaleを考慮したLocalDateを適用してカレンダーを表示する
+title-en: Apply a locale-aware LocalDate to a JTable to display a calendar
 tags: [JTable, LocalDate, Locale, Calendar]
 author: aterai
 pubdate: 2018-01-29T14:57:32+09:00
 description: JTableに週の最初の曜日がLocaleに応じて変化するカレンダーを表示します。
+summary-ja: JTableに週の最初の曜日がLocaleに応じて変化するカレンダーを表示します。
+summary-en: Display a calendar in a JTable where the first day of the week changes according to the Locale.
 image: https://drive.google.com/uc?id=1jXZtiYFaA5ABWsdaRBnPUKqS2_VBDkFqQA
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/01/apply-localdate-considering-locale-to.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTable`に週の最初の曜日が`Locale`に応じて変化するカレンダーを表示します。
+
+#en{{
+Display a calendar in a `JTable` where the first day of the week changes according to the `Locale`.
+}}
 
 #download(https://drive.google.com/uc?id=1jXZtiYFaA5ABWsdaRBnPUKqS2_VBDkFqQA)
 
@@ -22,11 +29,14 @@ class CalendarViewTableModel extends DefaultTableModel {
   private final LocalDate startDate;
   private final WeekFields weekFields = WeekFields.of(Locale.getDefault());
 
-  public CalendarViewTableModel(LocalDate date) {
+  protected CalendarViewTableModel(LocalDate date) {
     super();
+    // LocalDate firstDayOfMonth = date.with(TemporalAdjusters.firstDayOfMonth());
     LocalDate firstDayOfMonth = YearMonth.from(date).atDay(1);
-    int dowv = firstDayOfMonth.get(weekFields.dayOfWeek()) - 1;
-    startDate = firstDayOfMonth.minusDays(dowv);
+    // number of days from the locale-dependent first day of the week to the first day of the month
+    // (use WeekFields.SUNDAY_START.dayOfWeek() to always start the week on Sunday)
+    int offset = firstDayOfMonth.get(weekFields.dayOfWeek()) - 1;
+    startDate = firstDayOfMonth.minusDays(offset);
   }
 
   @Override public Class<?> getColumnClass(int column) {
@@ -35,7 +45,7 @@ class CalendarViewTableModel extends DefaultTableModel {
 
   @Override public String getColumnName(int column) {
     return weekFields.getFirstDayOfWeek().plus(column)
-      .getDisplayName(TextStyle.SHORT_STANDALONE, Locale.getDefault());
+        .getDisplayName(TextStyle.SHORT_STANDALONE, Locale.getDefault());
   }
 
   @Override public int getRowCount() {
@@ -43,11 +53,11 @@ class CalendarViewTableModel extends DefaultTableModel {
   }
 
   @Override public int getColumnCount() {
-    return 7;
+    return DayOfWeek.values().length; // 7
   }
 
   @Override public Object getValueAt(int row, int column) {
-    return startDate.plusDays(row * getColumnCount() + column);
+    return startDate.plusDays((long) row * getColumnCount() + column);
   }
 
   @Override public boolean isCellEditable(int row, int column) {
@@ -60,7 +70,18 @@ class CalendarViewTableModel extends DefaultTableModel {
 上記のサンプルでは、`Java 8`から`java.time`パッケージに追加された`LocalDate`を`JTable`のモデルとして使用し、月のカレンダーを表示しています。
 
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/time/temporal/WeekFields.html#getFirstDayOfWeek-- WeekFields#getFirstDayOfWeek()]メソッドで`Locale`に応じた週の最初の曜日を取得して`JTable`の`0`列目を設定
--- 週の最初の曜日はロケールがフランスや`ISO-8601`標準の場合は月曜日、アラビアなら土曜日になる
+-- 週の最初の曜日は`Locale`がフランスや`ISO-8601`標準の場合は月曜日、アラビアなら土曜日になる
+- 月初日の`LocalDate#get(weekFields.dayOfWeek())`で週の最初の曜日から何日目かを取得し、その日数を月初日から引いた日付をカレンダーの`0`行`0`列目の日付に設定
+- `前月`、`次月`ボタンで`TableModel`を入れ替えると選択状態がクリアされ`JTable#getSelectedRow()`などが`-1`を返すので、`ListSelectionListener`ではこれを無視する
+
+#en{{
+In the above example, `LocalDate`, which was added to the `java.time` package in `Java 8`, is used as the model of a `JTable` to display a monthly calendar.
+
+- The first day of the week that depends on the `Locale` is obtained with the [https://docs.oracle.com/javase/8/docs/api/java/time/temporal/WeekFields.html#getFirstDayOfWeek-- WeekFields#getFirstDayOfWeek()] method and set to column `0` of the `JTable`
+    - The first day of the week is Monday if the `Locale` is French or the `ISO-8601` standard, and Saturday if it is Arabic
+- `LocalDate#get(weekFields.dayOfWeek())` on the first day of the month returns its position counted from the first day of the week, and the date obtained by subtracting that number of days from the first day of the month is set to the cell at row `0`, column `0` of the calendar
+- Replacing the `TableModel` with the previous/next month buttons clears the selection and `JTable#getSelectedRow()` and others return `-1`, so the `ListSelectionListener` ignores this case
+}}
 
 #twocolumn
 `java -Duser.language=fr -jar example.jar`
@@ -71,35 +92,61 @@ class CalendarViewTableModel extends DefaultTableModel {
 #img2(https://4.bp.blogspot.com/-gR-ZIzebjI8/WpZl3xJH3wI/AAAAAAAAQMY/428-GXuyU-4pZu3CDVghkY19YPcRXfLAwCLcBGAs/s1600/CalendarViewTable2.png)
 #twocolumn
 
-- 土曜と日曜の位置も`6`列目と`0`列目固定ではないので、以下のように`LocalDate.getDayOfWeek()`メソッドで曜日を確認してその背景色を変更する必要がある
+- [https://belief-driven-design.com/localization-changes-java-9-b727e28ef9f/ Localization Changes in Java 9 | belief driven design]
+-- `Java 9`以上の場合、週の始まりの曜日は`Locale`の「言語」ではなく「国(地域)」に依存するようになった
+-- このため、異なる週の始まりの曜日でこのサンプルのカレンダーを表示する場合は`java -Duser.language=fr -Duser.country=FR -jar example.jar`などのように「国(地域)」も指定して実行する必要がある
+
+#en{{
+- [https://belief-driven-design.com/localization-changes-java-9-b727e28ef9f/ Localization Changes in Java 9 | belief driven design]
+    - Since `Java 9`, the first day of the week depends on the "country (region)" of the `Locale` rather than its "language"
+    - Therefore, to display the calendar of this example with a different first day of the week, the "country (region)" must also be specified, as in `java -Duser.language=fr -Duser.country=FR -jar example.jar`
+}}
+
+- 土曜と日曜の位置も`6`列目と`0`列目固定ではないので、以下のように`LocalDate#getDayOfWeek()`メソッドで曜日を確認してその背景色を変更する必要がある
+-- 選択されたセルは`DefaultTableCellRenderer`が設定した選択背景色をそのまま使用する
+-- 当月以外の日付は文字色を灰色に変更
+
+#en{{
+- Saturday and Sunday are not fixed at columns `6` and `0` either, so the day of the week must be checked with the `LocalDate#getDayOfWeek()` method to change its background color, as shown below
+    - Selected cells keep the selection background color set by `DefaultTableCellRenderer`
+    - Dates outside the current month are drawn in gray
+}}
 
 #code{{
-private class CalendarTableRenderer extends DefaultTableCellRenderer {
-  @Override public Component getTableCellRendererComponent(
-      JTable table, Object value, boolean selected, boolean focused,
-      int row, int column) {
-    super.getTableCellRendererComponent(table, value, selected, focused, row, column);
-    setHorizontalAlignment(SwingConstants.CENTER);
-    if (value instanceof LocalDate) {
+class CalendarTableRenderer extends DefaultTableCellRenderer {
+  private static final Color TODAY_BGC = new Color(0xDC_FF_DC);
+  private static final Color SUNDAY_BGC = new Color(0xFF_DC_DC);
+  private static final Color SATURDAY_BGC = new Color(0xDC_DC_FF);
+
+  @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focused, int row, int column) {
+    Component c = super.getTableCellRendererComponent(
+        table, value, selected, focused, row, column);
+    if (c instanceof JLabel && value instanceof LocalDate && table instanceof CalendarTable) {
+      JLabel l = (JLabel) c;
+      l.setHorizontalAlignment(CENTER);
       LocalDate d = (LocalDate) value;
-      setText(String.valueOf(d.getDayOfMonth()));
-      if (YearMonth.from(d).equals(YearMonth.from(currentLocalDate))) {
-        setForeground(Color.BLACK);
+      l.setText(Integer.toString(d.getDayOfMonth()));
+      LocalDate cur = ((CalendarTable) table).getCurrentLocalDate();
+      if (YearMonth.from(d).equals(YearMonth.from(cur))) {
+        l.setForeground(table.getForeground());
       } else {
-        setForeground(Color.GRAY);
+        l.setForeground(Color.GRAY);
       }
       DayOfWeek dow = d.getDayOfWeek();
-      if (d.isEqual(realLocalDate)) {
-        setBackground(new Color(220, 255, 220));
+      if (selected) {
+        // keep the selection background set by DefaultTableCellRenderer
+        l.setForeground(table.getSelectionForeground());
+      } else if (d.isEqual(((CalendarTable) table).getRealLocalDate())) {
+        l.setBackground(TODAY_BGC);
       } else if (dow == DayOfWeek.SUNDAY) {
-        setBackground(new Color(255, 220, 220));
+        l.setBackground(SUNDAY_BGC);
       } else if (dow == DayOfWeek.SATURDAY) {
-        setBackground(new Color(220, 220, 255));
+        l.setBackground(SATURDAY_BGC);
       } else {
-        setBackground(Color.WHITE);
+        l.setBackground(table.getBackground());
       }
     }
-    return this;
+    return c;
   }
 }
 }}
@@ -107,9 +154,11 @@ private class CalendarTableRenderer extends DefaultTableCellRenderer {
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/time/temporal/WeekFields.html#getFirstDayOfWeek-- WeekFields#getFirstDayOfWeek() (Java Platform SE 8)]
 - [https://tips4java.wordpress.com/2015/04/22/local-date-combo/ Local Date Combo « Java Tips Weblog]
-- [[JListで月のカーソルキー移動や、週を跨いた日付を範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]
+- [[JListで月のカーソルキー移動や、週を跨いだ日付の範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]
 -- `JTable`ではなく、`JList`を使用すると上下カーソルキーで週を跨いだ日付の範囲選択が可能
 - [[Localeに対応した順序の年月パターンでカレンダータイトルを表示する>Swing/LocalizedYearMonthPattern]]
+- [https://openjdk.org/jeps/252 JEP 252: Use CLDR Locale Data by Default]
+-- [https://belief-driven-design.com/localization-changes-java-9-b727e28ef9f/ Localization Changes in Java 9 | belief driven design]
 
 * Comment [#comment]
 #comment

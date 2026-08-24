@@ -1,0 +1,158 @@
+---
+category: swing
+folder: UndoableEditTable
+title: JTableのセル編集をUndo可能にする
+title-en: Making JTable cell edits undoable
+tags: [JTable, UndoManager, UndoableEdit]
+author: aterai
+pubdate: 2025-12-15T00:58:29+09:00
+description: JTableのCellEditorで実行したセル値の編集をキー入力でUndo、Redo可能に設定します。
+summary-ja: JTableのCellEditorで実行したセル値の編集をキー入力でUndo、Redo可能に設定します。
+summary-en: Enables undo and redo of cell value edits performed in a JTable's CellEditor via keyboard input.
+image: https://drive.google.com/uc?id=1W7lnyGT5xYgJw3RT7SEFfPbguGLiB-Ny
+---
+* Summary [#summary]
+`JTable`の`CellEditor`で実行したセル値の編集をキー入力で`Undo`、`Redo`可能に設定します。
+
+#en{{
+Enables undo and redo of cell value edits performed in a `JTable`'s `CellEditor` via keyboard input.
+}}
+
+#download(https://drive.google.com/uc?id=1W7lnyGT5xYgJw3RT7SEFfPbguGLiB-Ny)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class PropertyTable extends JTable {
+  private static final int TARGET_COLUMN = 1;
+  private Class<?> editingClass;
+  private final UndoManager undoManager = new UndoManager();
+
+  protected PropertyTable(TableModel model) {
+    super(model);
+    initUndoActions();
+  }
+
+  private void initUndoActions() {
+    String undo = "undo";
+    String redo = "redo";
+    ActionMap am = getActionMap();
+    am.put(undo, new UndoAction());
+    am.put(redo, new RedoAction());
+    InputMap im = getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+    im.put(KeyStroke.getKeyStroke("ctrl Z"), undo);
+    im.put(KeyStroke.getKeyStroke("ctrl shift Z"), redo);
+    im.put(KeyStroke.getKeyStroke("ctrl Y"), redo);
+  }
+
+  // Discard the active edit first, otherwise the editor keeps showing a stale
+  // value and committing it would overwrite the undone or redone cell value
+  private void cancelEditing() {
+    if (isEditing()) {
+      getCellEditor().cancelCellEditing();
+    }
+  }
+
+  @Override public void setValueAt(Object newValue, int row, int column) {
+    // The default editor commits null for an emptied Number cell, but the cell
+    // class is derived from its value, so the current value is kept in that case
+    if (Objects.nonNull(newValue)) {
+      // JTable#getValueAt(...) takes view indices, the edit keeps model indices
+      Object oldValue = getValueAt(row, column);
+      if (isEditing() && !Objects.equals(oldValue, newValue)) {
+        int modelRow = convertRowIndexToModel(row);
+        int modelColumn = convertColumnIndexToModel(column);
+        undoManager.addEdit(
+            new UndoableCellEdit(getModel(), modelRow, modelColumn, oldValue, newValue));
+      }
+      super.setValueAt(newValue, row, column);
+    }
+  }
+
+  private final class UndoAction extends AbstractAction {
+    private UndoAction() {
+      super("undo");
+    }
+
+    @Override public void actionPerformed(ActionEvent e) {
+      cancelEditing();
+      try {
+        undoManager.undo();
+      } catch (CannotUndoException ex) {
+        UIManager.getLookAndFeel().provideErrorFeedback((Component) e.getSource());
+      }
+    }
+  }
+
+  private final class RedoAction extends AbstractAction {
+    private RedoAction() {
+      super("redo");
+    }
+
+    @Override public void actionPerformed(ActionEvent e) {
+      cancelEditing();
+      try {
+        undoManager.redo();
+      } catch (CannotRedoException ex) {
+        UIManager.getLookAndFeel().provideErrorFeedback((Component) e.getSource());
+      }
+    }
+  }
+  // ...
+}
+}}
+
+* Description [#description]
+- `JTable#setValueAt(...)`をオーバーライドしてセル値が現在のセル値と異なる場合は以下のような`AbstractUndoableEdit`を実装する`UndoableCellEdit`を作成し、`UndoManager#addEdit(...)`で追加
+-- `UndoManager#undo()`を実行するアクションを`JTable`の`ActionMap`に追加し、KBD{Ctrl+Z}キー入力でその`Undo`アクションを実行するよう`InputMap`に追加
+-- `UndoManager#redo()`を実行するアクションも同様に`JTable`の`ActionMap`に追加し、KBD{Ctrl+Y}、またはKBD{Ctrl+Shift+Z}キー入力でその`Redo`アクションを実行するよう`InputMap`に追加
+-- セルの編集中に`Undo`、`Redo`を実行すると`CellEditor`に古い値が表示されたままになり、確定するとその値で上書きされてしまうため、実行前に`CellEditor#cancelCellEditing()`で編集中の内容を破棄する
+- `JTable#getValueAt(...)`の引数はビューのインデックスなので、現在のセル値は`JTable#setValueAt(...)`の引数のまま取得し、`UndoableCellEdit`には列の移動やソートの影響を受けないようモデルのインデックスに変換して保持する
+- このサンプルではセルの`Class`をセル値から取得しているため、`Integer`や`Double`のセルを空にして編集を確定した場合に`CellEditor`から渡される`null`は無視して現在のセル値を維持する
+- `Date`のセルエディタは日付のみを確定するため、値を変更せずに編集を終了しても`Undo`の対象にならないようモデルの初期値から時刻を除去している
+
+#en{{
+- Override `JTable#setValueAt(...)` so that when the new value differs from the current cell value, an `UndoableCellEdit` implementing `AbstractUndoableEdit` as shown above is created and added with `UndoManager#addEdit(...)`
+    - Add an action that executes `UndoManager#undo()` to the `ActionMap` of the `JTable`, and register it in the `InputMap` so that the KBD{Ctrl+Z} key runs that `Undo` action
+    - Likewise, add an action that executes `UndoManager#redo()` to the `ActionMap` of the `JTable`, and register it in the `InputMap` so that the KBD{Ctrl+Y} or KBD{Ctrl+Shift+Z} key runs that `Redo` action
+    - If `Undo` or `Redo` ran while a cell is being edited, the `CellEditor` would keep showing a stale value and committing it would overwrite the cell, so the content being edited is discarded with `CellEditor#cancelCellEditing()` beforehand
+- Because `JTable#getValueAt(...)` takes view indices, the current cell value is retrieved with the arguments of `JTable#setValueAt(...)` as they are, while `UndoableCellEdit` keeps them converted to model indices so that it is not affected by column moves or sorting
+- Because this example derives the `Class` of a cell from its value, the `null` passed by the `CellEditor` when an `Integer` or `Double` cell is emptied and committed is ignored, and the current cell value is kept
+- Because the `Date` cell editor commits only the date part, the time of day is removed from the initial model value so that ending an edit without changing the value is not recorded as an undoable edit
+}}
+
+#code{{
+class UndoableCellEdit extends AbstractUndoableEdit {
+  private final TableModel model;
+  private final int row;
+  private final int column;
+  private final Object oldValue;
+  private final Object newValue;
+
+  protected UndoableCellEdit(
+      TableModel model, int row, int column, Object oldValue, Object newValue) {
+    super();
+    this.model = model;
+    this.row = row;
+    this.column = column;
+    this.oldValue = oldValue;
+    this.newValue = newValue;
+  }
+
+  @Override public void undo() {
+    super.undo();
+    model.setValueAt(oldValue, row, column);
+  }
+
+  @Override public void redo() {
+    super.redo();
+    model.setValueAt(newValue, row, column);
+  }
+}
+}}
+
+* Reference [#reference]
+- [[JTableのセルエディタにJPopupMenuを設定>Swing/CellEditorPopupMenu]]
+
+* Comment [#comment]
+#comment
+#comment

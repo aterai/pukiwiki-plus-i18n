@@ -2,22 +2,39 @@
 category: swing
 folder: PopupMenuSeparator
 title: JPopupMenu用JSeparatorの高さを変更する
+title-en: Change the height of a JSeparator for JPopupMenu
 tags: [JPopupMenu, JSeparator, LookAndFeel]
 author: aterai
 pubdate: 2024-05-27T01:52:12+09:00
 description: JPopupMenuに追加するJSeparatorの高さや長さを変更します。
+summary-ja: JPopupMenuに追加するJSeparatorの高さや長さを変更します。
+summary-en: Changes the height and length of a JSeparator added to a JPopupMenu.
 image: https://drive.google.com/uc?id=133kEDpTOr25bBa3L5VQrmfzaVlacitZs
 ---
 * Summary [#summary]
 `JPopupMenu`に追加する`JSeparator`の高さや長さを変更します。
 
+#en{{
+Changes the height and length of a `JSeparator` added to a `JPopupMenu`.
+}}
+
 #download(https://drive.google.com/uc?id=133kEDpTOr25bBa3L5VQrmfzaVlacitZs)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+popup.add("↓ add(new JSeparator())");
+popup.add(new JSeparator());
+popup.add("↓ JSeparator(): height = 8");
+popup.add(new JSeparator() {
+  @Override public Dimension getPreferredSize() {
+    Dimension d = super.getPreferredSize();
+    d.height = 8;
+    return d;
+  }
+});
 popup.add("↓ addSeparator()");
 popup.addSeparator();
-popup.add("↓ add(new JPopupMenu.Separator()");
+popup.add("↓ JPopupMenu.Separator(): height = 4");
 popup.add(new JPopupMenu.Separator() {
   @Override public Dimension getPreferredSize() {
     Dimension d = super.getPreferredSize();
@@ -28,7 +45,10 @@ popup.add(new JPopupMenu.Separator() {
 popup.add("↓ JPopupMenu.Separator(): font size 16f");
 popup.add(new JPopupMenu.Separator() {
   @Override public Font getFont() {
-    return super.getFont().deriveFont(16f);
+    // Synth-based LookAndFeels such as Nimbus call getFont() from the
+    // super constructor, before this separator has a font or a parent
+    Font font = super.getFont();
+    return font == null ? null : font.deriveFont(16f);
   }
 });
 popup.add("↓ PopupMenuSeparator.contentMargins");
@@ -44,7 +64,7 @@ popup.add(new JPopupMenu.Separator() {
 }}
 
 * Description [#description]
-- `add(new JSeparator()`
+- `add(new JSeparator())`
 -- `new JSeparator()`でセパレータを作成して`JPopupMenu`に追加
 -- `WindowsLookAndFeel`でも`JSeparator`の長さは`JPopupMenu`の幅まで描画される
 - `JSeparator(): height = 8`
@@ -53,18 +73,44 @@ popup.add(new JPopupMenu.Separator() {
 - `addSeparator()`
 -- `JPopupMenu#addSeparator()`で`JPopupMenu`固有のセパレータを追加
 -- `JPopupMenu#add(new JPopupMenu.Separator())`と同等
--- `WindowsLookAndFeel`の場合`JSeparator`の長さはメニューアイコンの幅だけ短く描画される
+-- `WindowsLookAndFeel`の場合`JPopupMenu.Separator`の長さはメニューアイコンの幅だけ短く描画される
 - `JPopupMenu.Separator(): height = 4`
 -- `new JPopupMenu.Separator()`で`JPopupMenu`固有のセパレータを作成して`JPopupMenu`に追加
 -- `JPopupMenu.Separator#getPreferredSize()`をオーバーライドしてその高さを`4px`に縮小
 - `JPopupMenu.Separator(): font size 16f`
 -- `new JPopupMenu.Separator()`で`JPopupMenu`固有のセパレータを作成して`JPopupMenu`に追加
 -- `JPopupMenu.Separator#getFont()`をオーバーライドしてフォントサイズを`16pt`に拡大
+-- `NimbusLookAndFeel`などではスーパークラスのコンストラクタから`getFont()`が呼び出され、この時点では`super.getFont()`が`null`を返すため`null`チェックが必要
 -- `WindowsLookAndFeel`の場合`JPopupMenu`固有のセパレータの推奨サイズは`fontHeight / 2 + 2`で計算されるのでセパレータの高さが変化する
 -- `com.sun.java.swing.plaf.windows.WindowsPopupMenuSeparatorUI#getPreferredSize()`を参照
 - `PopupMenuSeparator.contentMargins`
 -- `NimbusLookAndFeel`の場合`PopupMenuSeparator.contentMargins`で`JPopupMenu`固有のセパレータのマージンを変更可能
--- このサンプルでは`new Insets(3, 0, 3, 0)`で上下`3px`の余白を追加している
+-- このサンプルでは`new Insets(3, 0, 3, 0)`で上下の余白を`3px`に拡大している
+
+#en{{
+- `add(new JSeparator())`
+    - Create a separator with `new JSeparator()` and add it to the `JPopupMenu`
+    - Even in `WindowsLookAndFeel`, the `JSeparator` is drawn across the full width of the `JPopupMenu`
+- `JSeparator(): height = 8`
+    - Create a separator with `new JSeparator()` and add it to the `JPopupMenu`
+    - Override `JSeparator#getPreferredSize()` to increase its height to `8px`
+- `addSeparator()`
+    - Add a `JPopupMenu`-specific separator with `JPopupMenu#addSeparator()`
+    - Equivalent to `JPopupMenu#add(new JPopupMenu.Separator())`
+    - In `WindowsLookAndFeel`, the `JPopupMenu.Separator` is drawn shorter by the width of the menu icon
+- `JPopupMenu.Separator(): height = 4`
+    - Create a `JPopupMenu`-specific separator with `new JPopupMenu.Separator()` and add it to the `JPopupMenu`
+    - Override `JPopupMenu.Separator#getPreferredSize()` to reduce its height to `4px`
+- `JPopupMenu.Separator(): font size 16f`
+    - Create a `JPopupMenu`-specific separator with `new JPopupMenu.Separator()` and add it to the `JPopupMenu`
+    - Override `JPopupMenu.Separator#getFont()` to increase the font size to `16pt`
+    - A `null` check is required because `NimbusLookAndFeel` and others call `getFont()` from the superclass constructor, at which point `super.getFont()` returns `null`
+    - In `WindowsLookAndFeel`, the preferred size of a `JPopupMenu`-specific separator is calculated as `fontHeight / 2 + 2`, so the height of the separator changes
+    - See `com.sun.java.swing.plaf.windows.WindowsPopupMenuSeparatorUI#getPreferredSize()`
+- `PopupMenuSeparator.contentMargins`
+    - In `NimbusLookAndFeel`, the margin of a `JPopupMenu`-specific separator can be changed with `PopupMenuSeparator.contentMargins`
+    - This example increases the top and bottom margins to `3px` with `new Insets(3, 0, 3, 0)`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JPopupMenu.Separator.html JPopupMenu.Separator (Java Platform SE 8)]

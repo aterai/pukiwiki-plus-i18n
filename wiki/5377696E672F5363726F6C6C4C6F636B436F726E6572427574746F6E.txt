@@ -2,14 +2,21 @@
 category: swing
 folder: ScrollLockCornerButton
 title: JScrollBarの下にスクロールロックボタンを配置する
+title-en: Place a scroll lock button below the JScrollBar
 tags: [JScrollPane, JScrollBar, JToggleButton, JLayer, JTable]
 author: aterai
 pubdate: 2021-04-19T01:48:04+09:00
 description: JScrollPaneから取得した垂直JScrollBarとそれらのスクロールをロックするためのJToggleButtonを別パネルに配置します。
+summary-ja: JScrollPaneから取得した垂直JScrollBarとそれらのスクロールをロックするためのJToggleButtonを別パネルに配置します。
+summary-en: Place the vertical JScrollBar obtained from a JScrollPane and a JToggleButton that locks its scrolling into a separate panel.
 image: https://drive.google.com/uc?id=1ZkIGZwvzvvpcM42lAzeWexwmFaguhDY-
 ---
 * Summary [#summary]
 `JScrollPane`から取得した垂直`JScrollBar`とそれらのスクロールをロックするための`JToggleButton`を別パネルに配置します。
+
+#en{{
+Place the vertical `JScrollBar` obtained from a `JScrollPane` and a `JToggleButton` that locks its scrolling into a separate panel.
+}}
 
 #download(https://drive.google.com/uc?id=1ZkIGZwvzvvpcM42lAzeWexwmFaguhDY-)
 
@@ -18,38 +25,38 @@ image: https://drive.google.com/uc?id=1ZkIGZwvzvvpcM42lAzeWexwmFaguhDY-
 JTable table = new JTable(16, 4);
 table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 JScrollPane scroll = new JScrollPane(table);
-JToggleButton lock = new JToggleButton("🔓");
-lock.setBorder(BorderFactory.createEmptyBorder());
-lock.setContentAreaFilled(false);
-lock.setFocusPainted(false);
-lock.setFocusable(false);
+JToggleButton lockButton = new JToggleButton("🔓");
+lockButton.setBorder(BorderFactory.createEmptyBorder());
+lockButton.setContentAreaFilled(false);
+lockButton.setFocusPainted(false);
+lockButton.setFocusable(false);
 DisableInputLayerUI<Component> layerUI = new DisableInputLayerUI<>();
-lock.addItemListener(e -> {
+lockButton.addItemListener(e -> {
   AbstractButton b = (AbstractButton) e.getItemSelectable();
   if (e.getStateChange() == ItemEvent.SELECTED) {
     b.setText("🔒");
-    scrollLock(scroll, true);
+    setScrollLocked(scroll, true);
     layerUI.setLocked(true);
   } else if (e.getStateChange() == ItemEvent.DESELECTED) {
     b.setText("🔓");
-    scrollLock(scroll, false);
+    setScrollLocked(scroll, false);
     layerUI.setLocked(false);
   }
 });
 JScrollBar verticalScrollBar = scroll.getVerticalScrollBar();
-JPanel verticalBox = new JPanel(new BorderLayout());
-verticalBox.setOpaque(false);
-verticalBox.add(new JLayer<>(verticalScrollBar, layerUI));
-verticalBox.add(lock, BorderLayout.SOUTH);
+JPanel scrollBarPanel = new JPanel(new BorderLayout());
+scrollBarPanel.setOpaque(false);
+scrollBarPanel.add(new JLayer<>(verticalScrollBar, layerUI));
+scrollBarPanel.add(lockButton, BorderLayout.SOUTH);
 BoundedRangeModel model = verticalScrollBar.getModel();
 model.addChangeListener(e -> {
   BoundedRangeModel m = (BoundedRangeModel) e.getSource();
-  verticalBox.setVisible(m.getMaximum() - m.getMinimum() > m.getExtent());
+  scrollBarPanel.setVisible(m.getMaximum() - m.getMinimum() > m.getExtent());
 });
-verticalBox.setVisible(model.getMaximum() - model.getMinimum() > model.getExtent());
+scrollBarPanel.setVisible(model.getMaximum() - model.getMinimum() > model.getExtent());
 JPanel panel = new JPanel(new BorderLayout(0, 0));
 panel.add(scroll);
-panel.add(verticalBox, BorderLayout.EAST);
+panel.add(scrollBarPanel, BorderLayout.EAST);
 }}
 
 * Description [#description]
@@ -72,6 +79,30 @@ panel.add(verticalBox, BorderLayout.EAST);
 -- [https://bugs.openjdk.org/browse/JDK-8269806 &#91;JDK-8269806&#93; Emoji rendering on Linux - Java Bug System]
 -- `Font.canDisplay(0x1F513)`では`true`が返るがグリフは幅ゼロになってなにも表示されない
 -- [[FontがUnicodeコードポイントで指定した文字のグリフを持って表示可能か確認する>Swing/FontCanDisplay]]
+
+#en{{
+- `JPanel`
+    - Create a `JPanel` that holds the vertical `JScrollBar` and the `JToggleButton` used to lock the scrolling
+
+- Vertical `JScrollBar`
+    - Obtain it with `JScrollPane#getVerticalScrollBar()` and add it to the center of the `JPanel` above, wrapped in a `JLayer` that performs the locking
+    - Add a `ChangeListener` to the `BoundedRangeModel` obtained with `JScrollPane#getVerticalScrollBar()#getModel()`, and hide the whole parent `JPanel` with `setVisible(false)` when the vertical `JScrollBar` becomes unnecessary
+
+- `JToggleButton` used for locking
+    - Add it to the bottom of the `JPanel` above
+    - Change its text from `🔓` to `🔒` when it becomes selected
+    - In addition, disable the wheel scrolling of the `JScrollPane` and its view component with `setEnabled(false)` and so on
+        - [[JScrollPaneのスクロールを禁止>Swing/DisableScrolling]]
+    - The vertical `JScrollBar` that has been moved from the `JScrollPane` to the separate panel blocks its input events with the `JLayer`
+        - [[JLayerで子コンポーネントへの入力を制限する>Swing/PopupMenuBlockLayer]]
+    - The `JToggleButton` itself must be placed outside that `JLayer` so that its input is not blocked together with the `JScrollBar`
+
+----
+- On `Windows 10` a monochrome glyph can be obtained from the font even for `Swing` components that cannot display color emoji, but on `Ubuntu 20.04` no emoji is displayed in `Swing` components
+    - [https://bugs.openjdk.org/browse/JDK-8269806 &#91;JDK-8269806&#93; Emoji rendering on Linux - Java Bug System]
+    - `Font.canDisplay(0x1F513)` returns `true`, but the glyph has zero width and nothing is displayed
+    - [[FontがUnicodeコードポイントで指定した文字のグリフを持って表示可能か確認する>Swing/FontCanDisplay]]
+}}
 
 * Reference [#reference]
 - [[JScrollPaneのスクロールを禁止>Swing/DisableScrolling]]

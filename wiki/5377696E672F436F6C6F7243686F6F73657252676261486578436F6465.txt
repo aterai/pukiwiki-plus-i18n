@@ -2,65 +2,89 @@
 category: swing
 folder: ColorChooserRgbaHexCode
 title: JColorChooserのRGB色選択パネル内に表示される16進数カラーコードにAlpha値を追加する
+title-en: Add an Alpha value to the hexadecimal color code displayed in the RGB color selection panel of JColorChooser
 tags: [JColorChooser, JFormattedTextField]
 author: aterai
 pubdate: 2023-09-11T00:53:31+09:00
 description: JColorChooserのRGB色選択パネル内に表示される16進数カラーコードをRGB6桁からAlpha値を追加したRGBA8桁に変更します。
+summary-ja: JColorChooserのRGB色選択パネル内に表示される16進数カラーコードをRGB6桁からAlpha値を追加したRGBA8桁に変更します。
+summary-en: Changes the hexadecimal color code displayed in the RGB color selection panel of JColorChooser from 6 RGB digits to 8 RGBA digits by adding an Alpha value.
 image: https://drive.google.com/uc?id=1iY0SMrR9hzzjHE-HLO6DOsXwlKRxLNyg
 ---
 * Summary [#summary]
 `JColorChooser`の`RGB`色選択パネル内に表示される`16`進数カラーコードを`RGB6`桁から`Alpha`値を追加した`RGBA8`桁に変更します。
 
+#en{{
+Changes the hexadecimal color code displayed in the RGB color selection panel of `JColorChooser` from 6 RGB digits to 8 RGBA digits by adding an Alpha value.
+}}
+
 #download(https://drive.google.com/uc?id=1iY0SMrR9hzzjHE-HLO6DOsXwlKRxLNyg)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-UIManager.put("ColorChooser.rgbHexCodeText", "#RGBA:");
-JButton button = new JButton("open JColorChooser");
-button.addActionListener(e -> {
+private static Color openColorChooser(Component parent, Color initColor) {
   JColorChooser cc = new JColorChooser();
-  cc.setColor(new Color(0xFF_FF_00_00, true));
-  AbstractColorChooserPanel[] panels = cc.getChooserPanels();
-  List<AbstractColorChooserPanel> choosers =
-      new ArrayList<>(Arrays.asList(panels));
-  AbstractColorChooserPanel ccp = choosers.get(3);
-  // Java 9: if (ccp.isColorTransparencySelectionEnabled()) {
-  for (Component c : ccp.getComponents()) {
-    if (c instanceof JFormattedTextField) {
-      // removeFocusListeners(c);
-      // ValueFormatter.init(8, true, (JFormattedTextField) c);
-      ValueFormatter.init((JFormattedTextField) c);
+  cc.setColor(initColor);
+  AbstractColorChooserPanel rgbChooser = getRgbChooser(cc);
+  if (rgbChooser != null) {
+    // Java 9: if (rgbChooser.isColorTransparencySelectionEnabled()) {
+    for (Component c : rgbChooser.getComponents()) {
+      if (c instanceof JFormattedTextField) {
+        removeFocusListeners(c);
+        ValueFormatter.init((JFormattedTextField) c);
+      }
     }
+    // Pass a new array: setting the same array instance does not fire a
+    // property change event, so the chooser panels would not be reinstalled
+    cc.setChooserPanels(cc.getChooserPanels().clone());
   }
-  cc.setChooserPanels(choosers.toArray(new AbstractColorChooserPanel[0]));
-
   ColorTracker ok = new ColorTracker(cc);
-  Component parent = getRootPane();
   String title = "JColorChooser";
   JDialog dialog = JColorChooser.createDialog(
       parent, title, true, cc, ok, null);
   dialog.addComponentListener(new ComponentAdapter() {
     @Override public void componentHidden(ComponentEvent e) {
-      ((Window) e.getComponent()).dispose();
+      Component c = e.getComponent();
+      if (c instanceof Window) {
+        ((Window) c).dispose();
+      }
     }
   });
   dialog.setVisible(true);
-  Color color = ok.getColor();
-  if (color != null) {
-    label.setBackground(color);
+  return ok.getColor();
+}
+
+private static AbstractColorChooserPanel getRgbChooser(
+    JColorChooser colorChooser) {
+  String rgbName = UIManager.getString(
+      "ColorChooser.rgbNameText", Locale.getDefault());
+  return Arrays.stream(colorChooser.getChooserPanels())
+      .filter(p -> Objects.equals(rgbName, p.getDisplayName()))
+      .findFirst()
+      .orElse(null);
+}
+
+private static void removeFocusListeners(Component c) {
+  for (FocusListener l : c.getFocusListeners()) {
+    if (l instanceof JFormattedTextField.AbstractFormatter) {
+      c.removeFocusListener(l);
+    }
   }
-});
+}
 
 // copied from javax/swing/colorchooser/ValueFormatter.java
 class ValueFormatter extends JFormattedTextField.AbstractFormatter
                      implements FocusListener {
+  private static final int LENGTH = 8;
   private final transient DocumentFilter filter = new DocumentFilter() {
     // ...
   };
 
   public static void init(JFormattedTextField text) {
     ValueFormatter formatter = new ValueFormatter();
-    text.setColumns(8);
+    text.setColumns(9);
+    text.setFont(new Font(
+        Font.MONOSPACED, Font.PLAIN, text.getFont().getSize()));
     text.setFormatterFactory(new DefaultFormatterFactory(formatter));
     text.setHorizontalAlignment(SwingConstants.RIGHT);
     text.setMinimumSize(text.getPreferredSize());
@@ -68,13 +92,14 @@ class ValueFormatter extends JFormattedTextField.AbstractFormatter
   }
 
   @Override public Object stringToValue(String text) throws ParseException {
+    // The DocumentFilter allows 0 to 8 digits, so an incomplete code must be
+    // rejected here, otherwise substring(...) throws StringIndexOutOfBoundsException
+    if (text == null || text.length() != LENGTH) {
+      throw new ParseException("illegal length", 0);
+    }
     try {
-      int r = Integer.parseInt(text.substring(0, 2), 16);
-      int g = Integer.parseInt(text.substring(2, 4), 16);
-      int b = Integer.parseInt(text.substring(4, 6), 16);
-      int a = Integer.parseInt(text.substring(6), 16);
-      return (a << 24) | (r << 16) | (g << 8) | b;
-      // return Integer.valueOf(argb, 16); // <- NumberFormatException
+      // Integer.valueOf(argb, 16) throws NumberFormatException if argb > 0x7FFFFFFF
+      return Integer.parseUnsignedInt(rgbaToArgb(text), 16);
     } catch (NumberFormatException nfe) {
       ParseException pe = new ParseException("illegal format", 0);
       pe.initCause(nfe);
@@ -84,18 +109,21 @@ class ValueFormatter extends JFormattedTextField.AbstractFormatter
 
   @Override public String valueToString(Object object) throws ParseException {
     if (object instanceof Integer) {
-      int value = (Integer) object;
-      // String str = "00" + Integer.toHexString(value).toUpperCase();
-      char[] array = new char[8];
-      for (int i = array.length - 1; i >= 0; i--) {
-        array[i] = Character.forDigit(value & 0x0F, 16);
-        value >>= 4;
-      }
-      String argb = String.valueOf(array).toUpperCase(Locale.ENGLISH);
-      return argb.substring(2) + argb.substring(0, 2);
+      String argb = String.format(Locale.ENGLISH, "%08X", (Integer) object);
+      return argbToRgba(argb);
     }
     throw new ParseException("illegal object", 0);
   }
+
+  private static String argbToRgba(String argb) {
+    return argb.substring(2) + argb.substring(0, 2);
+  }
+
+  private static String rgbaToArgb(String rgba) {
+    return rgba.substring(6) + rgba.substring(0, 6);
+  }
+
+  // ...
 }
 }}
 
@@ -103,15 +131,40 @@ class ValueFormatter extends JFormattedTextField.AbstractFormatter
 - デフォルト`JColorChooser`の`RGB`色選択パネルで`16`進数色コード(`ColorChooser.rgbHexCodeText`)表示に使用される`JFormattedTextField`は`6`桁で`#RRGGBB`表示
 - `16`進数色コード表示用の`JFormattedTextField`を取得して`16`進数`8`桁(`#RRGGBBAA`)を表示するような`Formatter`を設定
 -- `JColorChooser#getChooserPanels()`で`AbstractColorChooserPanel`の配列を取得
--- この配列の`3`番目から`RGB`色選択パネルを取得
+-- この配列から`getDisplayName()`が`UIManager.getString("ColorChooser.rgbNameText", locale)`と一致するパネルを`RGB`色選択パネルとして取得
 -- `AbstractColorChooserPanel#getComponents()`で子要素の`JFormattedTextField`を取得
---- 赤青緑アルファ用の`JSpinner`が使用する`JFormattedTextField`を取得しないよう注意
+--- 赤青緑アルファ用の`JSpinner`が使用する`JFormattedTextField`は`RGB`色選択パネルの直接の子要素ではないので取得されない
+-- 元の`Formatter`が`FocusListener`として追加されているのでこれを除去
 -- `16`進数色コード表示用の`JFormattedTextField`に`setFormatterFactory(new DefaultFormatterFactory(formatter))`で`16`進数`8`桁(`#RRGGBBAA`)を表示する`Formatter`を設定
 --- この`Formatter`は`javax/swing/colorchooser/ValueFormatter.java`を参考に作成
--- `valueToString(Object)`で`argb`形式の`Integer`色値を`16`進数色コード文字列に変換後、`argb.substring(2) + argb.substring(0, 2)`で`rgba`形式に並び替える
--- `stringToValue(String)`で`rgba`形式の`16`進数色コード文字列を`red`, `green`, `blue`, `alpha`を表す文字列に分解して`Integer.parseInt(...)`で`Integer`化し、`(a << 24) | (r << 16) | (g << 8) | b`で順序を並び変えて結合して`argb`形式の`Integer`色値に変換
---- `16`進数`6`桁で使用している`Integer.valueOf(argbStr, 16)`を`8`桁で使用すると`int`の最大値を超えて`NumberFormatException`が発生する場合がある
---- `Integer.parseUnsignedInt(argbStr, 16)`で回避可能
+--- `8`桁表示に合わせて`setColumns(9)`で列数を拡張し、等幅フォントを設定
+-- `JColorChooser#setChooserPanels(...)`で色選択パネルを再設定してレイアウトを更新
+--- 同じ配列インスタンスを設定するとプロパティ変更イベントが発生せず色選択パネルが再インストールされないため、`clone()`で複製した配列を設定する
+- `valueToString(Object)`で`argb`形式の`Integer`色値を`String.format("%08X", value)`で`16`進数`8`桁の色コード文字列に変換後、`argb.substring(2) + argb.substring(0, 2)`で`rgba`形式に並び替える
+- `stringToValue(String)`で`rgba`形式の`16`進数色コード文字列を`rgba.substring(6) + rgba.substring(0, 6)`で`argb`形式に並び替えて`Integer`色値に変換
+-- `DocumentFilter`で`0`〜`8`桁の入力を許可しているため、`8`桁未満の文字列は`ParseException`を投げて変換しない
+-- `16`進数`6`桁で使用している`Integer.valueOf(argbStr, 16)`を`8`桁で使用すると`int`の最大値を超えて`NumberFormatException`が発生する場合がある
+-- `Integer.parseUnsignedInt(argbStr, 16)`で回避可能
+
+#en{{
+- In the default `JColorChooser`, the `JFormattedTextField` used to display the hexadecimal color code (`ColorChooser.rgbHexCodeText`) in the RGB color selection panel shows a 6-digit `#RRGGBB` code.
+- This sample gets that `JFormattedTextField` and sets a `Formatter` that displays an 8-digit hexadecimal code (`#RRGGBBAA`).
+    - Get the array of `AbstractColorChooserPanel` with `JColorChooser#getChooserPanels()`.
+    - From this array, take the panel whose `getDisplayName()` matches `UIManager.getString("ColorChooser.rgbNameText", locale)` as the RGB color selection panel.
+    - Get the child `JFormattedTextField` with `AbstractColorChooserPanel#getComponents()`.
+        - The `JFormattedTextField`s used by the red, green, blue, and alpha `JSpinner`s are not direct children of the RGB color selection panel, so they are not picked up.
+    - Remove the original `Formatter`, which is registered as a `FocusListener`.
+    - Set a `Formatter` that displays an 8-digit hexadecimal code (`#RRGGBBAA`) on the hex color code `JFormattedTextField` with `setFormatterFactory(new DefaultFormatterFactory(formatter))`.
+        - This `Formatter` is based on `javax/swing/colorchooser/ValueFormatter.java`.
+        - To fit 8 digits, the number of columns is increased with `setColumns(9)` and a monospaced font is set.
+    - Reset the chooser panels with `JColorChooser#setChooserPanels(...)` to update the layout.
+        - Setting the same array instance does not fire a property change event, so the chooser panels would not be reinstalled; a copy created with `clone()` is set instead.
+- `valueToString(Object)` converts an `Integer` color value in `argb` format into an 8-digit hexadecimal string with `String.format("%08X", value)`, then reorders it into `rgba` format with `argb.substring(2) + argb.substring(0, 2)`.
+- `stringToValue(String)` reorders an `rgba` hexadecimal color code string into `argb` format with `rgba.substring(6) + rgba.substring(0, 6)` and converts it into an `Integer` color value.
+    - Since the `DocumentFilter` accepts 0 to 8 digits, a string shorter than 8 digits is rejected by throwing a `ParseException`.
+    - `Integer.valueOf(argbStr, 16)`, which works for 6 digits, may throw a `NumberFormatException` for 8 digits because the value can exceed the maximum value of `int`.
+    - This can be avoided by using `Integer.parseUnsignedInt(argbStr, 16)`.
+}}
 
 * Reference [#reference]
 - [https://en.wikipedia.org/wiki/RGBA_color_model RGBA color model - Wikipedia]

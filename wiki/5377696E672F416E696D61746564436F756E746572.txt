@@ -1,0 +1,172 @@
+---
+category: swing
+folder: AnimatedCounter
+title: JComponentに垂直配置した数字のカウントアップアニメーションを実行する
+title-en: Execute a count-up animation for numbers arranged vertically within a JComponent
+tags: [JComponent, Timer, Animation]
+author: aterai
+pubdate: 2026-05-11T00:06:35+09:00
+description: JComponentで数字が垂直回転アニメーションするホイールコンポーネントを作成し、これを各桁に組み合わせてカウンターコンポーネントを作成します。
+summary-ja: JComponentで数字が垂直回転アニメーションするホイールコンポーネントを作成し、これを各桁に組み合わせてカウンターコンポーネントを作成します。
+summary-en: Create a wheel component within a JComponent where the numbers rotate vertically, and combine this with each digit to create a counter component.
+image: https://drive.google.com/uc?id=17S187Lln-cOLq94AIeEdXiknAOIpd8PY
+---
+* Summary [#summary]
+`JComponent`で数字が垂直回転アニメーションするホイールコンポーネントを作成し、これを各桁に組み合わせてカウンターコンポーネントを作成します。
+
+#en{{
+Create a wheel component within a `JComponent` where the numbers rotate vertically, and combine this with each digit to create a counter component.
+}}
+
+#download(https://drive.google.com/uc?id=17S187Lln-cOLq94AIeEdXiknAOIpd8PY)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class DigitWheel extends JComponent {
+  private static final int DIGIT_HEIGHT = 80;
+  private static final int WHEEL_HEIGHT = DIGIT_HEIGHT * 10;
+  private final Timer animationTimer = new Timer(16, e -> animateScroll());
+
+  private double currentY;
+  private double targetY;
+
+  @Override public Dimension getPreferredSize() {
+    return new Dimension(55, DIGIT_HEIGHT);
+  }
+
+  private void animateScroll() {
+    double delta = targetY - currentY;
+    boolean threshold = Math.abs(delta) < .01;
+    if (threshold) {
+      currentY = targetY;
+      animationTimer.stop();
+    } else {
+      // Smoothly decelerate as it approaches the target
+      double speed = Math.min(.25, .5 + Math.abs(delta) / 2000d);
+      currentY += delta * speed;
+    }
+    repaint();
+  }
+
+  public void setTargetDigit(int digit, boolean isReset) {
+    if (isReset) {
+      // For reset, normalize coordinates to return to zero via the shortest path
+      targetY = digit * DIGIT_HEIGHT;
+      currentY %= WHEEL_HEIGHT;
+      if (currentY < 0) {
+        currentY += WHEEL_HEIGHT;
+      }
+    } else {
+      double nextTargetY = digit * DIGIT_HEIGHT;
+      double normalizedY = currentY % WHEEL_HEIGHT;
+      if (normalizedY < 0) {
+        normalizedY += WHEEL_HEIGHT;
+      }
+
+      double distance = nextTargetY - normalizedY;
+      if (distance < 0) {
+        // Ensure the wheel always rotates forward (slot machine style)
+        distance += WHEEL_HEIGHT;
+      }
+      targetY = currentY + distance;
+    }
+
+    if (!animationTimer.isRunning()) {
+      animationTimer.start();
+    }
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setClip(0, 0, getWidth(), getHeight());
+
+    // Draw background
+    g2.setColor(Color.DARK_GRAY);
+    g2.fillRect(0, 0, getWidth(), getHeight());
+
+    g2.setFont(getFont().deriveFont(Font.BOLD, 55f));
+    FontMetrics fm = g2.getFontMetrics();
+
+    for (int i = 0; i < 10; i++) {
+      double posY = (i * DIGIT_HEIGHT) - (currentY % WHEEL_HEIGHT);
+      // Coordinate correction for looping display
+      if (posY < -DIGIT_HEIGHT) {
+        posY += WHEEL_HEIGHT;
+      } else if (posY > WHEEL_HEIGHT - DIGIT_HEIGHT) {
+        posY -= WHEEL_HEIGHT;
+      }
+
+      // Highlight the number when it's near the center
+      double distFromCenter = Math.abs(posY);
+      g2.setColor(distFromCenter < 10.0 ? Color.WHITE : Color.GRAY);
+      int drawX = (getWidth() - fm.stringWidth(String.valueOf(i))) / 2;
+      int drawY = (int) (posY + (DIGIT_HEIGHT / 2d) + (fm.getAscent() / 2d) - 5d);
+      g2.drawString(String.valueOf(i), drawX, drawY);
+    }
+    g2.dispose();
+  }
+}
+}}
+
+* Description [#description]
+- `DigitWheel`
+-- `0-9`の数字を垂直に並べて`Graphics2D#drawString(...)`で描画し、ホイールコンポーネントを作成
+-- ホイール風に見えるように中央に近い数字を明るく強調
+-- `Timer`でホイールの`y`座標を更新して現在の数値が中央に移動するアニメーションをホイールの回転として表現
+-- カウントアップの場合、ホイールはスロットマシンやオドメーター(走行距離計)のように常に前方に回転するアニメーションを実行
+--- リセットの場合、最短ルートで`0`に戻るアニメーションを実行
+-- `Graphics2D#setClip(...)`で表示窓枠内のみ描画
+- `Odometer`
+-- 複数のDigitWheelを保持し、数値を表示するカウンターコンポーネント
+-- このサンプルでは`5`桁分の`DigitWheel`を`FlowLayout`を設定した`JPanel`に追加してカウンターを作成
+-- 以下のように現在の数値の右側の桁(一の位)から順に数値を抽出し対応する`DigitWheel`に割り当てる
+
+#en{{
+- `DigitWheel`
+    - Arrange the digits `0-9` vertically and draw them with `Graphics2D#drawString(...)` to build the wheel component
+    - Highlight the digit nearest the center in white to make it look like a wheel
+    - Update the wheel's `y` coordinate with a `Timer` so that the animation of the current value moving to the center represents the wheel's rotation
+    - When counting up, the wheel always rotates forward, like a slot machine or an odometer
+        - When resetting, animate back to `0` via the shortest path
+    - Draw only within the display window using `Graphics2D#setClip(...)`
+- `Odometer`
+    - A counter component that holds multiple `DigitWheel`s and displays a numeric value
+    - In this sample, five `DigitWheel`s are added to a `JPanel` configured with `FlowLayout` to build the counter
+    - As shown below, digits are extracted starting from the rightmost digit (ones place) of the current value and assigned to the corresponding `DigitWheel`
+}}
+
+#code{{
+class Odometer extends JPanel {
+  private final List<DigitWheel> wheels = new ArrayList<>();
+
+  protected Odometer(int digitCount) {
+    super(new FlowLayout(FlowLayout.CENTER, 4, 0));
+    IntStream.range(0, digitCount).forEach(i -> {
+      DigitWheel wheel = new DigitWheel();
+      wheels.add(wheel);
+      add(wheel);
+    });
+  }
+
+  public void updateValue(int value) {
+    boolean isReset = value == 0;
+    int remainingValue = value;
+    // Process from right to left (ones place first)
+    for (int i = wheels.size() - 1; i >= 0; i--) {
+      int digit = remainingValue % 10;
+      wheels.get(i).setTargetDigit(digit, isReset);
+      remainingValue /= 10;
+    }
+  }
+}
+}}
+
+* Reference [#reference]
+- [[AffineTransformで数字パネルの擬似3D回転を表現するフリップ時計を作成する>Swing/FlipClock]]
+
+* Comment [#comment]
+#comment
+#comment

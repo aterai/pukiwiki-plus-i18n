@@ -2,10 +2,13 @@
 category: swing
 folder: DiagonalHeaderCellBorder
 title: JTableHeaderのTableColumnを斜め線で分割する
+title-en: Split a TableColumn of the JTableHeader with a diagonal line
 tags: [JTableHeader, Border]
 author: aterai
 pubdate: 2023-03-27T00:15:21+09:00
 description: JTableHeaderの第0番目のTableColumnを斜め線で分割して行と列で異なる見出しを表示します。
+summary-ja: JTableHeaderの第0番目のTableColumnを斜め線で分割して行と列で異なる見出しを表示します。
+summary-en: Splits the first TableColumn (index 0) of a JTableHeader with a diagonal line to display separate headings for the rows and the columns.
 image: https://drive.google.com/uc?id=1ZYw3qU1gbO_gq4-6YrfXTlkH35QLEAyf
 hreflang:
     href: https://java-swing-tips.blogspot.com/2023/11/split-tablecolumn-of-jtableheader-with.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTableHeader`の第`0`番目の`TableColumn`を斜め線で分割して行と列で異なる見出しを表示します。
+
+#en{{
+Splits the first `TableColumn` (index `0`) of a `JTableHeader` with a diagonal line to display separate headings for the rows and the columns.
+}}
 
 #download(https://drive.google.com/uc?id=1ZYw3qU1gbO_gq4-6YrfXTlkH35QLEAyf)
 
@@ -23,19 +30,19 @@ JTable table = new JTable(model) {
   @Override public void updateUI() {
     super.updateUI();
     setRowHeight(size);
-    TableCellRenderer hr = new VerticalTableHeaderRenderer();
+    setAutoResizeMode(AUTO_RESIZE_OFF);
+    TableCellRenderer verticalRenderer = new VerticalTableHeaderRenderer();
     TableColumnModel cm = getColumnModel();
-    cm.getColumn(0).setHeaderRenderer(
-        new DiagonallySplitHeaderRenderer());
-    cm.getColumn(0).setPreferredWidth(size * 5);
+    TableColumn firstColumn = cm.getColumn(0);
+    firstColumn.setHeaderRenderer(new DiagonallySplitHeaderRenderer());
+    firstColumn.setPreferredWidth(size * 5);
     for (int i = 1; i < cm.getColumnCount(); i++) {
       TableColumn tc = cm.getColumn(i);
-      tc.setHeaderRenderer(hr);
+      tc.setHeaderRenderer(verticalRenderer);
       tc.setPreferredWidth(size);
     }
   }
 };
-table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 
 JScrollPane scroll = new JScrollPane(table);
 scroll.setColumnHeader(new JViewport() {
@@ -62,23 +69,62 @@ class DiagonallySplitBorder extends MatteBorder {
         RenderingHints.KEY_ANTIALIASING,
         RenderingHints.VALUE_ANTIALIAS_ON);
     g2.setPaint(getMatteColor());
-    g2.drawLine(0, 0, c.getWidth() - 1, c.getHeight() - 1);
+    g2.drawLine(0, 0, width - 1, height - 1);
     g2.dispose();
+  }
+}
+
+class DiagonallySplitHeaderRenderer implements TableCellRenderer {
+  private final JPanel panel = new JPanel(new BorderLayout());
+
+  protected DiagonallySplitHeaderRenderer() {
+    JLabel columnHeader = new JLabel(
+        "TOP-RIGHT", null, SwingConstants.RIGHT);
+    columnHeader.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 4));
+    JLabel rowHeader = new JLabel(
+        "BOTTOM-LEFT", null, SwingConstants.LEFT);
+    rowHeader.setBorder(BorderFactory.createEmptyBorder(0, 4, 8, 0));
+    panel.setOpaque(true);
+    panel.setBackground(Color.WHITE);
+    panel.setBorder(new DiagonallySplitBorder(0, 0, 1, 1, Color.GRAY));
+    panel.add(columnHeader, BorderLayout.NORTH);
+    panel.add(rowHeader, BorderLayout.SOUTH);
+  }
+
+  @Override public Component getTableCellRendererComponent(
+      JTable table, Object value, boolean isSelected,
+      boolean hasFocus, int row, int column) {
+    return panel;
   }
 }
 }}
 
 * Description [#description]
-- `JScrollPane`の`ColumnHeader`の高さを変更してその内部に配置される`JTableHeader`の高さも変更して列タイトル文字列を回転して垂直表示
+- `JScrollPane`の`ColumnHeader`の高さを変更してその内部に配置される`JTableHeader`の高さも変更し、第`1`番目以降の`TableColumn`の列タイトル文字列を回転して垂直表示
 -- [[JTableHeaderの高さを変更>Swing/TableHeaderHeight]]
 -- [[JTableHeaderの列タイトル文字列を回転して垂直表示する>Swing/VerticalColumnTableHeader]]
 - 第`0`番目の`TableColumn`を取得し`TableColumn#setHeaderRenderer(...)`で`DiagonallySplitHeaderRenderer`を設定
--- `DiagonallySplitHeaderRenderer`に`MatteBorder`を継承して上下左右の罫線と斜め線を描画可能な`Border`を設定
--- 斜め線は`MatteBorder#paintBorder(...)`をオーバーライドして`Border`として描画
+-- `DiagonallySplitHeaderRenderer`に`MatteBorder`を継承して右と下の罫線と斜め線を描画可能な`Border`を設定
+-- 斜め線は`MatteBorder#paintBorder(...)`をオーバーライドし、引数で渡された描画領域(`x`, `y`, `width`, `height`)の左上隅から右下隅に向けて`Border`として描画
 -- [[JTextAreaの背景に画像を表示>Swing/CentredBackgroundBorder]]
 - 行と列の見出しは別々に`JLabel`で作成して`BorderLayout`を設定した`JPanel`の上下に配置
 -- 列見出し用の`JLabel`は`SwingConstants.RIGHT`で右寄せで表示するよう設定し、`BorderLayout.NORTH`で`JPanel`の上辺に配置
 -- 行見出し用の`JLabel`は`SwingConstants.LEFT`で左寄せで表示するよう設定し、`BorderLayout.SOUTH`で`JPanel`の下辺に配置
+-- 見出しの内容は固定なので`JLabel`や`JPanel`の生成、余白や`Border`の設定などはコンストラクタで一度だけ実行し、`getTableCellRendererComponent(...)`では作成済みの`JPanel`を返すのみ
+
+#en{{
+- The height of the `ColumnHeader` of the `JScrollPane` is changed, which also changes the height of the `JTableHeader` placed inside it, and the column titles of the `TableColumn`s from index `1` onward are rotated and displayed vertically.
+    - [[Change the height of the JTableHeader>Swing/TableHeaderHeight]]
+    - [[Rotate the column title strings of a JTableHeader and display them vertically>Swing/VerticalColumnTableHeader]]
+- The `TableColumn` at index `0` is retrieved and a `DiagonallySplitHeaderRenderer` is set with `TableColumn#setHeaderRenderer(...)`.
+    - The `DiagonallySplitHeaderRenderer` uses a `Border` that extends `MatteBorder` to draw the right and bottom lines as well as a diagonal line.
+    - The diagonal line is painted as part of the `Border` by overriding `MatteBorder#paintBorder(...)`, running from the upper-left corner to the lower-right corner of the painting area passed as arguments (`x`, `y`, `width`, `height`).
+    - [[Display an image in the background of a JTextArea>Swing/CentredBackgroundBorder]]
+- The row and column headings are created as separate `JLabel`s and placed at the top and bottom of a `JPanel` with a `BorderLayout`.
+    - The column heading `JLabel` is right-aligned with `SwingConstants.RIGHT` and placed along the top edge of the `JPanel` with `BorderLayout.NORTH`.
+    - The row heading `JLabel` is left-aligned with `SwingConstants.LEFT` and placed along the bottom edge of the `JPanel` with `BorderLayout.SOUTH`.
+    - Because the headings are fixed, the `JLabel`s and the `JPanel` are created, and their padding and `Border` are configured, only once in the constructor; `getTableCellRendererComponent(...)` simply returns the prepared `JPanel`.
+}}
 
 * Reference [#reference]
 - [[JTableのセルを斜めに分割する>Swing/DiagonallySplitCellCalendar]]

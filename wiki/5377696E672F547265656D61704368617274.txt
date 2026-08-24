@@ -1,0 +1,193 @@
+---
+category: swing
+folder: TreemapChart
+title: TreeModelの階層データからツリーマップ図を作成する
+title-en: Creating a treemap chart from hierarchical TreeModel data
+tags: [JTree, TreeModel, TreePath, JPanel, Graphics, MouseListener]
+author: aterai
+pubdate: 2026-11-02T04:07:26+09:00
+description: JTreeのTreeModelがもつ階層データをSquarifiedツリーマップとしてJPanelに描画し、JTreeのノード選択やマウスクリックと相互に連動させます。
+summary-ja: JTreeのTreeModelがもつ階層データをSquarifiedツリーマップとしてJPanelに描画し、JTreeのノード選択やマウスクリックと相互に連動させます。
+summary-en: Draws the hierarchical data of a JTree's TreeModel as a squarified treemap on a JPanel, and synchronizes it with JTree node selection and mouse clicks.
+image: https://drive.google.com/uc?id=1QEbX5Q6r-BdqM19ZvrgQS9GSY_3QTAM0
+---
+* Summary [#summary]
+`JTree`の`TreeModel`がもつ階層データを`Squarified`ツリーマップとして`JPanel`に描画し、`JTree`のノード選択やマウスクリックと相互に連動させます。
+
+#en{{
+Draws the hierarchical data of a `JTree`'s `TreeModel` as a squarified treemap on a `JPanel`, and synchronizes it with `JTree` node selection and mouse clicks.
+}}
+
+#download(https://drive.google.com/uc?id=1QEbX5Q6r-BdqM19ZvrgQS9GSY_3QTAM0)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+private void drawNode(
+    Graphics2D g2, DefaultMutableTreeNode node,
+    Rectangle2D area, float hue, double maxWeight) {
+  Rectangle2D rect = deflate(area, GAP);
+  if (rect.isEmpty()) {
+    return;
+  }
+  rectMap.put(node, rect);
+  if (node.isLeaf()) {
+    drawLeaf(g2, node, rect, hue, maxWeight);
+  } else {
+    List<DefaultMutableTreeNode> children = getChildren(node);
+    List<Rectangle2D> rects = SquarifyUtils.squarify(
+        getWeights(children), rect);
+    for (int i = 0; i < children.size(); i++) {
+      drawNode(g2, children.get(i), rects.get(i), hue, maxWeight);
+    }
+  }
+}
+
+// ...
+
+// Squarified Treemaps:
+// Mark Bruls, Kees Huizing, and Jarke J. van Wijk
+// https://www.win.tue.nl/~vanwijk/stm.pdf
+final class SquarifyUtils {
+  private SquarifyUtils() {
+    /* Singleton */
+  }
+
+  public static List<Rectangle2D> squarify(
+      List<Double> weights, Rectangle2D area) {
+    int size = weights.size();
+    List<Rectangle2D> rects = new ArrayList<>(
+        Collections.nCopies(size, area));
+    double total = weights.stream()
+        .mapToDouble(Double::doubleValue).sum();
+    if (total > 0d && !area.isEmpty()) {
+      double scale = area.getWidth() * area.getHeight() / total;
+      Rectangle2D rest = new Rectangle2D.Double();
+      rest.setRect(area);
+      int idx = 0;
+      while (idx < size && !rest.isEmpty()) {
+        idx = layoutRow(weights, scale, idx, rest, rects);
+      }
+    }
+    return rects;
+  }
+
+  // Lay out one row, shrink the remaining area,
+  // and return the next start index
+  private static int layoutRow(
+      List<Double> weights, double scale, int idx,
+      Rectangle2D rest, List<Rectangle2D> rects) {
+    boolean horizontal = rest.getWidth() >= rest.getHeight();
+    double side = horizontal ? rest.getHeight() : rest.getWidth();
+    // A row that ends where it starts would leave the remaining
+    // area unchanged: consume at least one rectangle to avoid
+    // an infinite loop
+    int end = Math.max(
+        getRowEnd(weights, scale, idx, side), idx + 1);
+    double rowSum = weights.subList(idx, end).stream()
+        .mapToDouble(Double::doubleValue).sum() * scale;
+    double thickness = rowSum / side;
+    double offset = 0d;
+    for (int i = idx; i < end; i++) {
+      double len = weights.get(i) * scale / thickness;
+      Rectangle2D r;
+      if (horizontal) {
+        r = new Rectangle2D.Double(
+            rest.getX(), rest.getY() + offset, thickness, len);
+      } else {
+        r = new Rectangle2D.Double(
+            rest.getX() + offset, rest.getY(), len, thickness);
+      }
+      rects.set(i, r);
+      offset += len;
+    }
+    if (horizontal) {
+      rest.setRect(rest.getX() + thickness, rest.getY(),
+          rest.getWidth() - thickness, rest.getHeight());
+    } else {
+      rest.setRect(rest.getX(), rest.getY() + thickness,
+          rest.getWidth(), rest.getHeight() - thickness);
+    }
+    return end;
+  }
+
+  // Grow the current row while the worst aspect ratio improves
+  private static int getRowEnd(
+      List<Double> weights, double scale, int idx, double side) {
+    double rowSum = 0d;
+    double min = Double.MAX_VALUE;
+    double max = 0d;
+    double worst = Double.MAX_VALUE;
+    int end = idx;
+    while (end < weights.size()) {
+      double a = weights.get(end) * scale;
+      double w = worstAspect(
+          rowSum + a, Math.min(min, a), Math.max(max, a), side);
+      if (w > worst) {
+        break;
+      }
+      worst = w;
+      rowSum += a;
+      min = Math.min(min, a);
+      max = Math.max(max, a);
+      end += 1;
+    }
+    return end;
+  }
+
+  private static double worstAspect(
+      double sum, double min, double max, double side) {
+    double s2 = sum * sum;
+    double w2 = side * side;
+    return Math.max(w2 * max / s2, s2 / (w2 * min));
+  }
+}
+}}
+
+* Description [#description]
+- `JTree`のデフォルト`TreeModel`から取得した階層データをツリーマップとして`JPanel`に描画する`TreemapPanel`を作成
+-- 葉ノードの`UserObject`はタイトルとランダムな重みをもつオブジェクトに置換し、各矩形の面積がこの重みに比例するようレイアウト
+-- 中間ノードの重みは、その子孫の葉ノードがもつ重みの合計
+- 矩形の配置は`Squarified Treemaps`アルゴリズムで計算
+-- レイアウトの計算は`SquarifyUtils#squarify(...)`に分離し、重みのリストと配置領域から矩形のリストを生成
+-- 残り領域の短辺に沿って矩形を`1`行ずつ配置し、行内の最悪アスペクト比が改善しなくなるまで行に矩形を追加することで、各矩形をできるだけ正方形に近づける
+-- ルート直下の子ノードで全体領域を分割した後、各子ノードの内部領域を再帰的に分割するため、任意の深さの階層に対応
+-- 矩形は描画前に上下左右を`1px`ずつ縮小してタイル間に隙間を作り、グループの境界を視認しやすくする
+-- レイアウトは`paintComponent(...)`のたびに再計算するので、パネルのリサイズにも追従
+- 矩形の色はルート直下の子ノードごとに色相を等間隔で割り当て、葉ノードの彩度は重みが大きいほど濃くなるよう`Color.getHSBColor(...)`で生成
+-- ノード名のラベルは矩形の内側に収まる場合のみ中央に描画
+-- ラベルの文字色は背景色の輝度(`ITU-R BT.601`)から算出し、暗い背景では白、明るい背景では黒を使用
+- レイアウト時にノードと矩形の対応を`Map`に記録し、`JTree`とツリーマップの選択を相互に連動
+-- `TreeSelectionListener`で`JTree`の選択パスの変更を受け取り、対応する矩形を太枠でハイライト
+--- 中間ノードが選択された場合は、半透明の白を重ねてグループ全体を強調
+-- ツリーマップがクリックされた場合は、クリック位置を含む矩形のうち`DefaultMutableTreeNode#getLevel()`が最大になる最深のノードを検索し、`JTree#setSelectionPath(...)`と`JTree#scrollPathToVisible(...)`で該当ノードを選択、表示
+--- 矩形が存在しない余白がクリックされた場合は`JTree#clearSelection()`で選択を解除
+
+#en{{
+- Create `TreemapPanel`, which draws the hierarchical data obtained from the default `TreeModel` of a `JTree` as a treemap on a `JPanel`
+    - The `UserObject` of each leaf node is replaced with an object that has a title and a random weight, and the rectangles are laid out so that their areas are proportional to this weight
+    - The weight of an intermediate node is the sum of the weights of its descendant leaf nodes
+- The placement of the rectangles is computed with the `Squarified Treemaps` algorithm
+    - The layout computation is separated into `SquarifyUtils#squarify(...)`, which generates a list of rectangles from a list of weights and the area to fill
+    - Rows of rectangles are placed one by one along the short side of the remaining area, and rectangles are added to the current row until the worst aspect ratio in the row stops improving, so that each rectangle becomes as close to a square as possible
+    - After the whole area is divided among the children of the root, the inner area of each child is divided recursively, so hierarchies of arbitrary depth are supported
+    - Each rectangle is shrunk by `1px` on all four sides before painting to create gaps between the tiles and make the group boundaries easier to see
+    - The layout is recomputed on every `paintComponent(...)` call, so it also follows resizing of the panel
+- The color of each rectangle is generated with `Color.getHSBColor(...)`: a hue is assigned at even intervals to each child of the root, and the saturation of a leaf node becomes stronger as its weight increases
+    - The label with the node name is drawn in the center of a rectangle only when it fits inside it
+    - The text color of the label is computed from the luma (`ITU-R BT.601`) of the background color: white is used on dark backgrounds and black on light backgrounds
+- The correspondence between nodes and rectangles is recorded in a `Map` during layout, so that the selection of the `JTree` and the treemap are synchronized in both directions
+    - A `TreeSelectionListener` receives changes of the selection path of the `JTree` and highlights the corresponding rectangle with a thick outline
+        - When an intermediate node is selected, a translucent white overlay emphasizes the whole group
+    - When the treemap is clicked, the deepest node whose rectangle contains the clicked position, i.e. the one with the largest `DefaultMutableTreeNode#getLevel()`, is searched for, and that node is selected and shown with `JTree#setSelectionPath(...)` and `JTree#scrollPathToVisible(...)`
+        - When the margin outside any rectangle is clicked, the selection is cleared with `JTree#clearSelection()`
+}}
+
+* Reference [#reference]
+- [https://www.win.tue.nl/~vanwijk/stm.pdf Squarified Treemaps]
+- [https://en.wikipedia.org/wiki/Treemapping Treemapping - Wikipedia]
+- [[JTreeのノードを展開・折り畳み>Swing/ExpandAllNodes]]
+- [[JListでウィークカレンダーを作成してヒートマップを表示する>Swing/CalendarHeatmapList]]
+
+* Comment [#comment]
+#comment
+#comment

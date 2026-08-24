@@ -116,7 +116,7 @@ final class LookAndFeelUtils {
 * Description [#description]
 - アプリケーションと同時に`Look And Feel`を切り替えるための別パネルを起動して、対象アプリケーションのソースコードを変更することなく`LookAndFeel`の変更がテスト可能
 
-- このサンプルではデフォルト以外の`Look And Feel`として`FlatLightLaf`と`FlatDarkLaf`を追加して以下のように`Boot-Class-Path`を指定してコンパイルしている
+- このサンプルではデフォルト以外の`Look And Feel`として`FlatLightLaf`と`FlatDarkLaf`を追加して以下のように`Class-Path`で`FlatLaf`の`jar`を指定してコンパイルしている
 #code{{
 <target name="package" depends="compile">
   <jar jarfile="${build.dir}/${name}-${version}.jar" basedir="${build.dest}">
@@ -124,13 +124,15 @@ final class LookAndFeelUtils {
       <!--attribute name="Main-Class" value="${main.class}" /-->
       <!--attribute name="Agent-Class" value="${main.class}" /-->
       <attribute name="Premain-Class" value="${main.class}" />
-      <attribute name="Class-Path" value="${runtime.classpath}" />
+      <attribute name="Class-Path" value="flatlaf-3.7.jar" />
       <attribute name="Can-Retransform-Classes" value="true"/>
-      <attribute name="Boot-Class-Path" value="flatlaf-3.5.jar" />
+      <!-- attribute name="Boot-Class-Path" value="flatlaf-3.5.jar" / -->
     </manifest>
   </jar>
 </target>
 }}
+-- `-javaagent`で指定した`jar`はシステムクラスパスに追加されるため、そのマニフェストの`Class-Path`属性はアプリケーションクラスローダーで解決される
+-- 以前は`Boot-Class-Path`属性で`FlatLaf`の`jar`を指定していたが、`FlatLaf 3.6`以降では`UI`委譲クラスの遅延ロードで`FlatLaf.class.getClassLoader().loadClass(...)`を使用するため、ブートストラップクラスローダーで読み込むと`getClassLoader()`が`null`になり`NullPointerException`が発生する
 
 - `javaagent`を使用するため、`JDK 1.6`以上で以下のように起動する
 #code{{

@@ -2,51 +2,80 @@
 category: swing
 folder: FileChooserSortKeys
 title: JFileChooserの詳細表示でソートする列を指定する
+title-en: Specify the sort column in the details view of a JFileChooser
 tags: [JFileChooser, JTable]
 author: aterai
 pubdate: 2024-07-08T01:45:40+09:00
 description: JFileChooserの詳細表示で使用するJTableが初期状態でソートする列を指定します。
+summary-ja: JFileChooserの詳細表示で使用するJTableが初期状態でソートする列を指定します。
+summary-en: Specifies the column by which the JTable used in the details view of a JFileChooser is initially sorted.
 image: https://drive.google.com/uc?id=1LTwHuFGMBhjtnq2DZ4NSR765DYOeqXjW
 ---
 * Summary [#summary]
 `JFileChooser`の詳細表示で使用する`JTable`が初期状態でソートする列を指定します。
 
+#en{{
+Specifies the column by which the `JTable` used in the details view of a `JFileChooser` is initially sorted.
+}}
+
 #download(https://drive.google.com/uc?id=1LTwHuFGMBhjtnq2DZ4NSR765DYOeqXjW)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private JFileChooser makeFileChooser() {
+private JFileChooser createFileChooser() {
   return new JFileChooser() {
-    private transient AncestorListener handler = null;
+    // Do not initialize this field explicitly: the initializer runs after the
+    // super constructor and would discard the listener set in updateUI()
+    private transient AncestorListener handler;
 
     @Override public void updateUI() {
       removeAncestorListener(handler);
       super.updateUI();
-      handler = new AncestorListener() {
-        @Override public void ancestorAdded(AncestorEvent e) {
-          JFileChooser fc = (JFileChooser) e.getComponent();
-          SwingUtils.setViewTypeDetails(fc);
-          SwingUtils.descendants(fc)
-              .filter(JTable.class::isInstance)
-              .map(JTable.class::cast)
-              .findFirst()
-              .ifPresent(table -> {
-                List<?> sortKeys = table.getRowSorter().getSortKeys();
-                int col = model.getNumber().intValue();
-                if (col < 0) {
-                  table.getRowSorter().setSortKeys(Collections.emptyList());
-                } else if (sortKeys.isEmpty() && col < table.getColumnCount()) {
-                  SortOrder order = combo.getItemAt(combo.getSelectedIndex());
-                  RowSorter.SortKey key = new RowSorter.SortKey(col, order);
-                  table.getRowSorter().setSortKeys(Collections.singletonList(key));
-                }
-              });
-        }
-        // ...
-      };
+      handler = new TableSortKeyHandler();
       addAncestorListener(handler);
     }
   };
+}
+
+private static void setTableSortKey(JTable table, int column, SortOrder order) {
+  RowSorter<? extends TableModel> sorter = table.getRowSorter();
+  if (sorter != null) {
+    // An UNSORTED key is treated the same as no key, otherwise it would
+    // prevent the sort column from being changed the next time
+    boolean unsorted = sorter.getSortKeys()
+        .stream()
+        .allMatch(key -> key.getSortOrder() == SortOrder.UNSORTED);
+    if (column < 0) {
+      sorter.setSortKeys(Collections.emptyList());
+    } else if (unsorted && column < table.getColumnCount()) {
+      RowSorter.SortKey key = new RowSorter.SortKey(column, order);
+      sorter.setSortKeys(Collections.singletonList(key));
+    }
+  }
+}
+
+private final class TableSortKeyHandler implements AncestorListener {
+  @Override public void ancestorAdded(AncestorEvent e) {
+    JFileChooser fc = (JFileChooser) e.getComponent();
+    SwingUtils.setViewTypeDetails(fc);
+    SwingUtils.descendants(fc)
+        .filter(JTable.class::isInstance)
+        .map(JTable.class::cast)
+        .findFirst()
+        .ifPresent(table -> {
+          int column = model.getNumber().intValue();
+          SortOrder order = combo.getItemAt(combo.getSelectedIndex());
+          setTableSortKey(table, column, order);
+        });
+  }
+
+  @Override public void ancestorRemoved(AncestorEvent e) {
+    /* not needed */
+  }
+
+  @Override public void ancestorMoved(AncestorEvent e) {
+    /* not needed */
+  }
 }
 }}
 
@@ -57,9 +86,21 @@ private JFileChooser makeFileChooser() {
 -- [[Containerの子Componentを再帰的にすべて取得する>Swing/GetComponentsRecursively]]
 - 詳細表示用`JTable`から`RowSorter`を取得し`RowSorter#setSortKeys(...)`でソートする列を指定
 -- [[JTableがデフォルトでソートする列を設定する>Swing/DefaultSortingColumn]]
-- このサンプルでは初回やソートキーが空の場合`JSpinner`でソートする列、`JComboBox<SortOrder>`でソート方向を指定可能
+- このサンプルでは初回やソートキーが空、または`SortOrder.UNSORTED`のみの場合`JSpinner`でソートする列、`JComboBox<SortOrder>`でソート方向を指定可能
 -- それ以外の場合は前回設定したソート状態を維持する
--- ソートする列を`-1`にした場合、`table.getRowSorter().setSortKeys(Collections.emptyList())`で空のソートキーを設定してソート状態をリセットする
+-- ソートする列を`-1`にした場合、`RowSorter#setSortKeys(Collections.emptyList())`で空のソートキーを設定してソート状態をリセットする
+
+#en{{
+- Add an `AncestorListener` to the `JFileChooser`
+    - [[JFileChooserを開いたときの初期フォーカスを設定する>Swing/FileChooserInitialFocus]]
+- Search for the `JTable` for the details view in `ancestorAdded(AncestorEvent)`, which is called when `setVisible(true)` is invoked on the parent dialog of the `JFileChooser`
+    - [[Containerの子Componentを再帰的にすべて取得する>Swing/GetComponentsRecursively]]
+- Get the `RowSorter` from the details view `JTable` and specify the sort column with `RowSorter#setSortKeys(...)`
+    - [[JTableがデフォルトでソートする列を設定する>Swing/DefaultSortingColumn]]
+- In this example, the first time or when the sort keys are empty or contain only `SortOrder.UNSORTED`, the sort column can be specified with a `JSpinner` and the sort order with a `JComboBox<SortOrder>`
+    - Otherwise, the previously set sort state is kept
+    - If the sort column is set to `-1`, empty sort keys are set with `RowSorter#setSortKeys(Collections.emptyList())` to reset the sort state
+}}
 
 * Reference [#reference]
 - [[JFileChooserを開いたときの初期フォーカスを設定する>Swing/FileChooserInitialFocus]]

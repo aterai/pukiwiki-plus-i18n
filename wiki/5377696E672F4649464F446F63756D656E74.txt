@@ -2,72 +2,130 @@
 category: swing
 folder: FIFODocument
 title: JTextAreaに表示できる行数を制限
-tags: [JTextArea, DocumentListener]
+title-en: Limit the number of lines that can be displayed in JTextArea
+tags: [JTextArea, DocumentListener, DocumentFilter]
 author: aterai
 pubdate: 2006-02-27T11:11:21+09:00
 description: ドキュメントのサイズを一定にして、JTextAreaなど表示できる行数を制限します。
+summary-ja: ドキュメントのサイズを一定にして、JTextAreaなど表示できる行数を制限します。
+summary-en: This keeps the document size constant and limits the number of lines that can be displayed, such as in a JTextArea.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMafjL8xI/AAAAAAAAAZI/-KMSGPcn0jM/s800/FIFODocument.png
 ---
 * Summary [#summary]
 ドキュメントのサイズを一定にして、`JTextArea`など表示できる行数を制限します。[https://community.oracle.com/thread/1479784 Swing (Archive) - JTextArea Memory Overflow ??]にあるソースコードを参考にしています。
 
+#en{{
+This keeps the document size constant and limits the number of lines that can be displayed, such as in `JTextArea`. It is based on the source code in [https://community.oracle.com/thread/1479784 Swing (Archive) - JTextArea Memory Overflow ??].
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMafjL8xI/AAAAAAAAAZI/-KMSGPcn0jM/s800/FIFODocument.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-jta.setEditable(false);
-jta.getDocument().addDocumentListener(new DocumentListener() {
-  @Override public void insertUpdate(DocumentEvent e) {
-    final Document doc = jta.getDocument();
-    final Element root = doc.getDefaultRootElement();
-    if (root.getElementCount() <= maxLines) return;
-    EventQueue.invokeLater(new Runnable() {
-      @Override public void run() {
-        removeLines(doc, root);
-      }
-    });
-    jta.setCaretPosition(doc.getLength());
+JTextArea textArea1 = new JTextArea();
+textArea1.getDocument().addDocumentListener(new FifoDocumentListener(textArea1));
+textArea1.setEditable(false);
+// ...
+class FifoDocumentListener implements DocumentListener {
+  private static final int MAX_LINES = 10;
+  private final JTextComponent textComponent;
+
+  protected FifoDocumentListener(JTextComponent textComponent) {
+    this.textComponent = textComponent;
   }
 
-  private void removeLines(Document doc, Element root) {
-    Element fl = root.getElement(0);
-    try {
-      doc.remove(0, fl.getEndOffset());
-    } catch (BadLocationException ble) {
-      System.out.println(ble);
+  @Override public void insertUpdate(DocumentEvent e) {
+    Document doc = e.getDocument();
+    if (doc.getDefaultRootElement().getElementCount() > MAX_LINES) {
+      // A Document cannot be mutated from within its DocumentListener notification,
+      // so the removal is deferred until the current event has been processed.
+      EventQueue.invokeLater(() -> {
+        removeExcessLines(doc);
+        textComponent.setCaretPosition(doc.getLength());
+      });
     }
   }
 
-  @Override public void removeUpdate(DocumentEvent e) {}
+  private static void removeExcessLines(Document doc) {
+    // Remove all leading lines exceeding MAX_LINES at once (also handles multi-line inserts)
+    Element root = doc.getDefaultRootElement();
+    int excess = root.getElementCount() - MAX_LINES;
+    if (excess > 0) {
+      try {
+        doc.remove(0, root.getElement(excess - 1).getEndOffset());
+      } catch (BadLocationException ex) {
+        // should never happen
+        RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+        wrap.initCause(ex);
+        throw wrap;
+      }
+    }
+  }
 
-  @Override public void changedUpdate(DocumentEvent e) {}
-});
-Timer timer = new Timer(100, () -> {
-  String s = new Date().toString();
-  jta.append((jta.getDocument().getLength() > 0) ? "\n" + s : s);
-});
+  @Override public void removeUpdate(DocumentEvent e) {
+    /* not needed */
+  }
+
+  @Override public void changedUpdate(DocumentEvent e) {
+    /* not needed */
+  }
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`1`行追加した時に規定の行数を越えている場合、先頭の`1`行を削除する`DocumentListener`を作成し、これを`JTextArea`に設定しています。
+上記のサンプルでは、テキストを追加した時に規定の行数を越えている場合、超過した先頭行をまとめて削除する`DocumentListener`を作成し、これを`JTextArea`に設定しています。
 
-- `10`行以上になると先頭行から削除
-- 複数行テキストのペーストには未対応
--- 参考: [https://community.oracle.com/thread/1479784 Swing (Archive) - JTextArea Memory Overflow ??]は複数行貼り込みに対応している
+- `10`行を超えると先頭行から削除
+- `DocumentListener`の通知中は`Document`を変更できないため、行の削除は`EventQueue.invokeLater(...)`で後回しにして実行している
+- 超過行数分の先頭行をまとめて削除するので、複数行テキストの追加にも対応可能
+-- 参考: [https://community.oracle.com/thread/1479784 Swing (Archive) - JTextArea Memory Overflow ??]
+
+#en{{
+In the above example, a `DocumentListener` that removes the excess leading lines all at once when text is added beyond the specified number of lines is created and set to the `JTextArea`.
+
+- When the number of lines exceeds `10`, lines are removed starting from the first line
+- Since a `Document` cannot be modified while a `DocumentListener` is being notified, the line removal is deferred using `EventQueue.invokeLater(...)`
+- Because all the leading lines exceeding the limit are removed together, adding multi-line text is also supported
+    - Reference: [https://community.oracle.com/thread/1479784 Swing (Archive) - JTextArea Memory Overflow ??]
+}}
+
 - `DocumentListener`ではなく以下のような`DocumentFilter`を設定する方法もある
+-- `JTextArea#append(...)`は`DocumentFilter#insertString(...)`、キー入力や貼り込みは`DocumentFilter#replace(...)`を経由するので、両方をオーバーライドして超過行を削除している
+-- `DocumentFilter`内では`FilterBypass`で直接`Document`を変更できるので、`invokeLater(...)`で後回しにする必要はない
+
+#en{{
+- Alternatively, a `DocumentFilter` like the one below can be set instead of a `DocumentListener`
+    - Since `JTextArea#append(...)` goes through `DocumentFilter#insertString(...)` and key input or pasting goes through `DocumentFilter#replace(...)`, both are overridden to remove the excess lines
+    - Within a `DocumentFilter`, the `Document` can be modified directly via `FilterBypass`, so there is no need to defer it with `invokeLater(...)`
+}}
+
 #code{{
-((AbstractDocument) ta.getDocument()).setDocumentFilter(new FIFODocumentFilter());
+JTextArea textArea2 = new JTextArea();
+Document doc2 = textArea2.getDocument();
+if (doc2 instanceof AbstractDocument) {
+  ((AbstractDocument) doc2).setDocumentFilter(new FifoDocumentFilter());
+}
 // ...
-class FIFODocumentFilter extends DocumentFilter {
+class FifoDocumentFilter extends DocumentFilter {
   private static final int MAX_LINES = 10;
-  @Override public void insertString(
-      DocumentFilter.FilterBypass fb, int offset,
-      String string, AttributeSet attr)
-      throws BadLocationException {
-    fb.insertString(offset, string, attr);
+
+  @Override public void insertString(FilterBypass fb, int offset, String text, AttributeSet attr) throws BadLocationException {
+    fb.insertString(offset, text, attr);
+    removeExcessLines(fb);
+  }
+
+  // Typing and pasting in a JTextComponent go through replace(...), not insertString(...)
+  @Override public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs) throws BadLocationException {
+    fb.replace(offset, length, text, attrs);
+    removeExcessLines(fb);
+  }
+
+  private static void removeExcessLines(FilterBypass fb) throws BadLocationException {
+    // Remove all leading lines exceeding MAX_LINES at once (also handles multi-line inserts)
     Element root = fb.getDocument().getDefaultRootElement();
-    if (root.getElementCount() > MAX_LINES) {
-      fb.remove(0, root.getElement(0).getEndOffset());
+    int excess = root.getElementCount() - MAX_LINES;
+    if (excess > 0) {
+      fb.remove(0, root.getElement(excess - 1).getEndOffset());
     }
   }
 }

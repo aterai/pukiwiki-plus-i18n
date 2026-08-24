@@ -2,34 +2,42 @@
 category: swing
 folder: SpinnerLocalDateTimeModel
 title: JSpinnerでLocalDateTimeを使用する
+title-en: Use LocalDateTime in a JSpinner
 tags: [JSpinner, SpinnerModel, LocalDateTime, JFormattedTextField, Calendar]
 author: aterai
 pubdate: 2015-02-02T00:12:04+09:00
 description: DateやCalendarなどを使用するSpinnerDateModelの代わりに、JDK 8で導入されたLocalDateTimeなどを使用するSpinnerModelを作成して、JSpinnerで日付を選択します。
+summary-ja: DateやCalendarなどを使用するSpinnerDateModelの代わりに、JDK 8で導入されたLocalDateTimeなどを使用するSpinnerModelを作成して、JSpinnerで日付を選択します。
+summary-en: Creates a SpinnerModel that uses LocalDateTime and related classes introduced in JDK 8, instead of SpinnerDateModel, which uses Date, Calendar, and so on, to select dates with a JSpinner.
 image: https://lh4.googleusercontent.com/-eqirUqK4YWc/VM4--ZB0j_I/AAAAAAAANwI/rsoFU67UgI8/s800/SpinnerLocalDateTimeModel.png
 ---
 * Summary [#summary]
 `Date`や`Calendar`などを使用する`SpinnerDateModel`の代わりに、`JDK 8`で導入された`LocalDateTime`などを使用する`SpinnerModel`を作成して、`JSpinner`で日付を選択します。
 
+#en{{
+Creates a `SpinnerModel` that uses `LocalDateTime` and related classes introduced in `JDK 8`, instead of `SpinnerDateModel`, which uses `Date`, `Calendar`, and so on, to select dates with a `JSpinner`.
+}}
+
 #download(https://lh4.googleusercontent.com/-eqirUqK4YWc/VM4--ZB0j_I/AAAAAAAANwI/rsoFU67UgI8/s800/SpinnerLocalDateTimeModel.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class SpinnerLocalDateTimeModel extends AbstractSpinnerModel implements Serializable {
-  private Comparable<ChronoLocalDateTime<?>> start, end;
-  private ChronoLocalDateTime<?> value;
-  private TemporalUnit temporalUnit;
+class SpinnerLocalDateTimeModel extends AbstractSpinnerModel {
+  private transient Comparable<ChronoLocalDateTime<?>> start;
+  private transient Comparable<ChronoLocalDateTime<?>> end;
+  private transient ChronoLocalDateTime<?> value;
+  private transient TemporalUnit temporalUnit;
 
-  public SpinnerLocalDateTimeModel(
+  protected SpinnerLocalDateTimeModel(
       ChronoLocalDateTime<?> value,
       Comparable<ChronoLocalDateTime<?>> start,
       Comparable<ChronoLocalDateTime<?>> end,
       TemporalUnit temporalUnit) {
     super();
-    if (Objects.nonNull(start) && start.compareTo(value) >= 0
-        || Objects.nonNull(end) && end.compareTo(value) <= 0) {
-      throw new IllegalArgumentException("(start <= value <= end) is false");
-    }
+    // if (Objects.nonNull(start) && start.compareTo(value) > 0 ||
+    //     Objects.nonNull(end) && end.compareTo(value) < 0) {
+    //   throw new IllegalArgumentException("(start <= value <= end) is false");
+    // }
     this.value = Optional.ofNullable(value)
         .orElseThrow(() -> new IllegalArgumentException("value is null"));
     this.start = start;
@@ -37,10 +45,9 @@ class SpinnerLocalDateTimeModel extends AbstractSpinnerModel implements Serializ
     this.temporalUnit = temporalUnit;
   }
 
-  public void setStart(Comparable<ChronoLocalDateTime<?>> start) {
-    if (Objects.isNull(start) ? Objects.nonNull(this.start)
-                              : !Objects.equals(start, this.start)) {
-      this.start = start;
+  public void setStart(Comparable<ChronoLocalDateTime<?>> startDate) {
+    if (!Objects.equals(startDate, start)) {
+      start = startDate;
       fireStateChanged();
     }
   }
@@ -49,10 +56,9 @@ class SpinnerLocalDateTimeModel extends AbstractSpinnerModel implements Serializ
     return start;
   }
 
-  public void setEnd(Comparable<ChronoLocalDateTime<?>> end) {
-    if (Objects.isNull(end) ? Objects.nonNull(this.end)
-                            : !Objects.equals(end, this.end)) {
-      this.end = end;
+  public void setEnd(Comparable<ChronoLocalDateTime<?>> endDate) {
+    if (!Objects.equals(endDate, end)) {
+      end = endDate;
       fireStateChanged();
     }
   }
@@ -61,9 +67,9 @@ class SpinnerLocalDateTimeModel extends AbstractSpinnerModel implements Serializ
     return end;
   }
 
-  public void setTemporalUnit(TemporalUnit temporalUnit) {
-    if (temporalUnit != this.temporalUnit) {
-      this.temporalUnit = temporalUnit;
+  public void setTemporalUnit(TemporalUnit unit) {
+    if (!Objects.equals(unit, temporalUnit)) {
+      temporalUnit = unit;
       fireStateChanged();
     }
   }
@@ -95,24 +101,36 @@ class SpinnerLocalDateTimeModel extends AbstractSpinnerModel implements Serializ
   }
 
   @Override public Object getValue() {
-    return value;
+    return getLocalDateTime();
   }
 
-  @Override public void setValue(Object value) {
-    if (!(value instanceof ChronoLocalDateTime<?>)) {
-      throw new IllegalArgumentException("illegal value");
+  @Override public void setValue(Object o) {
+    if (!(o instanceof ChronoLocalDateTime<?>)) {
+      throw new IllegalArgumentException("illegal o");
     }
-    if (!value.equals(this.value)) {
-      this.value = (LocalDateTime) value;
+    if (!o.equals(value)) {
+      value = (ChronoLocalDateTime<?>) o;
       fireStateChanged();
     }
+  }
+
+  @Override public String toString() {
+    return "LocalDateTime SpinnerModel";
   }
 }
 }}
 
 * Description [#description]
 - 上: `SpinnerDateModel`
--- `Calendar`などを使用して開始日、終了日を生成し`SpinnerDateModel`を作成して`JSpinner`に設定
+-- `Calendar`を使用して開始日、終了日を生成し`SpinnerDateModel`を作成して`JSpinner`に設定
+-- 参考: [[JSpinnerで日付を設定>Swing/SpinnerDateModel]]
+
+#en{{
+- Top: `SpinnerDateModel`
+    - Generates the start and end dates using `Calendar`, creates a `SpinnerDateModel`, and sets it on the `JSpinner`
+    - Reference: [[JSpinnerで日付を設定>Swing/SpinnerDateModel]]
+}}
+
 #code{{
 Calendar cal = Calendar.getInstance();
 cal.clear(Calendar.MILLISECOND);
@@ -124,99 +142,158 @@ cal.add(Calendar.DATE, -2);
 Date start = cal.getTime();
 cal.add(Calendar.DATE, 9);
 Date end = cal.getTime();
-JSpinner spinner1 = new JSpinner(new SpinnerDateModel(
-    date, start, end, Calendar.DAY_OF_MONTH));
+
+String dateFormat = "yyyy/MM/dd";
+JSpinner spinner0 = new JSpinner(makeSpinnerDateModel(date, start, end));
+spinner0.setEditor(new JSpinner.DateEditor(spinner0, dateFormat));
 }}
--- 参考: [[JSpinnerで日付を設定>Swing/SpinnerDateModel]]
+
+- 中: `SpinnerDateModel / toInstant`
+-- `LocalDateTime`で生成した開始日、終了日を`LocalDateTime#atZone(...)`と`ZonedDateTime#toInstant()`で`Date`に変換して`SpinnerDateModel`を作成
+-- `yyyy/MM/dd`形式の`JSpinner.DateEditor`は確定時に時刻を`0`時にするので、開始日まで選択できるように`LocalDateTime#truncatedTo(ChronoUnit.DAYS)`で時刻を切り捨てる
+
+#en{{
+- Center: `SpinnerDateModel / toInstant`
+    - Creates a `SpinnerDateModel` by converting the start and end dates generated with `LocalDateTime` to `Date` using `LocalDateTime#atZone(...)` and `ZonedDateTime#toInstant()`
+    - A `JSpinner.DateEditor` with the `yyyy/MM/dd` format resets the time to midnight when a value is committed, so the time is truncated with `LocalDateTime#truncatedTo(ChronoUnit.DAYS)` to keep the start date selectable
+}}
+
+#code{{
+// Truncate the time because JSpinner.DateEditor("yyyy/MM/dd") commits midnight,
+// which would otherwise be earlier than the start value on the first day
+LocalDateTime d = LocalDateTime.now(ZoneId.systemDefault()).truncatedTo(ChronoUnit.DAYS);
+// LocalDateTime s = d.minus(2, ChronoUnit.DAYS);
+LocalDateTime s = d.minusDays(2);
+// LocalDateTime e = d.plus(7, ChronoUnit.DAYS);
+LocalDateTime e = d.plusDays(7);
+
+JSpinner spinner1 = new JSpinner(makeSpinnerDateModel(toDate(d), toDate(s), toDate(e)));
+spinner1.setEditor(new JSpinner.DateEditor(spinner1, dateFormat));
+}}
 
 - 下: `SpinnerLocalDateTimeModel`
 -- 内部で`Date`ではなく`LocalDateTime`を使用する`SpinnerLocalDateTimeModel`(`AbstractSpinnerModel`を継承)を作成
-#code{{
-LocalDateTime d = LocalDateTime.now();
-LocalDateTime s = d.minus(2, ChronoUnit.DAYS);
-LocalDateTime e = d.plus(7, ChronoUnit.DAYS);
-JSpinner spinner2 = new JSpinner(new SpinnerLocalDateTimeModel(
-    d, s, e, ChronoUnit.DAYS));
+
+#en{{
+- Bottom: `SpinnerLocalDateTimeModel`
+    - Creates a `SpinnerLocalDateTimeModel` (which extends `AbstractSpinnerModel`) that uses `LocalDateTime` internally instead of `Date`
 }}
+
+#code{{
+JSpinner spinner2 = new JSpinner(new SpinnerLocalDateTimeModel(d, s, e, ChronoUnit.DAYS));
+spinner2.setEditor(new LocalDateTimeEditor(spinner2, dateFormat));
+}}
+
+- `LocalDateTimeEditor`
 -- スピナエディタも以下のような`LocalDateTime`を扱うものに変更
---- 参考: [https://tips4java.wordpress.com/2015/04/09/temporal-spinners/ Temporal Spinners « Java Tips Weblog]
+-- 入力文字列を解析して取得した各フィールドを現在の値に上書きするので、書式に含まれない時刻などは維持される
+-- 日を年、月より先に設定すると、たとえば`2`月の日付から`3`月`31`日に変更する途中で`2`月`31`日となって`DateTimeException`が発生するため、`ChronoField.values()`を逆順に処理して大きな単位から設定
+-- 参考: [https://tips4java.wordpress.com/2015/04/09/temporal-spinners/ Temporal Spinners « Java Tips Weblog]
+
+#en{{
+- `LocalDateTimeEditor`
+    - The spinner editor is also replaced with one that handles `LocalDateTime`, as shown below
+    - The fields parsed from the input text overwrite those of the current value, so fields not included in the format, such as the time, are preserved
+    - If the day were set before the year and month, changing a date in February to March 31, for example, would temporarily produce February 31 and throw a `DateTimeException`, so `ChronoField.values()` is processed in reverse order to set the larger units first
+    - Reference: [https://tips4java.wordpress.com/2015/04/09/temporal-spinners/ Temporal Spinners « Java Tips Weblog]
+}}
+
 #code{{
 class LocalDateTimeEditor extends JSpinner.DefaultEditor {
-  private final DateTimeFormatter dateTimeFormatter;
+  private final transient DateTimeFormatter dateTimeFormatter;
   private final SpinnerLocalDateTimeModel model;
 
-  public LocalDateTimeEditor(final JSpinner spinner, String dateFormatPattern) {
+  @SuppressWarnings("PMD.ConstructorCallsOverridableMethod")
+  protected LocalDateTimeEditor(JSpinner spinner, String dateFormatPattern) {
     super(spinner);
     if (!(spinner.getModel() instanceof SpinnerLocalDateTimeModel)) {
       throw new IllegalArgumentException("model not a SpinnerLocalDateTimeModel");
     }
     dateTimeFormatter = DateTimeFormatter.ofPattern(dateFormatPattern);
     model = (SpinnerLocalDateTimeModel) spinner.getModel();
-    final DefaultFormatter formatter = new LocalDateTimeFormatter();
-
-    EventQueue.invokeLater(new Runnable() {
-      @Override public void run() {
-        formatter.setValueClass(LocalDateTime.class);
-        DefaultFormatterFactory factory = new DefaultFormatterFactory(formatter);
-        JFormattedTextField ftf = (JFormattedTextField) getTextField();
-        try {
-          String maxString = formatter.valueToString(model.getStart());
-          String minString = formatter.valueToString(model.getEnd());
-          ftf.setColumns(Math.max(maxString.length(), minString.length()));
-        } catch (ParseException e) {
-          // PENDING: hmuller
-          e.printStackTrace();
-        }
-        ftf.setHorizontalAlignment(JTextField.LEFT);
-        ftf.setEditable(true);
-        ftf.setFormatterFactory(factory);
-      }
-    });
+    initFormattedTextField();
   }
 
   public SpinnerLocalDateTimeModel getModel() {
-    return (SpinnerLocalDateTimeModel) getSpinner().getModel();
+    return model; // (SpinnerLocalDateTimeModel) getSpinner().getModel();
   }
 
-  class LocalDateTimeFormatter extends InternationalFormatter {
-    public LocalDateTimeFormatter() {
+  private void initFormattedTextField() {
+    DefaultFormatter formatter = new LocalDateTimeFormatter();
+    formatter.setValueClass(LocalDateTime.class);
+    JFormattedTextField ftf = getTextField();
+    try {
+      String minString = formatter.valueToString(model.getStart());
+      String maxString = formatter.valueToString(model.getEnd());
+      ftf.setColumns(Math.max(minString.length(), maxString.length()));
+    } catch (ParseException ex) {
+      // PENDING: hmuller
+      UIManager.getLookAndFeel().provideErrorFeedback(ftf);
+    }
+    ftf.setHorizontalAlignment(SwingConstants.LEFT);
+    ftf.setEditable(true);
+    ftf.setFormatterFactory(new DefaultFormatterFactory(formatter));
+  }
+
+  protected class LocalDateTimeFormatter extends InternationalFormatter {
+    protected LocalDateTimeFormatter() {
       super(dateTimeFormatter.toFormat());
     }
 
-    @Override public String valueToString(Object value) throws ParseException {
+    @Override public String valueToString(Object value) {
       // System.out.println(value.getClass().getName());
+      String str = "";
       if (value instanceof TemporalAccessor) {
-        // return ((LocalDateTime) value).format(dateTimeFormatter);
-        return dateTimeFormatter.format((TemporalAccessor) value);
-      } else {
-        return "";
+        // str = ((LocalDateTime) value).format(dateTimeFormatter);
+        str = dateTimeFormatter.format((TemporalAccessor) value);
       }
+      return str;
     }
 
     @Override public Object stringToValue(String text) throws ParseException {
       // System.out.println("stringToValue:" + text);
+      SpinnerLocalDateTimeModel m = getModel();
       try {
         // LocalDateTime value = LocalDate.parse(text, dateTimeFormatter).atStartOfDay();
         TemporalAccessor ta = dateTimeFormatter.parse(text);
-        ChronoLocalDateTime<?> value = model.getLocalDateTime();
-        // @see https://tips4java.wordpress.com/2015/04/09/temporal-spinners/
-        for (ChronoField field : ChronoField.values()) {
-          if (field.isSupportedBy(value) && ta.isSupported(field)) {
-            value = field.adjustInto(value, ta.getLong(field));
-          }
-        }
-        Comparable<ChronoLocalDateTime<?>> min = model.getStart();
-        Comparable<ChronoLocalDateTime<?>> max = model.getEnd();
-        if (Objects.nonNull(min) && min.compareTo(value) > 0
-         || Objects.nonNull(max) && max.compareTo(value) < 0) {
+        ChronoLocalDateTime<?> value = adjustFields(m.getLocalDateTime(), ta);
+        if (isOutOfRange(value, m)) {
           throw new ParseException(text + " is out of range", 0);
         }
         return value;
-      } catch (DateTimeParseException e) {
-        ParseException pe = new ParseException(e.getMessage(), e.getErrorIndex());
-        pe.setStackTrace(e.getStackTrace());
-        throw pe;
+      } catch (DateTimeParseException ex) {
+        String msg = ex.getMessage();
+        int idx = ex.getErrorIndex();
+        throw (ParseException) new ParseException(msg, idx).initCause(ex);
+      } catch (DateTimeException ex) {
+        // e.g. the pattern "MM/dd" and the text "02/29" in a non-leap year
+        throw (ParseException) new ParseException(ex.getMessage(), 0).initCause(ex);
       }
+    }
+
+    // @see https://tips4java.wordpress.com/2015/04/09/temporal-spinners/
+    private ChronoLocalDateTime<?> adjustFields(
+        ChronoLocalDateTime<?> base, TemporalAccessor parsed) {
+      ChronoLocalDateTime<?> value = base;
+      // ChronoField is declared roughly from the smallest unit to the largest, so iterate
+      // in reverse to set the year and month before the day. Otherwise, setting the day
+      // to 31 while the current month is February throws a DateTimeException.
+      ChronoField[] fields = ChronoField.values();
+      for (int i = fields.length - 1; i >= 0; i--) {
+        ChronoField field = fields[i];
+        if (field.isSupportedBy(value) && parsed.isSupported(field)) {
+          value = field.adjustInto(value, parsed.getLong(field));
+        }
+      }
+      return value;
+    }
+
+    private boolean isOutOfRange(ChronoLocalDateTime<?> value, SpinnerLocalDateTimeModel m) {
+      Comparable<ChronoLocalDateTime<?>> min = m.getStart();
+      Comparable<ChronoLocalDateTime<?>> max = m.getEnd();
+      boolean a = Objects.nonNull(min) && min.compareTo(value) > 0;
+      boolean b = Objects.nonNull(max) && max.compareTo(value) < 0;
+      return a || b;
     }
   }
 }
@@ -234,6 +311,19 @@ class LocalDateTimeEditor extends JSpinner.DefaultEditor {
 -- 例えば月の第一日が日曜日の場合、その月の日曜日は`1`、月曜日は`2`、土曜日は`7`となる
 --- `2017-01-10`(火)は`2017-01-01`が日曜なので`3`に変換される
 --- `DateTimeFormatter.ofPattern("F").format(LocalDate.of(2017, Month.JANUARY, 10))`は文字列の`3`を返す
+
+#en{{
+- [https://bugs.openjdk.org/browse/JDK-8169482 JDK-8169482 java.time.DateTimeFormatter javadoc: F is not week-of-month - Java Bug System]
+- [https://stackoverflow.com/questions/40389916/java-8-dateformatter-week-of-month-and-year-key-symbols-difference time - Java 8 DateFormatter week of month and year key symbols difference - Stack Overflow]
+    - In the pattern letters of [https://docs.oracle.com/javase/jp/8/docs/api/java/time/format/DateTimeFormatter.html#patterns DateTimeFormatter], both `W` and `F` are described as `week-of-month`
+    - `F` is actually `day_of_week_in_month`, and the documentation has been corrected in `JDK 1.9.0`
+- About `day_of_week_in_month`
+    - [https://docs.oracle.com/javase/jp/8/docs/api/java/time/temporal/ChronoField.html#ALIGNED_DAY_OF_WEEK_IN_MONTH ChronoField#ALIGNED_DAY_OF_WEEK_IN_MONTH (Java Platform SE 8)]: in a calendar system with 7-day weeks, the weeks are aligned to the start of the month, so days 1 to 7 of the month have the values 1 to 7, and days 8 to 14 again have the values 1 to 7
+    - `F` (`day_of_week_in_month`) is converted to a numeric string from `1` to `7`
+    - For example, if the first day of the month is a Sunday, the Sundays of that month are `1`, the Mondays are `2`, and the Saturdays are `7`
+        - `2017-01-10` (Tuesday) is converted to `3` because `2017-01-01` is a Sunday
+        - `DateTimeFormatter.ofPattern("F").format(LocalDate.of(2017, Month.JANUARY, 10))` returns the string `3`
+}}
 
 * Reference [#reference]
 - [[JSpinnerで日付を設定>Swing/SpinnerDateModel]]

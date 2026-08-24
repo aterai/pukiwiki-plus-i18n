@@ -2,14 +2,21 @@
 category: swing
 folder: DisableRightButtonReordering
 title: JTableHeaderの列をマウスの右ボタンドラッグで順序変更不可にする
+title-en: Disable reordering of JTableHeader columns by dragging with the right mouse button
 tags: [JTable, JTableHeader, TableColumn, JLayer]
 author: aterai
 pubdate: 2019-12-23T14:45:20+09:00
 description: JLayerを使用してJTableHeaderの列をマウスの右ボタンでドラッグしても順序変更不可に設定します。
+summary-ja: JLayerを使用してJTableHeaderの列をマウスの右ボタンでドラッグしても順序変更不可に設定します。
+summary-en: Use JLayer to prevent JTableHeader columns from being reordered when they are dragged with the right mouse button.
 image: https://drive.google.com/uc?id=1fETWKkk9g8-SRVPtWT7UmZhoBEue-8rK
 ---
 * Summary [#summary]
 `JLayer`を使用して`JTableHeader`の列をマウスの右ボタンでドラッグしても順序変更不可に設定します。
+
+#en{{
+Use `JLayer` to prevent `JTableHeader` columns from being reordered when they are dragged with the right mouse button.
+}}
 
 #download(https://drive.google.com/uc?id=1fETWKkk9g8-SRVPtWT7UmZhoBEue-8rK)
 
@@ -50,7 +57,7 @@ class DisableRightButtonSwapLayerUI extends LayerUI<JScrollPane> {
 -- 右ボタンでドラッグ可能なので、`JTableHeader`の外部まで列をドラッグしてポップアップメニューを開くと描画が乱れる場合がある
 --- `JPopupMenu#show(...)`メソッドをオーバーライドしてドラッグ中の列をクリア、ヘッダの再描画などを実行して回避する必要がある
 -- 列の入れ替えを禁止する場合は`table.getTableHeader().setReorderingAllowed(false);`を設定する
---- [[JTableのヘッダ入れ替えを禁止>Swing/Reordering]]
+--- [[JTableのヘッダ入れ替えを禁止>Swing/DisableColumnReordering]]
 - `Disable right mouse button reordering`
 -- `JLayer`を`JTable`を配置した`JScrollPane`に設定
 --- `LayerUI#processMouseMotionEvent(...)`メソッドをオーバーライドし、`JTableHeader`上の右ボタンでのドラッグイベントを消費
@@ -59,8 +66,25 @@ class DisableRightButtonSwapLayerUI extends LayerUI<JScrollPane> {
 -- 左ボタンでドラッグ開始、途中で左右両方のボタンを押して右ボタンを後からリリースすると`JTableHeader`の外部でポップアップメニューを開くことが可能なので、`Default`と同様に`JPopupMenu#show(...)`メソッドをオーバーライドしてドラッグ中の列をクリア、ヘッダの再描画などを実行する必要がある
 -- [https://bugs.openjdk.org/browse/JDK-8068824 &#91;JDK-8068824&#93; Exception thrown in JTableHeader after clicking on popupmenu opened with right-click on header - Java Bug System]
 
+#en{{
+In the example above, reordering of `JTableHeader` columns is disabled only when they are dragged with the right mouse button.
+
+- `Default`
+    - Columns can be dragged with the right mouse button, so dragging a column outside the `JTableHeader` and opening a popup menu may cause painting glitches
+        - To avoid this, the `JPopupMenu#show(...)` method must be overridden to clear the dragged column, repaint the header, and so on
+    - To prohibit column reordering entirely, set `table.getTableHeader().setReorderingAllowed(false);`
+        - [[JTableのヘッダ入れ替えを禁止>Swing/DisableColumnReordering]]
+- `Disable right mouse button reordering`
+    - Sets a `JLayer` on the `JScrollPane` that contains the `JTable`
+        - Overrides the `LayerUI#processMouseMotionEvent(...)` method to consume right-button drag events on the `JTableHeader`
+    - Dragging with the left and middle mouse buttons remains enabled
+    - The popup menu set on the `JTableHeader` can still be opened by clicking the right mouse button
+    - If you start dragging with the left button, press both the left and right buttons midway, and release the right button last, the popup menu can be opened outside the `JTableHeader`, so, as with `Default`, the `JPopupMenu#show(...)` method must be overridden to clear the dragged column, repaint the header, and so on
+    - [https://bugs.openjdk.org/browse/JDK-8068824 &#91;JDK-8068824&#93; Exception thrown in JTableHeader after clicking on popupmenu opened with right-click on header - Java Bug System]
+}}
+
 * Reference [#reference]
-- [[JTableのヘッダ入れ替えを禁止>Swing/Reordering]]
+- [[JTableのヘッダ入れ替えを禁止>Swing/DisableColumnReordering]]
 - [[JTableHeaderに追加された各TableColumnの表示・非表示を切り替える>Swing/AddRemoveTableColumn]]
 - [[JComboBoxのドロップダウンリストで右クリックを無効化>Swing/DisableRightClick]]
 -- こちらのサンプル同様、`WindowsLookAndFeel`でのみ右ボタンドラッグを無効にしても良いかもしれない

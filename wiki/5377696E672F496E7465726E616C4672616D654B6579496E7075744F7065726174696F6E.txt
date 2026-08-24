@@ -2,14 +2,21 @@
 category: swing
 folder: InternalFrameKeyInputOperation
 title: JInternalFrameをキー入力で移動、リサイズする
+title-en: Move and resize a JInternalFrame with the keyboard
 tags: [JInternalFrame, JDesktopPane, InputMap]
 author: aterai
 pubdate: 2018-11-26T16:07:53+09:00
 description: JInternalFrameのカーソルキー入力による移動、リサイズをテストします。
+summary-ja: JInternalFrameのカーソルキー入力による移動、リサイズをテストします。
+summary-en: Test moving and resizing a JInternalFrame with the cursor keys.
 image: https://drive.google.com/uc?id=1xHC1_oVY3HI0SGcsd2zG2jsWp2CPMhMucg
 ---
 * Summary [#summary]
 `JInternalFrame`のカーソルキー入力による移動、リサイズをテストします。
+
+#en{{
+Test moving and resizing a `JInternalFrame` with the cursor keys.
+}}
 
 #download(https://drive.google.com/uc?id=1xHC1_oVY3HI0SGcsd2zG2jsWp2CPMhMucg)
 
@@ -38,6 +45,23 @@ im.put(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, modifiers), "shrinkRight");
 -- `NimbusLookAndFeel`ではカーソルキーによるリサイズで`NullPointerException`が発生する
 --- `1.8.0_192`、`11.0.1`ともにエラーになる
 --- `Java 21`で修正済
+
+#en{{
+- `move`: `ctrl pressed F7`
+    - KBD{Ctrl+F7} enters a mode in which the `JInternalFrame` that currently has the focus can be moved with the cursor keys
+    - The `JInternalFrame` cannot be moved completely outside the `JDesktopPane` with the cursor keys
+    - Even in `WindowsLookAndFeel` and others, where iconified frames can be moved, the icons cannot be moved with the cursor keys
+    - The move mode can be exited with KBD{ESC}
+        - It is also exited when the selection moves to another `JInternalFrame`
+- `resize`: `ctrl pressed F8`
+    - KBD{Ctrl+F8} enters a mode in which the `JInternalFrame` that currently has the focus can be resized with the cursor keys
+    - Resizing with the cursor keys is possible even if resizing with the mouse is disabled
+    - By default, the frame can only be enlarged because no key input is assigned to the `Action` for shrinking, so this example adds settings such as KBD{Ctrl+UP}, which allows the top edge of the `JInternalFrame` to be resized in the shrinking direction
+        - The settings must be added to the `InputMap` of the `JDesktopPane`, not the `JInternalFrame`
+    - In `NimbusLookAndFeel`, resizing with the cursor keys causes a `NullPointerException`
+        - The error occurs in both `1.8.0_192` and `11.0.1`
+        - Fixed in `Java 21`
+}}
 
 #code{{
 Exception in thread "AWT-EventQueue-0" java.lang.NullPointerException
@@ -86,6 +110,16 @@ Exception in thread "AWT-EventQueue-0" java.lang.NullPointerException
 -- マウスによる最小化が不可の場合、キー入力による最小化も不可
 - `maximize`: `ctrl pressed F10`
 -- マウスによる最大化が不可の場合、キー入力による最大化も不可
+
+#en{{
+- `close`: `ctrl pressed F4`
+- `restore`: `ctrl pressed F5`
+- `selectNextFrame`: `ctrl pressed F6`
+- `minimize`: `ctrl pressed F9`
+    - If minimizing with the mouse is disabled, minimizing with the keyboard is also disabled
+- `maximize`: `ctrl pressed F10`
+    - If maximizing with the mouse is disabled, maximizing with the keyboard is also disabled
+}}
 
 * Reference [#reference]
 - [[JComponentのKeyBinding一覧を取得する>Swing/KeyBinding]]

@@ -1,0 +1,128 @@
+---
+category: swing
+folder: TableWithRoundedCorners
+title: JTableの4隅だけ角を丸める
+title-en: Round only the four outer corners of a JTable
+tags: [JTable, Graphics2D, Path2D, Calendar]
+author: aterai
+pubdate: 2026-04-20T00:23:37+09:00
+description: JTableの4隅のセルだけを角丸で描画する月間カレンダーを作成します。
+summary-ja: JTableの4隅のセルだけを角丸で描画する月間カレンダーを作成します。
+summary-en: Create a monthly calendar that rounds only the four outer cell corners of a JTable.
+image: https://drive.google.com/uc?id=1dAf-jsPGw-idrzPKayzbDPK4VytH9hXM
+---
+* Summary [#summary]
+`JTable`の`4`隅のセルだけを角丸で描画する月間カレンダーを作成します。
+
+#en{{
+Create a monthly calendar that rounds only the four outer cell corners of a `JTable`.
+}}
+
+#download(https://drive.google.com/uc?id=1dAf-jsPGw-idrzPKayzbDPK4VytH9hXM)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+enum Corner { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
+
+class CalendarTableRenderer extends DefaultTableCellRenderer {
+  private final Set<Corner> roundedCorners = EnumSet.noneOf(Corner.class);
+  private int renderedRow;
+  private int renderedColumn;
+  private int lastRow;
+  private int lastColumn;
+
+  @Override public Component getTableCellRendererComponent(
+      JTable table, Object value, boolean selected, boolean focused,
+      int row, int column) {
+    Component renderer = super.getTableCellRendererComponent(
+        table, value, selected, focused, row, column);
+    renderedRow = row;
+    renderedColumn = column;
+    updateCorners(table, row, column);
+    // Render the cell contents here.
+    return renderer;
+  }
+
+  private void updateCorners(JTable table, int row, int column) {
+    roundedCorners.clear();
+    TableModel model = table.getModel();
+    lastRow = model.getRowCount() - 1;
+    lastColumn = model.getColumnCount() - 1;
+    if (row == 0 && column == 0) {
+      roundedCorners.add(Corner.TOP_LEFT);
+    }
+    if (row == 0 && column == lastColumn) {
+      roundedCorners.add(Corner.TOP_RIGHT);
+    }
+    if (row == lastRow && column == 0) {
+      roundedCorners.add(Corner.BOTTOM_LEFT);
+    }
+    if (row == lastRow && column == lastColumn) {
+      roundedCorners.add(Corner.BOTTOM_RIGHT);
+    }
+  }
+
+  // buildRoundedRectPath(...) uses roundedCorners and the model-derived bounds:
+  // double w = bounds.getWidth() - (column == lastColumn ? 2d : 0d);
+  // double h = bounds.getHeight() - (row == lastRow ? 2d : 0d);
+  // ...
+}
+}}
+
+* Description [#description]
+- カスタムセルレンダラー:
+-- `CalendarTableRenderer`クラスで各セルの描画をカスタマイズし、セルの位置（行・列）に基づいて角丸の対象を判定する
+-- 枠線(角丸を含む)はセルレンダラー側で描画するため、`JTable`側の罫線をすべて非表示に設定
+--- `JTable#setShowVerticalLines(false)`
+--- `JTable#setShowHorizontalLines(false)`
+--- `JTable#setIntercellSpacing(new Dimension(0, 0))`
+- `4`隅の判定:
+-- `Corner enum`を使用して、`JTableHeader`を除外した`JTable`の左上(`TOP_LEFT`)、右上(`TOP_RIGHT`)、左下(`BOTTOM_LEFT`)、右下(`BOTTOM_RIGHT`)を識別し、該当隅のセルのみ角丸で描画する
+- ベジェ曲線による描画:
+-- `Path2D.Double`の`curveTo()`メソッドで`3`次ベジェ曲線を使用
+-- 制御点のオフセット値は「`Kappa`値(`0.55228...`)」で計算し、円形に近い曲線を生成
+-- [[Path2Dで指定した隅を丸めたラウンド矩形図形を作成する>Swing/RoundingSpecificCorners]]
+- 行の高さとロケールの扱い:
+-- `CalendarTable#doLayout()`で親`JViewport`の高さを行数で均等に分配し、余りのピクセルも順番に配分する
+-- 空のモデルでもゼロ除算しないようにし、角丸の位置判定はモデルの最終行・最終列から動的に取得する
+-- 月名と曜日名は現在の`Locale`に合わせて表示する
+- `JTableHeader`の透明化:
+-- `JTableHeader`の背景を透明(`isOpaque() = false`)にして文字列のみ描画
+-- [[JTableのヘッダを透明化>Swing/TransparentTableHeader]]
+- `JTable`の例として月次カレンダーを作成し、`6`行×`7`列のテーブル全体を角丸フレームのように表示
+-- 現在の日付には小さな円`Icon`を追加表示している
+-- [[JTableHeaderと各行の高さを親JScrollPaneが埋まるまで均等に自動調整>Swing/AutoResizeTableHeader]]
+
+#en{{
+- Custom cell renderer:
+    - The `CalendarTableRenderer` class customizes the drawing of each cell, deciding which corners to round based on the cell's position (row and column)
+    - Since the borders (including the rounded corners) are drawn by the cell renderer itself, all of `JTable`'s own grid lines are hidden
+        - `JTable#setShowVerticalLines(false)`
+        - `JTable#setShowHorizontalLines(false)`
+        - `JTable#setIntercellSpacing(new Dimension(0, 0))`
+- Detecting the four corners:
+    - The `Corner` enum identifies the four outer corners of the `JTable`, excluding the `JTableHeader`; only the matching cell is drawn with a rounded corner
+- Drawing with Bezier curves:
+    - Cubic Bezier curves are drawn using `Path2D.Double`'s `curveTo()` method
+    - The control point offset is computed from the kappa constant (`0.55228...`) to produce a curve close to a circular arc
+    - [[Create a rounded rectangle shape with only specific corners rounded using Path2D>Swing/RoundingSpecificCorners]]
+- Adjusting row heights and handling locales:
+    - `CalendarTable#doLayout()` distributes the parent `JViewport` height evenly across all rows, including any remainder pixels
+    - The implementation avoids division by zero for an empty model and determines the outer corners from the model's last row and column instead of hard-coded indexes
+    - Month and weekday names are formatted using the current `Locale`
+- Making the `JTableHeader` transparent:
+    - The background of `JTableHeader` is made transparent (`isOpaque() = false`) so that only the text is drawn
+    - [[Make the JTable header transparent>Swing/TransparentTableHeader]]
+- As an example, a `JTable` is used to build a monthly calendar, displaying the entire `6`-row by `7`-column table like a rounded-corner frame
+    - A small circular `Icon` is additionally displayed on the current date
+    - [[Automatically resize the JTableHeader and each row's height evenly until the parent JScrollPane is filled>Swing/AutoResizeTableHeader]]
+}}
+
+* Reference [#reference]
+- [[Path2Dで指定した隅を丸めたラウンド矩形図形を作成する>Swing/RoundingSpecificCorners]]
+- [[JTableのヘッダやセル罫線の色を統一して罫線の幅が変化しないよう設定する>Swing/FlatTable]]
+- [[JTableHeaderと各行の高さを親JScrollPaneが埋まるまで均等に自動調整>Swing/AutoResizeTableHeader]]
+
+* Comment [#comment]
+#comment
+#comment

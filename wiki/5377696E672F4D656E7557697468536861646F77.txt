@@ -2,69 +2,132 @@
 category: swing
 folder: MenuWithShadow
 title: Menuに半透明の影を付ける
-tags: [JMenu, JPopupMenu, UIManager, Border, Robot, Translucent]
+title-en: Add a semi-transparent shadow to the menu
+tags: [JMenu, JPopupMenu, UIManager, Border, Translucent]
 author: aterai
 pubdate: 2006-10-23T14:11:21+09:00
 description: JMenuから開くJPopupMenuにBorderを設定して半透明の影を付けます。
+summary-ja: JMenuから開くJPopupMenuにBorderを設定して半透明の影を付けます。
+summary-en: Adds a semi-transparent shadow to the JPopupMenu opened from a JMenu by setting a Border on it.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTPz0ZEG6I/AAAAAAAAAek/pd0ErBB9eBg/s800/MenuWithShadow.png
 ---
 * Summary [#summary]
 `JMenu`から開く`JPopupMenu`に`Border`を設定して半透明の影を付けます。
 
+#en{{
+Adds a semi-transparent shadow to the `JPopupMenu` opened from a `JMenu` by setting a `Border` on it.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTPz0ZEG6I/AAAAAAAAAek/pd0ErBB9eBg/s800/MenuWithShadow.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-public class CustomPopupMenuUI extends BasicPopupMenuUI {
+public final class CustomPopupMenuUI extends BasicPopupMenuUI {
   public static ComponentUI createUI(JComponent c) {
     return new CustomPopupMenuUI();
   }
 
-  private static boolean isHeavyWeightContainer(Component contents) {
-    for (Container p = contents.getParent(); p != null; p = p.getParent()) {
-      if ((p instanceof JWindow) || (p instanceof Panel)) {
-        return true;
+  @Override public Popup getPopup(JPopupMenu popup, int x, int y) {
+    Popup pp = super.getPopup(popup, x, y);
+    if (pp != null) {
+      // Make the heavyweight popup window translucent after the popup has been shown
+      EventQueue.invokeLater(() -> {
+        Window w = SwingUtilities.getWindowAncestor(popup);
+        if (isTranslucentPopupWindow(w)) {
+          w.setBackground(new Color(0x0, true));
+        }
+      });
+      Container c = SwingUtilities.getUnwrappedParent(popup);
+      if (c instanceof JComponent) {
+        JComponent panel = (JComponent) c;
+        panel.setBorder(new ShadowBorder());
+        panel.setOpaque(false);
       }
     }
-    return false;
-  }
-
-  public Popup getPopup(JPopupMenu popup, int x, int y) {
-    Popup pp = super.getPopup(popup, x, y);
-    JPanel panel = (JPanel) popup.getParent();
-    if (isHeavyWeightContainer(panel)) {
-      System.out.println("outer");
-      Point p = new Point(x, y);
-      panel.setBorder(new ShadowBorder(panel, p));
-    } else {
-      System.out.println("inner");
-      panel.setBorder(new ShadowBorderInPanel());
-    }
-    panel.setOpaque(false);
     return pp;
   }
-// ...
+
+  // A lightweight popup returns the JFrame here, which must remain opaque
+  private static boolean isTranslucentPopupWindow(Window w) {
+    boolean isHeavyWeight = w != null && w.getType() == Window.Type.POPUP;
+    GraphicsConfiguration gc = isHeavyWeight ? w.getGraphicsConfiguration() : null;
+    return gc != null && gc.isTranslucencyCapable();
+  }
+  // ...
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`BasicPopupMenuUI`を継承した`CustomPopupMenuUI`を作成して`UIManager`で登録しています。
+上記のサンプルでは、`BasicPopupMenuUI`を継承する`CustomPopupMenuUI`を作成して`UIManager`で登録しています。
 
-#code{{
-UIManager.put("PopupMenuUI","example.CustomPopupMenuUI");
+#en{{
+In the above sample, a `CustomPopupMenuUI` that extends `BasicPopupMenuUI` is created and registered with the `UIManager`.
 }}
 
-- この`CustomPopupMenuUI`ではポップアップメニューの表示位置がフレームの内か外かで影のつけ方を切り替えている
--- 内側: ポップアップメニューに半透明の`Border`を設定して影を描画
--- 外側: 別`Window`でポップアップメニューが開くため、`Robot`を使って背景画面をキャプチャーし、その上に影を描画して`Border`に設定
+#code{{
+UIManager.put("PopupMenuUI", "example.CustomPopupMenuUI");
+}}
 
-// - %%メニューがフレームの外にはみ出す場合にメニューをすばやく切り替えたりするとゴミが残ることがある%%
-// -- 再現しなくなった
-// - `Web Start`で起動してフレームの外側にメニューが表示される場合は、`java.security.AccessControlException: access denied (java.awt.AWTPermission createRobot)`が発生する
+- `PopupMenuUI#getPopup(...)`をオーバーライドし、`JPopupMenu`の親パネルに右と下に`4px`の余白をもつ`ShadowBorder`を設定して背景を透明化
+-- `ShadowBorder#paintBorder(...)`では、半透明(`AlphaComposite.SrcOver.derive(.12f)`)の黒い角丸矩形を`1px`ずつ拡大しながら重ねて塗りつぶすことで、右下の縁に向かって薄くなる影を描画
+- ポップアップメニューがフレーム内に収まる場合(`LightWeightPopup`)
+-- 親パネルが透明なので、フレーム内のコンポーネントの上にそのまま半透明の影が描画される
+- ポップアップメニューがフレーム外にはみ出す場合(`HeavyWeightPopup`)
+-- 別`Window`でポップアップメニューが開くため、その`Window`のタイプが`Window.Type.POPUP`で`GraphicsConfiguration#isTranslucencyCapable()`が`true`の場合、`Window#setBackground(new Color(0x0, true))`で背景を透明化して影を描画
+-- この背景色の設定は`EventQueue.invokeLater(...)`を使用してポップアップメニューが表示された後で実行
+-- `Robot`で背景画面をキャプチャーしてその上に影を描画する以前の方法は使用しない
+
+#en{{
+- Override `PopupMenuUI#getPopup(...)` to set a `ShadowBorder` with `4px` insets on the right and bottom to the parent panel of the `JPopupMenu`, and make its background transparent
+    - `ShadowBorder#paintBorder(...)` paints a shadow that gets lighter toward the bottom right edge by overlapping translucent (`AlphaComposite.SrcOver.derive(.12f)`) black rounded rectangles while expanding them `1px` at a time
+- When the popup menu fits inside the frame (`LightWeightPopup`)
+    - Since the parent panel is transparent, the translucent shadow is painted directly over the components in the frame
+- When the popup menu extends beyond the frame (`HeavyWeightPopup`)
+    - Since the popup menu is opened in a separate `Window`, if the type of that `Window` is `Window.Type.POPUP` and `GraphicsConfiguration#isTranslucencyCapable()` returns `true`, its background is made transparent with `Window#setBackground(new Color(0x0, true))` and the shadow is painted on it
+    - This background color is set with `EventQueue.invokeLater(...)` after the popup menu has been shown
+    - The previous method of capturing the background screen with `Robot` and painting the shadow over it is no longer used
+}}
+
+#code{{
+private static final class ShadowBorder extends AbstractBorder {
+  private static final int SIZE = 4;
+  private static final int ARC = 2;
+  private static final float ALPHA = .12f;
+
+  @Override public Insets getBorderInsets(Component c) {
+    return new Insets(0, 0, SIZE, SIZE);
+  }
+
+  @Override public Insets getBorderInsets(Component c, Insets insets) {
+    insets.set(0, 0, SIZE, SIZE);
+    return insets;
+  }
+
+  @Override public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setComposite(AlphaComposite.SrcOver.derive(ALPHA));
+    g2.setPaint(Color.BLACK);
+    g2.translate(x, y);
+    // Overlap translucent rectangles while expanding them one pixel at a time,
+    // so that the shadow gets lighter toward the bottom right edge
+    for (int i = 0; i < SIZE; i++) {
+      g2.fillRoundRect(SIZE, SIZE, w - SIZE - SIZE + i, h - SIZE - SIZE + i, ARC, ARC);
+    }
+    g2.dispose();
+  }
+}
+}}
 
 ----
-- [http://www.jgoodies.com/ JGoodies | We make Java look good and work well]から`JGoodies`ダウンロードし、以下のように`contrib.com.jgoodies.looks.common.ShadowPopupFactory`を使用して同様の影を表示する方法もある
+- [http://www.jgoodies.com/ JGoodies | We make Java look good and work well]から`JGoodies`をダウンロードし、以下のように`contrib.com.jgoodies.looks.common.ShadowPopupFactory`を使用して同様の影を表示する方法もある
+
+#en{{
+- Alternatively, download `JGoodies` from [http://www.jgoodies.com/ JGoodies | We make Java look good and work well] and use `contrib.com.jgoodies.looks.common.ShadowPopupFactory` as follows to display a similar shadow
+}}
+
 #code{{
-// UIManager.put("PopupMenuUI","example.CustomPopupMenuUI");
+// UIManager.put("PopupMenuUI", "example.CustomPopupMenuUI");
 contrib.com.jgoodies.looks.common.ShadowPopupFactory.install();
 }}
 

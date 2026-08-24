@@ -2,10 +2,13 @@
 category: swing
 folder: TableRowHeader
 title: JTableに行ヘッダを追加
+title-en: Add row headers to JTable
 tags: [JTable, JList, JScrollPane]
 author: aterai
 pubdate: 2006-09-04T01:10:03+09:00
 description: JTableを設定したJScrollPaneのRowHeaderViewに、JListで作成した行ヘッダを追加します。
+summary-ja: JTableを設定したJScrollPaneのRowHeaderViewに、JListで作成した行ヘッダを追加します。
+summary-en: Add a row header created with JList to the RowHeaderView of a JScrollPane containing a JTable.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTUk9YzW7I/AAAAAAAAAmQ/wjin9CuyfBg/s800/TableRowHeader.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/01/jtable-rowheader.html
@@ -14,78 +17,171 @@ hreflang:
 * Summary [#summary]
 `JTable`を設定した`JScrollPane`の`RowHeaderView`に、`JList`で作成した行ヘッダを追加します。
 
+#en{{
+Add a row header created with `JList` to the `RowHeaderView` of a `JScrollPane` containing a `JTable`.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTUk9YzW7I/AAAAAAAAAmQ/wjin9CuyfBg/s800/TableRowHeader.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class RowHeaderList<E> extends JList<E> {
   private final JTable table;
-  private final ListSelectionModel tableSelection;
-  private final ListSelectionModel rListSelection;
+  private final transient ListSelectionModel tableSelection;
+  private final transient ListSelectionModel listSelection = getSelectionModel();
   private int rollOverRowIndex = -1;
-  private int pressedRowIndex  = -1;
+  private int pressedRowIndex = -1;
+  private transient MouseAdapter handler;
 
-  public RowHeaderList(ListModel<E> model, JTable table) {
+  protected RowHeaderList(ListModel<E> model, JTable table) {
     super(model);
     this.table = table;
-    setFixedCellHeight(table.getRowHeight());
-    setCellRenderer(new RowHeaderRenderer<E>(table.getTableHeader()));
-    RollOverListener rol = new RollOverListener();
-    addMouseListener(rol);
-    addMouseMotionListener(rol);
-
+    // setSelectionModel(table.getSelectionModel());
     tableSelection = table.getSelectionModel();
-    rListSelection = getSelectionModel();
   }
 
-  class RowHeaderRenderer<E> extends JLabel
-                             implements ListCellRenderer<E> {
-    private final JTableHeader header; // = table.getTableHeader();
-    public RowHeaderRenderer(JTableHeader header) {
+  @Override public void updateUI() {
+    removeMouseListener(handler);
+    removeMouseMotionListener(handler);
+    super.updateUI();
+    handler = new RollOverListener();
+    addMouseListener(handler);
+    addMouseMotionListener(handler);
+    setCellRenderer(new RowHeaderRenderer<>());
+    // setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Color.GRAY.brighter()));
+  }
+
+  private final class RowHeaderRenderer<F> implements ListCellRenderer<F> {
+    private final JLabel renderer = new JLabel(); // new DefaultListCellRenderer();
+
+    private RowHeaderRenderer() {
       super();
-      this.header = header;
-      this.setOpaque(true);
-      // this.setBorder(UIManager.getBorder("TableHeader.cellBorder"));
-      this.setBorder(BorderFactory.createMatteBorder(
-          0, 0, 1, 2, Color.GRAY.brighter()));
-      this.setHorizontalAlignment(CENTER);
-      this.setForeground(header.getForeground());
-      this.setBackground(header.getBackground());
-      this.setFont(header.getFont());
+      renderer.setOpaque(true);
+      // renderer.setBorder(UIManager.getBorder("TableHeader.cellBorder"));
+      renderer.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, Color.GRAY.brighter()));
+      renderer.setHorizontalAlignment(SwingConstants.CENTER);
+      // renderer.setForeground(header.getForeground());
+      // renderer.setBackground(header.getBackground());
+      // renderer.setFont(header.getFont());
     }
 
-    @Override public Component getListCellRendererComponent(
-        JList<? extends E> list, E value, int index,
-        boolean isSelected, boolean cellHasFocus) {
+    @Override public Component getListCellRendererComponent(JList<? extends F> list, F value, int index, boolean isSelected, boolean cellHasFocus) {
+      // Component c = renderer.getListCellRendererComponent(
+      //     list, value, index, isSelected, cellHasFocus);
+      // Component c = renderer;
+      JTableHeader header = table.getTableHeader();
+      renderer.setFont(header.getFont());
+      // Reset the foreground every time, since the renderer is shared by all cells
+      renderer.setForeground(header.getForeground());
       if (index == pressedRowIndex) {
-        setBackground(Color.GRAY);
+        renderer.setBackground(Color.GRAY);
       } else if (index == rollOverRowIndex) {
-        setBackground(Color.WHITE);
+        renderer.setBackground(Color.WHITE);
       } else if (isSelected) {
-        setBackground(Color.GRAY.brighter());
+        renderer.setBackground(Color.GRAY.brighter());
       } else {
-        setForeground(header.getForeground());
-        setBackground(header.getBackground());
+        renderer.setBackground(header.getBackground());
       }
-      setText(Objects.toString(value, ""));
-      return this;
+      renderer.setText(Objects.toString(value, ""));
+      return renderer;
     }
   }
-  // ...
+
+  private final class RollOverListener extends MouseAdapter {
+    @Override public void mouseExited(MouseEvent e) {
+      if (pressedRowIndex < 0) {
+        // pressedRowIndex = -1;
+        rollOverRowIndex = -1;
+        e.getComponent().repaint();
+      }
+    }
+
+    @Override public void mouseMoved(MouseEvent e) {
+      int row = locationToIndex(e.getPoint());
+      if (row != rollOverRowIndex) {
+        rollOverRowIndex = row;
+        e.getComponent().repaint();
+      }
+    }
+
+    @Override public void mouseDragged(MouseEvent e) {
+      if (pressedRowIndex >= 0) {
+        int row = locationToIndex(e.getPoint());
+        // setSelectionInterval(...) replaces the current selection,
+        // and keeps the pressed row as the anchor
+        tableSelection.setSelectionInterval(pressedRowIndex, row);
+        listSelection.setSelectionInterval(pressedRowIndex, row);
+        e.getComponent().repaint();
+      }
+    }
+
+    @Override public void mousePressed(MouseEvent e) {
+      int row = locationToIndex(e.getPoint());
+      // locationToIndex(...) returns -1 if the list is empty
+      if (row >= 0 && row != pressedRowIndex) {
+        listSelection.clearSelection();
+        table.changeSelection(row, 0, false, false);
+        int columnIndex = table.getColumnModel().getColumnCount() - 1;
+        table.changeSelection(row, columnIndex, false, true);
+        pressedRowIndex = row;
+        // table.setRowSelectionInterval(row, row);
+        // table.getSelectionModel().setSelectionInterval(row, row);
+        // tableSelection.clearSelection();
+        // table.getSelectionModel().setAnchorSelectionIndex(row);
+        // table.getSelectionModel().setLeadSelectionIndex(row);
+        // tableSelection.addSelectionInterval(row, row);
+        // listSelection.addSelectionInterval(row, row);
+        // ColumnModel cm = table.getColumnModel()
+        // cm.getSelectionModel().setAnchorSelectionIndex(0);
+        // cm.getSelectionModel().setLeadSelectionIndex(0);
+        // table.changeSelection(pressedRowIndex, cm.getColumnCount() - 1, false, true);
+      }
+    }
+
+    @Override public void mouseReleased(MouseEvent e) {
+      listSelection.clearSelection();
+      pressedRowIndex = -1;
+      rollOverRowIndex = -1;
+      e.getComponent().repaint();
+    }
+  }
 }
 }}
 
 * Description [#description]
 上記のサンプルでは、`JList`で作成した行ヘッダを`JScrollPane#setRowHeaderView(...)`メソッドで追加しています。
 
+- `JList`の固定セル高さを`JTable#getRowHeight()`と同じ値に設定して行の高さを揃える
+- 行ヘッダをクリックすると、`JTable#changeSelection(...)`でその行のすべてのセルを選択する
+-- 行ヘッダ上でマウスをドラッグすると、押下した行からドラッグ中の行までを`JTable`と`JList`の両方の`ListSelectionModel`で範囲選択する
+- 行ヘッダ用の`ListCellRenderer`でマウスのロールオーバー、押下、選択状態に応じてセルの背景色を変更する
+- 行ヘッダの`JViewport`に`ChangeListener`を追加し、行ヘッダ側でスクロールした場合も垂直スクロールバーの位置を同期する
+- 列ヘッダをクリックすると、その列のすべてのセルを選択する
+
+#en{{
+This example adds a row header created with `JList` using the `JScrollPane#setRowHeaderView(...)` method.
+
+- Set the fixed cell height of the `JList` to the same value as `JTable#getRowHeight()` to align the row heights
+- Clicking on the row header selects all cells in that row using `JTable#changeSelection(...)`
+    - Dragging the mouse on the row header selects the range from the pressed row to the dragged row in both the `JTable` and `JList` `ListSelectionModel`s
+- The `ListCellRenderer` of the row header changes the cell background color according to the mouse rollover, pressed, and selected states
+- A `ChangeListener` is added to the `JViewport` of the row header to synchronize the vertical scroll bar position when scrolling on the row header side
+- Clicking on the column header selects all cells in that column
+}}
+
 ----
-- `Corner`: `JScrollPane.html#setCorner(...)`で左上隅などにコンポーネントを設定しておらず`JScrollPane`自体の背景色(赤)が表示されている
-- `Viewport`: `JTable`のセルが存在しない領域は`JViewport`の背景色(緑)が表示されている
+- `Corner`: `JScrollPane#setCorner(...)`で左上隅などにコンポーネントを設定していないため、`JScrollPane`自体の背景色(赤)が表示される
+- `Viewport`: `JTable`のセルが存在しない領域には`JViewport`の背景色(緑)が表示される
+
+#en{{
+- `Corner`: Since no component is set in the upper left corner, etc. with `JScrollPane#setCorner(...)`, the background color (red) of the `JScrollPane` itself is displayed
+- `Viewport`: The background color (green) of the `JViewport` is displayed in the area where no `JTable` cells exist
+}}
 
 #code{{
 rowHeader.setBackground(Color.BLUE);
-scrollPane.setBackground(Color.RED);
-scrollPane.getViewport().setBackground(Color.GREEN);
+scroll.setBackground(Color.RED);
+scroll.getViewport().setBackground(Color.GREEN);
 }}
 
 * Reference [#reference]

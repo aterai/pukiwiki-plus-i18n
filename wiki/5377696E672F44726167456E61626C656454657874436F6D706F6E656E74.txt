@@ -2,51 +2,82 @@
 category: swing
 folder: DragEnabledTextComponent
 title: JTextFieldのドラッグ＆ドロップ設定をテストする
+title-en: Test the drag-and-drop settings for a JTextField
 tags: [JTextField, DragAndDrop, TransferHandler]
 author: aterai
 pubdate: 2017-10-30T15:36:53+09:00
 description: JTextFieldが初期状態や編集不可の場合などでドラッグ＆ドロップをテストします。
+summary-ja: JTextFieldが初期状態や編集不可の場合などでドラッグ＆ドロップをテストします。
+summary-en: Tests drag-and-drop on JTextFields in various states, such as the initial state and the non-editable state.
 image: https://drive.google.com/uc?id=1bHJS4TOFW3wUg-zz4Ut_gnrS2vYNXKE_Vg
 ---
 * Summary [#summary]
 `JTextField`が初期状態や編集不可の場合などでドラッグ＆ドロップをテストします。
 
+#en{{
+Tests drag-and-drop on `JTextField`s in various states, such as the initial state and the non-editable state.
+}}
+
 #download(https://drive.google.com/uc?id=1bHJS4TOFW3wUg-zz4Ut_gnrS2vYNXKE_Vg)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JTextField textField0 = new JTextField("Initially has BasicTextUI$TextTransferHandler");
-textField0.setDragEnabled(true);
+JTextField field0 = new JTextField("Initially has BasicTextUI$TextTransferHandler");
+field0.setName("default");
 
-JTextField textField1 = new JTextField("setEditable(false)");
-textField1.setDragEnabled(true);
-textField1.setEditable(false);
+JTextField field1 = new JTextField("setEditable(false)");
+field1.setEditable(false);
 
-JTextField textField2 = new JTextField("setEnabled(false)");
-textField2.setDragEnabled(true);
-textField2.setEnabled(false);
+JTextField field2 = new JTextField("setEnabled(false)");
+field2.setEnabled(false);
 
-JTextField textField3 = new JTextField("setTransferHandler(null)");
-textField3.setDragEnabled(true);
-textField3.setTransferHandler(null);
+JTextField field3 = new JTextField("setTransferHandler(null)");
+field3.setTransferHandler(null);
 
-JTextField textField4 = new JTextField("setDropTarget(null)");
-textField4.setDragEnabled(true);
-textField4.setDropTarget(null);
+JTextField field4 = new JTextField("setDropTarget(null)");
+field4.setDropTarget(null);
 
-JTextField textField5 = new JTextField("TransferHandler#canImport(...): false");
-textField5.setDragEnabled(true);
-textField5.setTransferHandler(new TransferHandler() {
-  @Override public boolean canImport(TransferSupport info) {
+JTextField field5 = new JTextField("TransferHandler#canImport(...): false");
+field5.setTransferHandler(new TransferHandler() {
+  @Override public boolean canImport(TransferSupport support) {
     return false;
   }
 });
+
+EventQueue.invokeLater(() -> {
+  Container c = getTopLevelAncestor();
+  if (c instanceof JFrame) {
+    ((JFrame) c).setTransferHandler(new FrameTransferHandler());
+  }
+});
+
+Box box = Box.createVerticalBox();
+box.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+Stream.of(field0, field1, field2, field3, field4, field5).forEach(tf -> {
+  tf.setDragEnabled(true);
+  box.add(tf);
+  box.add(Box.createVerticalStrut(10));
+});
+
+// ...
+// Dummy handler to show that a drop on a child component reaches the JFrame
+private static final class FrameTransferHandler extends TransferHandler {
+  @Override public boolean canImport(TransferSupport support) {
+    return true;
+  }
+
+  @Override public boolean importData(TransferSupport support) {
+    // Nothing is imported, so report a failure. If true were returned,
+    // a MOVE drop would remove the dragged text from its source component.
+    return false;
+  }
+}
 }}
 
 * Description [#description]
 - `0`: `Initially has BasicTextUI$TextTransferHandler`
 -- 初期状態で`BasicTextUI$TextTransferHandler`が設定されている
---- このため、例えばワードパットなどから文字列をドラッグ＆ドロップで移動(KBD{Ctrl+ドロップ}でコピー)可能
+--- このため、例えばワードパッドなどから文字列をドラッグ＆ドロップで移動(KBD{Ctrl+ドロップ}でコピー)可能
 --- `BasicTextUI$TextTransferHandler`はファイルなどのドロップには対応していない
 -- `JTextField#setDragEnabled(true)`を設定しているので、他の`JTextComponent`や自分自身にドラッグ＆ドロップで移動・コピーが可能
 - `1`: `setEditable(false)`
@@ -55,12 +86,15 @@ textField5.setTransferHandler(new TransferHandler() {
 -- `JTextField#setEditable(false)`かつ`JTextField#setDragEnabled(true)`の場合、選択文字列を他の`JTextComponent`にドラッグ＆ドロップでコピー可能(移動は不可)
 - `2`: `setEnabled(false)`
 -- 初期状態で`BasicTextUI$TextTransferHandler`が設定されている
--- `JTextField#setEnabled(false)`で使用不可のコンポーネントにはドラッグ＆ドロップ不可
+-- `JTextField#setEnabled(false)`で使用不可にしたコンポーネントにはドロップ不可
 -- `JTextField#setDragEnabled(true)`を設定しても文字列選択不可なので、`BasicTextUI$TextTransferHandler`ではドラッグ自体が開始できない
 - `3`: `setTransferHandler(null)`
 -- `JTextField#setTransferHandler(null)`で`BasicTextUI$TextTransferHandler`を削除
+-- `JTextField#setDragEnabled(true)`を設定しても`TransferHandler`が存在しないのでドラッグ開始できない
 -- 親コンポーネントの`TransferHandler`が有効になる
 --- このサンプルの場合は、`JFrame`に設定した仮の`TransferHandler`
+--- この仮の`TransferHandler`は`canImport(...)`が常に`true`を返すのでドロップ可能なカーソルになるが、実際には何も受け取らない
+--- 何も受け取らないのに`importData(...)`が`true`を返すと移動が成功したとみなされ、ドラッグ元の`JTextField`から選択文字列が削除されてしまうため、`false`を返すよう設定
 - `4`: `setDropTarget(null)`
 -- `JTextField#setDropTarget(null)`でこのコンポーネントに関連付けされた`DropTarget`をクリア
 -- 親コンポーネントの`DropTarget`が有効になる
@@ -68,7 +102,38 @@ textField5.setTransferHandler(new TransferHandler() {
 - `5`: `TransferHandler#canImport(...): false`
 -- `TransferHandler#canImport(...)`が常に`false`を返す`TransferHandler`を設定
 -- 親コンポーネントの`TransferHandler`にドロップイベントは伝搬せず、常にドロップ不可
--- `JTextField#setDragEnabled(true)`を設定してもこの`TransferHandler`ではドラッグ開始できない
+-- `JTextField#setDragEnabled(true)`を設定しても、この`TransferHandler`は`getSourceActions(...)`が`NONE`を返すのでドラッグ開始できない
+
+#en{{
+- `0`: `Initially has BasicTextUI$TextTransferHandler`
+    - `BasicTextUI$TextTransferHandler` is set by default
+        - Therefore, text can be moved into the field by drag-and-drop from applications such as WordPad (or copied with KBD{Ctrl+Drop})
+        - `BasicTextUI$TextTransferHandler` does not support dropping files and other non-text data
+    - Since `JTextField#setDragEnabled(true)` is set, the selected text can be moved or copied by drag-and-drop to another `JTextComponent` or within the field itself
+- `1`: `setEditable(false)`
+    - `BasicTextUI$TextTransferHandler` is set by default
+    - When `JTextField#setEditable(false)` is set, the field does not accept drops
+    - When both `JTextField#setEditable(false)` and `JTextField#setDragEnabled(true)` are set, the selected text can be copied, but not moved, to another `JTextComponent` by drag-and-drop
+- `2`: `setEnabled(false)`
+    - `BasicTextUI$TextTransferHandler` is set by default
+    - A component disabled with `JTextField#setEnabled(false)` does not accept drops
+    - Even if `JTextField#setDragEnabled(true)` is set, text cannot be selected, so `BasicTextUI$TextTransferHandler` cannot start a drag at all
+- `3`: `setTransferHandler(null)`
+    - `JTextField#setTransferHandler(null)` removes the `BasicTextUI$TextTransferHandler`
+    - Even if `JTextField#setDragEnabled(true)` is set, a drag cannot be started because there is no `TransferHandler`
+    - The `TransferHandler` of the parent component takes effect
+        - In this example, it is the dummy `TransferHandler` set on the `JFrame`
+        - The `canImport(...)` method of this dummy `TransferHandler` always returns `true`, so the cursor indicates that a drop is possible, but nothing is actually imported
+        - If `importData(...)` returned `true` without importing anything, the move would be considered successful and the selected text would be removed from the source `JTextField`, so it returns `false`
+- `4`: `setDropTarget(null)`
+    - `JTextField#setDropTarget(null)` clears the `DropTarget` associated with this component
+    - The `DropTarget` of the parent component takes effect
+        - In this example, it is the `DropTarget` for the dummy `TransferHandler` set on the `JFrame`
+- `5`: `TransferHandler#canImport(...): false`
+    - Sets a `TransferHandler` whose `canImport(...)` always returns `false`
+    - Drop events are not propagated to the `TransferHandler` of the parent component, so drops are always rejected
+    - Even if `JTextField#setDragEnabled(true)` is set, a drag cannot be started because `getSourceActions(...)` of this `TransferHandler` returns `NONE`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Component.html#setDropTarget-java.awt.dnd.DropTarget- Component#setDropTarget(...) (Java Platform SE 8)]

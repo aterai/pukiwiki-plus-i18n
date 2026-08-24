@@ -2,10 +2,13 @@
 category: swing
 folder: SelectedTabHeight
 title: JTabbedPaneで選択したタブの高さを変更
+title-en: Change the height of the selected tab in JTabbedPane
 tags: [JTabbedPane]
 author: aterai
 pubdate: 2010-04-05T04:28:58+09:00
 description: JTabbedPaneで選択したタブの高さを変更します。
+summary-ja: JTabbedPaneで選択したタブの高さを変更します。
+summary-en: This changes the height of the selected tab in JTabbedPane.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTS0RHzbTI/AAAAAAAAAjY/__rqkPO3bsk/s800/SelectedTabHeight.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2010/04/jtabbedpane-selected-tab-height.html
@@ -14,29 +17,56 @@ hreflang:
 * Summary [#summary]
 `JTabbedPane`で選択したタブの高さを変更します。
 
+#en{{
+This changes the height of the selected tab in `JTabbedPane`.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTS0RHzbTI/AAAAAAAAAjY/__rqkPO3bsk/s800/SelectedTabHeight.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class WindowsTabHeightTabbedPaneUI extends WindowsTabbedPaneUI {
-  private static final int TAB_AREA_HEIGHT = 32;
   @Override protected int calculateTabHeight(
       int tabPlacement, int tabIndex, int fontHeight) {
-    return TAB_AREA_HEIGHT;
+    return TabHeightUtils.TAB_AREA_HEIGHT;
   }
+
   @Override protected void paintTab(
       Graphics g, int tabPlacement, Rectangle[] rects,
       int tabIndex, Rectangle iconRect, Rectangle textRect) {
-    if (tabPane.getSelectedIndex() != tabIndex
-        && tabPlacement != JTabbedPane.LEFT
-        && tabPlacement != JTabbedPane.RIGHT) {
-      int tabHeight = TAB_AREA_HEIGHT / 2 + 3;
-      rects[tabIndex].height = tabHeight;
-      if (tabPlacement == JTabbedPane.TOP) {
-        rects[tabIndex].y = TAB_AREA_HEIGHT - tabHeight + 3;
+    Rectangle[] paintRects = TabHeightUtils.getPaintRects(
+        tabPane, tabPlacement, rects, tabIndex);
+    super.paintTab(g, tabPlacement, paintRects, tabIndex, iconRect, textRect);
+  }
+}
+
+final class TabHeightUtils {
+  public static final int TAB_AREA_HEIGHT = 32;
+  private static final int LOW_TAB_HEIGHT = TAB_AREA_HEIGHT / 2 + 3;
+
+  private TabHeightUtils() {
+    /* Singleton */
+  }
+
+  // Returns the tab rectangles used only for painting: an unselected tab of the
+  // TOP/BOTTOM placement is shortened (and moved down to the bottom of the tab area
+  // in the TOP placement). A copy is returned so that the layout rectangles
+  // shared with hit testing and scrolling are not modified while painting.
+  public static Rectangle[] getPaintRects(
+      JTabbedPane tabPane, int tabPlacement, Rectangle[] rects, int tabIndex) {
+    boolean isHorizontal = tabPlacement == SwingConstants.TOP
+        || tabPlacement == SwingConstants.BOTTOM;
+    Rectangle[] paintRects = rects;
+    if (isHorizontal && tabPane.getSelectedIndex() != tabIndex) {
+      Rectangle r = new Rectangle(rects[tabIndex]);
+      if (tabPlacement == SwingConstants.TOP) {
+        r.y += r.height - LOW_TAB_HEIGHT;
       }
+      r.height = LOW_TAB_HEIGHT;
+      paintRects = rects.clone();
+      paintRects[tabIndex] = r;
     }
-    super.paintTab(g, tabPlacement, rects, tabIndex, iconRect, textRect);
+    return paintRects;
   }
 }
 }}
@@ -44,34 +74,51 @@ class WindowsTabHeightTabbedPaneUI extends WindowsTabbedPaneUI {
 * Description [#description]
 上記のサンプルでは、選択されていないタブの高さを低くすることで、選択されたタブの高さが目立つように設定しています。
 
-- `BasicTabbedPaneUI#calculateTabHeight(...)`などをオーバーライドして、タブ領域の高さを変更
-- `BasicTabbedPaneUI#paintTab(...)`などをオーバーライドして、描画されるタブの高さを`BasicTabbedPaneUI#calculateTabHeight(...)`で設定した高さの半分程度に変更
--- `JTabbedPane.TOP`の場合、選択されていないタブの`y`座標を下に移動
+- `BasicTabbedPaneUI#calculateTabHeight(...)`をオーバーライドして、タブ領域の高さを変更
+- `BasicTabbedPaneUI#paintTab(...)`をオーバーライドして、選択されていないタブの描画される高さを`BasicTabbedPaneUI#calculateTabHeight(...)`で設定した高さの半分程度に変更
+-- `JTabbedPane.TOP`の場合、選択されていないタブの`y`座標をタブ領域の下端に揃うように下に移動
+-- レイアウト済みのタブ領域配列(`rects`)はマウスクリックの判定やスクロールでも使用されるため直接変更せず、描画用にコピーした配列と矩形を`super.paintTab(...)`に渡している
 - 対応しているのは`JTabbedPane.SCROLL_TAB_LAYOUT`の場合のみ
 -- `JTabbedPane.TOP`と`JTabbedPane.BOTTOM`の場合、選択したタブの高さが変化する
 -- `JTabbedPane.LEFT`と`JTabbedPane.RIGHT`の場合、すべてのタブが`BasicTabbedPaneUI#calculateTabHeight(...)`で設定した高さになる
 
+#en{{
+In the sample above, the unselected tabs are made shorter so that the selected tab stands out.
+- Override `BasicTabbedPaneUI#calculateTabHeight(...)` to change the height of the tab area
+- Override `BasicTabbedPaneUI#paintTab(...)` to paint each unselected tab at about half of the height set by `BasicTabbedPaneUI#calculateTabHeight(...)`
+    - For `JTabbedPane.TOP`, the `y` coordinate of an unselected tab is moved down so that the tab is aligned with the bottom of the tab area
+    - The laid-out tab rectangle array (`rects`) is also used for mouse hit testing and scrolling, so it is not modified directly; a copied array and rectangle used only for painting are passed to `super.paintTab(...)` instead
+- Only `JTabbedPane.SCROLL_TAB_LAYOUT` is supported
+    - For `JTabbedPane.TOP` and `JTabbedPane.BOTTOM`, the height of the selected tab changes
+    - For `JTabbedPane.LEFT` and `JTabbedPane.RIGHT`, all tabs have the height set by `BasicTabbedPaneUI#calculateTabHeight(...)`
+}}
+
 ----
 - タブの位置を変更する`JComboBox`を追加
+#en{{
+- Add a `JComboBox` to change the tab placement
+}}
 #code{{
-private static enum TabPlacements {
-  TOP(JTabbedPane.TOP), BOTTOM(JTabbedPane.BOTTOM),
-  LEFT(JTabbedPane.LEFT), RIGHT(JTabbedPane.RIGHT);
-  public final int tabPlacement;
-  private TabPlacements(int tabPlacement) {
+enum TabPlacements {
+  TOP(SwingConstants.TOP),
+  BOTTOM(SwingConstants.BOTTOM),
+  LEFT(SwingConstants.LEFT),
+  RIGHT(SwingConstants.RIGHT);
+  private final int tabPlacement;
+
+  TabPlacements(int tabPlacement) {
     this.tabPlacement = tabPlacement;
   }
+
+  public int getTabPlacement() {
+    return tabPlacement;
+  }
 }
-private final JComboBox<TabPlacements> comboBox =
-    new JComboBox<>(TabPlacements.values());
-private final JTabbedPane tabbedPane = new JTabbedPane(
-    JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
 // ...
-comboBox.addItemListener(new ItemListener() {
-  @Override public void itemStateChanged(ItemEvent e) {
-    if (e.getStateChange() == ItemEvent.SELECTED) {
-      tabbedPane.setTabPlacement(((TabPlacements) e.getItem()).tabPlacement);
-    }
+JComboBox<TabPlacements> comboBox = new JComboBox<>(TabPlacements.values());
+comboBox.addItemListener(e -> {
+  if (e.getStateChange() == ItemEvent.SELECTED) {
+    tabs.setTabPlacement(((TabPlacements) e.getItem()).getTabPlacement());
   }
 });
 }}

@@ -2,17 +2,24 @@
 category: swing
 folder: TranslucentPopupMenu
 title: JPopupMenuを半透明にする
+title-en: Make JPopupMenu semi-transparent
 tags: [JPopupMenu, JMenuItem, JWindow, Translucent]
 author: aterai
 pubdate: 2012-02-27T14:25:17+09:00
-description: JPopupMenu自体の背景を透明に設定し、別途そのpaintComponent(...)メソッドをオーバーライドして半透明の背景を描画します。
+description: JPopupMenu自体の背景を透明に設定し、別途そのpaintComponentメソッドをオーバーライドして半透明の背景を描画します。
+summary-ja: JPopupMenu自体の背景を透明に設定し、別途そのpaintComponentメソッドをオーバーライドして半透明の背景を描画します。
+summary-en: The background of the JPopupMenu itself is set to transparent, and its paintComponent method is overridden separately to draw a semi-transparent background.
 image: https://lh3.googleusercontent.com/-SKQis3B-SmY/T0dd531MovI/AAAAAAAABJk/fWIZIAeE3oE/s800/TranslucentPopupMenu.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2012/07/translucent-jpopupmenu.html
     lang: en
 ---
 * Summary [#summary]
-`JPopupMenu`自体の背景を透明に設定し、別途その`paintComponent(...)`メソッドをオーバーライドして半透明の背景を描画します。
+`JPopupMenu`自体の背景を透明に設定し、別途その`paintComponent`メソッドをオーバーライドして半透明の背景を描画します。
+
+#en{{
+Set the background of the `JPopupMenu` itself to transparent, and override its `paintComponent` method separately to draw a semi-transparent background.
+}}
 
 #download(https://lh3.googleusercontent.com/-SKQis3B-SmY/T0dd531MovI/AAAAAAAABJk/fWIZIAeE3oE/s800/TranslucentPopupMenu.png)
 
@@ -20,18 +27,28 @@ hreflang:
 #code(link){{
 class TranslucentPopupMenu extends JPopupMenu {
   private static final Color ALPHA_ZERO = new Color(0x0, true);
-  private static final Color POPUP_BACK = new Color(250, 250, 250, 200);
-  private static final Color POPUP_LEFT = new Color(230, 230, 230, 200);
+  private static final Paint POPUP_BACK = new Color(0xC8_FA_FA_FA, true);
+  private static final Paint POPUP_LEFT = new Color(0xC8_E6_E6_E6, true);
   private static final int LEFT_WIDTH = 24;
+
   @Override public boolean isOpaque() {
     return false;
   }
 
   @Override public void updateUI() {
     super.updateUI();
-    if (UIManager.getBorder("PopupMenu.border") == null) {
+    if (Objects.isNull(UIManager.getBorder("PopupMenu.border"))) {
       setBorder(new BorderUIResource(BorderFactory.createLineBorder(Color.GRAY)));
     }
+  }
+
+  // JPopupMenu#addSeparator() calls add(Component), so the component must be
+  // actually added here, otherwise the separator is silently dropped.
+  @Override public Component add(Component c) {
+    if (c instanceof JComponent) {
+      ((JComponent) c).setOpaque(false);
+    }
+    return super.add(c);
   }
 
   @Override public JMenuItem add(JMenuItem menuItem) {
@@ -41,18 +58,25 @@ class TranslucentPopupMenu extends JPopupMenu {
   }
 
   @Override public void show(Component c, int x, int y) {
-    EventQueue.invokeLater(new Runnable() {
-      @Override public void run() {
-        Window p = SwingUtilities.getWindowAncestor(TranslucentPopupMenu.this);
-        if (p instanceof JWindow) {
-          System.out.println("Heavy weight");
-          JWindow w = (JWindow) p;
-          w.setBackground(ALPHA_ZERO);
-        } else {
-          System.out.println("Light weight");
-        }
+    EventQueue.invokeLater(() -> {
+      Container p = getTopLevelAncestor();
+      // Heavy weight
+      if (p instanceof JWindow && isTranslucencyCapable((JWindow) p)) {
+        p.setBackground(ALPHA_ZERO);
       }
     });
+    // // Java 1.6.0:
+    // EventQueue.invokeLater(() -> {
+    //   Container p = getTopLevelAncestor();
+    //   if (p instanceof JWindow && isTranslucencyCapable((JWindow) p)) {
+    //     JWindow w = (JWindow) p;
+    //     w.dispose();
+    //     if (AWTUtilities.isWindowOpaque(w)) {
+    //       AWTUtilities.setWindowOpaque(w, false);
+    //     }
+    //     w.setVisible(true);
+    //   }
+    // });
     super.show(c, x, y);
   }
 
@@ -61,22 +85,44 @@ class TranslucentPopupMenu extends JPopupMenu {
     g2.setPaint(POPUP_LEFT);
     g2.fillRect(0, 0, LEFT_WIDTH, getHeight());
     g2.setPaint(POPUP_BACK);
-    g2.fillRect(LEFT_WIDTH, 0, getWidth(), getHeight());
+    g2.fillRect(LEFT_WIDTH, 0, getWidth() - LEFT_WIDTH, getHeight());
     g2.dispose();
-    //super.paintComponent(g);
+    // super.paintComponent(g);
+  }
+
+  private static boolean isTranslucencyCapable(JWindow window) {
+    GraphicsConfiguration gc = window.getGraphicsConfiguration();
+    boolean isPopupType = window.getType() == Window.Type.POPUP;
+    return isPopupType && gc != null && gc.isTranslucencyCapable();
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`JPopupMenu`は`isOpaque()`メソッドをオーバーライド、`JMenuItem`は`setOpaque(false)`としてそれぞれ透明に設定し、`JPopupMenu#paintComponent(...)`で半透明の背景を描画しています。
+- `JPopupMenu`は`isOpaque()`メソッドをオーバーライドして常に`false`を返し、`JMenuItem`や`JPopupMenu.Separator`などの子コンポーネントは`add(...)`メソッドをオーバーライドして`setOpaque(false)`で透明に設定
+-- `JPopupMenu#addSeparator()`は内部で`add(Component)`を呼び出すので、このメソッドをオーバーライドする場合は`super.add(c)`で実際に追加する必要がある
+- `JPopupMenu#paintComponent(...)`をオーバーライドして左端のアイコン領域と残りの領域をそれぞれ別の半透明色で塗りつぶして背景を描画
+- `JPopupMenu`が親フレームの外にはみ出す場合は`Heavyweight`の`JWindow`(`Window.Type.POPUP`)を使って`JPopupMenu`が表示されるため、`JPopupMenu#show(...)`が呼ばれるたびに`EventQueue.invokeLater(...)`でその`JWindow`が半透明表示可能か(`GraphicsConfiguration#isTranslucencyCapable()`)を確認して`JWindow#setBackground(new Color(0x0, true))`で`JWindow`自体を透明化
+-- `JDK 1.6.0_10`では`com.sun.awt.AWTUtilities.setWindowOpaque(w, false)`を使用する必要があった
 
-`JPopupMenu`が親フレームの外にはみ出す場合は`Heavyweight`の`JWindow`を使って`JPopupMenu`が表示されるので、`JWindow#setBackground(new Color(0x0, true))`で(`JDK 1.6.0_10`では`com.sun.awt.AWTUtilities.setWindowOpaque(w, false)`)、`JPopupMenu#show(...)`が呼ばれるたびに毎回(親フレームの透明度を引き継がないように？)`JWindow`自体を透明にしています。
+#en{{
+- Override the `isOpaque()` method of `JPopupMenu` to always return `false`, and override its `add(...)` methods to make child components such as `JMenuItem` and `JPopupMenu.Separator` transparent with `setOpaque(false)`
+    - `JPopupMenu#addSeparator()` internally calls `add(Component)`, so when overriding this method it is necessary to actually add the component with `super.add(c)`
+- Override `JPopupMenu#paintComponent(...)` to draw the background by filling the left icon area and the remaining area with different semi-transparent colors
+- When the `JPopupMenu` extends outside the parent frame, it is displayed using a heavyweight `JWindow` (`Window.Type.POPUP`), so each time `JPopupMenu#show(...)` is called, `EventQueue.invokeLater(...)` checks whether that `JWindow` supports translucency (`GraphicsConfiguration#isTranslucencyCapable()`) and makes the `JWindow` itself transparent with `JWindow#setBackground(new Color(0x0, true))`
+    - In `JDK 1.6.0_10`, `com.sun.awt.AWTUtilities.setWindowOpaque(w, false)` had to be used instead
+}}
 
 ----
 - `JPopupMenu`(ルート)が`Light weight`でその`JMenu`から開く`JPopupMenu`(サブメニュー) が`Heavy weight`のときに半透明にならない
 -- [https://bugs.openjdk.org/browse/JDK-7156657 JDK-7156657 Version 7 doesn't support translucent popup menus against a translucent window - Java Bug System]
 -- `JDK 1.7.0_06`などで修正された
+
+#en{{
+- When the root `JPopupMenu` is lightweight and the submenu `JPopupMenu` opened from its `JMenu` is heavyweight, the submenu does not become semi-transparent
+    - [https://bugs.openjdk.org/browse/JDK-7156657 JDK-7156657 Version 7 doesn't support translucent popup menus against a translucent window - Java Bug System]
+    - Fixed in `JDK 1.7.0_06` and later
+}}
 
 * Reference [#reference]
 - [http://today.java.net/pub/a/today/2008/03/18/translucent-and-shaped-swing-windows.html Translucent and Shaped Swing Windows | Java.net]

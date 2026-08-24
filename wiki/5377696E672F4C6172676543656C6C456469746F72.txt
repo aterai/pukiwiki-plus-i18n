@@ -2,63 +2,38 @@
 category: swing
 folder: LargeCellEditor
 title: JTableの編集にセルより大きなセルエディタを使用
+title-en: Use a cell editor larger than the cell to edit a JTable
 tags: [JTable, JList, GlassPane]
 author: aterai
 pubdate: 2006-08-28T00:57:26+09:00
 description: 通常のセルエディタではなく、セルより大きなアイコンを選択する為のセルエディタを使用してJTableを編集します。
+summary-ja: 通常のセルエディタではなく、セルより大きなアイコンを選択する為のセルエディタを使用してJTableを編集します。
+summary-en: Edit a JTable with a custom editor, larger than the cell, for selecting icons instead of the default cell editor.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTO6b-zTJI/AAAAAAAAAdI/UAROdzzun4k/s800/LargeCellEditor.png
 ---
 * Summary [#summary]
 通常のセルエディタではなく、セルより大きなアイコンを選択する為のセルエディタを使用して`JTable`を編集します。
+
+#en{{
+Edit a `JTable` with a custom editor, larger than the cell, for selecting icons instead of the default cell editor.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTO6b-zTJI/AAAAAAAAAdI/UAROdzzun4k/s800/LargeCellEditor.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class IconTable extends JTable {
-  private static final int XOFF = 4;
+  private static final int CELL_SIZE = 50;
   private final JList<IconItem> editor;
-  private final JComponent glassPane = new JComponent() {
-    @Override public void setVisible(boolean flag) {
-      super.setVisible(flag);
-      setFocusTraversalPolicyProvider(flag);
-      setFocusCycleRoot(flag);
-    }
+  private final JComponent glassPane;
+  private transient MouseListener handler;
 
-    @Override protected void paintComponent(Graphics g) {
-      g.setColor(new Color(0x64_FF_FF_FF, true));
-      g.fillRect(0, 0, getWidth(), getHeight());
-      BufferedImage bufimg = new BufferedImage(
-          getWidth(), getHeight(), BufferedImage.TYPE_INT_ARGB);
-      Graphics2D g2 = bufimg.createGraphics();
-      g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                          RenderingHints.VALUE_ANTIALIAS_ON);
-      g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .15f));
-      g2.setPaint(Color.BLACK);
-      Rectangle r = editor.getBounds();
-      for (int i = 0; i < XOFF; i++) {
-        g2.fillRoundRect(
-            r.x - i, r.y + XOFF, r.width + i + i, r.height - XOFF + i, 5, 5);
-      }
-      g2.dispose();
-      g.drawImage(bufimg, 0, 0, null);
-    }
-  };
-
-  protected IconTable(TableModel model, ListModel<IconItem> list) {
+  protected IconTable(TableModel model, JList<IconItem> editor) {
     super(model);
-    setDefaultRenderer(Object.class, new IconTableCellRenderer());
-    setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    initCellSize(50);
-    addMouseListener(new MouseAdapter() {
-      @Override public void mouseClicked(MouseEvent e) {
-        startEditing();
-      }
-    });
-
-    editor = new EditorFromList<>(list);
-    editor.getInputMap(JComponent.WHEN_FOCUSED).put(
-        KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancel-editing");
+    this.editor = editor;
+    this.glassPane = new EditorGlassPane(editor);
+    KeyStroke key = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
+    editor.getInputMap(WHEN_FOCUSED).put(key, "cancel-editing");
     editor.getActionMap().put("cancel-editing", new AbstractAction() {
       @Override public void actionPerformed(ActionEvent e) {
         cancelEditing();
@@ -66,15 +41,20 @@ class IconTable extends JTable {
     });
     editor.addMouseListener(new MouseAdapter() {
       @Override public void mouseClicked(MouseEvent e) {
-        Point p = e.getPoint();
-        IconItem item = editor.getModel().getElementAt(editor.locationToIndex(p));
-        setValueAt(item, getSelectedRow(), getSelectedColumn());
+        int idx = editor.locationToIndex(e.getPoint());
+        int row = getSelectedRow();
+        int col = getSelectedColumn();
+        if (idx >= 0 && row >= 0 && col >= 0) {
+          setValueAt(editor.getModel().getElementAt(idx), row, col);
+        }
         cancelEditing();
       }
     });
 
     glassPane.addMouseListener(new MouseAdapter() {
       @Override public void mouseClicked(MouseEvent e) {
+        // Clicks on the editor JList are consumed by the JList itself,
+        // so any click reaching the glass pane is outside the editor.
         cancelEditing();
       }
     });
@@ -87,28 +67,42 @@ class IconTable extends JTable {
     glassPane.setVisible(false);
   }
 
-  private void initCellSize(int size) {
-    setRowHeight(size);
+  @Override public void updateUI() {
+    removeMouseListener(handler);
+    super.updateUI();
+    setRowHeight(CELL_SIZE);
     JTableHeader tableHeader = getTableHeader();
     tableHeader.setResizingAllowed(false);
     tableHeader.setReorderingAllowed(false);
     TableColumnModel m = getColumnModel();
     for (int i = 0; i < m.getColumnCount(); i++) {
       TableColumn col = m.getColumn(i);
-      col.setMinWidth(size);
-      col.setMaxWidth(size);
+      col.setMinWidth(CELL_SIZE);
+      col.setMaxWidth(CELL_SIZE);
     }
     setBorder(BorderFactory.createLineBorder(Color.BLACK));
+    setDefaultRenderer(Object.class, new IconTableCellRenderer());
+    setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    handler = new MouseAdapter() {
+      @Override public void mouseClicked(MouseEvent e) {
+        if (SwingUtilities.isLeftMouseButton(e)) {
+          startEditing();
+        }
+      }
+    };
+    addMouseListener(handler);
   }
 
   public void startEditing() {
+    int sr = getSelectedRow();
+    int sc = getSelectedColumn();
+    if (sr < 0 || sc < 0) {
+      return;
+    }
     getRootPane().setGlassPane(glassPane);
-
     Dimension d = editor.getPreferredSize();
     editor.setSize(d);
 
-    int sr = getSelectedRow();
-    int sc = getSelectedColumn();
     Rectangle r = getCellRect(sr, sc, true);
     Point p = SwingUtilities.convertPoint(this, r.getLocation(), glassPane);
     p.translate((r.width - d.width) / 2, (r.height - d.height) / 2);
@@ -119,21 +113,71 @@ class IconTable extends JTable {
     editor.requestFocusInWindow();
   }
 
-  private void cancelEditing() {
+  protected void cancelEditing() {
     glassPane.setVisible(false);
+  }
+}
+
+class EditorGlassPane extends JComponent {
+  protected static final int OFFSET = 4;
+  private final JComponent editor;
+
+  protected EditorGlassPane(JComponent editor) {
+    super();
+    this.editor = editor;
+  }
+
+  @Override public void setVisible(boolean flag) {
+    super.setVisible(flag);
+    setFocusTraversalPolicyProvider(flag);
+    setFocusCycleRoot(flag);
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(new Color(0x64_FF_FF_FF, true));
+    g2.fillRect(0, 0, getWidth(), getHeight());
+    // Draw the translucent drop shadow directly instead of allocating
+    // a full-size off-screen BufferedImage on every repaint.
+    // SRC_OVER compositing gives the same result as the intermediate buffer.
+    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .15f));
+    g2.setPaint(Color.BLACK);
+    Rectangle r = editor.getBounds();
+    for (int i = 0; i < OFFSET; i++) {
+      g2.fillRoundRect(r.x - i, r.y + OFFSET, r.width + i + i, r.height - OFFSET + i, 5, 5);
+    }
+    g2.dispose();
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`JTable`のセルをクリックするとそのセル上にセルエディタ(`JList`)を表示してアイコンの選択、変更が可能になります。
+上記のサンプルでは、`JTable`のセルを左クリックするとそのセル上にセルエディタ(`JList`)を表示してアイコンの選択、変更が可能になります。
 
-- デフォルトの`TableCellEditor`は使用しないためすべてのセルを編集不可に設定
+- デフォルトの`TableCellEditor`は使用しないため`TableModel#isCellEditable(...)`をオーバーライドしてすべてのセルを編集不可に設定
 - セルをクリックしたときに`JRootPane`の`GlassPane`を可視化
--- この`GlassPane`にアイコンを選択するためのセルエディタとして`JList`を追加
+-- この`GlassPane`にアイコンを選択するためのセルエディタとして`JList`を追加し、選択されたセルの中央に配置
 -- `JList`の半透明の影なども`GlassPane`上に描画
 -- `GlassPane`を使用しているため`JFrame`の外にセルエディタを描画できない
 --- `JTable`の周りに余白を設定することで回避
+- `JList`のアイテムをクリックするとその値をセルに設定してセルエディタを非表示にする
+- `JList`の外側をクリック、または`KBD{Esc}`キーを入力すると値を変更せずにセルエディタを非表示にする
+- `GlassPane`のフォーカスサイクルルートを`JList`のみに限定するフォーカストラバーサルポリシーを設定し、編集中はフォーカスが`JTable`などに移動しないよう設定
+
+#en{{
+In the above example, left-clicking a cell of the `JTable` displays a cell editor (`JList`) over that cell, allowing you to select and change the icon.
+
+- Since the default `TableCellEditor` is not used, `TableModel#isCellEditable(...)` is overridden to make all cells non-editable
+- Clicking a cell makes the `GlassPane` of the `JRootPane` visible
+    - A `JList` is added to this `GlassPane` as a cell editor for selecting icons and is centered on the selected cell
+    - The translucent shadow of the `JList` is also painted on the `GlassPane`
+    - Because the `GlassPane` is used, the cell editor cannot be drawn outside the `JFrame`
+        - This is worked around by adding a margin around the `JTable`
+- Clicking an item in the `JList` sets that value to the cell and hides the cell editor
+- Clicking outside the `JList` or pressing the KBD{Esc} key hides the cell editor without changing the value
+- A focus traversal policy that accepts only the `JList` is set on the `GlassPane` as a focus cycle root, so that the focus does not move to the `JTable` or other components during editing
+}}
 
 * Reference [#reference]
 - [https://xp-style-icons.en.softonic.com/ XP Style Icons - Download]

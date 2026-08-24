@@ -1,0 +1,109 @@
+---
+category: swing
+folder: TextFieldCaretScrollSpan
+title: JTextFieldでカーソルキーによる水平スクロールのスパンを変更する
+title-en: Changing the span of horizontal scrolling using cursor keys in a JTextField
+tags: [JTextField, Caret, LookAndFeel]
+author: aterai
+pubdate: 2025-01-06T01:05:24+09:00
+description: JTextFieldへのカーソルキー入力で水平スクロールが発生する場合のスクロールスパンを変更します。
+summary-ja: JTextFieldへのカーソルキー入力で水平スクロールが発生する場合のスクロールスパンを変更します。
+summary-en: Changes the span of horizontal scrolling that occurs when the caret is moved with the cursor keys in a JTextField.
+image: https://drive.google.com/uc?id=1tdPGBll2KYlWEut4sUdnNRs43VwGgBU5
+---
+* Summary [#summary]
+`JTextField`へのカーソルキー入力で水平スクロールが発生する場合のスクロールスパンを変更します。
+
+#en{{
+Changes the span of horizontal scrolling that occurs when the caret is moved with the cursor keys in a `JTextField`.
+}}
+
+#download(https://drive.google.com/uc?id=1tdPGBll2KYlWEut4sUdnNRs43VwGgBU5)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+// @see WindowsTextFieldUI.WindowsFieldCaret
+class HorizontalScrollCaret extends DefaultCaret {
+  @Override protected void adjustVisibility(Rectangle r) {
+    EventQueue.invokeLater(() -> {
+      JTextComponent c = getComponent();
+      if (c instanceof JTextField) {
+        horizontalScroll((JTextField) c, r);
+      }
+    });
+  }
+
+  private void horizontalScroll(JTextField field, Rectangle r) {
+    TextUI ui = field.getUI();
+    int dot = getDot();
+    Position.Bias bias = Position.Bias.Forward;
+    Rectangle startRect = null;
+    try {
+      startRect = ui.modelToView(field, dot, bias);
+      // Java 9: startRect = ui.modelToView2D(field, dot, bias).getBounds();
+    } catch (BadLocationException ble) {
+      UIManager.getLookAndFeel().provideErrorFeedback(field);
+    }
+    Insets insets = field.getInsets();
+    BoundedRangeModel vis = field.getHorizontalVisibility();
+    // caret x position in the coordinate of the horizontal visibility model
+    int x = r.x + vis.getValue() - insets.left;
+    // scroll by 1/8 of the visible extent (WindowsFieldCaret uses 1/4)
+    int divisor = 8;
+    int span = vis.getExtent() / divisor;
+    if (r.x < insets.left) {
+      // caret moved off the left edge: place it 1/8 span from the left
+      vis.setValue(x - span);
+    } else if (r.x + r.width > insets.left + vis.getExtent()) {
+      // caret moved off the right edge: place it 1/8 span from the right
+      vis.setValue(x - (divisor - 1) * span);
+    }
+    if (startRect != null) {
+      try {
+        // repaint the caret if its view position changed after scrolling
+        Rectangle endRect = ui.modelToView(field, dot, bias);
+        if (endRect != null && !endRect.equals(startRect)) {
+          damage(endRect);
+        }
+      } catch (BadLocationException ble) {
+        UIManager.getLookAndFeel().provideErrorFeedback(field);
+      }
+    }
+  }
+}
+}}
+
+* Description [#description]
+- `LookAndFeel Default`
+-- デフォルトの`JTextField`では現在の`LookAndFeel`が使用する`Caret`に依存してカーソルキー入力による水平スクロールスパン(移動量)が決まる
+-- `MetalLookAndFeel`や`NimbusLookAndFeel`の場合、`DefaultCaret`が`JTextComponent#scrollRectToVisible(...)`を使用して`1`文字分ずつ滑らかにスクロールする
+-- `WindowsTextFieldUI`の場合、`WindowsTextFieldUI.WindowsFieldCaret`が同様に`JTextComponent#scrollRectToVisible(...)`を使用してスクロールするが、その移動量は`JTextField`に設定された`BoundedRangeModel`のエクステント(`JTextField`の表示可能なサイズ)の`1/4`(`int quarterSpan = vis.getExtent() / 4;`)ずつのスパンでジャンプ・スクロールになる
+- `DefaultCaret`
+-- `WindowsLookAndFeel`でも`1`文字分ずつスクロールするよう`JTextField`に`DefaultCaret`を設定
+- `override DefaultCaret#adjustVisibility(...)`
+-- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/DefaultCaret.html#adjustVisibility-java.awt.Rectangle- DefaultCaret#adjustVisibility(Rectangle)]をオーバーライドしてエクステントの`1/8`ずつのスパンでジャンプ・スクロールする`Caret`を作成し、`JTextField`に設定
+-- `WindowsTextFieldUI.WindowsFieldCaret#adjustVisibility(...)`と同様に`JTextField#getHorizontalVisibility()`で取得した`BoundedRangeModel`の値を直接変更して水平スクロールする
+--- カーソルが左端からはみ出す場合は左端から`1/8`スパン、右端からはみ出す場合は右端から`1/8`スパンの位置にカーソルが表示されるようスクロール
+--- スクロール後にカーソルの表示位置が変化した場合は`DefaultCaret#damage(Rectangle)`でカーソルを再描画する
+
+#en{{
+- `LookAndFeel Default`
+    - In a default `JTextField`, the span (amount) of horizontal scrolling caused by cursor key input depends on the `Caret` used by the current `LookAndFeel`.
+    - With `MetalLookAndFeel` or `NimbusLookAndFeel`, `DefaultCaret` uses `JTextComponent#scrollRectToVisible(...)` to scroll smoothly one character at a time.
+    - With `WindowsTextFieldUI`, `WindowsTextFieldUI.WindowsFieldCaret` also scrolls via `JTextComponent#scrollRectToVisible(...)`, but it jump-scrolls in spans of `1/4` (`int quarterSpan = vis.getExtent() / 4;`) of the extent of the `BoundedRangeModel` set on the `JTextField` (the visible size of the `JTextField`).
+- `DefaultCaret`
+    - Sets a `DefaultCaret` on the `JTextField` so that it scrolls one character at a time even with `WindowsLookAndFeel`.
+- `override DefaultCaret#adjustVisibility(...)`
+    - Creates a `Caret` that overrides [https://docs.oracle.com/javase/8/docs/api/javax/swing/text/DefaultCaret.html#adjustVisibility-java.awt.Rectangle- DefaultCaret#adjustVisibility(Rectangle)] to jump-scroll in spans of `1/8` of the extent, and sets it on the `JTextField`.
+    - Like `WindowsTextFieldUI.WindowsFieldCaret#adjustVisibility(...)`, it scrolls horizontally by directly changing the value of the `BoundedRangeModel` obtained with `JTextField#getHorizontalVisibility()`.
+        - When the caret moves past the left edge, it scrolls so that the caret is shown `1/8` span from the left edge; when it moves past the right edge, `1/8` span from the right edge.
+        - If the caret view position changes after scrolling, the caret is repainted with `DefaultCaret#damage(Rectangle)`.
+}}
+
+* Reference [#reference]
+- [[JTextFieldの表示領域をJScrollBarでスクロールする>Swing/HorizontalVisibility]]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/DefaultCaret.html#adjustVisibility-java.awt.Rectangle- DefaultCaret#adjustVisibility(Rectangle) (Java Platform SE 8 )]
+
+* Comment [#comment]
+#comment
+#comment

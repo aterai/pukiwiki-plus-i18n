@@ -2,39 +2,33 @@
 category: swing
 folder: LineNumber
 title: JTextAreaに行番号を表示
+title-en: Display line numbers in JTextArea
 tags: [JTextArea, FontMetrics, JScrollPane]
 author: aterai
 pubdate: 2006-02-20T20:26:20+09:00
 description: JTextAreaの行番号を表示するコンポーネントを作成し、これを対象となるJTextAreaと同じJScrollPaneのRowHeaderViewに設定します。
+summary-ja: JTextAreaの行番号を表示するコンポーネントを作成し、これを対象となるJTextAreaと同じJScrollPaneのRowHeaderViewに設定します。
+summary-en: Create a component that displays the line numbers of a JTextArea and set it as the RowHeaderView of the JScrollPane that contains the target JTextArea.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTPV_bkDWI/AAAAAAAAAd0/Jktuzx5j5gU/s800/LineNumber.png
 ---
 * Summary [#summary]
 `JTextArea`の行番号を表示するコンポーネントを作成し、これを対象となる`JTextArea`と同じ`JScrollPane`の`RowHeaderView`に設定します。
 
+#en{{
+Create a component that displays the line numbers of a `JTextArea` and set it as the `RowHeaderView` of the `JScrollPane` that contains the target `JTextArea`.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTPV_bkDWI/AAAAAAAAAd0/Jktuzx5j5gU/s800/LineNumber.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class LineNumberView extends JComponent {
+class LineNumberView extends JPanel {
   private static final int MARGIN = 5;
   private final JTextArea textArea;
-  private final FontMetrics fontMetrics;
-  // private final int topInset;
-  private final int fontAscent;
-  private final int fontHeight;
-  private final int fontDescent;
-  private final int fontLeading;
 
-  public LineNumberView(JTextArea textArea) {
+  protected LineNumberView(JTextArea textArea) {
+    super();
     this.textArea = textArea;
-    Font font = textArea.getFont();
-    fontMetrics = getFontMetrics(font);
-    fontHeight = fontMetrics.getHeight();
-    fontAscent = fontMetrics.getAscent();
-    fontDescent = fontMetrics.getDescent();
-    fontLeading = fontMetrics.getLeading();
-    // topInset = textArea.getInsets().top;
-
     textArea.getDocument().addDocumentListener(new DocumentListener() {
       @Override public void insertUpdate(DocumentEvent e) {
         repaint();
@@ -45,7 +39,7 @@ class LineNumberView extends JComponent {
       }
 
       @Override public void changedUpdate(DocumentEvent e) {
-        // repaint();
+        /* not needed */
       }
     });
     textArea.addComponentListener(new ComponentAdapter() {
@@ -54,53 +48,68 @@ class LineNumberView extends JComponent {
         repaint();
       }
     });
-    Insets i = textArea.getInsets();
-    setBorder(BorderFactory.createCompoundBorder(
-      BorderFactory.createMatteBorder(0, 0, 0, 1, Color.GRAY),
-      BorderFactory.createEmptyBorder(i.top, MARGIN, i.bottom, MARGIN - 1)));
-    setOpaque(true);
-    setBackground(Color.WHITE);
-    setFont(font);
   }
 
-  private int getComponentWidth() {
-    Document doc = textArea.getDocument();
-    Element root = doc.getDefaultRootElement();
-    int lineCount = root.getElementIndex(doc.getLength());
-    int maxDigits = Math.max(3, String.valueOf(lineCount).length());
+  @Override public void updateUI() {
+    super.updateUI();
+    setOpaque(true);
+    // The vertical position of each line number is taken from the JTextArea itself,
+    // so only the horizontal padding is required here.
+    setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createMatteBorder(0, 0, 0, 1, Color.GRAY),
+        BorderFactory.createEmptyBorder(0, MARGIN, 0, MARGIN - 1)));
+  }
+
+  private int getComponentWidth(FontMetrics fontMetrics) {
+    int lineCount = textArea.getLineCount();
+    int maxDigits = Math.max(3, Integer.toString(lineCount).length());
     Insets i = getInsets();
     return maxDigits * fontMetrics.stringWidth("0") + i.left + i.right;
-    // return 48;
   }
 
   private int getLineAtPoint(int y) {
     Element root = textArea.getDocument().getDefaultRootElement();
     int pos = textArea.viewToModel(new Point(0, y));
+    // Java 9: int pos = textArea.viewToModel2D(new Point(0, y));
     return root.getElementIndex(pos);
   }
 
   @Override public Dimension getPreferredSize() {
-    return new Dimension(getComponentWidth(), textArea.getHeight());
+    FontMetrics fontMetrics = textArea.getFontMetrics(textArea.getFont());
+    return new Dimension(getComponentWidth(fontMetrics), textArea.getHeight());
   }
 
   @Override protected void paintComponent(Graphics g) {
-    g.setColor(getBackground());
-    Rectangle clip = g.getClipBounds();
-    g.fillRect(clip.x, clip.y, clip.width, clip.height);
+    Graphics2D g2 = (Graphics2D) g.create();
+    Rectangle clip = g2.getClipBounds();
+    g2.setColor(textArea.getBackground());
+    g2.fill(clip);
 
-    g.setColor(getForeground());
-    int base = clip.y;
-    int start = getLineAtPoint(base);
-    int end = getLineAtPoint(base + clip.height);
-    int y = start * fontHeight;
-    int rmg = getInsets().right;
-    for (int i = start; i <= end; i++) {
-      String text = String.valueOf(i + 1);
-      int x = getComponentWidth() - rmg - fontMetrics.stringWidth(text);
-      y += fontAscent;
-      g.drawString(text, x, y);
-      y += fontDescent + fontLeading;
+    Font font = textArea.getFont();
+    g2.setFont(font);
+    g2.setColor(getForeground());
+    FontMetrics fontMetrics = g2.getFontMetrics(font);
+    int ascent = fontMetrics.getAscent();
+    int right = getWidth() - getInsets().right;
+    Element root = textArea.getDocument().getDefaultRootElement();
+    int start = getLineAtPoint(clip.y);
+    int end = getLineAtPoint(clip.y + clip.height);
+    try {
+      for (int i = start; i <= end; i++) {
+        // Align the baseline with the first row of the line in the JTextArea,
+        // this takes the JTextArea insets and wrapped lines into account.
+        int offset = root.getElement(i).getStartOffset();
+        Rectangle r = textArea.modelToView(offset);
+        // Java 9: Rectangle r = textArea.modelToView2D(offset).getBounds();
+        String text = Integer.toString(i + 1);
+        int x = right - fontMetrics.stringWidth(text);
+        g2.drawString(text, x, r.y + ascent);
+      }
+    } catch (BadLocationException ex) {
+      // should never happen: the start offset of an existing line is always valid
+      UIManager.getLookAndFeel().provideErrorFeedback(textArea);
     }
+    g2.dispose();
   }
 }
 }}
@@ -108,7 +117,12 @@ class LineNumberView extends JComponent {
 * Description [#description]
 [https://community.oracle.com/thread/1479759 Swing (Archive) - Advice for editor gutter implementation...]を参考にして、`JTextArea`に行番号を表示しています。
 
-上記のサンプルで使用する`JTextArea`は、使用するフォントや余白などは変更不可で各行の高さはすべて同一で不変と想定しています。
+- 行番号表示用の`LineNumberView`を`JScrollPane#setRowHeaderView(...)`で設定し、`JTextArea`と連動して縦スクロールするよう設定
+- 行番号の描画範囲はクリップ領域の上端と下端の位置から`JTextArea#viewToModel(...)`で取得した行の範囲に限定
+- 各行番号の描画位置は、その行の開始オフセットから`JTextArea#modelToView(...)`で取得した矩形を基準に`JTextArea`のフォントのアセントを加えて、ベースラインを揃えて描画
+-- `JTextArea`の余白(`Insets`)や行の折り返しが存在しても、論理行の先頭行と行番号の位置が一致する
+- `LineNumberView`の幅は`JTextArea#getLineCount()`の桁数(最小`3`桁)と`JTextArea`のフォントの数字`0`の幅から算出し、行番号は右寄せで描画
+- `JTextArea`の`Document`が変更されたら再描画、サイズが変更されたら`revalidate()`で`LineNumberView`の高さや幅を更新
 
 ----
 - `JTextPane`での行番号表示
@@ -118,6 +132,26 @@ class LineNumberView extends JComponent {
 -- 折り返された行にも行番号を表示
 --- [https://community.oracle.com/thread/1493292 Swing - line number in jtextpane]
 --- `EditorKit`を使って行番号を表示し、`JTextPane`で折り返された行でも表示に従って行番号を割り当てる
+
+#en{{
+This sample displays line numbers in a `JTextArea`, based on [https://community.oracle.com/thread/1479759 Swing (Archive) - Advice for editor gutter implementation...].
+
+- The `LineNumberView` component is set with `JScrollPane#setRowHeaderView(...)` so that it scrolls vertically together with the `JTextArea`.
+- Only the lines between the top and bottom of the clip area, obtained with `JTextArea#viewToModel(...)`, are painted.
+- Each line number is painted on the baseline of the line: the ascent of the `JTextArea` font is added to the `y` of the rectangle returned by `JTextArea#modelToView(...)` for the start offset of the line.
+    - The line number stays aligned with the first row of the logical line even if the `JTextArea` has insets or the line is wrapped.
+- The width of the `LineNumberView` is calculated from the number of digits of `JTextArea#getLineCount()` (at least `3` digits) and the width of the digit `0` in the `JTextArea` font, and the line numbers are right-aligned.
+- The view is repainted when the `Document` of the `JTextArea` changes, and `revalidate()` updates its size when the `JTextArea` is resized.
+
+----
+- Line numbers in a `JTextPane`
+    - A wrapped line continues the number of the previous row
+        - `LineNumberView` (@author Alan Moore) in [https://community.oracle.com/thread/1369109 Swing - Line Number in JTextPane]
+        - A sample that displays line numbers in a `JTextPane` whose lines have different heights
+    - Line numbers are also displayed on wrapped rows
+        - [https://community.oracle.com/thread/1493292 Swing - line number in jtextpane]
+        - Uses an `EditorKit` to display line numbers and assigns them to the rows of a `JTextPane` as displayed, including wrapped rows
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1479759 Swing (Archive) - Advice for editor gutter implementation...]

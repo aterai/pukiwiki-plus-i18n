@@ -2,14 +2,21 @@
 category: swing
 folder: FixedColumnTableSorting
 title: JTableの列固定とソート
+title-en: Sort a JTable with fixed columns
 tags: [JTable, TableRowSorter, ChangeListener, JScrollPane, JViewport]
 author: aterai
 pubdate: 2008-11-10T14:26:25+09:00
 description: 列固定したJTableで、JDK 6で導入されたTableRowSorterを使った行ソートを行います。
+summary-ja: 列固定したJTableで、JDK 6で導入されたTableRowSorterを使った行ソートを行います。
+summary-en: Sorts the rows of a JTable with fixed columns by using the TableRowSorter introduced in JDK 6.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTMzes1hqI/AAAAAAAAAZw/-m-PZSFzYAk/s800/FixedColumnTableSorting.png
 ---
 * Summary [#summary]
 列固定した`JTable`で、`JDK 6`で導入された`TableRowSorter`を使った行ソートを行います。
+
+#en{{
+Sorts the rows of a `JTable` with fixed columns by using the `TableRowSorter` introduced in `JDK 6`.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTMzes1hqI/AAAAAAAAAZw/-m-PZSFzYAk/s800/FixedColumnTableSorting.png)
 
@@ -65,6 +72,13 @@ add(scroll);
 - 左の列固定された表(`fixedTable`)と右の表(`table`)に同じ`RowSorter`を設定することで、列固定表でもソート可能に設定
 - ソート中に行の追加を行うと例外が発生する
 -- 上記のサンプルでは以下のように追加前に`sorter.setSortKeys(null)`で`SortKeys`をクリアして回避
+
+#en{{
+- Sets the same `RowSorter` on the left table with the fixed columns (`fixedTable`) and the right table (`table`) so that the fixed-column table can also be sorted
+- Adding rows while the table is sorted throws an exception
+    - The example above avoids this by clearing the `SortKeys` with `sorter.setSortKeys(null)` before adding rows, as follows
+}}
+
 #code{{
 add(new JButton(new AbstractAction("add") {
   @Override public void actionPerformed(ActionEvent e) {
@@ -87,6 +101,16 @@ add(new JButton(new AbstractAction("add") {
 ----
 - 固定列でキーボードなどによるスクロールに対応するため、以下のような`ChangeListener`を追加
 -- 参考: [https://tips4java.wordpress.com/2008/11/05/fixed-column-table/ Fixed Column Table ≪ Java Tips Weblog]
+
+#en{{
+- %%The display may become corrupted when rows are added, so the following `JPanel` is used as a wrapper%%
+- The display was corrupted because the following two were confused
+    - `JScrollPane#setRowHeaderView(Component)`
+    - `JScrollPane#setRowHeader(JViewport)`
+
+- Adds the following `ChangeListener` to support scrolling in the fixed columns with the keyboard and so on
+    - Reference: [https://tips4java.wordpress.com/2008/11/05/fixed-column-table/ Fixed Column Table ≪ Java Tips Weblog]
+}}
 
 #code{{
 scroll.getRowHeader().addChangeListener(new ChangeListener() {

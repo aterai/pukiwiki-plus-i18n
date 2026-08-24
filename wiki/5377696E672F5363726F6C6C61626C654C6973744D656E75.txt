@@ -2,14 +2,21 @@
 category: swing
 folder: ScrollableListMenu
 title: JMenuのJPopupMenuにスクロール可能なJListを配置する
+title-en: Place a scrollable JList in the JPopupMenu of a JMenu
 tags: [JMenu, JPopupMenu, JScrollPane, JList]
 author: aterai
 pubdate: 2025-02-24T01:23:27+09:00
-description: JMenuのJPopupMenuにJMenuItemではなくスクロールや選択が可能なJListを使用します。
+description: JMenuのJPopupMenuにJMenuItemではなくスクロールや選択が可能なJListを配置し、そのセルレンダラーにJRadioButtonMenuItemを使用します。
+summary-ja: JMenuのJPopupMenuにJMenuItemではなくスクロールや選択が可能なJListを配置し、そのセルレンダラーにJRadioButtonMenuItemを使用します。
+summary-en: Place a scrollable and selectable JList instead of JMenuItem in the JPopupMenu of a JMenu, and use JRadioButtonMenuItem as its cell renderer.
 image: https://drive.google.com/uc?id=1fc4sYPBKTHGjJz8rlWWdInMAthSUFFV4
 ---
 * Summary [#summary]
-`JMenu`の`JPopupMenu`に`JMenuItem`ではなくスクロールや選択が可能な`JList`を使用します。
+`JMenu`の`JPopupMenu`に`JMenuItem`ではなくスクロールや選択が可能な`JList`を配置し、そのセルレンダラーに`JRadioButtonMenuItem`を使用します。
+
+#en{{
+Place a scrollable and selectable `JList` instead of `JMenuItem` in the `JPopupMenu` of a `JMenu`, and use `JRadioButtonMenuItem` as its cell renderer.
+}}
 
 #download(https://drive.google.com/uc?id=1fc4sYPBKTHGjJz8rlWWdInMAthSUFFV4)
 
@@ -32,6 +39,8 @@ subMenu.add(scroll);
 // ...
 class PopupList<E> extends JList<E> {
   private transient PopupListMouseListener listener;
+  private transient RadioButtonMenuItemCellRenderer<E> renderer;
+  private boolean typeAhead;
 
   protected PopupList(ListModel<E> model) {
     super(model);
@@ -41,71 +50,243 @@ class PopupList<E> extends JList<E> {
     removeMouseListener(listener);
     removeMouseMotionListener(listener);
     super.updateUI();
-    setFixedCellHeight(20);
     setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     listener = new PopupListMouseListener();
     addMouseListener(listener);
     addMouseMotionListener(listener);
-    Color selectedBg = new Color(0x91_C9_F7);
-    ListCellRenderer<? super E> renderer = getCellRenderer();
-    setCellRenderer((list, value, index, isSelected, cellHasFocus) -> {
-      Component c = renderer.getListCellRendererComponent(
-          list, value, index, isSelected, cellHasFocus);
-      if (c instanceof JComponent && listener.isRolloverIndex(index)) {
-        c.setBackground(selectedBg);
-        c.setForeground(Color.WHITE);
-      }
-      return c;
-    });
+    // Recreate the renderer so that its JRadioButtonMenuItem uses the new LookAndFeel
+    renderer = new RadioButtonMenuItemCellRenderer<>(listener);
+    setCellRenderer(renderer);
+  }
+
+  public boolean isDoNotCloseOnMouseClick() {
+    return renderer.isDoNotCloseOnMouseClick();
+  }
+
+  @Override protected void processKeyEvent(KeyEvent e) {
+    // BasicListUI selects the item found by the type-ahead search
+    // and calls ensureIndexIsVisible(...) in KeyListener#keyTyped(...)
+    typeAhead = e.getID() == KeyEvent.KEY_TYPED;
+    if (typeAhead) {
+      // Clear the rollover so that the focused (lead) item is highlighted
+      listener.clearRolloverIndex(this);
+    }
+    try {
+      super.processKeyEvent(e);
+    } finally {
+      typeAhead = false;
+    }
+  }
+
+  @Override public void ensureIndexIsVisible(int index) {
+    Rectangle cell = getCellBounds(index, index);
+    if (typeAhead && cell != null) {
+      // Scroll so that the item found by the type-ahead search is centered,
+      // JViewport#scrollRectToVisible(...) clamps the position to the view bounds
+      Rectangle r = getVisibleRect();
+      r.y = cell.y - (r.height - cell.height) / 2;
+      scrollRectToVisible(r);
+    } else {
+      super.ensureIndexIsVisible(index);
+    }
+  }
+}
+
+class RadioButtonMenuItemCellRenderer<E> implements ListCellRenderer<E> {
+  public static final String DO_NOT_CLOSE = "RadioButtonMenuItem.doNotCloseOnMouseClick";
+  private final JRadioButtonMenuItem item = new JRadioButtonMenuItem();
+  private final PopupListMouseListener listener;
+
+  protected RadioButtonMenuItemCellRenderer(PopupListMouseListener listener) {
+    this.listener = listener;
+    // Java 9+: same client property as JRadioButtonMenuItem (JDK-8165234),
+    // but a click on the JList cell does not go through BasicMenuItemUI,
+    // so PopupListMouseListener refers to this value by itself
+    item.putClientProperty(DO_NOT_CLOSE, true);
+  }
+
+  public boolean isDoNotCloseOnMouseClick() {
+    // Same lookup order as BasicMenuItemUI: client property, then UIManager
+    Object value = item.getClientProperty(DO_NOT_CLOSE);
+    return value instanceof Boolean ? (Boolean) value : UIManager.getBoolean(DO_NOT_CLOSE);
+  }
+
+  @Override public Component getListCellRendererComponent(
+      JList<? extends E> list, E value, int index, boolean isSelected, boolean cellHasFocus) {
+    item.setText(Objects.toString(value, ""));
+    // The selected list item is shown as a checked radio button
+    item.setSelected(isSelected);
+    // The rollover list item, or the focused (lead) list item if there is no rollover,
+    // is painted with the menu item highlight of the LookAndFeel
+    boolean focused = cellHasFocus && !listener.hasRollover();
+    item.setArmed(listener.isRolloverIndex(index) || focused);
+    return item;
   }
 }
 }}
 
 * Description [#description]
 - `JMenu#add(...)`で`JMenu`が使用する`JPopupMenu`の末尾に`JMenuItem`ではなく`JScrollPane`でスクロール可能にした`JList`を配置
-- `JPopupMenu`に配置された`JList`はスクロール可能だが、マウスカーソルでのロールオーバーやマウスクリックでの選択が不可になるので、以下のような`MouseAdapter`を追加して対応
--- `mouseMoved(...)`が実行されたらロールオーバー表示するリストアイテムのインデックスを記憶し、`JList`に設定した`ListCellRenderer`で背景色などを変更
--- `mouseClicked(...)`が実行されたら`MenuSelectionManager.defaultManager().clearSelectedPath();`を実行することですべてのメニューを閉じる
+-- 縦スクロールバーのユニットインクリメントは`JList#getScrollableUnitIncrement(...)`から取得されるため、行の高さ単位でスクロールする
+- `JList`のセルレンダラーとして`JRadioButtonMenuItem`を使用し、各`LookAndFeel`のメニュー項目と同じ外観でリストアイテムを描画
+-- `JList`の選択状態を`JRadioButtonMenuItem#setSelected(...)`で、ロールオーバー状態を`JRadioButtonMenuItem#setArmed(...)`で表現する
+-- ロールオーバー中のリストアイテムが存在しない場合は、キーボードフォーカスのあるリストアイテム(リードインデックス、`cellHasFocus`が`true`)も`JRadioButtonMenuItem#setArmed(...)`でハイライト表示する
+--- ロールオーバーの有無が変化したときは、リードインデックスのセル領域も再描画する
+-- `JList`の`SINGLE_SELECTION`が`ButtonGroup`の代わりになる
+-- `LookAndFeel`変更時は`JList#updateUI()`内でセルレンダラーを作成し直し、新しい`LookAndFeel`の`JRadioButtonMenuItem`で描画する
+- `JPopupMenu`に配置された`JList`はスクロール可能だが、マウスカーソルでのロールオーバーが不可になるので、以下のような`MouseAdapter`を追加して対応
+-- `mouseMoved(...)`が実行されたらロールオーバー表示するリストアイテムのインデックスを記憶
+--- `JList#locationToIndex(...)`は最も近いセルのインデックスを返すので、`JList#getCellBounds(...)`でマウスカーソルがセル領域内にあるかを確認し、最終アイテムの下の余白などではロールオーバー表示しない
+--- ロールオーバーのインデックスが変化したときのみ、変化前後のセル領域だけを再描画する
+-- リストアイテムをマウス左ボタンでクリックして`mouseClicked(...)`が実行されたら`RadioButtonMenuItem.doNotCloseOnMouseClick`の値とクリック回数を確認し、`MenuSelectionManager.defaultManager().clearSelectedPath();`ですべてのメニューを閉じるかを決める
+--- `RadioButtonMenuItem.doNotCloseOnMouseClick`が`false`の場合は、シングルクリックで選択してすべてのメニューを閉じる
+--- このサンプルではレンダラーの`JRadioButtonMenuItem`に`putClientProperty("RadioButtonMenuItem.doNotCloseOnMouseClick", true)`を設定しているので、シングルクリックではフォント名を選択するだけで`JPopupMenu`は閉じず、ダブルクリックで選択してすべてのメニューを閉じる
+--- リストアイテムの選択は`JList`がマウスボタンを押した時点で実行するので、ダブルクリックの1回目のクリックで選択済みになる
+--- `JList`のセルへのクリックは`BasicMenuItemUI`を経由しないため、`JDK`はこのクライアントプロパティを参照しない。代わりに`BasicMenuItemUI`と同じくクライアントプロパティ、`UIManager`の順でその値を`MouseAdapter`で参照する
+- `JList`で選択したフォント名を`JTextArea`のフォントに適用
+- フォント名をクリックして`JList`にキーボードフォーカスがある状態で文字キーを入力すると、`JList`のデフォルトのインクリメンタル検索で入力文字から始まるフォント名にジャンプして選択状態になる
+-- たとえば`M`キー入力で`MS Gothic`にジャンプして選択され、`JTextArea`のフォントも変更される(`JPopupMenu`は閉じない)
+-- `BasicListUI`の`KeyListener`が`JList#getNextMatch(...)`で現在のリードインデックスの次から前方一致(大文字小文字は区別しない)で検索し、見つかったリストアイテムを`JList#setSelectedIndex(...)`で選択、`JList#ensureIndexIsVisible(...)`で表示範囲内までスクロールする
+-- `UIManager.get("List.timeFactor")`(デフォルトは`1000`ミリ秒)以内に続けて入力した文字は連結して検索される
+-- `JList#processKeyEvent(...)`をオーバーライドして`KEY_TYPED`イベントの処理中かどうかを記録し、その間に呼ばれた`JList#ensureIndexIsVisible(...)`では見つかったリストアイテムが表示範囲の中央にくるまでスクロールする
+--- 表示範囲と同じ高さで、見つかったリストアイテムのセル領域が中央になる矩形を`JList#scrollRectToVisible(...)`に渡す
+--- 先頭や末尾付近のリストアイテムの場合、`JViewport`が表示位置をビューの範囲内に制限するので中央にはならない
+--- 矢印キーやマウスドラッグなど、文字キー入力以外での`JList#ensureIndexIsVisible(...)`はデフォルトの最小限のスクロールのまま
+-- 文字キー入力時はロールオーバー状態をクリアし、ジャンプ先のリストアイテムをキーボードフォーカスのハイライトで表示する
+
+#en{{
+- Places a `JList` made scrollable with a `JScrollPane`, instead of a `JMenuItem`, at the end of the `JPopupMenu` used by the `JMenu` with `JMenu#add(...)`
+    - The unit increment of the vertical scroll bar is taken from `JList#getScrollableUnitIncrement(...)`, so it scrolls by the row height
+- Uses `JRadioButtonMenuItem` as the cell renderer of the `JList`, so that list items are painted with the same appearance as menu items of each `LookAndFeel`
+    - The selection state of the `JList` is expressed with `JRadioButtonMenuItem#setSelected(...)`, and the rollover state with `JRadioButtonMenuItem#setArmed(...)`
+    - When there is no rollover list item, the list item with the keyboard focus (the lead index, `cellHasFocus` is `true`) is also highlighted with `JRadioButtonMenuItem#setArmed(...)`
+        - When the presence of a rollover item changes, the cell bounds of the lead index are also repainted
+    - `SINGLE_SELECTION` of the `JList` serves as a substitute for a `ButtonGroup`
+    - When the `LookAndFeel` is changed, the cell renderer is recreated in `JList#updateUI()`, so the items are painted with a `JRadioButtonMenuItem` of the new `LookAndFeel`
+- A `JList` placed in a `JPopupMenu` can be scrolled, but it does not show rollover under the mouse cursor, so the following `MouseAdapter` is added to handle it
+    - When `mouseMoved(...)` is executed, it stores the index of the list item to be shown as rolled over
+        - `JList#locationToIndex(...)` returns the index of the nearest cell, so `JList#getCellBounds(...)` is used to check whether the mouse cursor is inside the cell bounds, and no rollover is shown in areas such as the blank space below the last item
+        - Only the previous and new cells are repainted, and only when the rollover index changes
+    - When `mouseClicked(...)` is executed by a left mouse button click on a list item, it checks the value of `RadioButtonMenuItem.doNotCloseOnMouseClick` and the click count to decide whether to close all menus with `MenuSelectionManager.defaultManager().clearSelectedPath();`
+        - If `RadioButtonMenuItem.doNotCloseOnMouseClick` is `false`, a single click selects the item and closes all menus
+        - In this example, `putClientProperty("RadioButtonMenuItem.doNotCloseOnMouseClick", true)` is set to the renderer `JRadioButtonMenuItem`, so a single click only selects the font name without closing the `JPopupMenu`, and a double click selects it and closes all menus
+        - The `JList` selects the list item when the mouse button is pressed, so the item is already selected by the first click of a double click
+        - A click on a `JList` cell does not go through `BasicMenuItemUI`, so the JDK does not refer to this client property. Instead, the `MouseAdapter` refers to the value in the same order as `BasicMenuItemUI`: the client property, then `UIManager`
+- Applies the font name selected in the `JList` to the font of the `JTextArea`
+- When a character key is typed while the `JList` has the keyboard focus after a font name is clicked, the default incremental search of the `JList` jumps to and selects the font name that starts with the typed character
+    - For example, typing the `M` key jumps to and selects `MS Gothic`, and the font of the `JTextArea` is also changed (the `JPopupMenu` does not close)
+    - The `KeyListener` of `BasicListUI` searches with `JList#getNextMatch(...)` for a prefix match (case-insensitive) starting from the item after the current lead index, selects the found item with `JList#setSelectedIndex(...)`, and scrolls it into view with `JList#ensureIndexIsVisible(...)`
+    - Characters typed in succession within `UIManager.get("List.timeFactor")` (`1000` milliseconds by default) are concatenated and used as the search prefix
+    - Overrides `JList#processKeyEvent(...)` to record whether a `KEY_TYPED` event is being processed, and `JList#ensureIndexIsVisible(...)` called during that time scrolls until the found list item is centered in the visible area
+        - A rectangle with the same height as the visible area, centered on the cell bounds of the found list item, is passed to `JList#scrollRectToVisible(...)`
+        - For list items near the top or bottom, the `JViewport` limits the view position to the view bounds, so the item is not centered
+        - `JList#ensureIndexIsVisible(...)` called by other operations such as arrow keys or mouse dragging keeps the default minimal scrolling
+    - When a character key is typed, the rollover state is cleared so that the list item jumped to is shown with the keyboard focus highlight
+}}
 
 #code{{
 class PopupListMouseListener extends MouseAdapter {
-  private int index = -1;
+  private int rolloverIndex = -1;
 
   public boolean isRolloverIndex(int i) {
-    return this.index == i;
+    return rolloverIndex == i;
   }
 
-  private void setRollover(MouseEvent e) {
-    Point pt = e.getPoint();
+  public boolean hasRollover() {
+    return rolloverIndex >= 0;
+  }
+
+  public void clearRolloverIndex(JList<?> list) {
+    setRolloverIndex(list, -1);
+  }
+
+  private void updateRolloverIndex(MouseEvent e) {
     Component c = e.getComponent();
     if (c instanceof JList) {
-      index = ((JList<?>) c).locationToIndex(pt);
-      c.repaint();
+      JList<?> list = (JList<?>) c;
+      Point pt = e.getPoint();
+      int i = list.locationToIndex(pt);
+      // locationToIndex(...) returns the nearest cell index,
+      // so ignore points outside the cell bounds (e.g. below the last item)
+      Rectangle r = list.getCellBounds(i, i);
+      setRolloverIndex(list, r != null && r.contains(pt) ? i : -1);
+    }
+  }
+
+  private void setRolloverIndex(JList<?> list, int i) {
+    int prev = rolloverIndex;
+    if (prev != i) {
+      rolloverIndex = i;
+      // Repaint only the previous and new rollover cells
+      repaintCell(list, prev);
+      repaintCell(list, i);
+      if (prev < 0 || i < 0) {
+        // The focused (lead) cell is highlighted only when there is no rollover
+        repaintCell(list, list.getLeadSelectionIndex());
+      }
+    }
+  }
+
+  private static void repaintCell(JList<?> list, int i) {
+    Rectangle r = i >= 0 ? list.getCellBounds(i, i) : null;
+    if (r != null) {
+      list.repaint(r);
     }
   }
 
   @Override public void mouseMoved(MouseEvent e) {
-    setRollover(e);
+    updateRolloverIndex(e);
   }
 
   @Override public void mouseDragged(MouseEvent e) {
-    setRollover(e);
+    updateRolloverIndex(e);
   }
 
   @Override public void mouseClicked(MouseEvent e) {
-    MenuSelectionManager.defaultManager().clearSelectedPath();
+    Component c = e.getComponent();
+    // Only a left click on a list item (the JList selects it on mouse press)
+    boolean isItemClicked = SwingUtilities.isLeftMouseButton(e) && rolloverIndex >= 0;
+    // Single click: select only, double click: select and close the menus
+    boolean doNotClose = c instanceof PopupList && ((PopupList<?>) c).isDoNotCloseOnMouseClick();
+    boolean close = !doNotClose || e.getClickCount() >= 2;
+    if (isItemClicked && close && c instanceof JList) {
+      // Clear the rollover state so that a stale highlight is not shown
+      // when the menu is reopened
+      setRolloverIndex((JList<?>) c, -1);
+      MenuSelectionManager.defaultManager().clearSelectedPath();
+    }
   }
 
   @Override public void mouseExited(MouseEvent e) {
-    index = -1;
-    e.getComponent().repaint();
+    Component c = e.getComponent();
+    if (c instanceof JList) {
+      setRolloverIndex((JList<?>) c, -1);
+    }
   }
 }
+}}
+
+----
+- `Java 9`以降、通常の`JRadioButtonMenuItem`は`putClientProperty("RadioButtonMenuItem.doNotCloseOnMouseClick", true)`を設定するとクリックしても親の`JPopupMenu`が閉じなくなる
+-- 参考: [https://bugs.openjdk.org/browse/JDK-8165234 JDK-8165234 Provide a way to not close toggle menu items on mouse click on component level - Java Bug System]
+-- `Java 8`にはこのクライアントプロパティが存在しないため、通常の`JRadioButtonMenuItem`で同じことを行う場合は`BasicRadioButtonMenuItemUI#doClick(MenuSelectionManager)`をオーバーライドした`RadioButtonMenuItemUI`を設定するなどの回避方法が必要になる
+--- [[JCheckBoxMenuItemをクリックしてもJPopupMenuを閉じないように設定する>Swing/StayOpenCheckBoxMenuItem]]
+--- ただしこの方法では`WindowsRadioButtonMenuItemUI`などの`LookAndFeel`固有の`UI`が`BasicRadioButtonMenuItemUI`に置き換わるので見た目が変化する、また`BasicRadioButtonMenuItemUI`を継承しない`NimbusLookAndFeel`などの`SynthRadioButtonMenuItemUI`には適用できないなどの制限がある
+-- このサンプルではメニュー項目ではなく`JList`のクリックを`MouseAdapter`で処理しているため、`Java 8`でも同じ動作になる
+
+#en{{
+- Since `Java 9`, setting `putClientProperty("RadioButtonMenuItem.doNotCloseOnMouseClick", true)` to a regular `JRadioButtonMenuItem` keeps its parent `JPopupMenu` open when the item is clicked
+    - Reference: [https://bugs.openjdk.org/browse/JDK-8165234 JDK-8165234 Provide a way to not close toggle menu items on mouse click on component level - Java Bug System]
+    - `Java 8` does not have this client property, so doing the same with a regular `JRadioButtonMenuItem` requires a workaround such as setting a `RadioButtonMenuItemUI` that overrides `BasicRadioButtonMenuItemUI#doClick(MenuSelectionManager)`
+        - [[Configure the system so that clicking the JCheckBoxMenuItem does not close the JPopupMenu>Swing/StayOpenCheckBoxMenuItem]]
+        - However, this workaround has limitations: the `LookAndFeel` specific UI such as `WindowsRadioButtonMenuItemUI` is replaced with `BasicRadioButtonMenuItemUI`, which changes the appearance, and it cannot be applied to `SynthRadioButtonMenuItemUI` of `NimbusLookAndFeel` and others that do not extend `BasicRadioButtonMenuItemUI`
+    - In this example, clicks on the `JList`, not on menu items, are handled by the `MouseAdapter`, so it behaves the same on `Java 8`
 }}
 
 * Reference [#reference]
 - [[JPopupMenuのMenuItemとしてJSpinnerを配置する>Swing/SpinnerMenuItem]]
 - [[JComboBoxのドロップダウンリストの高さをマウスドラッグで変更する>Swing/DropDownHeightResizing]]
+- [[JCheckBoxMenuItemをクリックしてもJPopupMenuを閉じないように設定する>Swing/StayOpenCheckBoxMenuItem]]
 
 * Comment [#comment]
 #comment

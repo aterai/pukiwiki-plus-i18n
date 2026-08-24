@@ -1,0 +1,107 @@
+---
+category: swing
+folder: HierarchicalTable
+title: MatteBorderで行見出しの階層を表現するJTableを作成する
+title-en: Create a JTable with hierarchical row headers drawn with MatteBorder
+tags: [JTable, MatteBorder, Border, TableCellRenderer, JTableHeader]
+author: aterai
+pubdate: 2026-11-23T00:52:14+09:00
+description: JTableの行見出しセルにMatteBorderを組み合わせて設定し、出荷実績表のような多階層の項目を持つ表を作成します。
+summary-ja: JTableの行見出しセルにMatteBorderを組み合わせて設定し、出荷実績表のような多階層の項目を持つ表を作成します。
+summary-en: Combine MatteBorders on the row header cells of a JTable to create a table with multi-level items, like a shipment report.
+image: https://drive.google.com/uc?id=1FUAG5S54pdLasRzeW23m0WqbnQvNpl-6
+---
+* Summary [#summary]
+`JTable`の行見出しセルに`MatteBorder`を組み合わせて設定し、出荷実績表のような多階層の項目を持つ表を作成します。
+
+#en{{
+This example combines `MatteBorder`s on the row header cells of a `JTable` to create a table with multi-level items, like a shipment report.
+}}
+
+#download(https://drive.google.com/uc?id=1FUAG5S54pdLasRzeW23m0WqbnQvNpl-6)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+// Tiled by the MatteBorder to paint the vertical lines of the ancestor levels
+private static final Icon GUIDE_ICON = new GuideIcon(INDENT, LINE_COLOR);
+
+@Override public Component getTableCellRendererComponent(
+    JTable table, Object value, boolean isSelected, boolean hasFocus,
+    int row, int column) {
+  super.getTableCellRendererComponent(table, value, false, false, row, column);
+  if (value instanceof RowNode) {
+    RowNode node = (RowNode) value;
+    setText(node.getTitle());
+    int depth = node.getDepth();
+    int top = hasTopLine(table, row) ? 1 : 0;
+    Border b = BorderFactory.createCompoundBorder(
+        BorderFactory.createMatteBorder(top, 1, 0, 0, LINE_COLOR),
+        BorderFactory.createEmptyBorder(0, 4, 0, 4));
+    if (depth > 0) {
+      Border guide = BorderFactory.createMatteBorder(
+          0, INDENT * depth, 0, 0, GUIDE_ICON);
+      b = BorderFactory.createCompoundBorder(guide, b);
+    }
+    setBorder(wrapBottomLine(table, row, b));
+  }
+  return this;
+}
+}}
+
+* Description [#description]
+- 行見出し列(`0`列目)の値に、項目名と階層の深さを保持する`RowNode`を使用
+-- 階層は`JTable`の行構造ではなくセルの`Border`のみで表現するため、`TableModel`は通常の`DefaultTableModel`のまま
+- `JTable#setShowHorizontalLines(false)`、`JTable#setIntercellSpacing(new Dimension(1, 0))`で水平グリッド線を非表示にし、各セルの`MatteBorder`で上辺の罫線を描画
+-- 垂直グリッド線は`JTable`のものをそのまま使用
+-- 最終行のみ下辺にも`MatteBorder`を追加
+- 行見出しセルの`Border`は以下の`CompoundBorder`で作成
+-- 外側: 左端に`1px`の縦線を描画する幅`INDENT`の`Icon`を`MatteBorder(0, INDENT * depth, 0, 0, icon)`でタイル描画し、親階層の縦罫線を表現
+-- 内側: `MatteBorder(1, 1, 0, 0, color)`で字下げ位置から始まる上辺と左辺の罫線を描画
+-- これにより、子項目の行では親階層の列部分に水平罫線が描画されず、入れ子の枠のように表示される
+- `(Share)`(構成比)行は前の行の続きとして`RowNode`の`continuation`フラグを設定し、すべての列で上辺の罫線を描画しない
+- 列ヘッダは[[JTableHeaderでTableColumnのグループ化を行う>Swing/GroupableTableHeader]]の`GroupableTableHeader`を使用し、`Result`(実績)と`YoY`(前年比)の列を期間ごとにグループ化
+-- `ColumnGroup`に含まれない行見出し列のヘッダはヘッダの高さ全体に描画される
+- 列ヘッダのセルは独自の`HeaderCellRenderer`を使用し、表本体と同じ線色の`MatteBorder`で上辺と右辺(先頭列のみ左辺も)の罫線を描画
+-- `JTableHeader#updateUI()`内の`setUI(new GroupableTableHeaderUI())`で`TableHeaderUI`を置き換えると、`LookAndFeel`固有のヘッダセルレンダラー(`SynthTableHeaderUI`の`HeaderRenderer`、`WindowsTableHeaderUI`の`XPDefaultRenderer`)がアンインストールされて既定の`DefaultTableCellHeaderRenderer`に戻る
+-- このため`NimbusLookAndFeel`では`TableHeader.cellBorder`が`null`でヘッダセルの枠が消え、`WindowsLookAndFeel`ではクラシック表示用の立体的な`Border`が使用されて枠線が太くなる
+-- `setUI(...)`の後で`JTableHeader#setDefaultRenderer(new HeaderCellRenderer())`を実行し、どの`LookAndFeel`でも同じ`1px`の罫線を描画するよう設定
+-- ヘッダの下辺の罫線は`1`行目のセルの上辺の罫線で代用
+- `GroupableTableHeaderUI#paint(...)`では常に先頭列から順にセル領域を計算し、クリップ領域と交差するセルのみ描画
+-- `JTableHeader#columnAtPoint(Point)`でクリップ領域内の列範囲を求める方法では、水平スクロールなどでクリップ領域がグループの途中の列から始まる場合にグループセルの位置がずれてしまう
+-- また`MotifLookAndFeel`では`JScrollPane`の`viewportBorder`の分だけ列ヘッダ用の`JViewport`が列幅の合計より広くなり、クリップ領域の右端が列の外になって`columnAtPoint(Point)`が`-1`を返すため、ヘッダになにも描画されない
+-- グループセルはグループの先頭列で一度だけ描画
+- 行のソートは階層が崩れるため未対応
+
+#en{{
+- The value of the row header column (column `0`) is a `RowNode` that holds the item name and its hierarchy depth.
+    - The hierarchy is represented only by the cell `Border`s, not by the row structure of the `JTable`, so the `TableModel` remains a plain `DefaultTableModel`.
+- `JTable#setShowHorizontalLines(false)` and `JTable#setIntercellSpacing(new Dimension(1, 0))` hide the horizontal grid lines, and the `MatteBorder` of each cell paints its top line instead.
+    - The vertical grid lines of the `JTable` are used as they are.
+    - Only the last row adds a `MatteBorder` to its bottom edge.
+- The `Border` of a row header cell is the following `CompoundBorder`:
+    - Outside: an `Icon` of width `INDENT` that paints a `1px` vertical line at its left edge is tiled by `MatteBorder(0, INDENT * depth, 0, 0, icon)` to paint the vertical lines of the ancestor levels.
+    - Inside: `MatteBorder(1, 1, 0, 0, color)` paints the top and left lines starting from the indented position.
+    - As a result, no horizontal line is painted in the ancestor level area of a child item row, so the cells look like nested boxes.
+- The `(Share)` row is marked as a continuation of the previous row with the `continuation` flag of `RowNode`, so none of its cells paint a top line.
+- The column header uses the `GroupableTableHeader` from [[Grouping TableColumns using JTableHeader>Swing/GroupableTableHeader]] to group the `Result` and `YoY` columns by period.
+    - The header of the row header column, which does not belong to any `ColumnGroup`, is painted over the full height of the header.
+- The column header cells use a custom `HeaderCellRenderer` that paints the top and right lines (and the left line only for the first column) with a `MatteBorder` of the same line color as the table body.
+    - Replacing the `TableHeaderUI` with `setUI(new GroupableTableHeaderUI())` in `JTableHeader#updateUI()` uninstalls the `LookAndFeel` specific header cell renderer (`HeaderRenderer` of `SynthTableHeaderUI`, `XPDefaultRenderer` of `WindowsTableHeaderUI`) and restores the default `DefaultTableCellHeaderRenderer`.
+    - As a result, the header cell border disappears on `NimbusLookAndFeel` because `TableHeader.cellBorder` is `null`, and the lines become thick on `WindowsLookAndFeel` because the beveled `Border` for the classic theme is used.
+    - `JTableHeader#setDefaultRenderer(new HeaderCellRenderer())` is called after `setUI(...)` so that the same `1px` lines are painted on every `LookAndFeel`.
+    - The bottom line of the header is substituted by the top line of the cells in the first row.
+- `GroupableTableHeaderUI#paint(...)` always calculates the cell bounds in order from the first column and paints only the cells that intersect the clip bounds.
+    - If the column range inside the clip bounds is obtained with `JTableHeader#columnAtPoint(Point)`, a group cell is misplaced when the clip bounds start at a column in the middle of the group, for example while scrolling horizontally.
+    - In addition, on `MotifLookAndFeel`, the `JViewport` for the column header is wider than the total column width by the `viewportBorder` of the `JScrollPane`, so the right edge of the clip bounds is outside the columns, `columnAtPoint(Point)` returns `-1`, and nothing is painted in the header.
+    - A group cell is painted only once, at the first column of the group.
+- Sorting rows is not supported because it would break the hierarchy.
+}}
+
+* Reference [#reference]
+- [[MatteBorderでラベル枠を修飾>Swing/MatteBorder]]
+- [[JTableHeaderでTableColumnのグループ化を行う>Swing/GroupableTableHeader]]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/border/MatteBorder.html MatteBorder (Java Platform SE 8)]
+
+* Comment [#comment]
+#comment
+#comment

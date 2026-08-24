@@ -2,10 +2,13 @@
 category: swing
 folder: DotMatrixLedDigitalClock
 title: JListでドットマトリクスLEDデジタル時計を作成する
+title-en: Creating a dot matrix LED digital clock with JList
 tags: [JList, Icon, Timer, Clock]
 author: aterai
 pubdate: 2023-03-13T04:54:56+09:00
 description: JListを垂直方向ニュースペーパー・スタイルレイアウトに設定して各セルにLED風Iconを配置し、ドットマトリクスLEDデジタル時計を作成します。
+summary-ja: JListを垂直方向ニュースペーパー・スタイルレイアウトに設定して各セルにLED風Iconを配置し、ドットマトリクスLEDデジタル時計を作成します。
+summary-en: Sets a JList to a vertical newspaper-style layout and places an LED-like icon in each cell to create a dot matrix LED digital clock.
 image: https://drive.google.com/uc?id=1Ml6DCmp11wZYl1r7nBmznwupB4J1MdIC
 hreflang:
     href: https://java-swing-tips.blogspot.com/2023/03/create-dot-matrix-led-digital-clock.html
@@ -14,159 +17,214 @@ hreflang:
 * Summary [#summary]
 `JList`を垂直方向ニュースペーパー・スタイルレイアウトに設定して各セルに`LED`風`Icon`を配置し、ドットマトリクス`LED`デジタル時計を作成します。
 
+#en{{
+Sets a `JList` to a vertical newspaper-style layout and places an `LED`-like `Icon` in each cell to create a dot matrix `LED` digital clock.
+}}
+
 #download(https://drive.google.com/uc?id=1Ml6DCmp11wZYl1r7nBmznwupB4J1MdIC)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static JList<Boolean> makeLedDotMatrixList(
-    ListModel<Boolean> model, Dimension dim) {
+private static JList<Boolean> createLedDotMatrixList(
+    ListModel<Boolean> model, Dimension size) {
   return new JList<Boolean>(model) {
     @Override public void updateUI() {
-      setFixedCellWidth(dim.width);
-      setFixedCellHeight(dim.height);
-      setVisibleRowCount(ROW);
+      setFixedCellWidth(size.width);
+      setFixedCellHeight(size.height);
+      setVisibleRowCount(DIGIT_ROWS);
       setCellRenderer(null);
       super.updateUI();
-      setLayoutOrientation(JList.VERTICAL_WRAP);
+      setLayoutOrientation(VERTICAL_WRAP);
       setFocusable(false);
-      ListCellRenderer<? super Boolean> renderer = getCellRenderer();
-      Icon on = new LedDotIcon(true, dim);
-      Icon off = new LedDotIcon(false, dim);
-      setCellRenderer((list, value, index, isSelected, cellHasFocus) -> {
-        Component c = renderer.getListCellRendererComponent(
-            list, null, index, false, false);
-        if (c instanceof JLabel) {
-          ((JLabel) c).setIcon(Objects.equals(Boolean.TRUE, value) ? on : off);
-        }
-        return c;
-      });
+      setCellRenderer(new LedListCellRenderer(getCellRenderer(), size));
       setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
       setBackground(Color.BLACK);
     }
   };
 }
+
+class LedListCellRenderer implements ListCellRenderer<Boolean> {
+  private final ListCellRenderer<? super Boolean> renderer;
+  private final Icon onIcon;
+  private final Icon offIcon;
+
+  protected LedListCellRenderer(
+      ListCellRenderer<? super Boolean> renderer, Dimension size) {
+    this.renderer = renderer;
+    this.onIcon = new LedDotIcon(true, size);
+    this.offIcon = new LedDotIcon(false, size);
+  }
+
+  @Override public Component getListCellRendererComponent(
+      JList<? extends Boolean> list, Boolean value, int index,
+      boolean isSelected, boolean cellHasFocus) {
+    Component c = renderer.getListCellRendererComponent(
+        list, null, index, false, false);
+    if (c instanceof JLabel) {
+      ((JLabel) c).setIcon(Boolean.TRUE.equals(value) ? onIcon : offIcon);
+    }
+    return c;
+  }
+}
 }}
 
 * Description [#description]
 - `JList<Boolean>`を作成し垂直方向ニュースペーパー・スタイルレイアウトに設定
--- セル選択などは不可に設定
--- セルの値が`true`の場合は`LED`風ドット`Icon`を表示する`ListCellRenderer`を設定
+-- セル選択、フォーカスは不可に設定
+-- セルの値が`true`の場合は点灯、`false`の場合は消灯した`LED`風ドット`Icon`を表示する`ListCellRenderer`を設定
+--- 点灯、消灯用の`Icon`は`ListCellRenderer`の作成時に`1`回だけ生成して使い回す
 --- `SynthLookAndFeel`系(`Nimbus`, `GTK`)の`LookAndFeel`を適用した垂直方向ニュースペーパー・スタイル`JList`の場合、リストセルレンダラーに描画するアイコンの`x`座標がおかしくなる？
+
+#en{{
+- Creates a `JList<Boolean>` and sets it to a vertical newspaper-style layout
+    - Cell selection and focus are disabled
+    - Sets a `ListCellRenderer` that displays a lit `LED`-like dot `Icon` if the cell value is `true`, and an unlit one if it is `false`
+        - The lit and unlit `Icon`s are created only once when the `ListCellRenderer` is created and are reused
+        - In a vertical newspaper-style `JList` with a `SynthLookAndFeel`-based `LookAndFeel` (`Nimbus`, `GTK`), the `x` coordinate of the icon drawn by the list cell renderer seems to be wrong?
+}}
 
 #code{{
 class LedDotIcon implements Icon {
-  private final Color on = new Color(0x32_FF_AA);
-  private final boolean led;
-  private final Dimension dim;
+  private static final Color ON_COLOR = new Color(0x32_FF_AA);
+  private final boolean lit;
+  private final Dimension size;
 
-  protected LedDotIcon(boolean led, Dimension dim) {
-    this.led = led;
-    this.dim = dim;
+  protected LedDotIcon(boolean lit, Dimension size) {
+    this.lit = lit;
+    this.size = size;
   }
 
   @Override public void paintIcon(Component c, Graphics g, int x, int y) {
     Graphics2D g2 = (Graphics2D) g.create();
     g2.setRenderingHint(
         RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    // JList#setLayoutOrientation(VERTICAL_WRAP) + Synth, Nimbus, GTK bug???
+    // JList#setLayoutOrientation(VERTICAL_WRAP) + SynthLookAndFeel(Nimbus, GTK) bug???
     // g2.translate(x, y);
-    g2.setPaint(led ? on : c.getBackground());
+    g2.setPaint(lit ? ON_COLOR : c.getBackground());
     g2.fillOval(0, 0, getIconWidth() - 1, getIconHeight() - 1);
     g2.dispose();
   }
 
   @Override public int getIconWidth() {
-    return dim.width;
+    return size.width;
   }
 
   @Override public int getIconHeight() {
-    return dim.height;
+    return size.height;
   }
 }
 }}
 
-- リストモデルは`DefaultListModel<Boolean>`を使用
--- ひとつの数字を表示するため列`4`、行`7`の`28`セルを使用するので時`2`、分`2`の`4`文字と区切りと余白の`5`列分の総セル数を`DefaultListModel#setSize((COLUMN * 4 + 5) * ROW)`で設定
--- 秒表示用のモデルは`DefaultListModel#setSize((COLUMN * 2 + 1) * ROW)`を設定
--- どちらも`DefaultListModel#getElementAt(int index)`をオーバーライドしてセルが点灯しているか判断して`Boolean`を返す
+- リストモデルは`AbstractListModel<Boolean>`を継承し、値を保持せずにセルのインデックスから点灯しているかを計算して返す
+-- ひとつの数字の表示には列`4`、行`7`の`28`セルを使用
+-- 時分表示用のモデルは時`2`桁、分`2`桁の`4`文字と区切り(コロン)`1`列、余白`4`列の総列数`HH_MM_COLUMNS`に行数`7`を掛けた値を`AbstractListModel#getSize()`で返す
+-- 秒表示用のモデルは秒`2`桁と余白`1`列の総列数`SECONDS_COLUMNS`に行数`7`を掛けた値を返す
+-- どちらも`AbstractListModel#getElementAt(int index)`をオーバーライドし、`IntPredicate`でセルが点灯しているか判断して`Boolean`を返す
+- `Timer`は`100`ミリ秒間隔で実行するが、表示が変化するのは`1`秒に`1`回なので、秒未満を切り捨てた`LocalTime`が前回と異なる場合のみ`JList`を再描画する
+
+#en{{
+- The list model extends `AbstractListModel<Boolean>` and, without storing any values, computes whether a cell is lit from its index
+    - Each digit uses `28` cells of `4` columns and `7` rows
+    - `AbstractListModel#getSize()` of the hours and minutes model returns the total number of columns `HH_MM_COLUMNS` (`4` characters for the `2` hour digits and `2` minute digits, `1` separator (colon) column, and `4` gap columns) multiplied by the number of rows `7`
+    - The seconds model returns the total number of columns `SECONDS_COLUMNS` (`2` second digits and `1` gap column) multiplied by the number of rows `7`
+    - Both override `AbstractListModel#getElementAt(int index)` to determine with an `IntPredicate` whether the cell is lit and return a `Boolean`
+- The `Timer` runs every `100` milliseconds, but the display changes only once per second, so the `JList`s are repainted only when the `LocalTime` truncated to seconds differs from the previous one
+}}
 
 #code{{
-DefaultListModel<Boolean> model1 = new DefaultListModel<Boolean>() {
-  @Override public Boolean getElementAt(int index) {
-    return getHoursMinutesDotMatrix(time, index);
-  }
-};
-model1.setSize((COLUMN * 4 + 5) * ROW);
+private static ListModel<Boolean> createDotMatrixModel(int columns, IntPredicate isLit) {
+  return new AbstractListModel<Boolean>() {
+    @Override public int getSize() {
+      return columns * DIGIT_ROWS;
+    }
 
-private static boolean getHoursMinutesDotMatrix(LocalTime time, int index) {
-  int ten = 10;
-  int hours = time.getHour();
-  int h1 = hours / ten;
-  int start = 0;
-  int end = start + COLUMN;
-  if (contains(index, start, end, h1)) {
-    return hours >= ten;
-  }
-  int gap = 1;
-  int h2 = hours - h1 * ten;
-  start = end + gap;
-  end = start + COLUMN;
-  if (contains(index, start, end, h2)) {
-    return true;
-  }
-  int seconds = time.getSecond();
-  int s1 = seconds / ten;
-  int s2 = seconds - s1 * ten;
-  start = end + gap;
-  end = start + gap;
-  if (index < end * ROW && s2 % 2 == 0 && DOT.contains(index - start * ROW)) {
-    return true;
-  }
-  int minutes = time.getMinute();
-  int m1 = minutes / ten;
-  start = end + gap;
-  end = start + COLUMN;
-  if (contains(index, start, end, m1)) {
-    return true;
-  }
-  int m2 = minutes - m1 * ten;
-  start = end + gap;
-  end = start + COLUMN;
-  return contains(index, start, end, m2);
+    @Override public Boolean getElementAt(int index) {
+      return isLit.test(index);
+    }
+  };
+}
+
+// Every value in DIGIT_PATTERNS is within [0, DIGIT_COLUMNS * DIGIT_ROWS), so the
+// index relative to a block that starts at another column is either negative or
+// too large and simply misses the set: no bounds check is needed.
+private static boolean isDigitDotLit(int index, int startColumn, int digit) {
+  return DIGIT_PATTERNS.get(digit).contains(index - startColumn * DIGIT_ROWS);
+}
+
+private static boolean isHoursMinutesDotLit(LocalTime time, int index) {
+  int hour = time.getHour();
+  int column = 0;
+  // Blank the hour's leading zero: the tens digit only lights up when hour >= 10.
+  boolean lit = hour >= RADIX && isDigitDotLit(index, column, hour / RADIX);
+
+  column += DIGIT_COLUMNS + BLOCK_GAP;
+  lit |= isDigitDotLit(index, column, hour % RADIX);
+
+  // Blink the colon dots once per second, on for even seconds and off for odd seconds.
+  column += DIGIT_COLUMNS + BLOCK_GAP;
+  lit |= time.getSecond() % 2 == 0
+      && COLON_DOT_ROWS.contains(index - column * DIGIT_ROWS);
+
+  int minute = time.getMinute();
+  column += COLON_COLUMNS + BLOCK_GAP;
+  lit |= isDigitDotLit(index, column, minute / RADIX);
+
+  column += DIGIT_COLUMNS + BLOCK_GAP;
+  return lit || isDigitDotLit(index, column, minute % RADIX);
 }
 }}
 
 - `Set<Integer>`を使用して数字に対してどのセルが点灯しているかを定義
--- 垂直方向ニュースペーパー・スタイルレイアウトなので左上から順にセル番号`0`、右下のセル番号`27`までを使用して以下のように数字を定義する
+-- 垂直方向ニュースペーパー・スタイルレイアウトなので左上から下方向に順にセル番号`0`、右下のセル番号`27`までを使用して以下のように数字を定義する
+--- 列`column`、行`row`のセル番号は`column * DIGIT_ROWS + row`
 -- 例えば数字`2`は`Set.of(0, 3, 4, 5, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 27)`でどのセルを点灯するかを表現する
+-- 各数字のセル番号はすべて`0`から`27`の範囲内なので、他の数字ブロックや区切りのセルからの相対インデックスは負または`28`以上となり、範囲チェックなしで`Set#contains(...)`のみで点灯判定が可能
+-- 時の十の位が`0`の場合は消灯して先頭のゼロを表示しない
+-- 区切りのコロンは偶数秒で点灯、奇数秒で消灯して点滅させる
 -- `Java 8`では`Set.of(...)`が使用できないので以下のような`immutableSetOf()`メソッドを作成して代用している
 --- `Collections.unmodifiableSet(new HashSet<>(Arrays.asList(...)))`
 
+#en{{
+- Uses a `Set<Integer>` to define which cells are lit for each digit
+    - Since it is a vertical newspaper-style layout, the digits are defined as follows using cell numbers from `0` at the top left, counting downward, to `27` at the bottom right
+        - The cell number at column `column` and row `row` is `column * DIGIT_ROWS + row`
+    - For example, the digit `2` is represented by `Set.of(0, 3, 4, 5, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 27)`, which specifies the cells to light
+    - All cell numbers of each digit are within the range `0` to `27`, so the index relative to a cell of another digit block or the separator is negative or `28` or greater, and whether a cell is lit can be determined by `Set#contains(...)` alone without a range check
+    - If the tens digit of the hour is `0`, it is turned off so that the leading zero is not displayed
+    - The separator colon blinks, lit on even seconds and off on odd seconds
+    - `Set.of(...)` is not available in `Java 8`, so the following `immutableSetOf()` method is created as a substitute
+        - `Collections.unmodifiableSet(new HashSet<>(Arrays.asList(...)))`
+}}
+
 #code{{
-private static final int COLUMN = 4;
-private static final int ROW = 7;
-private static final List<Set<Integer>> NUMBERS = Arrays.asList(
-  Set.of(0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 20, 21, 22, 23, 24, 25, 26, 27), // 0
-  Set.of(21, 22, 23, 24, 25, 26, 27), // 1
-  Set.of(0, 3, 4, 5, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 27), // 2
-  Set.of(0, 3, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 25, 26, 27), // 3
-  Set.of(0, 1, 2, 3, 10, 17, 21, 22, 23, 24, 25, 26, 27), // 4
-  Set.of(0, 1, 2, 3, 6, 7, 10, 13, 14, 17, 20, 21, 24, 25, 26, 27), // 5
-  Set.of(0, 1, 2, 3, 4, 5, 6, 7, 10, 13, 14, 17, 20, 21, 24, 25, 26, 27), // 6
-  Set.of(0, 1, 2, 3, 7, 14, 21, 22, 23, 24, 25, 26, 27), // 7
-  Set.of(0, 1, 2, 3, 4, 5, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 25, 26, 27), // 8
-  Set.of(0, 1, 2, 3, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 25, 26, 27)); // 9
-private static final List<Integer> DOT = Arrays.asList(2, 4);
+private static final int DIGIT_COLUMNS = 4;
+private static final int DIGIT_ROWS = 7;
+private static final List<Set<Integer>> DIGIT_PATTERNS = Arrays.asList(
+    Set.of(0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 20, 21, 22, 23, 24, 25, 26, 27), // 0
+    Set.of(21, 22, 23, 24, 25, 26, 27), // 1
+    Set.of(0, 3, 4, 5, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 27), // 2
+    Set.of(0, 3, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 25, 26, 27), // 3
+    Set.of(0, 1, 2, 3, 10, 17, 21, 22, 23, 24, 25, 26, 27), // 4
+    Set.of(0, 1, 2, 3, 6, 7, 10, 13, 14, 17, 20, 21, 24, 25, 26, 27), // 5
+    Set.of(0, 1, 2, 3, 4, 5, 6, 7, 10, 13, 14, 17, 20, 21, 24, 25, 26, 27), // 6
+    Set.of(0, 1, 2, 3, 7, 14, 21, 22, 23, 24, 25, 26, 27), // 7
+    Set.of(0, 1, 2, 3, 4, 5, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 25, 26, 27), // 8
+    Set.of(0, 1, 2, 3, 6, 7, 10, 13, 14, 17, 20, 21, 22, 23, 24, 25, 26, 27)); // 9
+private static final List<Integer> COLON_DOT_ROWS = Arrays.asList(2, 4);
 }}
 
 - 数字の列数やドットパターンを変更
 
+#en{{
+- Changing the number of columns and the dot patterns of the digits
+}}
+
 #img2(https://ateraimemo.com/swing/dotmatrixleddigitalclock/screenshot1.png)
 
 #code{{
-private static final int COLUMN = 5;
-private static final int ROW = 7;
-private static final List<Set<Integer>> NUMBERS = Arrays.asList(
+private static final int DIGIT_COLUMNS = 5;
+private static final int DIGIT_ROWS = 7;
+private static final List<Set<Integer>> DIGIT_PATTERNS = Arrays.asList(
     Set.of(1, 2, 3, 4, 5, 7, 9, 13, 14, 17, 20, 21, 25, 27, 29, 30, 31, 32, 33), // 0
     Set.of(8, 13, 14, 15, 16, 17, 18, 19, 20, 27), // 1
     Set.of(1, 6, 7, 12, 13, 14, 18, 20, 21, 24, 27, 29, 30, 34), // 2

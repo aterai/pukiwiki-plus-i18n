@@ -2,30 +2,38 @@
 category: swing
 folder: FilterPopupMenuItems
 title: JPopupMenuに追加したJTextFieldを使用してJMenuItemの表示をフィルタリングする
+title-en: Filter the display of JMenuItem using a JTextField added to JPopupMenu
 tags: [JPopupMenu, JMenu, JMenuItem, JTextField, DocumentListener]
 author: aterai
 pubdate: 2025-09-08T01:34:51+09:00
 description: JPopupMenuの先頭にJTextFieldを配置し入力された正規表現パターンを使用して、同じくJPopupMenu内に配置されたJMenuItemの表示状態をフィルタリングします。
+summary-ja: JPopupMenuの先頭にJTextFieldを配置し入力された正規表現パターンを使用して、同じくJPopupMenu内に配置されたJMenuItemの表示状態をフィルタリングします。
+summary-en: A JTextField is placed at the beginning of the JPopupMenu, and the regular expression pattern entered is used to filter the display state of JMenuItem, which is also placed within the JPopupMenu.
 image: https://drive.google.com/uc?id=1azsXn2VAy9skJaGxbQL6qDiwBZiMz7Nb
 ---
 * Summary [#summary]
 `JPopupMenu`の先頭に`JTextField`を配置し入力された正規表現パターンを使用して、同じく`JPopupMenu`内に配置された`JMenuItem`の表示状態をフィルタリングします。
 
+#en{{
+A `JTextField` is placed at the beginning of the `JPopupMenu`, and the regular expression pattern entered is used to filter the display state of `JMenuItem`, which is also placed within the `JPopupMenu`.
+}}
+
 #download(https://drive.google.com/uc?id=1azsXn2VAy9skJaGxbQL6qDiwBZiMz7Nb)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static JMenu makeRecentMenu() {
+private static JMenu createRecentFilesMenu() {
   JMenu menu = new JMenu("Recent Files");
-  JTextField field = new JTextField(20);
-  menu.add(field);
-  field.getDocument().addDocumentListener(new DocumentListener() {
+  // Add the filter field as the first child of the popup menu
+  JTextField filterField = new JTextField(20);
+  menu.add(filterField);
+  filterField.getDocument().addDocumentListener(new DocumentListener() {
     @Override public void insertUpdate(DocumentEvent e) {
-      filter(menu, field);
+      filterMenuItems(menu, filterField);
     }
 
     @Override public void removeUpdate(DocumentEvent e) {
-      filter(menu, field);
+      filterMenuItems(menu, filterField);
     }
 
     @Override public void changedUpdate(DocumentEvent e) {
@@ -41,10 +49,11 @@ private static JMenu makeRecentMenu() {
   return menu;
 }
 
-private static Pattern getPattern(JTextField field) {
+// Returns empty if the input is blank or is not a valid regular expression
+private static Pattern compilePattern(JTextField field) {
   String regex = field.getText();
   Pattern pattern = null;
-  if (Objects.nonNull(regex) && !regex.isEmpty()) {
+  if (regex != null && !regex.isEmpty()) {
     try {
       pattern = Pattern.compile(regex);
     } catch (PatternSyntaxException ex) {
@@ -54,14 +63,21 @@ private static Pattern getPattern(JTextField field) {
   return pattern;
 }
 
-private static void filter(JMenu menu, JTextField field) {
-  Pattern ptn = getPattern(field);
-  Stream.of(menu.getPopupMenu().getSubElements())
+// All items stay visible while no valid pattern is available
+private static boolean isVisible(Pattern pattern, JMenuItem item) {
+  return Optional.ofNullable(pattern)
+      .map(p -> p.matcher(item.getText()).find())
+      .orElse(Boolean.TRUE);
+}
+
+private static void filterMenuItems(JMenu menu, JTextField field) {
+  Pattern pattern = compilePattern(field);
+  JPopupMenu popup = menu.getPopupMenu();
+  Stream.of(popup.getSubElements())
       .filter(JMenuItem.class::isInstance)
       .map(JMenuItem.class::cast)
-      .forEach(mi ->
-          mi.setVisible(ptn == null || ptn.matcher(mi.getText()).find()));
-  menu.getPopupMenu().pack();
+      .forEach(item -> item.setVisible(isVisible(pattern, item)));
+  popup.pack();
   EventQueue.invokeLater(field::requestFocusInWindow);
 }
 }}
@@ -75,6 +91,17 @@ private static void filter(JMenu menu, JTextField field) {
 --- [[JMenuBarからあふれたJMenuをオーバーフローメニューに移動する>Swing/MenuBarOverflowMenu]]のように`JMenuItem`を移動(追加、削除)する必要はないので、`JMenuItem#setVisible(...)`での表示・非表示の切り替えでフィルタリングを実行している
 - 表示される`JMenuItem`の数が変化するので、`JMenu#getPopupMenu()#pack()`を実行して親`JPopupMenu`のサイズを更新
 -- `pack()`後に`EventQueue.invokeLater(field::requestFocusInWindow)`を実行して`JTextField`側にフォーカスを戻す
+
+#en{{
+- Insert a `JTextField` for entering a regular expression `Pattern` into a `JMenu` (the `JPopupMenu` used by the `JMenu`)
+    - If a `JTextField` is used as a child of a `JMenuItem` instead of a `JSpinner`, as in [[Place a JSpinner as a MenuItem of JPopupMenu>Swing/SpinnerMenuItem]], focus cannot be moved to the `JTextField` and it cannot be edited? -> Under investigation
+- Detect edits to the `JTextField` with a `DocumentListener` and search for `JMenuItem`s whose title matches the entered regular expression `Pattern`
+    - Use `JMenu#getPopupMenu()#getSubElements()` to obtain the list of `MenuElement`s, which excludes the `JTextField`, and test each `JMenuItem` title
+    - Matching items are shown with `JMenuItem#setVisible(true)` and the rest are hidden with `JMenuItem#setVisible(false)`
+    - Unlike [[Move JMenus that overflow the JMenuBar to an overflow menu>Swing/MenuBarOverflowMenu]], there is no need to move (add or remove) `JMenuItem`s, so filtering is performed simply by toggling visibility with `JMenuItem#setVisible(...)`
+- Since the number of visible `JMenuItem`s changes, call `JMenu#getPopupMenu()#pack()` to update the size of the parent `JPopupMenu`
+    - After `pack()`, call `EventQueue.invokeLater(field::requestFocusInWindow)` to return focus to the `JTextField`
+}}
 
 * Reference [#reference]
 - [[JListのアイテムをフィルタリングして表示>Swing/FilterListItems]]

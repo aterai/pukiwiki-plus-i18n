@@ -2,10 +2,13 @@
 category: swing
 folder: StatusBar
 title: JFrameのリサイズが可能なサイズグリップ付きのステータスバーを作成する
+title-en: Create a status bar with a size grip for resizing a JFrame
 tags: [JPanel, JLabel, JFrame]
 author: aterai
 pubdate: 2020-06-29T05:08:14+09:00
 description: JFrameの下部にマウスドラッグでリサイズが可能なサイズグリップ付きのステータスバーを配置します。
+summary-ja: JFrameの下部にマウスドラッグでリサイズが可能なサイズグリップ付きのステータスバーを配置します。
+summary-en: Place a status bar at the bottom of a JFrame with a size grip that can be dragged with the mouse to resize the frame.
 image: https://drive.google.com/uc?id=1axOgWRI88iTM2MsOfCiFhDfcAMnMYCNf
 hreflang:
     href: https://java-swing-tips.blogspot.com/2020/09/creating-statusbar-with-size-grips-to.html
@@ -14,29 +17,34 @@ hreflang:
 * Summary [#summary]
 `JFrame`の下部にマウスドラッグでリサイズが可能なサイズグリップ付きのステータスバーを配置します。
 
+#en{{
+Place a status bar at the bottom of a `JFrame` with a size grip that can be dragged with the mouse to resize the frame.
+}}
+
 #download(https://drive.google.com/uc?id=1axOgWRI88iTM2MsOfCiFhDfcAMnMYCNf)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ResizeWindowListener extends MouseInputAdapter {
-  private final Rectangle rect = new Rectangle();
+  private final Dimension startSize = new Dimension();
   private final Point startPt = new Point();
 
   @Override public void mousePressed(MouseEvent e) {
     Component p = SwingUtilities.getRoot(e.getComponent());
     if (p instanceof Window) {
-      startPt.setLocation(e.getPoint());
-      rect.setBounds(p.getBounds());
+      startPt.setLocation(e.getLocationOnScreen());
+      startSize.setSize(p.getSize());
     }
   }
 
   @Override public void mouseDragged(MouseEvent e) {
     Component p = SwingUtilities.getRoot(e.getComponent());
-    if (!rect.isEmpty() && p instanceof Window) {
-      Point pt = e.getPoint();
-      rect.width += pt.x - startPt.x;
-      rect.height += pt.y - startPt.y;
-      p.setBounds(rect);
+    if (startSize.width > 0 && startSize.height > 0 && p instanceof Window) {
+      // Use screen coordinates since the size grip itself moves while resizing
+      Point pt = e.getLocationOnScreen();
+      int width = Math.max(0, startSize.width + pt.x - startPt.x);
+      int height = Math.max(0, startSize.height + pt.y - startPt.y);
+      p.setSize(width, height);
     }
   }
 }
@@ -49,6 +57,17 @@ class ResizeWindowListener extends MouseInputAdapter {
 - サイズグリップ
 -- グリップ`Icon`を設定した`JLabel`で作成し、ステータスバーの右端(`BorderLayout.EAST`)に配置
 -- マウスカーソルでのリサイズは[[JFrameのタイトルバーなどの装飾を独自のものにカスタマイズする>Swing/CustomDecoratedFrame]]の右下コーナー用の処理を適用
+--- ドラッグ開始時のフレームサイズと画面座標でのマウスの移動量から新しいサイズを計算し、フレームが最小サイズに達した後もマウスを戻せばリサイズを継続可能
+
+#en{{
+- Status bar
+    - Created with a `JPanel` that uses `BorderLayout`
+- Size grip
+    - Created with a `JLabel` on which a grip `Icon` is set, and placed at the right end of the status bar (`BorderLayout.EAST`)
+    - For resizing with the mouse cursor, the processing for the bottom-right corner in [[JFrameのタイトルバーなどの装飾を独自のものにカスタマイズする>Swing/CustomDecoratedFrame]] is applied
+        - The new size is calculated from the frame size at the start of the drag and the mouse movement in screen coordinates, so resizing can continue when the mouse is moved back after the frame has reached its minimum size
+}}
+
 #code{{
 class BottomRightCornerLabel extends JLabel {
   private transient MouseInputListener handler;
@@ -71,9 +90,15 @@ class BottomRightCornerLabel extends JLabel {
 
 - グリップアイコン
 -- `Windows 10`風？の`6`個の四角形を以下のように配置して作成
+
+#en{{
+- Grip icon
+    - Created by arranging `6` squares as follows, in a style similar to `Windows 10`
+}}
+
 #code{{
 class BottomRightCornerIcon implements Icon {
-  private static final Color SQUARE_COLOR = new Color(160, 160, 160, 160);
+  private static final Color SQUARE_COLOR = new Color(0xA0_A0_A0_A0, true);
 
   @Override public void paintIcon(Component c, Graphics g, int x, int y) {
     int diff = 3;

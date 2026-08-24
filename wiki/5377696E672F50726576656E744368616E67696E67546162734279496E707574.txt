@@ -2,14 +2,21 @@
 category: swing
 folder: PreventChangingTabsByInput
 title: JTabbedPaneでマウスやキー入力によるタブ切替を無効にする
+title-en: Disable tab switching by mouse or keyboard input in a JTabbedPane
 tags: [JTabbedPane, JLayer]
 author: aterai
 pubdate: 2018-05-14T16:52:16+09:00
 description: JTabbedPaneでマウスクリックやキー入力といったユーザ操作イベントによるタブ切替を無効にします。
+summary-ja: JTabbedPaneでマウスクリックやキー入力といったユーザ操作イベントによるタブ切替を無効にします。
+summary-en: Disable tab switching caused by user input events such as mouse clicks and key input in a JTabbedPane.
 image: https://drive.google.com/uc?id=16r3rq9ec_trXinEuHffylP6ycwwlGFUGaw
 ---
 * Summary [#summary]
 `JTabbedPane`でマウスクリックやキー入力といったユーザ操作イベントによるタブ切替を無効にします。
+
+#en{{
+Disable tab switching caused by user input events such as mouse clicks and key input in a `JTabbedPane`.
+}}
 
 #download(https://drive.google.com/uc?id=16r3rq9ec_trXinEuHffylP6ycwwlGFUGaw)
 
@@ -54,7 +61,24 @@ class DisableInputLayerUI extends LayerUI<Component> {
 -- `JTabbedPane#setTabComponentAt(idx, new JLabel(title))`でタブタイトルコンポーネントを`JLabel`に置き換え、使用不可になっているタブタイトルの文字色を使用可の状態に戻す
 - 下: `DisableInputLayerUI()`
 -- `JTabbedPane`にマウスイベントやキー入力イベントをすべて消費する`LayerUI`を設定してすべてのタブの切替を禁止
--- `LayerUI#eventDispatched(...)`メソッドをオーバーライドしてすべての`InputEvent`を消費すると内部タブコンポーネント(このサンプルでは`JTextField`)も入力不可になるので、`JLayer`を設定した`JTabbedPane`の場合のみイベントを消費する用設定
+-- `LayerUI#eventDispatched(...)`メソッドをオーバーライドしてすべての`InputEvent`を消費すると内部タブコンポーネント(このサンプルでは`JTextField`)も入力不可になるので、`JLayer`を設定した`JTabbedPane`の場合のみイベントを消費するよう設定
+
+#en{{
+- Top: `setEnabled(false)`
+    - Prohibits switching of all tabs with `JTabbedPane#setEnabled(false)`
+        - This does not affect the components inside the tabs
+        - Tabs can still be switched with the `next` button, which uses the `JTabbedPane#setSelectedIndex(...)` method
+    - Even if `JTabbedPane#setFocusable(false)` is set, the tab under the mouse cursor is highlighted in `WindowsLookAndFeel`
+        - `UIManager.put("TabbedPane.disabledAreNavigable", Boolean.TRUE)` has no effect
+        - [[DisabledなJMenuItemのハイライトをテスト>Swing/DisabledAreNavigable]]
+- Middle: `setTabComponentAt(...)`
+    - Prohibits switching of all tabs with `JTabbedPane#setEnabled(false)`, as in the top example
+    - Replaces the tab title component with a `JLabel` using `JTabbedPane#setTabComponentAt(idx, new JLabel(title))` to restore the text color of the disabled tab titles to that of the enabled state
+- Bottom: `DisableInputLayerUI()`
+    - Sets a `LayerUI` that consumes all mouse and key input events on the `JTabbedPane` to prohibit switching of all tabs
+    - If the `LayerUI#eventDispatched(...)` method is overridden to consume every `InputEvent`, the components inside the tabs (a `JTextField` in this example) also stop accepting input, so events are consumed only when their source is the `JTabbedPane` on which the `JLayer` is set
+}}
+
 #code{{
 @Override
 public void eventDispatched(AWTEvent e, JLayer<? extends Component> l) {

@@ -2,14 +2,21 @@
 category: swing
 folder: EditInternalFrameTitle
 title: JInternalFrameにJPopupMenuを設定してタイトルを変更する
+title-en: Set a JPopupMenu on a JInternalFrame to change its title
 tags: [JInternalFrame, JPopupMenu, LookAndFeel]
 author: aterai
 pubdate: 2021-08-30T02:48:24+09:00
 description: JInternalFrameのタイトルをタイトルバーやアイコン化された状態のJDesktopIconからJPopupMenuを開いて変更します。
+summary-ja: JInternalFrameのタイトルをタイトルバーやアイコン化された状態のJDesktopIconからJPopupMenuを開いて変更します。
+summary-en: Change the title of a JInternalFrame by opening a JPopupMenu from its title bar or from its JDesktopIcon when iconified.
 image: https://drive.google.com/uc?id=1OBg1GInat6Dbj4WK5tRYaSihXxU2E32R
 ---
 * Summary [#summary]
 `JInternalFrame`のタイトルをタイトルバーやアイコン化された状態の`JDesktopIcon`から`JPopupMenu`を開いて変更します。
+
+#en{{
+Change the title of a `JInternalFrame` by opening a `JPopupMenu` from its title bar or from its `JDesktopIcon` when iconified.
+}}
 
 #download(https://drive.google.com/uc?id=1OBg1GInat6Dbj4WK5tRYaSihXxU2E32R)
 
@@ -70,11 +77,25 @@ private static Component getInternalFrame(Component c) {
 -- `NimbusLookAndFeel`
 --- デフォルトでは左端のタイトル(下向き三角)アイコンをクリックしたときに表示されるシステムポップアップメニューが表示される
 --- `JInternalFrame`に`JPopupMenu`を設定した場合、`SynthInternalFrameTitlePane`に設定された`JPopupMenu`を開く
---- `SynthInternalFrameTitlePane#isInheritsPopupMenu() == true`なので親`JInternalFrame`の`JPopupMenu`が開く
+--- `SynthInternalFrameTitlePane#getInheritsPopupMenu() == true`なので親`JInternalFrame`の`JPopupMenu`が開く
 --- `SynthInternalFrameTitlePane`から任意(デフォルトのシステムポップアップメニューを含む)の`JPopupMenu`を開き、KBD{Esc}キーや別コンポーネントをクリックしてポップアップ表示をキャンセルすると内部的に`JInternalFrame`が移動状態が継続して再度タイトルバーを左クリックするまで`JInternalFrame`のリサイズが不可能になる(リサイズカーソルのまま`JInternalFrame`が移動する)
 -- `WindowsLookAndFeel`
 --- デフォルトではタイトルバーのシングル右クリックは無視され(システムメニューは表示されない)、左右どのマウスボタンのダブルクリックでも`JInternalFrame`の最大化、復元が実行される
---- デフォルトは`WindowsInternalFrameTitlePane#isInheritsPopupMenu() == true`なので、`WindowsInternalFrameTitlePane#setInheritsPopupMenu(true)`などの設定で右クリックはポップアップ表示に変更可能(右マウスボタンのダブルクリックは無効になる)
+--- デフォルトは`WindowsInternalFrameTitlePane#getInheritsPopupMenu() == false`なので、`WindowsInternalFrameTitlePane#setInheritsPopupMenu(true)`などの設定で右クリックはポップアップ表示に変更可能(右マウスボタンのダブルクリックは無効になる)
+
+#en{{
+In the example above, a `JPopupMenu` is set with the `setComponentPopupMenu(...)` method on the `JInternalFrame` and on `JInternalFrame.JDesktopIcon`, the component used when it is iconified, and a `JOptionPane` is opened from this `JPopupMenu` to change the title of the `JInternalFrame`.
+
+- In a `Windows` environment, the behavior when the title bar of a `JInternalFrame` is right-clicked depends on the `LookAndFeel`
+    - `NimbusLookAndFeel`
+        - By default, the system popup menu that is also displayed when the title icon (downward triangle) at the left end is clicked is displayed
+        - When a `JPopupMenu` is set on the `JInternalFrame`, the `JPopupMenu` set on the `SynthInternalFrameTitlePane` opens
+        - Since `SynthInternalFrameTitlePane#getInheritsPopupMenu() == true`, the `JPopupMenu` of the parent `JInternalFrame` opens
+        - If any `JPopupMenu` (including the default system popup menu) is opened from the `SynthInternalFrameTitlePane` and then canceled by pressing the KBD{Esc} key or clicking another component, the `JInternalFrame` internally remains in the moving state, and it cannot be resized until the title bar is left-clicked again (the `JInternalFrame` moves while the resize cursor is displayed)
+    - `WindowsLookAndFeel`
+        - By default, a single right click on the title bar is ignored (the system menu is not displayed), and double-clicking with either the left or right mouse button maximizes or restores the `JInternalFrame`
+        - Since `WindowsInternalFrameTitlePane#getInheritsPopupMenu() == false` by default, settings such as `WindowsInternalFrameTitlePane#setInheritsPopupMenu(true)` can change a right click to display the popup menu (double-clicking with the right mouse button then has no effect)
+}}
 
 * Reference [#reference]
 - [[JInternalFrameのタイトル文字列幅を取得し、その値でJDesktopIconの幅を調整する>Swing/ComputeTitleWidth]]

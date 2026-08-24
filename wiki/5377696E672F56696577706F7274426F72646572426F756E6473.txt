@@ -2,14 +2,21 @@
 category: swing
 folder: ViewportBorderBounds
 title: JScrollPane内のコンテンツがJViewportの幅より大きい場合その右端に影を描画する
+title-en: Draw a shadow on the right edge of a JScrollPane when its content is wider than the JViewport
 tags: [JScrollPane, JViewport, JScrollBar, BoundedRangeModel, JLayer]
 author: aterai
 pubdate: 2019-05-06T02:13:15+09:00
 description: JScrollPaneに追加したコンポーネントのコンテンツ幅がJViewportの幅より大きく、水平スクロールバーが表示される状態の場合その右端に影を表示します。
+summary-ja: JScrollPaneに追加したコンポーネントのコンテンツ幅がJViewportの幅より大きく、水平スクロールバーが表示される状態の場合その右端に影を表示します。
+summary-en: When the content of a component added to a JScrollPane is wider than the JViewport and the horizontal scroll bar is displayed, draw a shadow on its right edge.
 image: https://drive.google.com/uc?id=1lQS2oCVJtFYtbAKfXuQLKqKv1FIE2rGBkg
 ---
 * Summary [#summary]
 `JScrollPane`に追加したコンポーネントのコンテンツ幅が`JViewport`の幅より大きく、水平スクロールバーが表示される状態の場合その右端に影を表示します。
+
+#en{{
+When the content of a component added to a `JScrollPane` is wider than the `JViewport` and the horizontal scroll bar is displayed, draw a shadow on its right edge.
+}}
 
 #download(https://drive.google.com/uc?id=1lQS2oCVJtFYtbAKfXuQLKqKv1FIE2rGBkg)
 
@@ -51,6 +58,14 @@ class ScrollPaneLayerUI extends LayerUI<JScrollPane> {
 -- コンテンツの右側が非表示になっているかどうかは`JScrollPane#getHorizontalScrollBar()#getModel()`で`BoundedRangeModel`を取得し`m.getValue() + m.getExtent() < m.getMaximum()`かどうかで判断
 --- 水平スクロールバーが`ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER`で非表示の場合も判別可能
 -- 影の描画位置は垂直・水平スクロールバーの表示・非表示に影響されないよう`JScrollPane#getViewportBorderBounds()`メソッドで`JViewport`のボーダーの境界を取得して決定する
+
+#en{{
+- Sets a `JLayer` on the `JScrollPane` and draws a shadow on the right edge of the `JViewport` to suggest that the right side of its content, a `JEditorPane`, is hidden
+    - The shadow is not drawn when the content is narrower than the `JViewport` or when the visible area of the `JViewport` has reached the right edge of the content
+    - Whether the right side of the content is hidden is determined by getting the `BoundedRangeModel` with `JScrollPane#getHorizontalScrollBar()#getModel()` and checking whether `m.getValue() + m.getExtent() < m.getMaximum()`
+        - This also works when the horizontal scroll bar is hidden with `ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER`
+    - The position of the shadow is determined from the bounds of the `JViewport` border obtained with the `JScrollPane#getViewportBorderBounds()` method, so that it is not affected by whether the vertical and horizontal scroll bars are displayed
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JScrollPane.html#getViewportBorderBounds-- JScrollPane#getViewportBorderBounds() (Java Platform SE 8)]

@@ -2,69 +2,113 @@
 category: swing
 folder: BackupFile
 title: Backup Fileを番号付きで作成
+title-en: Create numbered backup files
 tags: [File]
 author: aterai
 pubdate: 2003-11-03T02:48:53+09:00
 description: 拡張子に番号を付けたバックアップファイルを作成します。
+summary-ja: 拡張子に番号を付けたバックアップファイルを作成します。
+summary-en: Creates backup files with numbered extensions.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTH9enrSII/AAAAAAAAASA/du4XRgNsIZs/s800/BackupFile.png
 ---
 * Summary [#summary]
 拡張子に番号を付けたバックアップファイルを作成します。
 
+#en{{
+Creates backup files with numbered extensions.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTH9enrSII/AAAAAAAAASA/du4XRgNsIZs/s800/BackupFile.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private File makeBackupFile(File file, int intold, int intnew) {
-  File testFile = null;
-  String newfilename = file.getAbsolutePath();
-  if (intold == 0 && intnew == 0) {
-    file.delete();
-    return new File(newfilename);
-  }
-  boolean testFileFlag = false;
-  for (int i = 1; i <= intold; i++) {
-    testFile = new File(file.getParentFile(), file.getName() + "." + i + "~");
-    if (!testFile.exists()) {
-      testFileFlag = true;
-      break;
-    }
-  }
-  if (!testFileFlag) {
-    for (int i = intold + 1; i <= intold + intnew; i++) {
-      testFile = new File(file.getParentFile(), file.getName() + "." + i + "~");
-      if (!testFile.exists()) {
-        testFileFlag = true;
-        break;
+class BackgroundTask extends SwingWorker<File, Message> {
+  private final File originalFile;
+  // そのまま残す古いバックアップの数
+  private final int keepCount;
+  // 番号をずらしながら更新するバックアップの数
+  private final int rotationCount;
+  // ...
+
+  @Override public File doInBackground() {
+    File result = null;
+    try {
+      if (originalFile.exists()) {
+        if (keepCount == 0 && rotationCount == 0) {
+          // バックアップなしの場合は元のファイルを削除
+          Files.delete(originalFile.toPath());
+        } else {
+          createBackup(originalFile);
+        }
       }
+      result = originalFile;
+    } catch (IOException ex) {
+      publish(makeMessage(ex.getMessage(), MessageType.ERROR));
+    }
+    return result;
+  }
+
+  private void createBackup(File file) throws IOException {
+    Optional<File> unusedBackup = findUnusedBackupFile(file);
+    if (unusedBackup.isPresent()) {
+      // 未使用の番号が残っている場合はリネームのみ
+      renameFile(file, unusedBackup.get());
+    } else {
+      // すべての番号が使用済みの場合は、もっとも古い
+      // ローテーション対象を削除してから番号をずらす
+      deleteOldestRotatingBackup(file);
+      shiftBackupFileNumbers(file);
+      int last = keepCount + rotationCount;
+      renameFile(file, makeBackupFile(file, last));
     }
   }
-  if (testFileFlag) {
-    System.out.println("createBKUP1" + testFile.getAbsolutePath());
-    file.renameTo(testFile);
-  } else {
-    File tmpFile3 = new File(file.getParentFile(),
-                             file.getName() + "." + (intold + 1) + "~");
-    tmpFile3.delete();
-    for (int i = intold + 2; i <= intold + intnew; i++) {
-      File tmpFile1 = new File(file.getParentFile(),
-                               file.getName() + "." + i + "~");
-      File tmpFile2 = new File(file.getParentFile(),
-                               file.getName() + "." + (i - 1) + "~");
-      tmpFile1.renameTo(tmpFile2);
-    }
-    File tmpFile = new File(file.getParentFile(),
-                            file.getName() + "." + (intold + intnew) + "~");
-    System.out.println("changeBKUP2" + tmpFile.getAbsolutePath());
-    file.renameTo(tmpFile);
+
+  private Optional<File> findUnusedBackupFile(File file) {
+    return IntStream.rangeClosed(1, keepCount + rotationCount)
+        .mapToObj(i -> makeBackupFile(file, i))
+        .filter(f -> !f.exists())
+        .findFirst();
   }
-  // System.out.println(newfilename);
-  return new File(newfilename);
+
+  private void deleteOldestRotatingBackup(File file)
+      throws IOException {
+    File oldest = makeBackupFile(file, keepCount + 1);
+    Files.delete(oldest.toPath());
+  }
+
+  private void shiftBackupFileNumbers(File file)
+      throws IOException {
+    for (int i = keepCount + 2;
+         i <= keepCount + rotationCount; i++) {
+      File src = makeBackupFile(file, i);
+      File dst = makeBackupFile(file, i - 1);
+      Path path = src.toPath();
+      Files.move(path, path.resolveSibling(dst.getName()));
+    }
+  }
+
+  private void renameFile(File src, File dst)
+      throws IOException {
+    Path path = src.toPath();
+    Files.move(path, path.resolveSibling(dst.getName()));
+  }
+
+  private static String makeBackupFileName(String name, int num) {
+    return String.format("%s.%d~", name, num);
+  }
+
+  private static File makeBackupFile(File file, int idx) {
+    String name = makeBackupFileName(file.getName(), idx);
+    return new File(file.getParentFile(), name);
+  }
 }
 }}
 
 * Description [#description]
 上記のサンプルでは、`xyzzy`風の番号付きバックアップファイル作成のテストを行っています。
+
+- `Number of backups to keep`: 更新されずにそのまま残る古いバックアップの数(`keepCount`)
+- `Number of backups to rotate`: 番号をずらしながら更新されるバックアップの数(`rotationCount`)
 
 - 以下の例では古いバージョンを`2`つ、新しいバージョンを`3`つバックアップとして残す
 -- `tmp.foo.1~`から`tmp.foo.5~`が残る
@@ -75,12 +119,24 @@ private File makeBackupFile(File file, int intold, int intnew) {
 -- `tmp.foo.3~`は削除
 -- `tmp.foo.4~`は`tmp.foo.3~`にリネーム
 -- `tmp.foo.5~`は`tmp.foo.4~`にリネーム
--- `tmp.foo.5~`が新にバックアップとして生成
+-- `tmp.foo.5~`が新たにバックアップとして生成
 
-#code{{
-File tmpFile = File.createTempFile("tmp", ".foo~", file.getParentFile());
-File file = makeBackupFile(file, 2, 3);
-tmpFile.renameTo(file);
+#en{{
+The sample above tests the creation of `xyzzy`-style numbered backup files.
+
+- `Number of backups to keep`: the number of old backups that are kept as they are and never updated (`keepCount`)
+- `Number of backups to rotate`: the number of backups that are updated while their numbers are shifted (`rotationCount`)
+
+- The following example keeps `2` old versions and `3` new versions as backups
+-- `tmp.foo.1~` to `tmp.foo.5~` remain
+-- `tmp.foo.1~` is the oldest version
+
+- If there are already `5` backup files, the `2` older versions are left untouched and the newer versions are shifted to update the backups
+-- `tmp.foo.1~` and `tmp.foo.2~` remain
+-- `tmp.foo.3~` is deleted
+-- `tmp.foo.4~` is renamed to `tmp.foo.3~`
+-- `tmp.foo.5~` is renamed to `tmp.foo.4~`
+-- `tmp.foo.5~` is newly created as a backup
 }}
 
 * Reference [#reference]

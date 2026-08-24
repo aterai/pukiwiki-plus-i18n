@@ -2,19 +2,28 @@
 category: swing
 folder: GetComponentsRecursively
 title: Containerの子Componentを再帰的にすべて取得する
+title-en: Recursively retrieve all child components of a container
 tags: [Container, Component, JFileChooser, JTable]
 author: aterai
 pubdate: 2017-02-06T14:11:50+09:00
 description: Containerの子Componentを再帰的にすべて取得するメソッドを作成し、JFileChooserに配置されたJTableを取得します。
+summary-ja: Containerの子Componentを再帰的にすべて取得するメソッドを作成し、JFileChooserに配置されたJTableを取得します。
+summary-en: Create a method that recursively retrieves all child components of a Container, and use it to find the JTable placed in a JFileChooser.
 image: https://drive.google.com/uc?id=1NedWhPhVuMDTwrHRaFdW-YXZjdH-019yuw
 ---
 * Summary [#summary]
 `Container`の子`Component`を再帰的にすべて取得するメソッドを作成し、`JFileChooser`に配置された`JTable`を取得します。
 
+#en{{
+Create a method that recursively retrieves all child components of a `Container`, and use it to find the `JTable` placed in a `JFileChooser`.
+}}
+
 #download(https://drive.google.com/uc?id=1NedWhPhVuMDTwrHRaFdW-YXZjdH-019yuw)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+// Only Container children are traversed; this is enough for Swing because
+// every JComponent is a Container.
 public static Stream<Component> descendants(Container parent) {
   return Stream.of(parent.getComponents())
       .filter(Container.class::isInstance)
@@ -33,11 +42,31 @@ descendants(fileChooser)
 - `Stream#flatMap(...)`を使用してすべての子コンポーネントを検索しそのストリームを取得する
 -- 上記の関数で`JFileChooser`のすべての子コンポーネントのストリームを取得し、さらに`JFileChooser`の詳細表示に使用されている`JTable`を絞り込む
 -- 詳細表示用`JTable`を発見したらその自動サイズ変更モードを`JTable#setAutoResizeMode(...)`で変更
+-- `Container`ではない子`Component`は検索対象外だが、`Swing`の`JComponent`はすべて`Container`を継承しているので問題ない
 -- `JPopupMenu`が`JComponent#setComponentPopupMenu(...)`で設定されていてもその子`Component`は取得しない
 --- [[JFileChooserでの隠しファイルの非表示設定を変更する>Swing/FileHidingEnabled]]
 
+#en{{
+- Use `Stream#flatMap(...)` to search all child components and get them as a stream
+    - Get a stream of all child components of the `JFileChooser` with the above method, then filter it down to the `JTable` used for the `JFileChooser`'s details view
+    - When the details view `JTable` is found, change its auto resize mode with `JTable#setAutoResizeMode(...)`
+    - Child `Component`s that are not `Container`s are not searched, but this is not a problem because every Swing `JComponent` extends `Container`
+    - Even if a `JPopupMenu` is set with `JComponent#setComponentPopupMenu(...)`, its child `Component`s are not retrieved
+        - [[JFileChooserでの隠しファイルの非表示設定を変更する>Swing/FileHidingEnabled]]
+}}
+
 - `Stream#reduce(...)`を使用して検索対象のルートコンテナを含めたすべてのコンポーネントを検索しそのストリームを取得する別方法:
+-- 初期値の`Stream.of(parent)`は`reduce(...)`の単位元の条件を満たさないため、逐次ストリームでのみ正しく動作する(並列ストリームでは同じ`Stream`が再利用されて`IllegalStateException`が発生する)
+
+#en{{
+- An alternative method that uses `Stream#reduce(...)` to search all components, including the root container itself, and get them as a stream:
+    - The initial value `Stream.of(parent)` does not satisfy the identity requirement of `reduce(...)`, so this works correctly only with a sequential stream (with a parallel stream the same `Stream` instance would be reused and an `IllegalStateException` would be thrown)
+}}
+
 #code{{
+// Note: Stream.of(parent) is not a true identity value for reduce(...),
+// so this works only with a sequential stream (a parallel stream would
+// reuse the same Stream instance and throw an IllegalStateException).
 public static Stream<Component> descendantOrSelf(Container parent) {
   return Stream.of(parent.getComponents())
       .filter(Container.class::isInstance)
@@ -47,9 +76,14 @@ public static Stream<Component> descendantOrSelf(Container parent) {
 }}
 
 - `Stream`は使用せずに再帰で検索する別方法:
+
+#en{{
+- An alternative method that searches recursively without using `Stream`:
+}}
+
 #code{{
 public static boolean searchAndResizeMode(Container parent) {
-  for (Component c: parent.getComponents()) {
+  for (Component c : parent.getComponents()) {
     if (c instanceof JTable) {
       ((JTable) c).setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
       return true;

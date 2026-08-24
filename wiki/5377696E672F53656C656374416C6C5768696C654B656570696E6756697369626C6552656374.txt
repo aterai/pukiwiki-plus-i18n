@@ -2,10 +2,13 @@
 category: swing
 folder: SelectAllWhileKeepingVisibleRect
 title: JTextAreaの全選択で表示領域を維持する
+title-en: Keep the visible area when selecting all text in a JTextArea
 tags: [JTextArea, JScrollPane, JTextComponent, ActionMap, InputMap, Caret]
 author: aterai
 pubdate: 2025-03-10T00:52:54+09:00
 description: JTextAreaの複数行テキストをすべて選択したとき、末尾のキャレット位置までスクロールするのではなく、全選択前の表示領域を維持する全選択アクションを作成します。
+summary-ja: JTextAreaの複数行テキストをすべて選択したとき、末尾のキャレット位置までスクロールするのではなく、全選択前の表示領域を維持する全選択アクションを作成します。
+summary-en: When all of the multi-line text in a JTextArea is selected, this "Select All" action keeps the visible area as it was before the selection instead of scrolling to the caret position at the end of the text.
 image: https://drive.google.com/uc?id=1vbNvUI8-oiwqmf9KVlVeoZCBpsmvZHMb
 ---
 * Summary [#summary]
@@ -13,21 +16,51 @@ image: https://drive.google.com/uc?id=1vbNvUI8-oiwqmf9KVlVeoZCBpsmvZHMb
 
 #download(https://drive.google.com/uc?id=1vbNvUI8-oiwqmf9KVlVeoZCBpsmvZHMb)
 
+#en{{
+When all of the multi-line text in a `JTextArea` is selected, this "Select All" action keeps the visible area as it was before the selection instead of scrolling to the caret position at the end of the text.
+}}
+
 * Source Code Examples [#sourcecode]
 #code(link){{
-@Override public void selectAll() {
-  Rectangle r = getVisibleRect();
-  Document doc = getDocument();
-  if (doc != null) {
-    if (isEmacs) {
+class EmacsTextArea extends JTextArea {
+  // ...
+  @Override public void selectAll() {
+    Rectangle r = getVisibleRect();
+    Document doc = getDocument();
+    if (doc != null) {
+      // Select from the end to the beginning so that the caret stays at the top
       setCaretPosition(doc.getLength());
       moveCaretPosition(0);
-    } else { // Visual Studio Code
-      setCaretPosition(0);
-      moveCaretPosition(doc.getLength());
+    }
+    EventQueue.invokeLater(() -> scrollRectToVisible(r));
+  }
+}
+
+// Collapses the selection to its start or end, or performs the default caret
+// action when nothing is selected.
+class CollapseSelectionAction extends TextAction {
+  private final String defaultActionName;
+  private final boolean toSelectionStart;
+
+  protected CollapseSelectionAction(String defaultActionName, boolean toSelectionStart) {
+    super(defaultActionName);
+    this.defaultActionName = defaultActionName;
+    this.toSelectionStart = toSelectionStart;
+  }
+
+  @Override public void actionPerformed(ActionEvent e) {
+    JTextComponent c = getTextComponent(e);
+    if (c != null) {
+      int start = c.getSelectionStart();
+      int end = c.getSelectionEnd();
+      if (start == end) {
+        Optional.ofNullable(c.getActionMap().get(defaultActionName))
+            .ifPresent(a -> a.actionPerformed(e));
+      } else {
+        c.setCaretPosition(toSelectionStart ? start : end);
+      }
     }
   }
-  EventQueue.invokeLater(() -> scrollRectToVisible(r));
 }
 }}
 
@@ -36,14 +69,35 @@ image: https://drive.google.com/uc?id=1vbNvUI8-oiwqmf9KVlVeoZCBpsmvZHMb
 -- デフォルトの`JTextComponent`の`select-all`アクションは全選択で`Caret`は全テキスト末尾に移動し、表示領域もその末尾までスクロールする
 -- `Apache NetBeans`やメモ帳(`notepad.exe`)の動作と同じ
 - `Override selectAll`
--- `JTextComponent#selectAll()`、または`DefaultEditorKit#SelectAllAction`をオーバーライドし、全選択前の表示領域を`JTextComponent#getVisibleRect()`で保存、全選択後にその領域を`JTextComponent#scrollRectToVisible(...)`で復元
--- `JTextComponent#selectAll()`メソッドとKBD{Ctrl+A}で実行される`DefaultEditorKit#SelectAllAction`はどちらも同じように`setCaretPosition(0); moveCaretPosition(doc.getLength());`を実行しているが、別々に実装されているので注意が必要
+-- KBD{Ctrl+A}に割り当てた`select-all2`アクションで全選択前の表示領域を`JTextComponent#getVisibleRect()`で保存、デフォルトの`DefaultEditorKit#selectAllAction`を実行後にその領域を`JTextComponent#scrollRectToVisible(...)`で復元
+-- `JTextComponent#selectAll()`メソッドとKBD{Ctrl+A}で実行される`DefaultEditorKit#selectAllAction`はどちらも同じように`setCaretPosition(0); moveCaretPosition(doc.getLength());`を実行しているが、別々に実装されているので注意が必要
 -- `Visual Studio Code`などと同様で全選択後の`Caret`は全テキスト末尾に移動するが、表示領域は移動しない
--- 選択状態でKBD{↑}、KBD{←}キー入力すると選択していた文字列の先頭に`Caret`移動するよう`InputMap`、`ActionMap`を調節
+-- 選択状態でKBD{↑}、KBD{←}キー入力すると選択していた文字列の先頭(`JTextComponent#getSelectionStart()`)に`Caret`移動するよう`InputMap`、`ActionMap`を調節
+--- 選択状態でない場合はデフォルトの`DefaultEditorKit#upAction`、`DefaultEditorKit#backwardAction`を実行する
 - `move Caret top`
--- `Override selectAll`と同様の表示領域を維持する処理に加えて、全選択後の`Caret`位置を全テキスト先頭に変更
+-- `JTextComponent#selectAll()`をオーバーライドし、`Override selectAll`と同様の表示領域を維持する処理に加えて、全選択後の`Caret`位置を全テキスト先頭に変更
+-- KBD{Ctrl+A}にはこの`selectAll()`メソッドを呼び出すアクションを割り当てる
 -- `GNU Emacs`や`xyzzy`などの動作と同じになる
--- 選択状態でKBD{↓}、KBD{→}キー入力すると選択していた文字列の末尾に`Caret`移動するよう`InputMap`、`ActionMap`を調節
+-- 選択状態でKBD{↓}、KBD{→}キー入力すると選択していた文字列の末尾(`JTextComponent#getSelectionEnd()`)に`Caret`移動するよう`InputMap`、`ActionMap`を調節
+--- 選択状態でない場合はデフォルトの`DefaultEditorKit#downAction`、`DefaultEditorKit#forwardAction`を実行する
+
+#en{{
+- `Default`
+    - The default `select-all` action of `JTextComponent` moves the `Caret` to the end of the whole text, and the visible area also scrolls to that end
+    - This is the same behavior as `Apache NetBeans` and Notepad (`notepad.exe`)
+- `Override selectAll`
+    - The `select-all2` action assigned to KBD{Ctrl+A} saves the visible area with `JTextComponent#getVisibleRect()` before selecting all, executes the default `DefaultEditorKit#selectAllAction`, and then restores that area with `JTextComponent#scrollRectToVisible(...)`
+    - Note that the `JTextComponent#selectAll()` method and the `DefaultEditorKit#selectAllAction` executed by KBD{Ctrl+A} both perform `setCaretPosition(0); moveCaretPosition(doc.getLength());`, but they are implemented separately
+    - As in `Visual Studio Code`, the `Caret` moves to the end of the whole text after selecting all, but the visible area does not move
+    - The `InputMap` and `ActionMap` are adjusted so that pressing KBD{↑} or KBD{←} while text is selected moves the `Caret` to the start of the selection (`JTextComponent#getSelectionStart()`)
+        - When nothing is selected, the default `DefaultEditorKit#upAction` or `DefaultEditorKit#backwardAction` is executed
+- `move Caret top`
+    - `JTextComponent#selectAll()` is overridden so that, in addition to keeping the visible area as in `Override selectAll`, the `Caret` is placed at the beginning of the whole text after selecting all
+    - An action that calls this `selectAll()` method is assigned to KBD{Ctrl+A}
+    - This is the same behavior as `GNU Emacs` and `xyzzy`
+    - The `InputMap` and `ActionMap` are adjusted so that pressing KBD{↓} or KBD{→} while text is selected moves the `Caret` to the end of the selection (`JTextComponent#getSelectionEnd()`)
+        - When nothing is selected, the default `DefaultEditorKit#downAction` or `DefaultEditorKit#forwardAction` is executed
+}}
 
 ----
 - `IntelliJ IDEA`のように全選択で`Caret`位置を移動しないようにする方法を`JTextComponent`で再現するのは無理そう？
@@ -52,6 +106,11 @@ image: https://drive.google.com/uc?id=1vbNvUI8-oiwqmf9KVlVeoZCBpsmvZHMb
 -- [https://github.com/JetBrains/intellij-community/blob/master/platform/platform-impl/src/com/intellij/openapi/editor/impl/CaretImpl.java intellij-community/platform/platform-impl/src/com/intellij/openapi/editor/impl/CaretImpl.java at master · JetBrains/intellij-community]
 -- [https://github.com/JetBrains/intellij-community/blob/master/platform/editor-ui-api/src/com/intellij/openapi/editor/Editor.java intellij-community/platform/editor-ui-api/src/com/intellij/openapi/editor/Editor.java at master · JetBrains/intellij-community]
 -- [https://github.com/JetBrains/intellij-community/blob/master/platform/platform-impl/src/com/intellij/openapi/editor/impl/EditorImpl.java intellij-community/platform/platform-impl/src/com/intellij/openapi/editor/impl/EditorImpl.java at master · JetBrains/intellij-community]
+
+#en{{
+- It seems difficult to reproduce with `JTextComponent` the `IntelliJ IDEA` behavior in which selecting all does not move the `Caret` position
+    - See the `intellij-community` sources linked above (`EditorUtil.java`, `Caret.java`, `CaretImpl.java`, `Editor.java`, `EditorImpl.java`)
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/JTextComponent.html#selectAll-- JTextComponent#selectAll() (Java Platform SE 8)]

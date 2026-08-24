@@ -2,14 +2,21 @@
 category: swing
 folder: BasicComboPopup
 title: JComboBoxを使ってポップアップメニューをスクロール
+title-en: Scroll a popup menu with a JComboBox
 tags: [BasicComboPopup, JTextPane, JComboBox]
 author: aterai
 pubdate: 2005-10-17T19:42:35+09:00
 description: JComboBoxを使ってスクロール可能なポップアップメニューを表示します。
+summary-ja: JComboBoxを使ってスクロール可能なポップアップメニューを表示します。
+summary-en: Displays a scrollable popup menu by using a JComboBox.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTH_tpIbsI/AAAAAAAAASE/DrHgihVbnn0/s800/BasicComboPopup.png
 ---
 * Summary [#summary]
 `JComboBox`を使ってスクロール可能なポップアップメニューを表示します。
+
+#en{{
+Displays a scrollable popup menu by using a `JComboBox`.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTH_tpIbsI/AAAAAAAAASE/DrHgihVbnn0/s800/BasicComboPopup.png)
 
@@ -67,6 +74,19 @@ class EditorComboPopup extends BasicComboPopup {
 ----
 - %%`JFrame`から、ポップアップメニューがはみ出す(親`Window`が`HeavyWeightWindow`になる)場合、カーソルキーなどで、アイテムが移動選択できないバグがある%%
 -- `SwingUtilities.getWindowAncestor(popup).toFront();`を追加して修正(`Ubuntu`ではうまく動作しない？)
+
+#en{{
+In the example above, KBD{Shift+Tab} displays the popup menu, the KBD{Up} and KBD{Down} keys move the selection, and KBD{Enter} inserts the selected string after the caret of the `JTextPane`.
+
+A popup menu with a vertical scroll bar is implemented by using `BasicComboPopup`, which provides the `UI` of the popup part of a `JComboBox`.
+
+- The `BasicComboPopup#isFocusable` method is overridden so that the popup can get the focus and the selection can be changed with the keyboard
+    - `BasicComboPopup#requestFocusInWindow()` must be called after `BasicComboPopup#show()`
+
+- %%There is a bug where items cannot be selected with the cursor keys and so on if the popup menu extends beyond the `JFrame` (the parent `Window` becomes a `HeavyWeightWindow`)%%
+    - Fixed by adding `SwingUtilities.getWindowAncestor(popup).toFront();` (it does not seem to work well on `Ubuntu`)
+}}
+
 #code{{
 private void popupMenu(ActionEvent e) {
   Rectangle rect = getMyPopupRect();
@@ -85,6 +105,13 @@ private void popupMenu(ActionEvent e) {
 -- `Exception in thread "AWT-EventQueue-0" java.security.AccessControlException: access denied (java.awt.AWTPermission setWindowAlwaysOnTop)`
 - 上記の`AccessControlException`は、`6u10 build b26`で修正されている
 -- [https://bugs.openjdk.org/browse/JDK-6675802 Bug ID: 6675802 Regression: heavyweight popups cause SecurityExceptions in applets]
+
+#en{{
+- %%However, an `AccessControlException` occurs when run with `Web Start` or the like, depending on the version (`6uN`?)%%
+    - `Exception in thread "AWT-EventQueue-0" java.security.AccessControlException: access denied (java.awt.AWTPermission setWindowAlwaysOnTop)`
+- The above `AccessControlException` has been fixed in `6u10 build b26`
+    - [https://bugs.openjdk.org/browse/JDK-6675802 Bug ID: 6675802 Regression: heavyweight popups cause SecurityExceptions in applets]
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1367473 Swing - Scrollable PopupMenu]

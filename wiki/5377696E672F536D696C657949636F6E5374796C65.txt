@@ -1,0 +1,91 @@
+---
+category: swing
+folder: SmileyIconStyle
+title: JTextPaneに入力した文字をアイコンに変換する
+title-en: Convert text entered in JTextPane into icons
+tags: [JTextPane, Icon, StyledDocument, StyleContext]
+author: aterai
+pubdate: 2015-09-14T03:54:53+09:00
+description: JTextPaneに入力した文字を顔文字アイコンに変換して表示します。
+summary-ja: JTextPaneに入力した文字を顔文字アイコンに変換して表示します。
+summary-en: Convert text entered in a JTextPane into emoticon icons and display them.
+image: https://drive.google.com/uc?id=1-dGhuTv_ObLwpAAX8aKdicSW-a2584z8hQ
+---
+* Summary [#summary]
+`JTextPane`に入力した文字を顔文字アイコンに変換して表示します。
+
+#en{{
+Convert text entered in a `JTextPane` into emoticon icons and display them.
+}}
+
+#download(https://drive.google.com/uc?id=1-dGhuTv_ObLwpAAX8aKdicSW-a2584z8hQ)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+private void update(StyledDocument doc, int offset) {
+  // Limit the search range to the character element around the edited offset
+  Element element = doc.getCharacterElement(offset);
+  // The document cannot be mutated inside a DocumentListener notification,
+  // so the attribute change is deferred to the EDT
+  EventQueue.invokeLater(() -> {
+    try {
+      updateFaceStyle(doc, element);
+    } catch (BadLocationException ex) {
+      // should never happen
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+      wrap.initCause(ex);
+      throw wrap;
+    }
+  });
+}
+
+private void updateFaceStyle(StyledDocument doc, Element element) throws BadLocationException {
+  int start = element.getStartOffset();
+  int end = element.getEndOffset();
+  String text = doc.getText(start, end - start);
+  Style face = doc.getStyle(faceMark);
+  int length = faceMark.length();
+  int pos = text.indexOf(faceMark);
+  while (pos >= 0) {
+    doc.setCharacterAttributes(start + pos, length, face, false);
+    pos = text.indexOf(faceMark, pos + length);
+  }
+}
+}}
+
+* Description [#description]
+- `StyleConstants.setIcon(doc.addStyle(":)", def), new FaceIcon())`でドキュメントにアイコン属性を持つスタイルを追加
+- `DocumentListener`で文字列の追加、削除を検知して文字列から`:)`を検索
+- 発見した文字列に対して`StyledDocument#setCharacterAttributes(...)`でそのアイコン属性を適用
+-- `DocumentListener`の通知中はドキュメントを変更できないため、`EventQueue.invokeLater(...)`で属性の変更を遅延実行する
+- `:)`から一文字削除してもアイコンが解除されない制限がある
+- メモ:
+-- 顔文字の検索範囲を`StyledDocument#getCharacterElement(offset)`で取得した`Element`に限定することで高速化
+--- `LabelView`を継承する`View`にしたほうが速いかもしれない
+-- スタイルにアイコン属性だけでなく、文字色属性などを追加する場合、`MutableAttributeSet inputAttributes = textPane.getInputAttributes();inputAttributes.removeAttributes(inputAttributes)`などを実行して、後続の入力文字列に属性が引き継がれないようにする必要がある？
+
+#en{{
+- Add a style with an icon attribute to the document using `StyleConstants.setIcon(doc.addStyle(":)", def), new FaceIcon())`
+- Detect text insertion and removal with a `DocumentListener` and search the text for `:)`
+- Apply the icon attribute to the found text using `StyledDocument#setCharacterAttributes(...)`
+    - Since the document cannot be modified during a `DocumentListener` notification, the attribute change is deferred with `EventQueue.invokeLater(...)`
+- Limitation: deleting one character from `:)` does not remove the icon
+- Note:
+    - Searching is sped up by limiting the range to the `Element` obtained with `StyledDocument#getCharacterElement(offset)`
+        - Using a `View` that extends `LabelView` might be faster
+    - When adding attributes such as a foreground color in addition to the icon attribute, it may be necessary to call something like `MutableAttributeSet inputAttributes = textPane.getInputAttributes();inputAttributes.removeAttributes(inputAttributes)` so that subsequently typed text does not inherit the attributes?
+}}
+
+#code{{
+Style def = doc.getStyle(StyleContext.DEFAULT_STYLE);
+Style face = doc.addStyle(faceMark, def);
+StyleConstants.setIcon(face, new FaceIcon());
+StyleConstants.setForeground(face, Color.RED);
+}}
+
+* Reference [#reference]
+- [https://community.oracle.com/message/5853611 Replacing text in JTextPane with an image (think smileys) | Oracle Community]
+
+* Comment [#comment]
+#comment
+#comment

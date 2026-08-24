@@ -2,82 +2,127 @@
 category: swing
 folder: RecursiveFileSearch
 title: Fileの再帰的検索
+title-en: Recursive search of files
 tags: [File, JProgressBar, SwingWorker]
 author: aterai
 pubdate: 2003-12-15
 description: 指定したDirectory以下のFileを再帰的に検索し、その進捗状況をJProgressBarで表示します。
+summary-ja: 指定したDirectory以下のFileを再帰的に検索し、その進捗状況をJProgressBarで表示します。
+summary-en: This example recursively searches for files under the specified directory and displays the progress in a JProgressBar.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTRh7du1II/AAAAAAAAAhU/jcMUoOTcbTU/s800/RecursiveFileSearch.png
 ---
 * Summary [#summary]
 指定した`Directory`以下の`File`を再帰的に検索し、その進捗状況を`JProgressBar`で表示します。
 
+#en{{
+This example recursively searches for files under the specified directory and displays the progress in a `JProgressBar`.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTRh7du1II/AAAAAAAAAhU/jcMUoOTcbTU/s800/RecursiveFileSearch.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private void recursiveSearch(File dir, final List<File> list)
-        throws InterruptedException {
-  for (String fname : dir.list()) {
+private List<Path> searchFiles(Path start) throws IOException {
+  List<Path> list = new ArrayList<>();
+  Files.walkFileTree(start, new SimpleFileVisitor<Path>() {
+    @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+      if (attrs.isRegularFile()) {
+        list.add(file);
+        if (list.size() % 100 == 0) {
+          publish(new Message("Results: " + list.size(), false));
+        }
+      }
+      return isCancelled() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+    }
+
+    // Skip unreadable files or directories (e.g. AccessDeniedException)
+    // instead of aborting the whole search
+    @Override public FileVisitResult visitFileFailed(Path file, IOException ex) {
+      return isCancelled() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+    }
+  });
+  return list;
+}
+}}
+
+* Description [#description]
+上記のサンプルでは、選択したフォルダ以下のファイルを`Files.walkFileTree(...)`で再帰的にすべて検索して表示しています。`JProgressBar`を使った進捗状況の表示とキャンセルには`SwingWorker`を利用しています。
+
+- `SimpleFileVisitor#visitFile(...)`で通常ファイルのみをリストに追加し、`100`件ごとに検索件数を`publish(...)`で途中経過として表示
+- `SwingWorker#cancel(true)`でキャンセルされた場合は`FileVisitResult.TERMINATE`を返して検索を中断
+- `SimpleFileVisitor#visitFileFailed(...)`はデフォルトで例外を再スローして検索全体が中断されるため、これをオーバーライドしてアクセス権のないファイルやディレクトリはスキップする
+- 検索終了後、取得したファイル一覧を順に処理しながら`SwingWorker#setProgress(...)`で進捗状況を`JProgressBar`に反映
+-- 検索中は件数が不明なので`JProgressBar#setIndeterminate(true)`で不確定モードを使用
+-- [https://docs.oracle.com/javase/jp/8/docs/api/java/nio/file/Files.html#walkFileTree-java.nio.file.Path-java.nio.file.FileVisitor- Files#walkFileTree(...) (Java Platform SE 8)]
+-- [https://docs.oracle.com/javase/tutorial/essential/io/walk.html Walking the File Tree (The Java™ Tutorials > Essential Classes > Basic I/O)]
+
+#en{{
+In the example above, all files under the selected folder are recursively searched with `Files.walkFileTree(...)` and displayed. `SwingWorker` is used to display the progress in a `JProgressBar` and to support cancellation.
+
+- `SimpleFileVisitor#visitFile(...)` adds only regular files to the list and reports the number of files found so far via `publish(...)` every `100` files
+- If the task is cancelled with `SwingWorker#cancel(true)`, `FileVisitResult.TERMINATE` is returned to stop the search
+- By default, `SimpleFileVisitor#visitFileFailed(...)` rethrows the exception and aborts the whole search, so it is overridden to skip files and directories that cannot be accessed
+- After the search finishes, the collected files are processed in order and the progress is reflected in the `JProgressBar` via `SwingWorker#setProgress(...)`
+    - Since the number of files is unknown during the search, the `JProgressBar` is put into indeterminate mode with `JProgressBar#setIndeterminate(true)`
+    - [https://docs.oracle.com/javase/8/docs/api/java/nio/file/Files.html#walkFileTree-java.nio.file.Path-java.nio.file.FileVisitor- Files#walkFileTree(...) (Java Platform SE 8)]
+    - [https://docs.oracle.com/javase/tutorial/essential/io/walk.html Walking the File Tree (The Java™ Tutorials > Essential Classes > Basic I/O)]
+}}
+
+----
+- `JDK 1.6.0`以前の場合は`File#listFiles()`を使用して再帰的に検索する
+-- `File#listFiles()`はアクセス権のないディレクトリなどで`null`を返すので注意が必要
+
+#en{{
+- With `JDK 1.6.0` or earlier, use `File#listFiles()` to search recursively
+    - Note that `File#listFiles()` returns `null` for directories that cannot be accessed
+}}
+
+#code{{
+private void recursiveSearch(File dir, List<File> list) throws InterruptedException {
+  File[] files = dir.listFiles();
+  if (files == null) {
+    return;
+  }
+  for (File file : files) {
     if (Thread.interrupted()) {
       throw new InterruptedException();
     }
-    File sdir = new File(dir, fname);
-    if (sdir.isDirectory()) {
-      recursiveSearch(sdir, list);
+    if (file.isDirectory()) {
+      recursiveSearch(file, list);
     } else {
-      scount++;
-      if (scount % 100 == 0) {
-        publish(new Message("Results:" + scount + "\n", false));
-      }
-      list.add(sdir);
+      list.add(file);
     }
   }
 }
 }}
 
-* Description [#description]
-上記のサンプルでは、選択したフォルダ以下のファイルを再帰的にすべて検索して表示しています。`JProgressBar`を使った進捗状況の表示とキャンセルには`SwingWorker`を利用しています。
-
-----
-- `JDK 1.7.0`以上の場合は`Files.walkFileTree(...)`を使用する方法もある
--- [https://docs.oracle.com/javase/jp/8/docs/api/java/nio/file/Files.html#walkFileTree-java.nio.file.Path-java.nio.file.FileVisitor- Files#walkFileTree(...) (Java Platform SE 8)]
--- [https://docs.oracle.com/javase/tutorial/essential/io/walk.html Walking the File Tree (The Java™ Tutorials > Essential Classes > Basic I/O)]
-
-#code{{
-private void recursiveSearch(Path dir, final ArrayList<Path> list) throws IOException {
-  Files.walkFileTree(dir, new SimpleFileVisitor<Path>() {
-    @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-      if (Thread.interrupted()) {
-        throw new IOException();
-      }
-      if (attrs.isRegularFile()) {
-        list.add(file);
-      }
-      return FileVisitResult.CONTINUE;
-    }
-  });
-}
-}}
-
 ----
 - `JDK 1.8.0`以上の場合は`Files.walk(Path)`を使用する方法もある
+-- アクセス権のないディレクトリがあると`UncheckedIOException`がスローされて検索全体が中断される
 -- [https://docs.oracle.com/javase/jp/8/docs/api/java/nio/file/Files.html#walk-java.nio.file.Path-java.nio.file.FileVisitOption...- Files#walk(Path) (Java Platform SE 8)]
 -- [https://www.ne.jp/asahi/hishidama/home/tech/java/files.html#walk Javaファイル関連メモ2(Hishidama's Java Files Memo)]
 -- [https://stackoverflow.com/questions/1844688/read-all-files-in-a-folder java - Read all files in a folder - Stack Overflow]
 
+#en{{
+- With `JDK 1.8.0` or later, `Files.walk(Path)` can also be used
+    - If there is a directory that cannot be accessed, an `UncheckedIOException` is thrown and the whole search is aborted
+    - [https://docs.oracle.com/javase/8/docs/api/java/nio/file/Files.html#walk-java.nio.file.Path-java.nio.file.FileVisitOption...- Files#walk(Path) (Java Platform SE 8)]
+    - [https://www.ne.jp/asahi/hishidama/home/tech/java/files.html#walk Javaファイル関連メモ2(Hishidama's Java Files Memo)]
+    - [https://stackoverflow.com/questions/1844688/read-all-files-in-a-folder java - Read all files in a folder - Stack Overflow]
+}}
+
 #code{{
-import java.util.*;
-import java.util.stream.*;
 import java.io.IOException;
 import java.nio.file.*;
+import java.util.*;
+import java.util.stream.*;
 
 public class FilesWalkTest {
   public static void main(String[] args) {
     Path dir = Paths.get(".");
-    // Files.walk(dir).forEach(System.out::println);
     try (Stream<Path> s = Files.walk(dir).filter(Files::isRegularFile)) {
-      List<Path> l = s.collect(Collectors.toList());
-      System.out.println(l.size());
+      List<Path> list = s.collect(Collectors.toList());
+      System.out.println(list.size());
     } catch (IOException ex) {
       ex.printStackTrace();
     }

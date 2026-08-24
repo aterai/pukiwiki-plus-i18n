@@ -2,14 +2,21 @@
 category: swing
 folder: TableCellTransferHandler
 title: JTableのセルを選択してJListにドラッグ＆ドロップでIconをコピーする
+title-en: Select a cell in a JTable and copy its Icon to a JList by drag and drop
 tags: [JTable, JList, DragAndDrop, TransferHandler, Icon]
 author: aterai
 pubdate: 2015-05-25T00:03:51+09:00
 description: JTableのセルを選択可能にし、ドラッグ＆ドロップでそのセル内のIconをJListにコピーできるようにTransferHandlerを設定します。
+summary-ja: JTableのセルを選択可能にし、ドラッグ＆ドロップでそのセル内のIconをJListにコピーできるようにTransferHandlerを設定します。
+summary-en: Make the cells of a JTable selectable and set a TransferHandler so that the Icon in the selected cell can be copied to a JList by drag and drop.
 image: https://lh3.googleusercontent.com/-TUrxk7yYqYM/VWHkR1mENvI/AAAAAAAAN4w/bEU29WIgjOE/s800/TableCellTransferHandler.png
 ---
 * Summary [#summary]
 `JTable`のセルを選択可能にし、ドラッグ＆ドロップでそのセル内の`Icon`を`JList`にコピーできるように`TransferHandler`を設定します。
+
+#en{{
+Make the cells of a `JTable` selectable and set a `TransferHandler` so that the `Icon` in the selected cell can be copied to a `JList` by drag and drop.
+}}
 
 #download(https://lh3.googleusercontent.com/-TUrxk7yYqYM/VWHkR1mENvI/AAAAAAAAN4w/bEU29WIgjOE/s800/TableCellTransferHandler.png)
 
@@ -19,68 +26,103 @@ class CellIconTransferHandler extends TransferHandler {
   public static final DataFlavor ICON_FLAVOR = new DataFlavor(Icon.class, "Icon");
 
   @Override protected Transferable createTransferable(JComponent c) {
-    if (c instanceof JTable) {
-      JTable table = (JTable) c;
-      int row = table.getSelectedRow();
-      int col = table.getSelectedColumn();
-      if (Icon.class.isAssignableFrom(table.getColumnClass(col))) {
-        // return new DataHandler(table, ICON_FLAVOR.getMimeType());
-        return new Transferable() {
-          @Override public DataFlavor[] getTransferDataFlavors() {
-            return new DataFlavor[] {ICON_FLAVOR};
-          }
-
-          @Override public boolean isDataFlavorSupported(DataFlavor flavor) {
-            return Objects.equals(ICON_FLAVOR, flavor);
-          }
-
-          @Override public Object getTransferData(DataFlavor flavor)
-                throws UnsupportedFlavorException {
-            if (isDataFlavorSupported(flavor)) {
-              return table.getValueAt(row, col);
-            } else {
-              throw new UnsupportedFlavorException(flavor);
-            }
-          }
-        };
-      }
-    }
-    return null;
+    Object o = c instanceof JTable ? getSelectedValue((JTable) c) : null;
+    // Returning null prevents a drag or copy from starting on a non-icon cell
+    return o instanceof Icon ? new IconTransferable((Icon) o) : null;
   }
 
-  @Override public boolean canImport(TransferHandler.TransferSupport info) {
+  private static Object getSelectedValue(JTable table) {
+    int row = table.getSelectedRow();
+    int col = table.getSelectedColumn();
+    // The row can be -1 while a column is still selected, e.g. after filtering
+    return row >= 0 && col >= 0 ? table.getValueAt(row, col) : null;
+  }
+
+  @Override public boolean canImport(TransferSupport info) {
     Component c = info.getComponent();
-    if (c instanceof JList) {
-      return info.isDrop() && info.isDataFlavorSupported(ICON_FLAVOR);
-    }
-    return false;
+    return c instanceof JList && info.isDataFlavorSupported(ICON_FLAVOR);
   }
 
   @Override public int getSourceActions(JComponent c) {
-    return TransferHandler.COPY;
+    return COPY;
   }
 
   @SuppressWarnings("unchecked")
-  @Override public boolean importData(TransferHandler.TransferSupport info) {
-    JList<?> l = (JList<?>) info.getComponent();
-    try {
-      Object o = info.getTransferable().getTransferData(ICON_FLAVOR);
-      if (o instanceof Icon) {
-        ((DefaultListModel<Object>) l.getModel()).addElement(o);
+  @Override public boolean importData(TransferSupport info) {
+    boolean inserted = false;
+    // The paste action calls importData directly without calling canImport
+    if (canImport(info)) {
+      JList<Icon> list = (JList<Icon>) info.getComponent();
+      try {
+        Object o = info.getTransferable().getTransferData(ICON_FLAVOR);
+        ((DefaultListModel<Icon>) list.getModel()).addElement((Icon) o);
+        inserted = true;
+      } catch (UnsupportedFlavorException | IOException ex) {
+        inserted = false;
       }
-      return true;
-    } catch (UnsupportedFlavorException | IOException ex) {
-      return false;
     }
+    return inserted;
+  }
+}
+
+class IconTransferable implements Transferable {
+  private final Icon icon;
+
+  protected IconTransferable(Icon icon) {
+    this.icon = icon;
+  }
+
+  @Override public DataFlavor[] getTransferDataFlavors() {
+    return new DataFlavor[] {CellIconTransferHandler.ICON_FLAVOR};
+  }
+
+  @Override public boolean isDataFlavorSupported(DataFlavor flavor) {
+    return CellIconTransferHandler.ICON_FLAVOR.equals(flavor);
+  }
+
+  @Override public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+    if (!isDataFlavorSupported(flavor)) {
+      throw new UnsupportedFlavorException(flavor);
+    }
+    return icon;
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、ドラッグ元の`JTable`に`CellIconTransferHandler`を設定して特定の列のアイコンのみドラッグ可能にし、ドロップ先の`JList`はアイコンを受け取って表示しています。
+上記のサンプルでは、ドラッグ元の`JTable`とドロップ先の`JList`に同じ`CellIconTransferHandler`を設定し、`JTable`の選択セルから`Icon`のみを`JList`にコピーできるようにしています。
 
-- `clear`ボタン: `JList`にドロップされたアイコンをクリア
+- ドラッグ元: `JTable`
+-- `JTable#setCellSelectionEnabled(true)`と`JTable#setSelectionMode(ListSelectionModel.SINGLE_SELECTION)`で、行と列の両方を単一選択にしてセルを`1`つだけ選択可能に設定
+--- `JTable#getSelectionModel()`で取得した`ListSelectionModel`に設定すると行のみが単一選択になり、複数の列が選択可能なまま残る
+-- `TransferHandler#createTransferable(...)`で選択セルの値が`Icon`の場合のみ`Transferable`を作成し、それ以外のセルでは`null`を返してドラッグやコピーを開始しない
+-- フィルタで選択行が非表示になると列の選択だけが残り`JTable#getSelectedRow()`が`-1`になるので、`JTable#getValueAt(...)`で値を取得する前に行と列のインデックスを確認
+- ドロップ先: `JList`
+-- `TransferHandler#canImport(...)`でコンポーネントが`JList`で、かつ`Icon`用の`DataFlavor`をサポートしている場合のみ受け入れ、`TransferHandler#importData(...)`で`DefaultListModel`の末尾に`Icon`を追加
+-- `TransferHandler#getSourceActions(...)`は`TransferHandler.COPY`のみ返すので、ドラッグ元の`Icon`は削除されない
+-- ドラッグ＆ドロップだけでなく、KBD{Ctrl+C}でコピーした`Icon`をKBD{Ctrl+V}で`JList`に貼り付けることも可能
+--- 貼り付けの場合は`TransferHandler#canImport(...)`が事前に呼び出されないので、`TransferHandler#importData(...)`内でも確認が必要
+- `clear`ボタン: `JList`にドロップされたアイコンをクリアし、`JTable`のフィルタも解除
 - `filter`ボタン: `JList`にドロップされたアイコンを含む行のみ表示するフィルタを`JTable`に設定
+-- `JList`が空の場合はすべての行を表示
+
+#en{{
+In the example above, the same `CellIconTransferHandler` is set on both the drag source `JTable` and the drop target `JList` so that only an `Icon` can be copied from the selected cell of the `JTable` to the `JList`.
+
+- Drag source: `JTable`
+    - `JTable#setCellSelectionEnabled(true)` and `JTable#setSelectionMode(ListSelectionModel.SINGLE_SELECTION)` set both the rows and the columns to single selection so that only one cell can be selected
+        - If the mode is set on the `ListSelectionModel` obtained with `JTable#getSelectionModel()`, only the rows become single selection, and multiple columns can still be selected
+    - `TransferHandler#createTransferable(...)` creates a `Transferable` only when the value of the selected cell is an `Icon`, and returns `null` for any other cell so that no drag or copy is started
+    - When the selected row is hidden by the filter, only the column selection remains and `JTable#getSelectedRow()` returns `-1`, so the row and column indices are checked before getting the value with `JTable#getValueAt(...)`
+- Drop target: `JList`
+    - `TransferHandler#canImport(...)` accepts the data only when the component is a `JList` and the `DataFlavor` for `Icon` is supported, and `TransferHandler#importData(...)` adds the `Icon` to the end of the `DefaultListModel`
+    - Since `TransferHandler#getSourceActions(...)` returns only `TransferHandler.COPY`, the `Icon` in the drag source is not removed
+    - In addition to drag and drop, an `Icon` copied with KBD{Ctrl+C} can be pasted into the `JList` with KBD{Ctrl+V}
+        - Since `TransferHandler#canImport(...)` is not called beforehand when pasting, the check is also needed in `TransferHandler#importData(...)`
+- `clear` button: Clears the icons dropped on the `JList` and also removes the filter from the `JTable`
+- `filter` button: Sets a filter on the `JTable` that displays only the rows containing the icons dropped on the `JList`
+    - If the `JList` is empty, all rows are displayed
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/TransferHandler.html TransferHandler (Java Platform SE 8)]

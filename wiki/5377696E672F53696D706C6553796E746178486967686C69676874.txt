@@ -2,14 +2,21 @@
 category: swing
 folder: SimpleSyntaxHighlight
 title: JTextPaneでキーワードのSyntaxHighlight
+title-en: Keyword SyntaxHighlight in JTextPane
 tags: [JTextPane, StyledDocument, Element, Highlight]
 author: aterai
 pubdate: 2009-09-21T02:07:00+09:00
-description: JTextPaneでキーワードのSyntax Highlightを行います。
+description: JTextPaneでキーワードのSyntaxHighlightを行います。
+summary-ja: JTextPaneでキーワードのSyntaxHighlightを行います。
+summary-en: Perform syntax highlighting of keywords in a JTextPane.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTTAw3RBeI/AAAAAAAAAjs/LtUs6l9UpZo/s800/SimpleSyntaxHighlight.png
 ---
 * Summary [#summary]
 `JTextPane`でキーワードの`Syntax Highlight`を行います。このサンプルは、[https://community.oracle.com/thread/2105230 Fast styled JTextPane editor | Oracle Community]などのサンプルコードからキーワードのハイライト部分を参考にして作成しています。
+
+#en{{
+Perform syntax highlighting of keywords in a `JTextPane`. This example is based on the keyword highlighting part of sample code such as [https://community.oracle.com/thread/2105230 Fast styled JTextPane editor | Oracle Community].
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTTAw3RBeI/AAAAAAAAAjs/LtUs6l9UpZo/s800/SimpleSyntaxHighlight.png)
 
@@ -20,91 +27,60 @@ image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTTAw3RBeI/AAAAAAAAAjs/Lt
 // @author camickr
 // @author David Underhill
 // https://community.oracle.com/thread/2105230
-// modified by aterai aterai@outlook.com
+// modified by aterai@outlook.com
 class SimpleSyntaxDocument extends DefaultStyledDocument {
-  private final Style normal;
-  private static final String OPERANDS = ".,";
-  public SimpleSyntaxDocument() {
-    super();
-    Style def = StyleContext.getDefaultStyleContext().getStyle(
-        StyleContext.DEFAULT_STYLE);
-    normal = addStyle("normal", def);
-    StyleConstants.setForeground(normal, Color.BLACK);
-    StyleConstants.setForeground(addStyle("red",   normal), Color.RED);
-    StyleConstants.setForeground(addStyle("green", normal), Color.GREEN);
-    StyleConstants.setForeground(addStyle("blue",  normal), Color.BLUE);
+  private static final String DELIMITERS = ".,";
+
+  @Override public void insertString(int offset, String text, AttributeSet a) throws BadLocationException {
+    super.insertString(offset, text, a);
+    processChangedLines(offset, text.length());
   }
 
-  @Override public void insertString(int offset, String str, AttributeSet a)
-        throws BadLocationException {
-    super.insertString(offset, str, a);
-    processChangedLines(offset, str.length());
-  }
-
-  @Override public void remove(int offset, int length)
-        throws BadLocationException {
+  @Override public void remove(int offset, int length) throws BadLocationException {
     super.remove(offset, length);
     processChangedLines(offset, 0);
   }
 
-  private void processChangedLines(int offset, int length)
-        throws BadLocationException {
+  private void processChangedLines(int offset, int length) throws BadLocationException {
     Element root = getDefaultRootElement();
     int startLine = root.getElementIndex(offset);
     int endLine = root.getElementIndex(offset + length);
-    for (int line = startLine; line <= endLine; line++) {
-      applyHighlighting(line);
+    for (int i = startLine; i <= endLine; i++) {
+      applyHighlighting(root.getElement(i));
     }
   }
 
-  private void applyHighlighting(int line) throws BadLocationException {
-    Element root = getDefaultRootElement();
-    int startOffset   = root.getElement(line).getStartOffset();
-    int endOffset     = root.getElement(line).getEndOffset() - 1;
-    int lineLength    = endOffset - startOffset;
-    int contentLength = getLength();
-    if (endOffset >= contentLength) {
-      endOffset = contentLength - 1;
-    }
-    setCharacterAttributes(startOffset, lineLength, normal, true);
-    checkForTokens(startOffset, endOffset);
+  private void applyHighlighting(Element line) throws BadLocationException {
+    int startOffset = line.getStartOffset();
+    // Exclude the trailing newline; the last line element also ends with
+    // an implied newline at getLength() + 1, so this never exceeds the length
+    int endOffset = line.getEndOffset() - 1;
+    // Fetch only the changed line instead of the whole document text
+    String text = getText(startOffset, endOffset - startOffset);
+    setCharacterAttributes(startOffset, text.length(), getStyle(StyleContext.DEFAULT_STYLE), true);
+    highlightKeywords(text, startOffset);
   }
 
-  private void checkForTokens(int startOffset, int endOffset)
-        throws BadLocationException {
-    int index = startOffset;
-    while (index <= endOffset) {
-      while (isDelimiter(getText(index, 1))) {
-        if (index < endOffset) {
-          index++;
-        } else {
-          return;
+  private void highlightKeywords(String text, int lineOffset) {
+    int length = text.length();
+    int index = 0;
+    while (index < length) {
+      int tokenStart = index;
+      while (index < length && !isDelimiter(text.charAt(index))) {
+        index++;
+      }
+      if (index > tokenStart) {
+        Style style = getStyle(text.substring(tokenStart, index));
+        if (Objects.nonNull(style)) {
+          setCharacterAttributes(lineOffset + tokenStart, index - tokenStart, style, false);
         }
       }
-      index = getOtherToken(index, endOffset);
+      index++; // skip the delimiter
     }
   }
 
-  private int getOtherToken(int startOffset, int endOffset)
-        throws BadLocationException {
-    int endOfToken = startOffset + 1;
-    while (endOfToken <= endOffset) {
-      if (isDelimiter(getText(endOfToken, 1))) {
-        break;
-      }
-      endOfToken++;
-    }
-    String token = getText(startOffset, endOfToken - startOffset);
-    Style s = getStyle(token);
-    if (s != null) {
-      setCharacterAttributes(startOffset, endOfToken - startOffset, s, false);
-    }
-    return endOfToken + 1;
-  }
-
-  protected boolean isDelimiter(String character) {
-    return Character.isWhitespace(
-        character.charAt(0)) || OPERANDS.indexOf(character) != -1;
+  protected boolean isDelimiter(char ch) {
+    return Character.isWhitespace(ch) || DELIMITERS.indexOf(ch) >= 0;
   }
 }
 }}
@@ -112,8 +88,23 @@ class SimpleSyntaxDocument extends DefaultStyledDocument {
 * Description [#description]
 上記のサンプルでは、`red`、`green`、`blue`といったキーワードを入力するとその色で文字列をハイライトするよう設定しています。
 
-- 区切り文字は、空白、`.`(ドット)、`,`(カンマ)の`3`つのみ
+- `DefaultStyledDocument#insertString(...)`、`DefaultStyledDocument#remove(...)`をオーバーライドし、変更された行のみ再ハイライト
+-- 対象行の文字列を`getText(...)`で取得し、行末の改行を除いた範囲の文字属性をデフォルトスタイルに戻す
+-- 区切り文字で分割したトークンと同名のスタイルが`StyledDocument#getStyle(...)`で取得できれば、その範囲に`setCharacterAttributes(...)`で適用
+- 区切り文字は、空白文字(`Character.isWhitespace(...)`)、`.`(ドット)、`,`(カンマ)のみ
+-- `red-green`などの`-`で連結された文字列は`1`つのトークンとなるのでハイライトされない
 - `Java`のシンタックスハイライトを行うサンプルコード(参考リンクの`SyntaxDocument.java`など)からキーワードのハイライト部分を抜き出して作成
+
+#en{{
+In the above example, typing keywords such as `red`, `green`, and `blue` highlights them in the corresponding color.
+
+- Override `DefaultStyledDocument#insertString(...)` and `DefaultStyledDocument#remove(...)` to rehighlight only the changed lines
+    - Get the text of each target line with `getText(...)` and reset the character attributes of the line, excluding the trailing newline, to the default style
+    - If `StyledDocument#getStyle(...)` returns a style with the same name as a token split by delimiters, apply it to that range with `setCharacterAttributes(...)`
+- The only delimiters are whitespace characters (`Character.isWhitespace(...)`), `.` (period), and `,` (comma)
+    - A string joined with `-`, such as `red-green`, is treated as a single token and is not highlighted
+- Created by extracting the keyword highlighting part from sample code that performs `Java` syntax highlighting (such as `SyntaxDocument.java` in the reference link)
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/2105230 Fast styled JTextPane editor | Oracle Community]

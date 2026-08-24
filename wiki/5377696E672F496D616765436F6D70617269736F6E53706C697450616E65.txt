@@ -1,11 +1,14 @@
 ---
 category: swing
 folder: ImageComparisonSplitPane
-title: JSplitPaneで画像を差分を比較表示する
+title: JSplitPaneに画像を重ねて表示し差分を比較する
+title-en: Overlay images in a JSplitPane to compare their differences
 tags: [JSplitPane, Divider]
 author: aterai
 pubdate: 2018-10-08T18:38:30+09:00
 description: JSplitPaneに加工前の画像と加工後の画像を重ねて表示し、Dividerで表示範囲を変更してその差分を確認します。
+summary-ja: JSplitPaneに加工前の画像と加工後の画像を重ねて表示し、Dividerで表示範囲を変更してその差分を確認します。
+summary-en: Overlay the original and processed images in a JSplitPane, and move the Divider to change the visible area and check the differences.
 image: https://drive.google.com/uc?id=1BQoqm6sZEKeuDdnJ9jxCugkg6-CHyo1-Ag
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/10/create-image-comparison-slider-with.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JSplitPane`に加工前の画像と加工後の画像を重ねて表示し、`Divider`で表示範囲を変更してその差分を確認します。
+
+#en{{
+Overlay the original and processed images in a `JSplitPane`, and move the `Divider` to change the visible area and check the differences.
+}}
 
 #download(https://drive.google.com/uc?id=1BQoqm6sZEKeuDdnJ9jxCugkg6-CHyo1-Ag)
 
@@ -65,6 +72,20 @@ split.setRightComponent(afterCanvas);
 ----
 - このサンプルでは`JSplitPane`のリサイズは考慮していない
 -- リサイズ可で画像を`JSplitPane`の中央に表示するサンプルは[[JSplitPaneのDividerを円形半透明のつまみに変更して中央に配置する>Swing/TranslucentThumbDivider]]に移動
+
+#en{{
+- `JSplitPane`
+    - Sets `JSplitPane#setContinuousLayout(true)` to continuously repaint the child components as the `Divider` moves
+    - [[JSplitPaneでディバイダの移動を連続的に再描画>Swing/ContinuousLayout]]
+- Child `Component`
+    - Each one overrides `Component#paintComponent(...)` to draw an image
+    - The `Component` placed on the right side of the `JSplitPane` gets its position relative to the parent `JSplitPane` with `Component#getLocation()` and draws its image shifted to the left by that `x` coordinate, so that the image is aligned with the one drawn in the left `Component`
+        - Note that the insets of the `JSplitPane` are not taken into account
+    - The image in the right `Component` is drawn with `XOR` inversion using `Graphics#setXORMode(Color.BLUE)`
+
+- This example does not consider resizing of the `JSplitPane`
+    - The example that supports resizing and displays the image in the center of the `JSplitPane` has been moved to [[JSplitPaneのDividerを円形半透明のつまみに変更して中央に配置する>Swing/TranslucentThumbDivider]]
+}}
 
 * Reference [#reference]
 - [[JSplitPaneでディバイダの移動を連続的に再描画>Swing/ContinuousLayout]]

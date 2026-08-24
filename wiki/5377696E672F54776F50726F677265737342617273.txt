@@ -2,96 +2,140 @@
 category: swing
 folder: TwoProgressBars
 title: SwingWorkerで複数のJProgressBarを使用する
+title-en: Use multiple JProgressBars with a SwingWorker
 tags: [SwingWorker, JProgressBar, Enum, PropertyChangeListener]
 author: aterai
 pubdate: 2011-06-13T13:44:00+09:00
 description: ひとつのSwingWorkerで、進捗を表示するJProgressBarをふたつ使用します。
+summary-ja: ひとつのSwingWorkerで、進捗を表示するJProgressBarをふたつ使用します。
+summary-en: Uses two JProgressBars to display the progress of a single SwingWorker.
 image: https://lh6.googleusercontent.com/-S6ko35_DIi8/TfWPa08dHvI/AAAAAAAAA9I/MNhC-0LF8YQ/s800/TwoProgressBars.png
 ---
 * Summary [#summary]
 ひとつの`SwingWorker`で、進捗を表示する`JProgressBar`をふたつ使用します。
 
+#en{{
+Uses two `JProgressBar`s to display the progress of a single `SwingWorker`.
+}}
+
 #download(https://lh6.googleusercontent.com/-S6ko35_DIi8/TfWPa08dHvI/AAAAAAAAA9I/MNhC-0LF8YQ/s800/TwoProgressBars.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-enum ComponentType { TOTAL, FILE, LOG }
-class Progress {
-  public final Object value;
-  public final ComponentType componentType;
-  public Progress(ComponentType componentType, Object value) {
-    this.componentType = componentType;
-    this.value = value;
-  }
-}
-// ...
-worker = new SwingWorker<String, Progress>() {
-  private final Random r = new Random();
-  @Override public String doInBackground() throws InterruptedException {
-    int current = 0;
-    int lengthOfTask = 12; // filelist.size();
-    publish(new Progress(ComponentType.LOG, "Length Of Task: " + lengthOfTask));
-    publish(new Progress(ComponentType.LOG, "\n--------------------------\n"));
-    while (current < lengthOfTask && !isCancelled()) {
-      if (!bar1.isDisplayable()) {
-        return "Disposed";
-      }
-      convertFileToSomething();
-      publish(new Progress(ComponentType.LOG, "*"));
-      publish(new Progress(ComponentType.TOTAL, 100 * current / lengthOfTask));
-      current++;
+enum ProgressType {
+  TOTAL {
+    @Override /* default */ void update(MainPanel panel, Object value) {
+      panel.updateTotalProgress((Integer) value);
     }
-    publish(new Progress(ComponentType.LOG, "\n"));
+  },
+  FILE {
+    @Override /* default */ void update(MainPanel panel, Object value) {
+      panel.updateFileProgress((Integer) value);
+    }
+  },
+  LOG {
+    @Override /* default */ void update(MainPanel panel, Object value) {
+      panel.appendLog(value);
+    }
+  };
+
+  /* default */ abstract void update(MainPanel panel, Object value);
+}
+
+// ...
+class BackgroundTask extends SwingWorker<String, Progress> {
+  private final Random random = new Random();
+
+  @Override protected String doInBackground() throws InterruptedException {
+    int current = 0;
+    int lengthOfTask = 12;
+    publishProgress(ProgressType.LOG, "Length Of Task: " + lengthOfTask);
+    publishProgress(ProgressType.LOG, "\n------------------------------\n");
+    while (current < lengthOfTask && !isCancelled()) {
+      convertFileToSomething();
+      current++;
+      publishProgress(ProgressType.TOTAL, 100 * current / lengthOfTask);
+    }
+    publishProgress(ProgressType.LOG, "\n");
     return "Done";
   }
 
-  private void convertFileToSomething() throws InterruptedException {
+  protected void convertFileToSomething() throws InterruptedException {
     int current = 0;
-    int lengthOfTask = 10 + r.nextInt(50); // = file.length();
+    int lengthOfTask = 10 + random.nextInt(50);
+    publishProgress(ProgressType.LOG, "*");
     while (current <= lengthOfTask && !isCancelled()) {
-      int iv = 100 * current / lengthOfTask;
-      Thread.sleep(20);
-      publish(new Progress(Component.FILE, iv + 1));
+      doSomething(100 * current / lengthOfTask);
       current++;
     }
   }
 
+  protected void doSomething(int progress) throws InterruptedException {
+    Thread.sleep(20);
+    publishProgress(ProgressType.FILE, progress);
+  }
+
+  private void publishProgress(ProgressType type, Object value) {
+    publish(new Progress(type, value));
+  }
+  // ...
+}
+
+// ...
+private final class ProgressTask extends BackgroundTask {
   @Override protected void process(List<Progress> chunks) {
-    for (Progress s: chunks) {
-      switch (s.componentType) {
-        case TOTAL: bar1.setValue((Integer) s.value); break;
-        case FILE: bar2.setValue((Integer) s.value); break;
-        case LOG: area.append((String) s.value); break;
-      }
+    if (isDisplayable() && !isCancelled()) {
+      chunks.forEach(MainPanel.this::updateProgress);
+    } else {
+      cancel(true);
     }
   }
   // ...
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、デフォルトで用意されている`SwingWorker#setProgress(int)`は使用せず、以下の`3`つのコンポーネントの状態を表す`Progress`クラスを作成し、これを`SwingWorker<String, Progress>#publish(Progress)`メソッドに与えて`EDT`上でそれぞれの状態を更新しています。
+上記のサンプルでは、デフォルトで用意されている`SwingWorker#setProgress(int)`は使用せず、以下の`3`つのコンポーネントの更新種別を表す`ProgressType`列挙型と値の組である`Progress`クラスを作成し、これを`SwingWorker<String, Progress>#publish(Progress...)`メソッドに与えて`EDT`上でそれぞれの状態を更新しています。
 
 - 全体の進捗を表示する`JProgressBar`
-- 個々のファイル処理(このサンプルではランダムに`Thread.sleep(...)`を実行するだけ)の進捗を表示する`JProgressBar`
+-- 各ファイルの処理が終了するごとに更新し、すべての処理が完了すると`100%`になる
+- 個々のファイル処理(このサンプルではランダムな回数`Thread.sleep(...)`を実行するだけ)の進捗を`0`から`100`の範囲で表示する`JProgressBar`
 - ログを表示する`JTextArea`
+- `ProgressType`の各定数で`update(...)`メソッドをオーバーライドして更新処理を実装しているため、`SwingWorker#process(...)`内で`switch`文による分岐は不要
+- `SwingWorker`は一度しか実行できない(`SwingWorker#execute()`は`2`回目以降何もしない)ため、`run`ボタンをクリックするたびに新しい`SwingWorker`を作成して実行する
+
+#en{{
+Instead of the built-in `SwingWorker#setProgress(int)`, this example creates a `ProgressType` enum that represents which of the following `3` components to update, and a `Progress` class that pairs it with a value. These are passed to `SwingWorker<String, Progress>#publish(Progress...)` to update each component on the `EDT`.
+
+- A `JProgressBar` that shows the overall progress.
+-- It is updated each time a file has been processed and reaches `100%` when all processing is complete.
+- A `JProgressBar` that shows the progress of each file, in the range `0` to `100` (in this example, each file just calls `Thread.sleep(...)` a random number of times).
+- A `JTextArea` that shows the log.
+- Each `ProgressType` constant overrides the `update(...)` method to implement its own update, so no `switch` statement is needed in `SwingWorker#process(...)`.
+- A `SwingWorker` can be executed only once (`SwingWorker#execute()` does nothing after the first call), so a new `SwingWorker` is created and executed each time the `run` button is clicked.
+}}
 
 ----
 - `SwingWorker`に別の`PropertyChangeListener`を追加する方法もある
+
+#en{{
+- Another approach is to add a separate `PropertyChangeListener` to the `SwingWorker`.
+}}
 
 #code{{
 worker.firePropertyChange("file-progress", iv, iv + 1);
 // ...
 class SubProgressListener implements PropertyChangeListener {
   private final JProgressBar progressBar;
-  public SubProgressListener(JProgressBar progressBar) {
+
+  protected SubProgressListener(JProgressBar progressBar) {
     this.progressBar = progressBar;
     this.progressBar.setValue(0);
   }
+
   @Override public void propertyChange(PropertyChangeEvent e) {
-    String strPropertyName = e.getPropertyName();
-    if ("file-progress".equals(strPropertyName)) {
-      int progress = (Integer) e.getNewValue();
-      progressBar.setValue(progress);
+    if ("file-progress".equals(e.getPropertyName())) {
+      progressBar.setValue((Integer) e.getNewValue());
     }
   }
 }

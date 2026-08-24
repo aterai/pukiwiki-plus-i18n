@@ -2,14 +2,21 @@
 category: swing
 folder: CheckButtonToggleGroup
 title: JToggleButtonが選択状態のときチェックアイコンを表示する
+title-en: Display a check icon when the JToggleButton is selected
 tags: [JToggleButton, ButtonGroup, FlowLayout, Icon]
 author: aterai
 pubdate: 2025-02-03T00:41:02+09:00
 description: JToggleButtonが選択状態の場合はチェックアイコンを表示し、非選択状態の場合はサイズが0のアイコンを設定して非表示にします。
+summary-ja: JToggleButtonが選択状態の場合はチェックアイコンを表示し、非選択状態の場合はサイズが0のアイコンを設定して非表示にします。
+summary-en: When the JToggleButton is selected, a check icon is displayed; when it is not selected, an icon with a size of 0 is set to hide it.
 image: https://drive.google.com/uc?id=1Hgu-Ti6Y0aB6H181Lwr9ZxQ59wE3nkgv
 ---
 * Summary [#summary]
 `JToggleButton`が選択状態の場合はチェックアイコンを表示し、非選択状態の場合はサイズが`0`のアイコンを設定して非表示にします。
+
+#en{{
+When the `JToggleButton` is selected, a check icon is displayed; when it is not selected, an icon with a size of `0` is set to hide it.
+}}
 
 #download(https://drive.google.com/uc?id=1Hgu-Ti6Y0aB6H181Lwr9ZxQ59wE3nkgv)
 
@@ -26,13 +33,9 @@ private static AbstractButton makeCheckToggleButton(String title) {
       setOpaque(false);
     }
   };
-  b.addActionListener(e -> {
-    Container parent = ((AbstractButton) e.getSource()).getParent();
-    SwingUtils.descendants(parent)
-        .filter(AbstractButton.class::isInstance)
-        .map(AbstractButton.class::cast)
-        .forEach(MainPanel::updateButton);
-  });
+  // An ItemEvent is also fired on a button deselected by the ButtonGroup,
+  // so each button only needs to update itself
+  b.addItemListener(e -> updateButton(b));
   return b;
 }
 
@@ -50,12 +53,25 @@ private static void updateButton(AbstractButton button) {
 }}
 
 * Description [#description]
-- `JRadioButton`や`JCheckBox`のように選択状態を表すチェックアイコンを常に表示するのではなく、`JToggleButton`に`ActionListener`を追加して選択状態が変化したときにサイズの異なるチェックアイコンを設定することで選択状態の変化を表現するよう設定
+- `JRadioButton`や`JCheckBox`のように選択状態を表すチェックアイコンを常に表示するのではなく、`JToggleButton`に`ItemListener`を追加して選択状態が変化したときにサイズの異なるアイコンを設定することで選択状態の変化を表現するよう設定
+-- `ButtonGroup`によって選択解除された`JToggleButton`でも`ItemEvent`が発生するので、各`JToggleButton`は自身の状態のみ更新すればよい
 -- このため選択状態が変化すると`JToggleButton`自体の幅も変化する
 -- 選択状態のチェックアイコンは[[JCheckBoxのチェックアイコンを拡大縮小する>Swing/ScaledIcon]]で使用したアイコンの外枠を非表示にして使用
 - 各`JToggleButton`は選択背景色と`LineBorder`の色を同じに設定
-- 各`JToggleButton`は`LineBorder`の幅である`1px`で重なるよう設定した`FlowLayout`を使用して`JPanel`に配置
+- 各`JToggleButton`は`LineBorder`の幅である`1px`で重なるよう水平間隔を負の値に設定した`FlowLayout`を使用して`JPanel`に配置
 -- [[JRadioButtonを使ってToggleButtonBarを作成>Swing/ToggleButtonBar]]
+- 上段の`JToggleButton`は[[ButtonGroup中にある選択状態のJToggleButtonをクリックして選択解除可能にする>Swing/ToggleButtonGroup]]の`ButtonGroup`に追加して単一選択、下段は`ButtonGroup`に追加せず複数選択可能に設定
+
+#en{{
+- Instead of always displaying a check icon that indicates the selection state like `JRadioButton` or `JCheckBox`, an `ItemListener` is added to the `JToggleButton`, and an icon of a different size is set when the selection state changes to represent the change
+    - Since an `ItemEvent` is also fired on a `JToggleButton` deselected by the `ButtonGroup`, each `JToggleButton` only needs to update its own state
+    - Therefore, the width of the `JToggleButton` itself also changes when the selection state changes
+    - The check icon for the selected state is the icon used in [[Resizing the checkbox icon in JCheckBox>Swing/ScaledIcon]] with its outer frame hidden
+- Each `JToggleButton` uses the same color for the selection background and the `LineBorder`
+- The `JToggleButton`s are placed in a `JPanel` using a `FlowLayout` with a negative horizontal gap so that they overlap by `1px`, the width of the `LineBorder`
+    - [[Create a ToggleButtonBar using JRadioButton>Swing/ToggleButtonBar]]
+- The upper `JToggleButton`s are added to the `ButtonGroup` from [[Clicking a selected JToggleButton within a ButtonGroup will allow you to deselect it>Swing/ToggleButtonGroup]] for single selection, and the lower ones are not added to any `ButtonGroup` to allow multiple selection
+}}
 
 * Reference [#reference]
 - [[JRadioButtonを使ってToggleButtonBarを作成>Swing/ToggleButtonBar]]

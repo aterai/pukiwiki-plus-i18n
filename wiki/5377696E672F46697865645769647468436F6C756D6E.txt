@@ -2,14 +2,21 @@
 category: swing
 folder: FixedWidthColumn
 title: JTableのカラム幅を一部だけ固定する
+title-en: Fix the width of only some JTable columns
 tags: [JTable, JTableHeader, TableColumn]
 author: aterai
 pubdate: 2004-02-02
 description: JTableのヘッダでカラム幅を一部だけ固定します。
+summary-ja: JTableのヘッダでカラム幅を一部だけ固定します。
+summary-en: Fixes the width of only some columns in the header of a JTable.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTM9YcNZfI/AAAAAAAAAaA/sbjwdihBwqY/s800/FixedWidthColumn.png
 ---
 * Summary [#summary]
 `JTable`のヘッダでカラム幅を一部だけ固定します。
+
+#en{{
+Fixes the width of only some columns in the header of a `JTable`.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTM9YcNZfI/AAAAAAAAAaA/sbjwdihBwqY/s800/FixedWidthColumn.png)
 
@@ -37,8 +44,20 @@ col.setMaxWidth(50);
 - `TableColumn#setMaxWidth(int)`、`TableColumn#setMinWidth(int)`を使用して、カラム幅を固定すると、`JTable.AUTO_RESIZE_OFF`でなくても有効
 
 ----
-- カラム幅を`0`に固定して非表示する方法もある
--- 一時的にカラムを非表示にしたいが、`JTable#removeColumn(TableColumn)`、`JTable#addColumn(TableColumn)`、`JTable#moveColumn(TableColumn)`などで元の位置に戻すのが面倒な場合に使用できるが、KBD{Tab}キーなどによるフォーカス移動が不正になってしまう
+- カラム幅を`0`に固定して非表示にする方法もある
+-- 一時的にカラムを非表示にしたいが、`JTable#removeColumn(TableColumn)`、`JTable#addColumn(TableColumn)`、`JTable#moveColumn(int, int)`などで元の位置に戻すのが面倒な場合に使用できるが、KBD{Tab}キーなどによるフォーカス移動が不正になってしまう
+
+#en{{
+In the example above, `TableColumn#setMaxWidth(int)` and `TableColumn#setMinWidth(int)` are used to fix the width of the first column at `50px`. To also prevent the cursor from changing, specify `setResizable(false)` as well.
+
+- With `JTableHeader#setResizingAllowed(boolean)`, the widths of all columns become unchangeable
+- `TableColumn#setResizable(boolean)` is effective only with `JTable#setAutoResizeMode(JTable.AUTO_RESIZE_OFF)`
+- Fixing the column width with `TableColumn#setMaxWidth(int)` and `TableColumn#setMinWidth(int)` is effective even without `JTable.AUTO_RESIZE_OFF`
+
+- A column can also be hidden by fixing its width at `0`
+    - This can be used to hide a column temporarily when it is troublesome to restore it to its original position with `JTable#removeColumn(TableColumn)`, `JTable#addColumn(TableColumn)`, `JTable#moveColumn(int, int)`, and so on, but focus movement with the KBD{Tab} key and so on no longer works properly
+}}
+
 #code{{
 TableColumn col = table.getColumnModel().getColumn(1);
 col.setMinWidth(0);
@@ -47,7 +66,12 @@ col.setMaxWidth(0);
 
 ----
 - 各カラムの幅を固定するのではなく`JTable`を`2`つ使用して(`model`は`1`つ)あるカラムを常に表示(スクロールで隠れないよう固定)する場合は、[https://tips4java.wordpress.com/2008/11/05/fixed-column-table/ Fixed Column Table ≪ Java Tips Weblog]や、[[JTableの列固定とソート>Swing/FixedColumnTableSorting]]などを参照
-- カラムの位置を固定してドラッグなどでの移動を禁止したい場合は[[JTableのヘッダ入れ替えを禁止>Swing/Reordering]]を参照
+- カラムの位置を固定してドラッグなどでの移動を禁止したい場合は[[JTableのヘッダ入れ替えを禁止>Swing/DisableColumnReordering]]を参照
+
+#en{{
+- To always display a column (fixed so that it is not hidden by scrolling) by using `2` `JTable`s (with `1` `model`) instead of fixing the column widths, see [https://tips4java.wordpress.com/2008/11/05/fixed-column-table/ Fixed Column Table ≪ Java Tips Weblog], [[JTableの列固定とソート>Swing/FixedColumnTableSorting]], and so on
+- To fix the position of a column and prevent it from being moved by dragging or the like, see [[JTableのヘッダ入れ替えを禁止>Swing/DisableColumnReordering]]
+}}
 
 * Reference [#reference]
 //- [http://access1.sun.com/FAQSets/FixedColumnExample.java.html Fixed Column Example]

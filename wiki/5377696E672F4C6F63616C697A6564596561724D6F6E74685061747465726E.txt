@@ -2,32 +2,63 @@
 category: swing
 folder: LocalizedYearMonthPattern
 title: Localeに対応した順序の年月パターンでカレンダータイトルを表示する
+title-en: Display the calendar title in a year-month pattern ordered for the Locale
 tags: [Locale, JTable, DateTimeFormatter, Calendar]
 author: aterai
 pubdate: 2025-07-14T01:57:37+09:00
 description: Localeに応じた年月の表示順序でDateTimeFormatterを作成し、カレンダータイトル文字列として表示するよう設定します。
+summary-ja: Localeに応じた年月の表示順序でDateTimeFormatterを作成し、カレンダータイトル文字列として表示するよう設定します。
+summary-en: Creates a DateTimeFormatter that orders the year and month according to the Locale and uses it to display the calendar title string.
 image: https://drive.google.com/uc?id=1oAoT-MkwgVgmcyfiD4ZfQL7kNNZ4H8zX
 ---
 * Summary [#summary]
 `Locale`に応じた年月の表示順序で`DateTimeFormatter`を作成し、カレンダータイトル文字列として表示するよう設定します。
 
+#en{{
+Creates a `DateTimeFormatter` that orders the year and month according to the `Locale` and uses it to display the calendar title string.
+}}
+
 #download(https://drive.google.com/uc?id=1oAoT-MkwgVgmcyfiD4ZfQL7kNNZ4H8zX)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+private static final Pattern YEAR = Pattern.compile("(y+)");
+private static final Pattern MONTH = Pattern.compile("(M+)");
+// Quoted literal text such as 'de' in "d 'de' MMMM 'de' y"
+private static final Pattern QUOTED = Pattern.compile("'[^']*'");
+
 public static String getLocalizedPattern(Locale locale) {
   // DateFormat formatter = DateFormat.getDateInstance(DateFormat.LONG, locale);
   // return ((SimpleDateFormat) formatter).toLocalizedPattern();
-  return DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+  String pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(
       FormatStyle.LONG, null, Chronology.ofLocale(locale), locale);
+  // Remove quoted literals so that letters inside them are not
+  // mistaken for the year or month pattern symbols
+  return QUOTED.matcher(pattern).replaceAll("");
 }
 
 public static DateTimeFormatter getLocalizedYearMonthFormatter(Locale locale) {
   String localizedPattern = getLocalizedPattern(locale);
-  String year = find(localizedPattern, Pattern.compile("(y+)"));
-  String month = find(localizedPattern, Pattern.compile("(M+)"));
-  String pattern = isYearFirst(locale) ? year + " / " + month : month + " / " + year;
-  return DateTimeFormatter.ofPattern(pattern);
+  String year = find(localizedPattern, YEAR);
+  String month = find(localizedPattern, MONTH);
+  boolean yearFirst = isYearFirst(localizedPattern);
+  String pattern = yearFirst ? year + " " + month : month + " " + year;
+  return DateTimeFormatter.ofPattern(pattern, locale);
+}
+
+public static String getLocalizedYearMonthText(String text) {
+  String[] tokens = text.split(" ");
+  String txt;
+  boolean isNumeric = Arrays.stream(tokens)
+      .flatMapToInt(String::chars)
+      .allMatch(Character::isDigit);
+  if (isNumeric && tokens.length == 2) {
+    // e.g. "2025 7" -> "2025 / 7"
+    txt = tokens[0] + " / " + tokens[1];
+  } else {
+    txt = text;
+  }
+  return txt;
 }
 
 public static String find(String str, Pattern ptn) {
@@ -36,7 +67,10 @@ public static String find(String str, Pattern ptn) {
 }
 
 public static boolean isYearFirst(Locale locale) {
-  String localizedPattern = getLocalizedPattern(locale);
+  return isYearFirst(getLocalizedPattern(locale));
+}
+
+private static boolean isYearFirst(String localizedPattern) {
   int yearIndex = localizedPattern.indexOf('y');
   int monthIndex = localizedPattern.indexOf('M');
   return yearIndex != -1 && monthIndex != -1 && yearIndex < monthIndex;
@@ -45,16 +79,31 @@ public static boolean isYearFirst(Locale locale) {
 
 * Description [#description]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/time/format/DateTimeFormatterBuilder.html#getLocalizedDateTimePattern-java.time.format.FormatStyle-java.time.format.FormatStyle-java.time.chrono.Chronology-java.util.Locale- DateTimeFormatterBuilder.getLocalizedDateTimePattern(...)]メソッドを使用して指定した`Locale`固有の日付スタイル書式設定パターンを取得
--- `Java 8`以前では`( (SimpleDateFormat) DateFormat.getDateInstance(DateFormat.LONG, locale) ).toLocalizedPattern()`などで日付パターンを取得可能
-- 日付パターンを年シンボル`y`、月シンボル`M`で検索し、年が月より先か後かを判断してローカライズされた年と月のパターンで`DateTimeFormatter`を生成
-- `LocalDate#format(formatter.withLocale(locale))`で`LocalDate`から日時を除いたローカライズ済みの年月文字列にフォーマットしてカレンダータイトルとして設定
+-- `Java 8`以前では`((SimpleDateFormat) DateFormat.getDateInstance(DateFormat.LONG, locale)).toLocalizedPattern()`などで日付パターンを取得可能
+-- スペイン語の`d 'de' MMMM 'de' y`のように日付パターンには引用符で囲まれたリテラル文字列が含まれる場合があるので、その中の文字を年月のパターン文字と誤認しないよう事前に`'...'`部分を除去
+- 日付パターンを年シンボル`y`、月シンボル`M`で検索し、年が月より先か後かを判断してローカライズされた年と月のパターンで`DateTimeFormatter.ofPattern(pattern, locale)`を生成
+-- 例: `ja_JP`の`y年M月d日`からは`y M`、`en_US`の`MMMM d, y`からは`MMMM y`のパターンを生成
+- `LocalDate#format(formatter)`で`LocalDate`から日を除いたローカライズ済みの年月文字列にフォーマットしてカレンダータイトルとして設定
+-- `2026 11`のように年月がともに数字のみになる場合は`2026 / 11`と区切り文字を追加して表示
+
+#en{{
+- Use the [https://docs.oracle.com/javase/8/docs/api/java/time/format/DateTimeFormatterBuilder.html#getLocalizedDateTimePattern-java.time.format.FormatStyle-java.time.format.FormatStyle-java.time.chrono.Chronology-java.util.Locale- DateTimeFormatterBuilder.getLocalizedDateTimePattern(...)] method to get the date style formatting pattern specific to the specified `Locale`
+    - Before `Java 8`, the date pattern can be obtained with code such as `((SimpleDateFormat) DateFormat.getDateInstance(DateFormat.LONG, locale)).toLocalizedPattern()`
+    - A date pattern may contain quoted literal text, as in the Spanish `d 'de' MMMM 'de' y`, so the `'...'` parts are removed beforehand to avoid mistaking letters inside them for the year or month pattern symbols
+- Search the date pattern for the year symbol `y` and the month symbol `M`, determine whether the year comes before or after the month, and create a `DateTimeFormatter` with `DateTimeFormatter.ofPattern(pattern, locale)` using the localized year and month pattern
+    - For example, `y M` is created from `y年M月d日` for `ja_JP`, and `MMMM y` is created from `MMMM d, y` for `en_US`
+- Format the `LocalDate` with `LocalDate#format(formatter)` into a localized year-month string without the day, and set it as the calendar title
+    - If both the year and month consist only of digits, as in `2026 11`, a separator is inserted and `2026 / 11` is displayed
+}}
+
 #code{{
-public void updateMonthView(LocalDate localDate) {
-  currentLocalDate = localDate;
+private static void updateMonthView(CalendarTable table, JLabel label, LocalDate date) {
+  table.setCurrentLocalDate(date);
   Locale locale = Locale.getDefault();
   DateTimeFormatter fmt = CalendarUtils.getLocalizedYearMonthFormatter(locale);
-  monthLabel.setText(localDate.format(fmt.withLocale(locale)));
-  monthTable.setModel(new CalendarViewTableModel(localDate));
+  String text = date.format(fmt);
+  label.setText(CalendarUtils.getLocalizedYearMonthText(text));
+  table.setModel(new CalendarViewTableModel(date));
 }
 }}
 

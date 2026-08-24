@@ -2,10 +2,13 @@
 category: swing
 folder: ClockWithArabicOrRomanNumerals
 title: AffineTransformを使用してアナログ時計の文字盤に数字を配置する
+title-en: Use AffineTransform to place numbers on an analog clock face
 tags: [AffineTransform, Font, TextLayout, TextAttribute, JPanel, Clock]
 author: aterai
 pubdate: 2022-08-22T00:18:25+09:00
 description: AffineTransformを使用してアナログ時計の文字盤にアラビア数字やローマ数字を配置します。
+summary-ja: AffineTransformを使用してアナログ時計の文字盤にアラビア数字やローマ数字を配置します。
+summary-en: Use AffineTransform to place Arabic and Roman numerals on an analog clock face.
 image: https://drive.google.com/uc?id=1lJ0MWGTsDflFSRzI8m5spBQZ6Ls_RT1m
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/08/use-affinetransform-to-place-roman.html
@@ -14,60 +17,63 @@ hreflang:
 * Summary [#summary]
 `AffineTransform`を使用してアナログ時計の文字盤にアラビア数字やローマ数字を配置します。
 
+#en{{
+Use `AffineTransform` to place Arabic and Roman numerals on an analog clock face.
+}}
+
 #download(https://drive.google.com/uc?id=1lJ0MWGTsDflFSRzI8m5spBQZ6Ls_RT1m)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private final String[] arabicNumerals = {
-  "12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"
+private static final String[] ARABIC_NUMERALS = {
+    "12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11",
 };
-private final String[] romanNumerals = {
-  "XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"
+private static final String[] ROMAN_NUMERALS = {
+    "XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI",
 };
 
-private void paintClockNumbers(
-    Graphics2D g2, double radius, double hourMarkerLen) {
+private void paintClockNumbers(Graphics2D g2, double radius, double hourMarkerLen) {
+  float fontSize = Math.max((float) (radius * FONT_RATIO), 20f);
+  Font font = g2.getFont().deriveFont(fontSize);
+  FontRenderContext frc = g2.getFontRenderContext();
   AffineTransform at = AffineTransform.getRotateInstance(0d);
   g2.setColor(Color.WHITE);
-  Font font = g2.getFont();
-  FontRenderContext frc = g2.getFontRenderContext();
-  if (isRomanNumerals) {
-    AffineTransform si = AffineTransform.getScaleInstance(1d, 2d);
-    for (String txt : romanNumerals) {
-      Shape s = getTextLayout(txt, font, frc).getOutline(si);
+  if (romanNumerals) {
+    double scaleY = 2d;
+    AffineTransform scale = AffineTransform.getScaleInstance(1d, scaleY);
+    for (String txt : ROMAN_NUMERALS) {
+      Shape s = getTextLayout(txt, font, frc).getOutline(scale);
       Rectangle2D r = s.getBounds2D();
       double tx = r.getCenterX();
-      double ty = radius - hourMarkerLen - r.getHeight() + r.getCenterY() * .5;
-      Shape t = AffineTransform.getTranslateInstance(-tx, -ty)
-                               .createTransformedShape(s);
+      double ty = radius - hourMarkerLen - r.getHeight() + r.getCenterY() / scaleY;
+      Shape t = AffineTransform.getTranslateInstance(-tx, -ty).createTransformedShape(s);
       g2.fill(at.createTransformedShape(t));
-      at.rotate(Math.PI / 6d);
+      at.rotate(RAD_PER_HOUR);
     }
   } else {
     Point2D ptSrc = new Point2D.Double();
-    for (String txt : arabicNumerals) {
+    for (String txt : ARABIC_NUMERALS) {
       Shape s = getTextLayout(txt, font, frc).getOutline(null);
       Rectangle2D r = s.getBounds2D();
-      double ty = radius - hourMarkerLen - r.getHeight() - r.getCenterY() * .5;
+      double ty = radius - hourMarkerLen - r.getHeight();
       ptSrc.setLocation(0d, -ty);
       Point2D pt = at.transform(ptSrc, null);
       double dx = pt.getX() - r.getCenterX();
       double dy = pt.getY() - r.getCenterY();
-      // g2.drawString(txt, (float) dx, (float) dy);
-      g2.fill(AffineTransform.getTranslateInstance(dx, dy)
-                             .createTransformedShape(s));
-      at.rotate(Math.PI / 6d);
+      g2.fill(AffineTransform.getTranslateInstance(dx, dy).createTransformedShape(s));
+      at.rotate(RAD_PER_HOUR);
     }
   }
 }
 
-private static TextLayout getTextLayout(
-    String txt, Font font, FontRenderContext frc) {
+private static TextLayout getTextLayout(String txt, Font font, FontRenderContext frc) {
   return new TextLayout(txt, font, frc);
 }
 }}
 
 * Description [#description]
+- 文字盤の数字
+-- 時計盤の半径の`20%`(最小`20pt`)のサイズの`Font`を`Font#deriveFont(float)`で生成して使用
 - アラビア数字
 -- `Font`に負のトラッキング値(字送り、文字間)を設定して文字列幅を縮小
 -- アラビア数字文字列から`Font`や`TextLayout`を使用して文字図形を取得
@@ -81,6 +87,24 @@ private static TextLayout getTextLayout(
 -- ローマ数字文字列から`Font`や`TextLayout`を使用して高さのみ`200%`拡大した文字図形を取得
 -- 時計盤の中心から`12`時の位置まで文字図形を移動
 -- 時計盤の中心を原点にプラス`30°`回転を`AffineTransform`に追加して文字図形を回転
+
+#en{{
+- Numerals on the clock face
+    - Create a `Font` with `Font#deriveFont(float)` whose size is `20%` of the radius of the clock face (minimum `20pt`)
+- Arabic numerals
+    - Reduce the string width by setting a negative tracking value (character spacing) for the `Font`
+    - Obtain the character shapes of the Arabic numeral string using `Font` and `TextLayout`
+    - Move the `Point` from the center of the clock face to the 12 o'clock position
+    - Rotate the `Point` by adding a +30° rotation to an `AffineTransform`, using the clock face center as the origin
+    - Adjust coordinates so the `Point` aligns with the center of the character shape, then draw the character shape
+- Roman numerals
+    - For the Roman numeral 4, use `IIII` (four `I`s) instead of `Ⅳ` (`U+2163`) to suit the clock face design
+        - Similarly, for other Roman numerals, use combinations of `I`, `V`, and `X` rather than single-character forms like `Ⅰ` (`U+2160`), `Ⅴ` (`U+2164`), or `Ⅻ` (`U+216B`)
+        - Reduce the string width by setting a negative tracking value (character spacing) for the `Font`
+    - Obtain the character shapes of the Roman numeral string using `Font` and `TextLayout`, scaled vertically by 200% only
+    - Move the character shape from the center of the clock face to the 12 o'clock position
+    - Rotate the character shape by adding a +30° rotation to an `AffineTransform`, using the clock face center as the origin
+}}
 
 * Reference [#reference]
 - [[Timerを使用してJPanelにアナログ時計の針を描画する>Swing/AnalogClock]]

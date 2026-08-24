@@ -2,14 +2,21 @@
 category: swing
 folder: MagneticFrame
 title: JDesktopPaneにJInternalFrameを吸着させる
+title-en: Snap JInternalFrame to the edges of JDesktopPane
 tags: [DesktopManager, JDesktopPane, JInternalFrame]
 author: aterai
 pubdate: 2007-01-01T08:38:12+09:00
 description: JDesktopPaneとJInternalFrameの距離が近くなった場合、これらを自動的に吸着させます。
+summary-ja: JDesktopPaneとJInternalFrameの距離が近くなった場合、これらを自動的に吸着させます。
+summary-en: When a JInternalFrame is dragged close to an edge of the JDesktopPane, it automatically snaps to that edge.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTPnXoiDZI/AAAAAAAAAeQ/9SMGwoIqOi8/s800/MagneticFrame.png
 ---
 * Summary [#summary]
 `JDesktopPane`と`JInternalFrame`の距離が近くなった場合、これらを自動的に吸着させます。
+
+#en{{
+When a `JInternalFrame` is dragged close to an edge of the `JDesktopPane`, it automatically snaps to that edge.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTPnXoiDZI/AAAAAAAAAeQ/9SMGwoIqOi8/s800/MagneticFrame.png)
 
@@ -20,38 +27,52 @@ desktop.setDesktopManager(new MagneticDesktopManager());
 
 // ...
 class MagneticDesktopManager extends DefaultDesktopManager {
+  private static final int SNAP_DISTANCE = 10;
+
   @Override public void dragFrame(JComponent frame, int x, int y) {
     Container c = SwingUtilities.getAncestorOfClass(JDesktopPane.class, frame);
     if (c instanceof JDesktopPane) {
-      JDesktopPane desktop = (JDesktopPane) c;
-      int e = x;
-      int n = y;
-      int w = desktop.getSize().width - frame.getSize().width - e;
-      int s = desktop.getSize().height - frame.getSize().height - n;
-      if (isNear(e) || isNear(n) || isNear(w) || isNear(s)) {
-        super.dragFrame(frame, getX(e, w), getY(n, s));
-      } else {
-        super.dragFrame(frame, x, y);
-      }
+      // the largest x and y at which the frame touches the right and bottom edges
+      int maxX = c.getWidth() - frame.getWidth();
+      int maxY = c.getHeight() - frame.getHeight();
+      super.dragFrame(frame, snap(x, maxX), snap(y, maxY));
+    } else {
+      super.dragFrame(frame, x, y);
     }
   }
 
-  private static int getX(int e, int w) {
-    return e < w ? isNear(e) ? 0 : e : isNear(w) ? w + e : e;
+  // Snap the position to the nearer edge (0 or max) if the gap is small enough
+  private static int snap(int pos, int max) {
+    int gap = max - pos;
+    int v = pos;
+    if (pos < gap) {
+      if (isNear(pos)) {
+        v = 0;
+      }
+    } else if (isNear(gap)) {
+      v = max;
+    }
+    return v;
   }
 
-  private static int getY(int n, int s) {
-    return n < s ? isNear(n) ? 0 : n : isNear(s) ? s + n : n;
-  }
-
-  private static boolean isNear(int c) {
-    return Math.abs(c) < 10;
+  private static boolean isNear(int gap) {
+    return Math.abs(gap) < SNAP_DISTANCE;
   }
 }
 }}
 
 * Description [#description]
-`DesktopManager#dragFrame(JInternalFrame,int,int)`メソッドをオーバーライドすることで`JInternalFrame`の配置座標を調整しています。上記のサンプルでは、`JDesktopPane`と`JInternalFrame`の距離が`10px`以下になった場合、それぞれの辺が吸着するよう設定しています。
+- `DefaultDesktopManager#dragFrame(JComponent, int, int)`メソッドをオーバーライドして`JInternalFrame`の配置座標を調整
+- `JDesktopPane`の各辺と`JInternalFrame`の距離が`10px`未満になった場合、その辺に`JInternalFrame`を吸着
+-- 水平方向は左右の辺のうち近い方、垂直方向は上下の辺のうち近い方に吸着する
+- `JDesktopPane#setDragMode(JDesktopPane.OUTLINE_DRAG_MODE)`でドラッグモードをアウトラインに設定しているため、ドラッグ中のアウトラインが吸着する
+
+#en{{
+- Override the `DefaultDesktopManager#dragFrame(JComponent, int, int)` method to adjust the location of the `JInternalFrame`
+- When the distance between an edge of the `JDesktopPane` and the `JInternalFrame` becomes less than `10px`, the `JInternalFrame` snaps to that edge
+    - Horizontally it snaps to the nearer of the left and right edges, and vertically to the nearer of the top and bottom edges
+- Since the drag mode is set to outline with `JDesktopPane#setDragMode(JDesktopPane.OUTLINE_DRAG_MODE)`, the outline snaps while dragging
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/DefaultDesktopManager.html#dragFrame-javax.swing.JComponent-int-int- DefaultDesktopManager#dragFrame(...) (Java Platform SE 8)]

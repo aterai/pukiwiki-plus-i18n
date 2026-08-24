@@ -2,10 +2,13 @@
 category: swing
 folder: ZipFile
 title: JFileChooserで選択したzipファイルを展開する
+title-en: Extract a zip file selected with a JFileChooser
 tags: [JFileChooser, File]
 author: aterai
 pubdate: 2018-07-16T21:06:51+09:00
 description: JFileChooserで選択したzipファイルを展開、またはディレクトリをzip圧縮します。
+summary-ja: JFileChooserで選択したzipファイルを展開、またはディレクトリをzip圧縮します。
+summary-en: Extract a zip file selected with a JFileChooser, or compress a directory into a zip file.
 image: https://drive.google.com/uc?id=11d4t5QVL41puZ84CA-a3BBWz6zx7_4dy1A
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/09/expand-zip-file-selected-by-jfilechooser.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JFileChooser`で選択した`zip`ファイルを展開、またはディレクトリを`zip`圧縮します。
+
+#en{{
+Extract a `zip` file selected with a `JFileChooser`, or compress a directory into a `zip` file.
+}}
 
 #download(https://drive.google.com/uc?id=11d4t5QVL41puZ84CA-a3BBWz6zx7_4dy1A)
 
@@ -82,6 +89,13 @@ public static void unzip(Path zipFilePath, Path destDir) throws IOException {
 - `Zip`
 -- `JFileChooser#setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY)`を設定し、ディレクトリ表示用`JFileChooser`で`zip`圧縮対象ディレクトリを選択
 -- `Files.walk(...)`で対象ディレクトリ内を検索しパスを`ZipEntry`に変換して`ZipOutputStream`に追加、`Files.copy(...)`で書き出し
+
+#en{{
+- `Zip`
+    - Sets `JFileChooser#setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY)` and selects the directory to be compressed into a `zip` file with the directory-only `JFileChooser`
+    - Searches the target directory with `Files.walk(...)`, converts each path to a `ZipEntry`, adds it to a `ZipOutputStream`, and writes it out with `Files.copy(...)`
+}}
+
 #code{{
 public static void zip(Path srcDir, Path zip) throws IOException {
   try (Stream<Path> s = Files.walk(srcDir).filter(Files::isRegularFile)) {
@@ -103,6 +117,14 @@ public static void zip(Path srcDir, Path zip) throws IOException {
 -- 対象ファイルを`ZipFile`に変換して`ZipFile#entries()`で圧縮されているファイルの一覧を取得
 -- `Files.copy(zipFile.getInputStream(zipEntry), path, StandardCopyOption.REPLACE_EXISTING)`メソッドで展開
 --- `StandardCopyOption.REPLACE_EXISTING`オプションで同名ファイルは上書き
+
+#en{{
+- `Unzip`
+    - Selects the `zip` file to be extracted with a `JFileChooser`
+    - Converts the target file to a `ZipFile` and gets the list of compressed files with `ZipFile#entries()`
+    - Extracts them with the `Files.copy(zipFile.getInputStream(zipEntry), path, StandardCopyOption.REPLACE_EXISTING)` method
+        - Files with the same name are overwritten because of the `StandardCopyOption.REPLACE_EXISTING` option
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/util/zip/ZipFile.html ZipFile (Java Platform SE 8)]

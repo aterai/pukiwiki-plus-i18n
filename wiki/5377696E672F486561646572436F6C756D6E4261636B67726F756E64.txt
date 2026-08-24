@@ -1,0 +1,142 @@
+---
+category: swing
+folder: HeaderColumnBackground
+title: JTableHeaderのヘッダカラムセルの背景色を変更
+title-en: Change background color of header column cells in JTableHeader
+tags: [JTableHeader, TableColumn, JTable, Calendar]
+author: aterai
+pubdate: 2025-11-10T01:52:22+09:00
+description: JTableHeaderの各カラムにHeaderRendererを設定し、その曜日に応じた文字列と背景色でヘッダセルを描画します。
+summary-ja: JTableHeaderの各カラムにHeaderRendererを設定し、その曜日に応じた文字列と背景色でヘッダセルを描画します。
+summary-en: A HeaderRenderer is set for each column of the JTableHeader, and the header cell is drawn with a string and background color corresponding to the day of the week.
+image: https://drive.google.com/uc?id=1hcp49rSXDEEH28l4SI8mj4AUso4EjZNe
+---
+* Summary [#summary]
+`JTableHeader`の各カラムに`HeaderRenderer`を設定し、その曜日に応じた文字列と背景色でヘッダセルを描画します。
+
+#en{{
+A `HeaderRenderer` is set for each column of the `JTableHeader`, and the header cell is drawn with a string and background color corresponding to the day of the week.
+}}
+
+#download(https://drive.google.com/uc?id=1hcp49rSXDEEH28l4SI8mj4AUso4EjZNe)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class CalendarTable extends JTable {
+  private LocalDate currentLocalDate;
+
+  @Override public void updateUI() {
+    super.updateUI();
+    setDefaultRenderer(LocalDate.class, new CalendarTableRenderer());
+    setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    setCellSelectionEnabled(true);
+    setFillsViewportHeight(true);
+    setRowHeight(32);
+    JTableHeader header = getTableHeader();
+    header.setResizingAllowed(false);
+    header.setReorderingAllowed(false);
+  }
+
+  @Override public void setModel(TableModel dataModel) {
+    super.setModel(dataModel);
+    // The columns are recreated synchronously in JTable#setModel(...), so setting
+    // the renderer here prevents the default header from being painted even once.
+    updateWeekHeaderRenderer();
+  }
+
+  public void setCurrentLocalDate(LocalDate date) {
+    currentLocalDate = date;
+  }
+
+  public LocalDate getCurrentLocalDate() {
+    return currentLocalDate;
+  }
+
+  private void updateWeekHeaderRenderer() {
+    TableColumnModel cm = getColumnModel();
+    TableCellRenderer r = new WeekHeaderRenderer();
+    for (int i = 0; i < cm.getColumnCount(); i++) {
+      cm.getColumn(i).setHeaderRenderer(r);
+    }
+  }
+
+  @Override protected JTableHeader createDefaultTableHeader() {
+    return new JTableHeader(columnModel) {
+      @Override public Dimension getPreferredSize() {
+        Dimension d = super.getPreferredSize();
+        d.height = 32;
+        return d;
+      }
+    };
+  }
+}
+
+class WeekHeaderRenderer extends DefaultTableCellRenderer {
+  private static final Color SUNDAY_BGC = new Color(0xB0_12_1A);
+  private static final Color SATURDAY_BGC = new Color(0x1A_12_B0);
+  private final WeekFields weekFields = WeekFields.of(Locale.getDefault());
+
+  @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+    Component c = super.getTableCellRendererComponent(
+        table, value, isSelected, hasFocus, row, column);
+    DayOfWeek dayOfWeek = weekFields.getFirstDayOfWeek().plus(column);
+    if (dayOfWeek == DayOfWeek.SUNDAY) {
+      // Table.selectionForeground is dark in some LookAndFeels and unreadable here
+      c.setForeground(Color.WHITE);
+      c.setBackground(SUNDAY_BGC);
+    } else if (dayOfWeek == DayOfWeek.SATURDAY) {
+      c.setForeground(Color.WHITE);
+      c.setBackground(SATURDAY_BGC);
+    } else {
+      JTableHeader header = table.getTableHeader();
+      c.setForeground(header.getForeground());
+      c.setBackground(header.getBackground());
+    }
+    if (c instanceof JLabel) {
+      JLabel l = (JLabel) c;
+      l.setHorizontalAlignment(CENTER);
+      Border border = BorderFactory.createMatteBorder(0, 0, 1, 1, table.getGridColor());
+      Border b = BorderFactory.createCompoundBorder(border, l.getBorder());
+      l.setBorder(b);
+    }
+    return c;
+  }
+}
+}}
+
+* Description [#description]
+- `DefaultTableCellRenderer`を継承する曜日表示用のセルレンダラーを作成
+-- `DefaultTableCellRenderer#getTableCellRendererComponent(...)`をオーバーライドして、現在描画する列が土曜、日曜、それ以外かを`WeekFields.of(Locale.getDefault()).getFirstDayOfWeek().plus(column)`で調査して背景色を設定
+--- 土曜、日曜のヘッダセルは背景色が濃いので文字色を`Color.WHITE`に固定し、それ以外は`JTableHeader`の文字色と背景色を使用
+--- `Table.selectionForeground`を文字色に使用すると、`MetalLookAndFeel`などこの色が暗い`LookAndFeel`で文字が読めなくなる
+-- カレンダーの曜日表示用の`JTableHeader`から`TableColumn`を取得し、すべてに上記のセルレンダラーを設定
+--- このサンプルの`JTable`では`autoCreateColumnsFromModel`が`true`で、表示する月の変更でモデルが変更されるとそれに合わせて列モデルも新規作成するため、`JTable#setModel(...)`をオーバーライドしてその内部で上記のセルレンダラーを再設定している
+--- 列モデルは`JTable#setModel(...)`の内部で同期的に再作成されるので、`EventQueue.invokeLater(...)`は使用せず`super.setModel(...)`の直後に再設定する
+--- `EventQueue.invokeLater(...)`で再設定を遅らせると、月を変更するたびにデフォルトのヘッダレンダラーで一度描画されてちらつく
+--- `TableColumn`に設定済みのヘッダレンダラーは`JTable#updateUI()`内で更新されるので、`LookAndFeel`の変更時に再設定する必要はない
+--- 土日平日用に`3`種類の`TableCellRenderer`を作成して対応する`TableColumn`に設定する方法もある
+- `JViewport`の高さを基準に`JTableHeader`の高さを調整していたので、`JTable`の行の高さ調整と競合してループする場合があった？ → 行と`JTableHeader`の高さを固定して表示するよう修正
+-- 競合を修正して行とヘッダの高さを自動調整するサンプルは[[JTableHeaderと各行の高さを親JScrollPaneが埋まるまで均等に自動調整>Swing/AutoResizeTableHeader]]に移動
+
+#en{{
+- Create a cell renderer for displaying the days of the week by extending `DefaultTableCellRenderer`
+    - Override `DefaultTableCellRenderer#getTableCellRendererComponent(...)` to determine with `WeekFields.of(Locale.getDefault()).getFirstDayOfWeek().plus(column)` whether the column being drawn is Saturday, Sunday, or another day, and set the background color accordingly
+        - The Saturday and Sunday header cells have a dark background, so their text color is fixed to `Color.WHITE`; the other cells use the text and background colors of the `JTableHeader`
+        - Using `Table.selectionForeground` as the text color makes the text unreadable in a `LookAndFeel` where this color is dark, such as `MetalLookAndFeel`
+    - Get the `TableColumn` objects from the `JTableHeader` used to display the days of the week in the calendar, and set the above cell renderer on all of them
+        - The `JTable` in this example has `autoCreateColumnsFromModel` set to `true`, so a new column model is created whenever the model is replaced by changing the displayed month; `JTable#setModel(...)` is therefore overridden to set the above cell renderer again inside it
+        - The column model is recreated synchronously inside `JTable#setModel(...)`, so the renderer is set again immediately after `super.setModel(...)` without using `EventQueue.invokeLater(...)`
+        - Delaying this with `EventQueue.invokeLater(...)` causes flickering, because the header is drawn once with the default header renderer each time the month changes
+        - A header renderer already set on a `TableColumn` is updated inside `JTable#updateUI()`, so it does not need to be set again when the `LookAndFeel` changes
+        - Another approach is to create three `TableCellRenderer` instances for Saturdays, Sundays, and weekdays, and set them on the corresponding `TableColumn` objects
+- The height of the `JTableHeader` used to be adjusted based on the height of the `JViewport`, which may have conflicted with the row height adjustment of the `JTable` and caused a loop, so the rows and the `JTableHeader` are now displayed with fixed heights
+    - An example that resolves this conflict and automatically adjusts the row and header heights has been moved to Auto adjusts the heights of JTableHeader and rows evenly to fill the parent JScrollPane
+}}
+
+* Reference [#reference]
+- [[JTableにLocaleを考慮したLocalDateを適用してカレンダーを表示する>Swing/CalendarViewTable]]
+- [[JTableHeaderと各行の高さを親JScrollPaneが埋まるまで均等に自動調整>Swing/AutoResizeTableHeader]]
+
+* Comment [#comment]
+#comment
+#comment

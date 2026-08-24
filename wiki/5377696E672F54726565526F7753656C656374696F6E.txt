@@ -2,10 +2,13 @@
 category: swing
 folder: TreeRowSelection
 title: JTreeを行クリックで選択し、行全体を選択状態の背景色で描画
+title-en: Select a row in the JTree by clicking on it, and then draw the entire row with the background color of the selected row
 tags: [JTree, TreeCellRenderer, FocusListener]
 author: aterai
 pubdate: 2011-01-17T15:24:56+09:00
 description: JTreeの行をクリックして選択し、行全体を選択状態の背景色で描画します。
+summary-ja: JTreeの行をクリックして選択し、行全体を選択状態の背景色で描画します。
+summary-en: Click on a row in the JTree to select it, and then draw the entire row with the background color of the selected row.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TTPdCvaUyfI/AAAAAAAAAyQ/QnF4vHjyUiM/s800/TreeRowSelection.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/02/highlight-entire-jtree-row-on-selection.html
@@ -14,77 +17,118 @@ hreflang:
 * Summary [#summary]
 `JTree`の行をクリックして選択し、行全体を選択状態の背景色で描画します。
 
+#en{{
+Click on a row in the `JTree` to select it, and then draw the entire row with the background color of the selected row.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TTPdCvaUyfI/AAAAAAAAAyQ/QnF4vHjyUiM/s800/TreeRowSelection.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class RowSelectionTree extends JTree {
-  private static final Color SELC = new Color(100, 150, 200);
-  private Handler handler;
-
-  @Override protected void paintComponent(Graphics g) {
-    g.setColor(getBackground());
-    g.fillRect(0, 0, getWidth(), getHeight());
-    if (getSelectionCount() > 0) {
-      g.setColor(SELC);
-      for (int i : getSelectionRows()) {
-        Rectangle r = getRowBounds(i);
-        g.fillRect(0, r.y, getWidth(), r.height);
-      }
-    }
-    super.paintComponent(g);
-    if (getLeadSelectionPath() != null) {
-      Rectangle r = getRowBounds(getRowForPath(getLeadSelectionPath()));
-      g.setColor(hasFocus() ? SELC.darker() : SELC);
-      g.drawRect(0, r.y, getWidth() - 1, r.height - 1);
-    }
-  }
+  private static final Color SELECTED_COLOR = new Color(0x64_96_C8);
 
   @Override public void updateUI() {
-    removeFocusListener(handler);
+    setCellRenderer(null);
     super.updateUI();
-    setUI(new BasicTreeUI() {
-      @Override public Rectangle getPathBounds(JTree tree, TreePath path) {
-        if (tree != null && treeState != null) {
-          return getPathBounds(path, tree.getInsets(), new Rectangle());
-        }
-        return null;
+    setUI(new RowSelectionTreeUI());
+    TreeCellRenderer r = getCellRenderer();
+    setCellRenderer((tree, value, selected, expanded, leaf, row, hasFocus) -> {
+      Component c = r.getTreeCellRendererComponent(
+          tree, value, selected, expanded, leaf, row, hasFocus);
+      c.setBackground(selected ? SELECTED_COLOR : tree.getBackground());
+      if (c instanceof JComponent) {
+        ((JComponent) c).setOpaque(true);
       }
-
-      private Rectangle getPathBounds(
-          TreePath path, Insets insets, Rectangle bounds) {
-        Rectangle rect = treeState.getBounds(path, bounds);
-        if (rect != null) {
-          rect.width = tree.getWidth();
-          rect.y += insets.top;
-        }
-        return rect;
-      }
+      return c;
     });
-    handler = new Handler();
-    addFocusListener(handler);
-    setCellRenderer(handler);
     setOpaque(false);
   }
 
-  static class Handler extends DefaultTreeCellRenderer implements FocusListener {
-    @Override public Component getTreeCellRendererComponent(
-        JTree tree, Object value, boolean selected, boolean expanded,
-        boolean leaf, int row, boolean hasFocus) {
-      JLabel l = (JLabel) super.getTreeCellRendererComponent(
-          tree, value, selected, expanded, leaf, row, hasFocus);
-      l.setBackground(selected ? SELC : tree.getBackground());
-      l.setOpaque(true);
-      return l;
+  @Override protected void paintComponent(Graphics g) {
+    // The tree is not opaque, so the background must always be filled here,
+    // even when there is no selection.
+    g.setColor(getBackground());
+    g.fillRect(0, 0, getWidth(), getHeight());
+    int[] selectionRows = getSelectionRows();
+    if (selectionRows == null) {
+      super.paintComponent(g);
+    } else {
+      Graphics2D g2 = (Graphics2D) g.create();
+      paintRows(g2, selectionRows);
+      super.paintComponent(g);
+      if (hasFocus()) {
+        paintFocusRow(g2);
+      }
+      g2.dispose();
     }
+  }
 
-    @Override public void focusGained(FocusEvent e) {
-      e.getComponent().repaint();
-    }
+  private void paintRows(Graphics2D g2, int... selectionRows) {
+    g2.setPaint(SELECTED_COLOR);
+    Arrays.stream(selectionRows)
+        .mapToObj(this::getRowBounds)
+        .filter(Objects::nonNull)
+        .forEach(r -> g2.fillRect(0, r.y, getWidth(), r.height));
+  }
 
-    @Override public void focusLost(FocusEvent e) {
-      e.getComponent().repaint();
+  private void paintFocusRow(Graphics2D g2) {
+    Optional.ofNullable(getLeadSelectionPath()).map(this::getPathBounds).ifPresent(r -> {
+      g2.setPaint(SELECTED_COLOR.darker());
+      g2.drawRect(0, r.y, getWidth() - 1, r.height - 1);
+    });
+  }
+}
+
+class RowSelectionTreeUI extends BasicTreeUI {
+  // Extend the path bounds to the right edge of the tree so that the node
+  // can be selected by clicking anywhere to the right of the node.
+  @Override public Rectangle getPathBounds(JTree tree, TreePath path) {
+    Rectangle r = null;
+    if (Objects.nonNull(tree) && Objects.nonNull(treeState)) {
+      r = treeState.getBounds(path, new Rectangle());
+      if (Objects.nonNull(r)) {
+        r.width = tree.getWidth();
+        r.y += tree.getInsets().top;
+      }
     }
+    return r;
+  }
+
+  // The BasicTreeUI repaints only the area from the node x position when the
+  // focus or the lead selection changes, which would leave the left part of
+  // the lead row border. Repaint the whole row instead of using the global
+  // UIManager.put("Tree.repaintWholeRow", true) setting.
+  @Override protected FocusListener createFocusListener() {
+    FocusListener listener = super.createFocusListener();
+    return new FocusListener() {
+      @Override public void focusGained(FocusEvent e) {
+        listener.focusGained(e);
+        repaintWholeRow(tree.getLeadSelectionPath());
+      }
+
+      @Override public void focusLost(FocusEvent e) {
+        listener.focusLost(e);
+        repaintWholeRow(tree.getLeadSelectionPath());
+      }
+    };
+  }
+
+  @Override protected PropertyChangeListener createPropertyChangeListener() {
+    PropertyChangeListener listener = super.createPropertyChangeListener();
+    return e -> {
+      listener.propertyChange(e);
+      if (JTree.LEAD_SELECTION_PATH_PROPERTY.equals(e.getPropertyName())) {
+        repaintWholeRow((TreePath) e.getOldValue());
+        repaintWholeRow((TreePath) e.getNewValue());
+      }
+    };
+  }
+
+  private void repaintWholeRow(TreePath path) {
+    Optional.ofNullable(path)
+        .map(p -> getPathBounds(tree, p))
+        .ifPresent(r -> tree.repaint(0, r.y, tree.getWidth(), r.height));
   }
 }
 }}
@@ -97,11 +141,28 @@ class RowSelectionTree extends JTree {
 -- `BasicTreeUI#getPathBounds(...)`をオーバーライドしてノードではなく行のクリックで選択可能に変更
 --- ドキュメントの[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicTreeUI.html#getPathBounds-javax.swing.JTree-javax.swing.tree.TreePath- BasicTreeUI (Java Platform SE 8)]では「パスのコンポーネントのどれかが現在有効な場合は、`null`が返されます。(`Will return null if any component in path is currently valid.`)」となっているがコードは無効な場合`null`になる
 --- [https://bugs.openjdk.org/browse/JDK-8281692 &#91;JDK-8281692&#93; javadoc for getPathBounds() in TreeUI and BasicTreeUI is incorrect - Java Bug System]によると`Java 19`で`Will return null if any component in path is currently invalid.`と修正された
--- `JTree`の背景を`setOpaque(false)`で透明(非描画)に設定し`JTree#paintComponent(...)`をオーバーライドして選択された行を背景色で描画
+-- `JTree`の背景を`setOpaque(false)`で透明(非描画)に設定し`JTree#paintComponent(...)`をオーバーライドして背景と選択された行を描画
 -- 不透明にした`TreeCellRenderer`を使用してノードの選択色を`JTree#paintComponent(...)`の背景色と同じものに変更
--- 別コンポーネントにフォーカスが移動した場合`LeadSelection`の`Border`を描画しない(選択背景色で上書き)ように設定
---- デフォルトではノードのみ再描画されるので`FocusListener`を追加して`JTree`全体を再描画
---- `UIManager.put("Tree.repaintWholeRow", Boolean.TRUE)`を設定することでも回避可能
+-- `JTree`にフォーカスがある場合のみ`LeadSelection`行に`Border`を描画
+--- デフォルトの`BasicTreeUI`はフォーカスや`LeadSelection`の変更でノードの`x`座標から右側のみ再描画するため、行の左端に描画した`Border`が残ってしまう
+--- `BasicTreeUI#createFocusListener()`と`BasicTreeUI#createPropertyChangeListener()`をオーバーライドしてフォーカス変更、`LeadSelection`変更時に行全体を再描画
+--- `UIManager.put("Tree.repaintWholeRow", Boolean.TRUE)`を設定することでもフォーカス変更時は行全体が再描画されるが、全`JTree`に影響し、`LeadSelection`の変更時には効果がない
+
+#en{{
+- Left: Default
+    - In `MetalLookAndFeel` and others, the background color of the node changes when selected
+- Right: Change `JTree` node selection to row selection
+    - Draw the entire row with the selection background color like `NimbusLookAndFeel`
+    - Override `BasicTreeUI#getPathBounds(...)` so that a node can be selected by clicking on its row instead of on the node itself
+        - The [https://docs.oracle.com/javase/8/docs/api/javax/swing/plaf/basic/BasicTreeUI.html#getPathBounds-javax.swing.JTree-javax.swing.tree.TreePath- BasicTreeUI (Java Platform SE 8)] documentation says `Will return null if any component in path is currently valid.`, but the code returns `null` if it is invalid
+        - According to [https://bugs.openjdk.org/browse/JDK-8281692 &#91;JDK-8281692&#93; javadoc for getPathBounds() in TreeUI and BasicTreeUI is incorrect - Java Bug System], it was corrected to `Will return null if any component in path is currently invalid.` in `Java 19`
+    - Make the `JTree` background transparent (not painted) with `setOpaque(false)` and override `JTree#paintComponent(...)` to paint the background and the selected rows
+    - Use an opaque `TreeCellRenderer` and change the node selection color to the same color as the row background painted in `JTree#paintComponent(...)`
+    - Draw a `Border` around the `LeadSelection` row only when the `JTree` has focus
+        - The default `BasicTreeUI` repaints only the area to the right of the node's `x` coordinate when the focus or the `LeadSelection` changes, so the left part of the `Border` drawn around the row remains
+        - Override `BasicTreeUI#createFocusListener()` and `BasicTreeUI#createPropertyChangeListener()` to repaint the entire row when the focus or the `LeadSelection` changes
+        - Setting `UIManager.put("Tree.repaintWholeRow", Boolean.TRUE)` also repaints the entire row when the focus changes, but it affects all `JTree`s and has no effect when the `LeadSelection` changes
+}}
 
 * Reference [#reference]
 - [http://krdlab.hatenablog.com/entry/20071209/1197143960 JTable でセルのないところに行っぽい表示を出せますか？ - KrdLab's blog]

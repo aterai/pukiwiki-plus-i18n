@@ -2,47 +2,51 @@
 category: swing
 folder: DnDReorderList
 title: TransferHandlerを使ったJListのドラッグ＆ドロップによる並べ替え
+title-en: Reorder JList items by drag and drop using TransferHandler
 tags: [JList, TransferHandler, DragAndDrop]
 author: aterai
 pubdate: 2008-09-29T13:33:14+09:00
 description: JListのアイテムを複数選択し、ドラッグ＆ドロップで並べ替えを可能にするTransferHandlerを作成します。
+summary-ja: JListのアイテムを複数選択し、ドラッグ＆ドロップで並べ替えを可能にするTransferHandlerを作成します。
+summary-en: Create a TransferHandler that allows multiple items in a JList to be selected and reordered by drag and drop.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTLeSCyHuI/AAAAAAAAAXo/v2OLiSPdgEY/s800/DnDReorderList.png
 ---
 * Summary [#summary]
 `JList`のアイテムを複数選択し、ドラッグ＆ドロップで並べ替えを可能にする`TransferHandler`を作成します。
+
+#en{{
+Create a `TransferHandler` that allows multiple items in a `JList` to be selected and reordered by drag and drop.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTLeSCyHuI/AAAAAAAAAXo/v2OLiSPdgEY/s800/DnDReorderList.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ListItemTransferHandler extends TransferHandler {
-  protected final DataFlavor localObjectFlavor;
-  protected int[] indices;
-  protected int addIndex = -1; // Location where items were added
-  protected int addCount; // Number of items added.
-
-  protected ListItemTransferHandler() {
-    super();
-    localObjectFlavor = new DataFlavor(List.class, "List of items");
-  }
+  protected static final DataFlavor FLAVOR = new DataFlavor(List.class, "List of items");
+  private final List<Integer> indices = new ArrayList<>();
+  private int addIndex = -1; // Location where items were added
+  private int addCount; // Number of items added.
 
   @Override protected Transferable createTransferable(JComponent c) {
     JList<?> source = (JList<?>) c;
-    indices = source.getSelectedIndices();
-    List<?> transferredObjects = source.getSelectedValuesList();
+    indices.clear();
+    for (int i : source.getSelectedIndices()) {
+      indices.add(i);
+    }
+    List<?> selectedValues = source.getSelectedValuesList();
     return new Transferable() {
       @Override public DataFlavor[] getTransferDataFlavors() {
-        return new DataFlavor[] {localObjectFlavor};
+        return new DataFlavor[] {FLAVOR};
       }
 
       @Override public boolean isDataFlavorSupported(DataFlavor flavor) {
-        return Objects.equals(localObjectFlavor, flavor);
+        return Objects.equals(FLAVOR, flavor);
       }
 
-      @Override public Object getTransferData(DataFlavor flavor)
-          throws UnsupportedFlavorException, IOException {
+      @Override public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
         if (isDataFlavorSupported(flavor)) {
-          return transferredObjects;
+          return selectedValues;
         } else {
           throw new UnsupportedFlavorException(flavor);
         }
@@ -50,70 +54,75 @@ class ListItemTransferHandler extends TransferHandler {
     };
   }
 
-  @Override public boolean canImport(TransferSupport info) {
-    return info.isDrop() && info.isDataFlavorSupported(localObjectFlavor);
+  @Override public boolean canImport(TransferSupport support) {
+    return support.isDataFlavorSupported(FLAVOR);
   }
 
   @Override public int getSourceActions(JComponent c) {
-    return TransferHandler.MOVE; // TransferHandler.COPY_OR_MOVE;
+    return COPY_OR_MOVE;
+  }
+
+  private static int getInsertionIndex(TransferSupport support) {
+    JList<?> target = (JList<?>) support.getComponent();
+    int index;
+    DropLocation location = support.isDrop() ? support.getDropLocation() : null;
+    if (location instanceof JList.DropLocation) { // Mouse Drag & Drop
+      index = ((JList.DropLocation) location).getIndex();
+    } else { // Keyboard Copy & Paste
+      index = target.getSelectedIndex();
+    }
+    int max = target.getModel().getSize();
+    // If it is out of range, it is appended to the end
+    return index < 0 ? max : Math.min(index, max);
+  }
+
+  private static List<?> getTransferData(TransferSupport support) {
+    List<?> values;
+    try {
+      values = (List<?>) support.getTransferable().getTransferData(FLAVOR);
+    } catch (UnsupportedFlavorException | IOException ex) {
+      values = Collections.emptyList();
+    }
+    return values;
   }
 
   @SuppressWarnings("unchecked")
-  @Override public boolean importData(TransferHandler.TransferSupport info) {
-    TransferHandler.DropLocation tdl = info.getDropLocation();
-    if (!(tdl instanceof JList.DropLocation)) {
-      return false;
-    }
-    JList.DropLocation dl = (JList.DropLocation) tdl;
-    JList<?> target = (JList<?>) info.getComponent();
-    DefaultListModel listModel = (DefaultListModel) target.getModel();
-    // boolean insert = dl.isInsert();
-    int max = listModel.getSize();
-    int index = dl.getIndex();
-    // If it is out of range, it is appended to the end
-    index = index < 0 ? max : index;
-    index = Math.min(index, max);
+  @Override public boolean importData(TransferSupport support) {
+    JList<?> target = (JList<?>) support.getComponent();
+    DefaultListModel<Object> model = (DefaultListModel<Object>) target.getModel();
+    int index = getInsertionIndex(support);
     addIndex = index;
-    try {
-      List<?> values = (List<?>) info.getTransferable()
-        .getTransferData(localObjectFlavor);
-      for (Object o : values) {
-        int i = index++;
-        listModel.add(i, o);
-        target.addSelectionInterval(i, i);
-      }
-      addCount = values.size();
-      return true;
-    } catch (UnsupportedFlavorException | IOException ex) {
-      ex.printStackTrace();
+    List<?> values = getTransferData(support);
+    for (Object o : values) {
+      model.add(index, o);
+      target.addSelectionInterval(index, index);
+      index++;
     }
-    return false;
+    // Only a drop within the same list shifts the indices of the items to be removed in
+    // exportDone(...); a cut has already removed them before the paste.
+    addCount = support.isDrop() ? values.size() : 0;
+    return !values.isEmpty();
   }
 
-  @Override protected void exportDone(
-      JComponent c, Transferable data, int action) {
-    cleanup(c, action == TransferHandler.MOVE);
+  @Override protected void exportDone(JComponent c, Transferable data, int action) {
+    cleanup(c, action == MOVE);
   }
 
   private void cleanup(JComponent c, boolean remove) {
-    if (remove && Objects.nonNull(indices)) {
+    if (remove && !indices.isEmpty()) {
       // If we are moving items around in the same list, we
       // need to adjust the indices accordingly, since those
-      // after the insertion point have moved.
+      // at or after the insertion point have moved.
       if (addCount > 0) {
-        for (int i = 0; i < indices.length; i++) {
-          if (indices[i] >= addIndex) {
-            indices[i] += addCount;
-          }
-        }
+        indices.replaceAll(i -> i >= addIndex ? i + addCount : i);
       }
-      JList<?> source = (JList<?>) c;
-      DefaultListModel model = (DefaultListModel) source.getModel();
-      for (int i = indices.length - 1; i >= 0; i--) {
-        model.remove(indices[i]);
+      DefaultListModel<?> model = (DefaultListModel<?>) ((JList<?>) c).getModel();
+      // Remove from the end so that the remaining indices stay valid
+      for (int i = indices.size() - 1; i >= 0; i--) {
+        model.remove(indices.get(i));
       }
     }
-    indices = null;
+    indices.clear();
     addCount = 0;
     addIndex = -1;
   }
@@ -123,8 +132,12 @@ class ListItemTransferHandler extends TransferHandler {
 * Description [#description]
 上記のサンプルの`TransferHandler`は、主に[https://docs.oracle.com/javase/tutorial/uiswing/examples/dnd/index.html#BasicDnD Drag and Drop and Data Transfer: Examples (The Java™ Tutorials > Creating a GUI with JFC/Swing > Drag and Drop and Data Transfer)]の[https://docs.oracle.com/javase/tutorial/uiswing/examples/dnd/DropDemoProject/src/dnd/ListTransferHandler.java ListTransferHandler.java]を参考にして作成しています。ただし、この`ListTransferHandler.java`は項目を複数選択して、`JList`内での並べ替えは想定していない(もしくはバグ？)ようなので、`importData(...)`メソッドや、`cleanup()`メソッドを修正しています。
 
+#en{{
+The `TransferHandler` in the above sample is mainly based on [https://docs.oracle.com/javase/tutorial/uiswing/examples/dnd/DropDemoProject/src/dnd/ListTransferHandler.java ListTransferHandler.java] from [https://docs.oracle.com/javase/tutorial/uiswing/examples/dnd/index.html#BasicDnD Drag and Drop and Data Transfer: Examples (The Java™ Tutorials > Creating a GUI with JFC/Swing > Drag and Drop and Data Transfer)]. However, that `ListTransferHandler.java` does not seem to support reordering multiple selected items within a `JList` (or it may be a bug), so the `importData(...)` and `cleanup()` methods have been modified.
+}}
+
 #code{{
-JList list = new JList(listModel);
+JList<Color> list = new JList<>(model);
 list.getSelectionModel().setSelectionMode(
     ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 list.setTransferHandler(new ListItemTransferHandler());
@@ -132,19 +145,34 @@ list.setDropMode(DropMode.INSERT);
 list.setDragEnabled(true);
 }}
 
-- `importData`
+- `importData(TransferSupport)`
 -- 使用されていない？`importString(...)`の内容をこちらに移動
+-- マウスによるドロップの場合は`JList.DropLocation`の挿入位置、キーボードによる貼り付け(KBD{Ctrl+V})の場合は選択項目の位置に挿入し、範囲外の場合は末尾に追加
+-- 同一`JList`内へのドロップの場合のみ追加した項目数を記憶し、`exportDone(...)`で削除する項目のインデックスを補正する(切り取り(KBD{Ctrl+X})の場合は貼り付けの前に項目が削除済みなので補正しない)
 - `cleanup`
--- 例えば、項目`0, 1, 2`を複数選択して`1`と`2`の間にドロップすると`1, 2, 2`になる(`0`が消えて`2`になる)ので、以下のように修正
+-- 例えば、項目`0, 1, 2`を複数選択して`1`と`2`の間にドロップすると`1, 2, 2`になる(`0`が消えて`2`になる)ので、挿入位置と同じインデックスの項目も補正対象になるよう以下のように修正
+-- インデックスが前にずれないよう末尾から項目を削除
+
+#en{{
+- `importData(TransferSupport)`
+    - Moved the contents of the apparently unused `importString(...)` here
+    - Inserts at the `JList.DropLocation` index when dropping with the mouse, or at the selected item index when pasting with the keyboard (KBD{Ctrl+V}), and appends to the end if the index is out of range
+    - Records the number of added items only for a drop within the same `JList`, and uses it to adjust the indices of the items to be removed in `exportDone(...)` (no adjustment is needed for a cut (KBD{Ctrl+X}), because the items have already been removed before pasting)
+- `cleanup`
+    - For example, selecting items `0, 1, 2` and dropping them between `1` and `2` results in `1, 2, 2` (`0` disappears and becomes `2`), so the condition was changed as follows so that the item at the insertion index is also adjusted
+    - Removes items from the end so that the remaining indices do not shift
+}}
+
 #code{{
-for (int i = 0; i < indices.length; i++) {
-  //　if (indices[i] > addIndex) {
-  if (indices[i] >= addIndex) {
-  //　...
+indices.replaceAll(i -> i >= addIndex ? i + addCount : i);
 }}
 
 ----
 [[JListの項目をドラッグ＆ドロップ>Swing/DnDList]]とは異なり、複数アイテムを選択して`Drag&Drop`による移動が可能になっています。
+
+#en{{
+Unlike [[JListの項目をドラッグ＆ドロップ>Swing/DnDList]], this sample allows moving multiple selected items by drag and drop.
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/tutorial/uiswing/examples/dnd/index.html#BasicDnD Drag and Drop and Data Transfer: Examples (The Java™ Tutorials > Creating a GUI with JFC/Swing > Drag and Drop and Data Transfer)]

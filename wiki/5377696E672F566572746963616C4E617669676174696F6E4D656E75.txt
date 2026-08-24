@@ -2,14 +2,21 @@
 category: swing
 folder: VerticalNavigationMenu
 title: JTreeとCardLayoutでサイドメニューを作成する
+title-en: Creating a side menu with JTree and CardLayout
 tags: [JTree, CardLayout, TreeSelectionListener]
 author: aterai
 pubdate: 2017-10-02T15:53:07+09:00
 description: JTreeのスタイルを変更してサイドメニュー風のコンポーネントを作成し、ノード選択に応じてCardLayoutでのパネル切り替えを実行します。
+summary-ja: JTreeのスタイルを変更してサイドメニュー風のコンポーネントを作成し、ノード選択に応じてCardLayoutでのパネル切り替えを実行します。
+summary-en: We'll modify the JTree's style to create a side menu-like component and implement panel switching in CardLayout based on node selection.
 image: https://drive.google.com/uc?id=1HtdjEFvmcBet6Qv2s2zHMZWTgzkb2rcqqQ
 ---
 * Summary [#summary]
 `JTree`のスタイルを変更してサイドメニュー風のコンポーネントを作成し、ノード選択に応じて`CardLayout`でのパネル切り替えを実行します。
+
+#en{{
+Modify the style of a `JTree` to create a side menu-like component and switch panels with `CardLayout` according to the node selection.
+}}
 
 #download(https://drive.google.com/uc?id=1HtdjEFvmcBet6Qv2s2zHMZWTgzkb2rcqqQ)
 
@@ -17,14 +24,14 @@ image: https://drive.google.com/uc?id=1HtdjEFvmcBet6Qv2s2zHMZWTgzkb2rcqqQ
 #code(link){{
 TreeModel model = makeModel();
 CardLayout cardLayout = new CardLayout();
-JPanel p = new JPanel(cardLayout);
+JPanel cards = new JPanel(cardLayout);
 DefaultMutableTreeNode root = (DefaultMutableTreeNode) model.getRoot();
 // Java 9: Collections.list(root.postorderEnumeration()).stream()
 Collections.list((Enumeration<?>) root.postorderEnumeration()).stream()
     .filter(DefaultMutableTreeNode.class::isInstance)
     .map(DefaultMutableTreeNode.class::cast)
     .map(node -> Objects.toString(node.getUserObject()))
-    .forEach(title -> p.add(new JLabel(title), title));
+    .forEach(title -> cards.add(new JLabel(title), title));
 
 JTree tree = new RowSelectionTree();
 tree.setModel(model);
@@ -32,11 +39,12 @@ tree.getSelectionModel().setSelectionMode(
     TreeSelectionModel.SINGLE_TREE_SELECTION);
 tree.addTreeSelectionListener(e -> {
   // https://ateraimemo.com/Swing/CardLayoutTabbedPane.html
+  // getNewLeadSelectionPath() returns null when the selection is cleared
   Object o = tree.getLastSelectedPathComponent();
   if (o instanceof DefaultMutableTreeNode) {
     DefaultMutableTreeNode node = (DefaultMutableTreeNode) o;
     String title = Objects.toString(node.getUserObject());
-    cardLayout.show(p, title);
+    cardLayout.show(cards, title);
   }
 });
 }}
@@ -52,7 +60,23 @@ tree.addTreeSelectionListener(e -> {
 -- 行全体を選択背景色で描画: [[JTreeを行クリックで選択し、行全体を選択状態の背景色で描画>Swing/TreeRowSelection]]
 - ノード選択を`TreeSelectionListener`で取得し対応するタイトルのパネルを`CardLayout`で切り替え
 -- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTree.html#addTreeSelectionListener-javax.swing.event.TreeSelectionListener- JTree#addTreeSelectionListener(...)]メソッドを使用してノード選択イベントを取得
+-- 選択が解除された場合`TreeSelectionEvent#getNewLeadSelectionPath()`は`null`を返すので、`JTree#getLastSelectedPathComponent()`で選択ノードを取得し`null`チェックを兼ねて`instanceof`で判定
 -- ノードタイトルをキーに`CardLayout`で右パネルの切り替えを実行
+
+#en{{
+- Change the style of the `JTree` to look like a side menu
+    - Hide the root node: [[JTreeのルートノードを非表示に設定する>Swing/TreeRootVisible]]
+    - Change the node selection to the single selection mode: [[JTreeの選択モードを切り替える>Swing/TreeSelection]]
+    - Hide the node icons: [[JTreeのOpenIcon、ClosedIcon、LeafIconを変更>Swing/TreeLeafIcon]]
+    - Hide the expand and collapse icons: [[JTreeの展開、折畳みアイコンを非表示にする>Swing/TreeExpandedIcon]]
+    - Expand all nodes in the initial state: [[JTreeのノードを展開・折り畳み>Swing/ExpandAllNodes]]
+    - Make the nodes selectable but not collapsible: [[JTreeのノードを折り畳み不可に設定する>Swing/TreeNodeCollapseVeto]]
+    - Paint the entire row with the selection background color: [[JTreeを行クリックで選択し、行全体を選択状態の背景色で描画>Swing/TreeRowSelection]]
+- Get the node selection with a `TreeSelectionListener` and switch to the panel with the corresponding title using `CardLayout`
+    - Use the [https://docs.oracle.com/javase/8/docs/api/javax/swing/JTree.html#addTreeSelectionListener-javax.swing.event.TreeSelectionListener- JTree#addTreeSelectionListener(...)] method to receive node selection events
+    - Since `TreeSelectionEvent#getNewLeadSelectionPath()` returns `null` when the selection is cleared, get the selected node with `JTree#getLastSelectedPathComponent()` and check it with `instanceof`, which also serves as a `null` check
+    - Switch the right panel with `CardLayout` using the node title as the key
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTree.html#addTreeSelectionListener-javax.swing.event.TreeSelectionListener- JTree#addTreeSelectionListener(...) (Java Platform SE 8)]

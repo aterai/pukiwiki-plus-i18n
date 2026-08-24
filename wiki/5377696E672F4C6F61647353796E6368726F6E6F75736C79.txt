@@ -2,20 +2,27 @@
 category: swing
 folder: LoadsSynchronously
 title: JEditorPaneに読み込んだHTMLを画像に変換する
-tags: [JEditorPane, HTMLEditorKit, HTML, ImageIO, Graphics]
+title-en: Convert HTML loaded into a JEditorPane to an image
+tags: [JEditorPane, HTMLEditorKit, HTML, ImageView, Graphics]
 author: aterai
 pubdate: 2014-12-01T00:02:34+09:00
 description: JEditorPaneに画像付きのHTMLを読み込み、描画が完了した段階で全体のスクリーンショットを撮る方法をテストします。
+summary-ja: JEditorPaneに画像付きのHTMLを読み込み、描画が完了した段階で全体のスクリーンショットを撮る方法をテストします。
+summary-en: Tests a way to load HTML with images into a JEditorPane and take a screenshot of the entire document once rendering is complete.
 image: https://lh5.googleusercontent.com/-JPZBF-3MA9o/VHskydE02OI/AAAAAAAANrs/7WXsb2t0ahg/s800/LoadsSynchronously.png
 ---
 * Summary [#summary]
 `JEditorPane`に画像付きの`HTML`を読み込み、描画が完了した段階で全体のスクリーンショットを撮る方法をテストします。
 
+#en{{
+Tests a way to load `HTML` with images into a `JEditorPane` and take a screenshot of the entire document once rendering is complete.
+}}
+
 #download(https://lh5.googleusercontent.com/-JPZBF-3MA9o/VHskydE02OI/AAAAAAAANrs/7WXsb2t0ahg/s800/LoadsSynchronously.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class ImageLoadSynchronouslyHTMLEditorKit extends HTMLEditorKit {
+class ImageLoadSynchronouslyHtmlEditorKit extends HTMLEditorKit {
   @Override public ViewFactory getViewFactory() {
     return new HTMLEditorKit.HTMLFactory() {
       @Override public View create(Element elem) {
@@ -29,7 +36,7 @@ class ImageLoadSynchronouslyHTMLEditorKit extends HTMLEditorKit {
   }
 
   // @Override public Document createDefaultDocument() {
-  //   Document doc = super.createDefaultDocument ();
+  //   Document doc = super.createDefaultDocument();
   //   ((HTMLDocument) doc).setAsynchronousLoadPriority(-1);
   //   return doc;
   // }
@@ -37,13 +44,13 @@ class ImageLoadSynchronouslyHTMLEditorKit extends HTMLEditorKit {
 }}
 
 * Description [#description]
-上記のサンプルでは、タブを切り替えた後に`JEditorPane#setText(...)`で`HTML`の読み込みを行い、全体のスクリーンショットを縮小してサムネイル画像を作成し右端の`JLabel`に表示しています。
+上記のサンプルでは、タブを切り替えた後に`JEditorPane#setText(...)`で`HTML`の読み込みを行い、`JComponent#print(Graphics)`で縮小した`BufferedImage`に全体を描画してサムネイル画像を作成し、右端の`JLabel`に表示しています。
 
 - `default`タブ
 -- デフォルトの`HTMLEditorKit`を使用
 -- `<img>`タグの画像が非同期で読み込まれるためスクリーンショットは文字のみ表示される
 -- 文書の末尾までスクロールした後で画像のサイズが決まる
-- `<img width='%d' ...`タブ
+- `<img width='%d' ...>`タブ
 -- デフォルトの`HTMLEditorKit`を使用
 -- `<img>`タグに予めサイズを属性で指定しているのでスクリーンショット全体のサイズや、スクロールは正常だがスクリーンショットに画像は表示されない
 - `LoadsSynchronously`タブ
@@ -59,6 +66,30 @@ class ImageLoadSynchronouslyHTMLEditorKit extends HTMLEditorKit {
  openjdk version "11.0.1" 2018-10-16
  OpenJDK Runtime Environment 18.9 (build 11.0.1+13)
  OpenJDK 64-Bit Server VM 18.9 (build 11.0.1+13, mixed mode)
+
+#en{{
+In the example above, after the tab is switched, the `HTML` is loaded with `JEditorPane#setText(...)`, and the entire document is painted into a scaled-down `BufferedImage` with `JComponent#print(Graphics)` to create a thumbnail image, which is displayed in the `JLabel` at the right edge.
+
+- `default` tab
+    - Uses the default `HTMLEditorKit`
+    - The images of the `<img>` tags are loaded asynchronously, so only text appears in the screenshot
+    - The image sizes are determined after scrolling to the end of the document
+- `<img width='%d' ...>` tab
+    - Uses the default `HTMLEditorKit`
+    - The sizes are specified in advance as attributes of the `<img>` tags, so the overall size of the screenshot and the scrolling are correct, but the images do not appear in the screenshot
+- `LoadsSynchronously` tab
+    - Overrides `HTMLEditorKit#getViewFactory()` and `ViewFactory#create(Element)` and sets `setLoadsSynchronously(true)` on each `ImageView` so that images are loaded synchronously
+    - The screenshot shows all images fully loaded
+
+- Since `JDK 11.0.2` and `JDK 8.0.202`, images are no longer displayed when `setLoadsSynchronously(true)` is set on an `ImageView`
+    - This has been fixed in `JDK 8.0.222`
+    - [https://bugs.openjdk.org/browse/JDK-8223384 &#91;JDK-8223384&#93; ImageView incorrectly calculates size when synchronously loaded - Java Bug System]
+    - The behavior is the same in both `OracleJDK` and `OpenJDK`
+- Images are displayed correctly in `JDK 11.0.1`
+ openjdk version "11.0.1" 2018-10-16
+ OpenJDK Runtime Environment 18.9 (build 11.0.1+13)
+ OpenJDK 64-Bit Server VM 18.9 (build 11.0.1+13, mixed mode)
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/html/ImageView.html#setLoadsSynchronously-boolean- ImageView#setLoadsSynchronously(boolean) (Java Platform SE 8)]

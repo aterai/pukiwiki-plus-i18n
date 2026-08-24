@@ -2,14 +2,21 @@
 category: swing
 folder: EditorPaneListStyle
 title: JEditorPaneのStyleSheetを使ってlist bulletを画像に変更
+title-en: Change list bullets to images with the StyleSheet of a JEditorPane
 tags: [JEditorPane, HTMLEditorKit, StyleSheet]
 author: aterai
 pubdate: 2012-12-10T00:03:24+09:00
 description: JEditorPaneのHTMLEditorKitからStyleSheetを取得し、list-style-imageを使ってList bulletを変更します。
+summary-ja: JEditorPaneのHTMLEditorKitからStyleSheetを取得し、list-style-imageを使ってList bulletを変更します。
+summary-en: Gets the StyleSheet from the HTMLEditorKit of a JEditorPane and changes the List bullet with list-style-image.
 image: https://lh4.googleusercontent.com/-cVKrTqKAhYk/UMSbt8J09jI/AAAAAAAABY0/IWonqNua5dM/s800/EditorPaneListStyle.png
 ---
 * Summary [#summary]
 `JEditorPane`の`HTMLEditorKit`から`StyleSheet`を取得し、`list-style-image`を使って`List bullet`を変更します。
+
+#en{{
+Gets the `StyleSheet` from the `HTMLEditorKit` of a `JEditorPane` and changes the `List bullet` with `list-style-image`.
+}}
 
 #download(https://lh4.googleusercontent.com/-cVKrTqKAhYk/UMSbt8J09jI/AAAAAAAABY0/IWonqNua5dM/s800/EditorPaneListStyle.png)
 
@@ -33,18 +40,40 @@ styleSheet.addRule(String.format("ul{list-style-image:url(%s);margin:0px 20px;}"
 
 ----
 - `javax.swing.text.html.CSS`は`list-style-type`プロパティも対応しているので`circle`、`square`、`decimal`などが`bullet`として使用可能(サイズは固定で変更不可？)
+
+#en{{
+- Top: `Default`
+- Bottom: `ul{list-style-image:url(bullet.png);}`
+    - Changes the `bullet` to an image with the `CSS` property `list-style-image`
+    - Setting `AlignmentY` does not center the image vertically on the line, so a margin is added to the bottom of the image
+    - The margin of `ul` is also changed to `margin:0px 20px;`
+
+- `javax.swing.text.html.CSS` also supports the `list-style-type` property, so `circle`, `square`, `decimal`, and so on can be used as the `bullet` (the size seems to be fixed)
+}}
+
 #code{{
 styleSheet.addRule("ul{list-style-type:circle;margin:0px 20px;}");
 // styleSheet.addRule("ul{list-style-type:disc;margin:0px 20px;}");
 // styleSheet.addRule("ul{list-style-type:square;margin:0px 20px;}");
 // styleSheet.addRule("ul{list-style-type:decimal;margin:0px 20px;}");
 }}
+
 - `javax.swing.text.html.CSS`は`a:hover`などの擬似クラス(`pseudo-classes`)や`:before`などの擬似要素(`pseudo elements`)に対応していないので、以下のように`list-style-type:none`として`:before`で任意の文字を`bullet`に適用できない
+
+#en{{
+- `javax.swing.text.html.CSS` does not support pseudo-classes (`pseudo-classes`) such as `a:hover` or pseudo-elements (`pseudo elements`) such as `:before`, so an arbitrary character cannot be used as the `bullet` with `list-style-type:none` and `:before` as follows
+}}
+
 #code{{
 styleSheet.addRule("ul{list-style-type:none;margin:0px 20px;}");
 styleSheet.addRule("ul li:before{content:'\u00BB';}");
 }}
+
 - `javax.swing.text.html.StyleSheet.ListPainter#drawShape(...)`などをオーバーライドできれば直接`bullet`の形やサイズを変更できそうだが、コンストラクタがパッケージプライベートのため変更不可
+
+#en{{
+- If `javax.swing.text.html.StyleSheet.ListPainter#drawShape(...)` or similar could be overridden, the shape and size of the `bullet` could probably be changed directly, but this is impossible because the constructor is package-private
+}}
 
 * Reference [#reference]
 - [[JEditorPaneのHTMLEditorKitにCSSを適用>Swing/StyleSheet]]

@@ -2,61 +2,59 @@
 category: swing
 folder: AboveCellTreeToolTips
 title: JTreeのノードセル上にJToolTipを重ねて表示する
+title-en: Display a JToolTip overlaid on a JTree node cell
 tags: [JToolTip, JTree]
 author: aterai
 pubdate: 2019-05-20T15:44:11+09:00
 description: JTreeのノードからアイコンやテキストを取得してJToolTipを生成し、それをノードセル上に重ねて表示します。
+summary-ja: JTreeのノードからアイコンやテキストを取得してJToolTipを生成し、それをノードセル上に重ねて表示します。
+summary-en: This code retrieves icons and text from JTree nodes, generates a JToolTip, and displays it overlaid on the node cell.
 image: https://drive.google.com/uc?id=1tZNDwTfyPmQ6OctKkz3Badsbl0DSSO6L1A
 ---
 * Summary [#summary]
 `JTree`のノードからアイコンやテキストを取得して`JToolTip`を生成し、それをノードセル上に重ねて表示します。
 
+#en{{
+This code retrieves icons and text from `JTree` nodes, generates a `JToolTip`, and displays it overlaid on the node cell.
+}}
+
 #download(https://drive.google.com/uc?id=1tZNDwTfyPmQ6OctKkz3Badsbl0DSSO6L1A)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class TooltipTree extends JTree {
-  protected final JLabel label = new JLabel() {
-    @Override public Dimension getPreferredSize() {
-      Dimension d = super.getPreferredSize();
-      d.height = getRowHeight();
-      return d;
-    }
-  };
+class AboveCellToolTipTree extends JTree {
+  private final JLabel label = new JLabel();
 
-  protected TooltipTree(TreeModel model) {
+  protected AboveCellToolTipTree(TreeModel model) {
     super(model);
   }
 
   @Override public void updateUI() {
+    setCellRenderer(null);
     super.updateUI();
-    // setRowHeight(24);
-    setCellRenderer(new TooltipTreeCellRenderer());
+    setCellRenderer(new ToolTipCellRenderer(getCellRenderer()));
   }
 
   @Override public Point getToolTipLocation(MouseEvent e) {
-    Point p = e.getPoint();
-    int i = getRowForLocation(p.x, p.y);
-    Rectangle cellBounds = getRowBounds(i);
-    if (i >= 0 && Objects.nonNull(cellBounds) && cellBounds.contains(p.x, p.y)) {
-      TreeSelectionModel tsm = getSelectionModel();
-      Object node = getPathForRow(i).getLastPathComponent();
-      // System.out.println(node);
-      boolean hasFocus = hasFocus() && tsm.getLeadSelectionRow() == i;
+    // getPathForLocation(...) returns null unless the point is inside the node cell bounds
+    TreePath path = getPathForLocation(e.getX(), e.getY());
+    Rectangle cellBounds = getPathBounds(path);
+    Point pt = null;
+    if (Objects.nonNull(path) && Objects.nonNull(cellBounds)) {
+      int row = getRowForPath(path);
+      Object node = path.getLastPathComponent();
+      boolean hasFocus = hasFocus() && getLeadSelectionRow() == row;
       boolean isLeaf = getModel().isLeaf(node);
-      TreeCellRenderer r = getCellRenderer();
-      Component tcr = r.getTreeCellRendererComponent(
-          this, node, isRowSelected(i), isExpanded(i), isLeaf, i, hasFocus);
-      if (tcr instanceof JComponent
-          && Objects.nonNull(((JComponent) tcr).getToolTipText())) {
-        Point pt = cellBounds.getLocation();
+      Component c = getCellRenderer().getTreeCellRendererComponent(
+          this, node, isRowSelected(row), isExpanded(row), isLeaf, row, hasFocus);
+      if (c instanceof JComponent && Objects.nonNull(((JComponent) c).getToolTipText())) {
         Insets ins = label.getInsets();
+        pt = cellBounds.getLocation();
         pt.translate(-ins.left, -ins.top);
-        label.setIcon(new RendererIcon(tcr, cellBounds));
-        return pt;
+        label.setIcon(new RendererIcon(c, this, cellBounds.getSize()));
       }
     }
-    return null;
+    return pt;
   }
 
   @Override public JToolTip createToolTip() {
@@ -72,21 +70,83 @@ class TooltipTree extends JTree {
     return tip;
   }
 }
+
+class RendererIcon implements Icon {
+  private final Component renderer;
+  private final Container parent;
+  private final Dimension size;
+
+  protected RendererIcon(Component renderer, Container parent, Dimension size) {
+    this.renderer = renderer;
+    this.parent = parent;
+    this.size = size;
+  }
+
+  @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    // Fill with the tree background so the tooltip looks the same as the cell below it
+    g2.setPaint(parent.getBackground());
+    g2.fillRect(x, y, size.width, size.height);
+    // Paint the renderer through the CellRendererPane of the tree, not of the JToolTip.
+    // DefaultTreeCellRenderer discards FontUIResource and inherits the font of its parent,
+    // so painting it in the JToolTip would use the JToolTip font, which differs from
+    // the JTree font in some LookAndFeels (e.g. Metal) and does not fit the cell bounds.
+    SwingUtilities.paintComponent(g2, renderer, parent, x, y, size.width, size.height);
+    g2.dispose();
+  }
+
+  @Override public int getIconWidth() {
+    return size.width;
+  }
+
+  @Override public int getIconHeight() {
+    return size.height;
+  }
+}
 }}
 
 * Description [#description]
 - `Draw directly above the cell`
 -- `JTree`のノードセル上に重ねて`JToolTip`を表示
--- `JTree#getRowBounds(int index)`メソッドで取得した領域上に`JToolTip`を表示する
---- `TreeCellRenderer`からノードアイコンを含めて`JToolTip`を生成
+-- `JTree#getToolTipLocation(MouseEvent)`メソッドをオーバーライドし、`JTree#getPathForLocation(...)`でマウスカーソル下のノードを取得、`JTree#getPathBounds(TreePath)`で取得したノードセル領域の左上を`JToolTip`の表示位置とする
+--- `JTree#getPathForLocation(...)`はノードセル領域外では`null`を返すので、ノード右側の余白などでは`JToolTip`を表示しない
+-- `TreeCellRenderer`から取得したセル描画コンポーネントをノードアイコンを含めてそのまま描画する`Icon`を作成し、これを`JLabel`に設定して`JToolTip`に追加
+--- `Icon`のサイズはノードセル領域と同じサイズとし、`JTree`の背景色で塗りつぶしてからセル描画コンポーネントを描画することでノードセルと同じ外観にする
+--- `SwingUtilities.paintComponent(...)`の親コンテナには`JToolTip`内の`JLabel`ではなく`JTree`を指定し、`JTree`の`CellRendererPane`でセル描画コンポーネントを描画する
+--- `DefaultTreeCellRenderer`は`FontUIResource`を保持せず親コンポーネントのフォントを継承するため、`JLabel`を親にすると`JToolTip`のフォントで描画される
+--- `MetalLookAndFeel`などでは`JTree`と`JToolTip`のフォントが異なるので、ノードセル領域のサイズと文字列の幅が一致しなくなる
+--- `JTree#createToolTip()`メソッドをオーバーライドして余白なしの`JToolTip`を生成し、その推奨サイズを`JLabel`の推奨サイズと一致させる
 -- [[JListのセル上にToolTipを表示する>Swing/ToolTipOnCellBounds]]
--- `WindowsLookAndFeel`以外で動作しない？
 -- 葉ノードから親ノードにマウスカーソルを移動したとき`JToolTip`の内容が変更されない場合がある？
 --- %%再現する条件がまだはっきりしないが、%% マウスホイールによる移動が関係している模様
 --- [[JListのセルのToolTipをMouseWheelEventに対応した表示位置に修正>Swing/ToolTipAfterMouseWheelEvent]]
 - `Default location`
 -- デフォルト位置に`JToolTip`を表示
 -- [[JTreeのToolTipsを表示>Swing/TreeToolTips]]
+- どちらの`JTree`も元の`TreeCellRenderer`をラップし、ノードの文字列をセル描画コンポーネントのツールチップテキストに設定する`TreeCellRenderer`を使用
+-- `ToolTipManager.sharedInstance().registerComponent(tree)`で`JTree`を`ToolTipManager`に登録する必要がある
+
+#en{{
+- `Draw directly above the cell`
+    - Displays a `JToolTip` overlaid on the `JTree` node cell
+    - Overrides the `JTree#getToolTipLocation(MouseEvent)` method, gets the node under the mouse cursor with `JTree#getPathForLocation(...)`, and uses the upper-left corner of the node cell bounds obtained by `JTree#getPathBounds(TreePath)` as the `JToolTip` location
+        - `JTree#getPathForLocation(...)` returns `null` outside the node cell bounds, so no `JToolTip` is displayed in areas such as the blank space to the right of a node
+    - Creates an `Icon` that paints the cell rendering component obtained from the `TreeCellRenderer` as-is, including the node icon, sets it to a `JLabel`, and adds the label to the `JToolTip`
+        - The `Icon` has the same size as the node cell bounds, and it is filled with the `JTree` background color before the cell rendering component is painted, so that it looks the same as the node cell
+        - The `JTree`, not the `JLabel` in the `JToolTip`, is passed as the parent container to `SwingUtilities.paintComponent(...)`, so the cell rendering component is painted through the `CellRendererPane` of the `JTree`
+        - `DefaultTreeCellRenderer` discards `FontUIResource` and inherits the font of its parent component, so using the `JLabel` as the parent would paint it with the `JToolTip` font
+        - In some LookAndFeels such as `MetalLookAndFeel`, the `JTree` and `JToolTip` fonts differ, so the width of the string would not match the size of the node cell bounds
+        - Overrides the `JTree#createToolTip()` method to create a `JToolTip` without margins, and makes its preferred size match the preferred size of the `JLabel`
+    - [[Display a ToolTip on a JList cell>Swing/ToolTipOnCellBounds]]
+    - When the mouse cursor moves from a leaf node to a parent node, the content of the `JToolTip` may not be updated?
+        - The conditions to reproduce this are still unclear, but it seems to be related to scrolling with the mouse wheel
+        - [[Fix the target cell and location of JList cell tooltips after a MouseWheelEvent>Swing/ToolTipAfterMouseWheelEvent]]
+- `Default location`
+    - Displays the `JToolTip` at the default location
+    - [[Display JTree ToolTips>Swing/TreeToolTips]]
+- Both `JTree`s use a `TreeCellRenderer` that wraps the original `TreeCellRenderer` and sets the node string as the tooltip text of the cell rendering component
+    - The `JTree` must be registered with the `ToolTipManager` using `ToolTipManager.sharedInstance().registerComponent(tree)`
+}}
 
 * Reference [#reference]
 - [[JTreeのToolTipsを表示>Swing/TreeToolTips]]

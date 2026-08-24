@@ -2,14 +2,21 @@
 category: swing
 folder: GeneralPath
 title: GeneralPathなどで星型図形を作成する
-tags: [GeneralPath, Path2D, Polygon, Icon, AffineTransform, Font]
+title-en: Create star shapes using GeneralPath and other classes
+tags: [GeneralPath, Path2D, Arc2D, Polygon, Icon, AffineTransform, Font]
 author: aterai
 pubdate: 2009-02-09T18:26:33+09:00
 description: GeneralPathなどを使って星型の図形をパネルに描画したり、アイコンを作成します。
+summary-ja: GeneralPathなどを使って星型の図形をパネルに描画したり、アイコンを作成します。
+summary-en: Use GeneralPath and other classes to draw star shapes on panels or create star icons.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTNT-1toKI/AAAAAAAAAak/t96zX52eOVg/s800/GeneralPath.png
 ---
 * Summary [#summary]
 `GeneralPath`などを使って星型の図形をパネルに描画したり、アイコンを作成します。
+
+#en{{
+Use `GeneralPath` and other classes to draw star shapes on panels or create star icons.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTNT-1toKI/AAAAAAAAAak/t96zX52eOVg/s800/GeneralPath.png)
 
@@ -17,55 +24,112 @@ image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTNT-1toKI/AAAAAAAAAak/t9
 #code(link){{
 class StarPanel1 extends JPanel {
   @Override protected void paintComponent(Graphics g) {
-    Graphics2D g2 = (Graphics2D) g.create();
+    super.paintComponent(g);
     int w = getWidth();
     int h = getHeight();
+    // <blockquote cite="%JAVA_HOME%/demo/jfc/Java2D/src/java2d/demos/Lines/Joins.java">
     GeneralPath p = new GeneralPath();
     p.moveTo(-w / 4f, -h / 12f);
     p.lineTo(w / 4f, -h / 12f);
     p.lineTo(-w / 6f, h / 4f);
-    p.lineTo(0f, -h / 4f);
+    p.lineTo(0, -h / 4f);
     p.lineTo(w / 6f, h / 4f);
     p.closePath();
+    // </blockquote>
+
+    Graphics2D g2 = (Graphics2D) g.create();
     g2.translate(w / 2, h / 2);
-    g2.setColor(Color.YELLOW);
+    g2.setPaint(Color.YELLOW);
     g2.fill(p);
-    g2.setColor(Color.BLACK);
+    g2.setPaint(Color.BLACK);
     g2.draw(p);
     g2.dispose();
   }
 }
 
-class StarIcon2 implements Icon {
-  private static final int R1 = 20;
-  private static final int R2 = 40;
-  private static final int VC = 5; // 16;
-  private final AffineTransform at;
-  private final Shape star;
-  public StarIcon2() {
-    double agl = 0d;
-    double add = 2 * Math.PI / (VC * 2);
-    Path2D p = new Path2D.Double();
-    p.moveTo(R2 * 1, R2 * 0);
-    for (int i = 0; i < VC * 2 - 1; i++) {
-      agl += add;
-      if (i % 2 == 0) {
-        p.lineTo(R1 * Math.cos(agl), R1 * Math.sin(agl));
-      } else {
-        p.lineTo(R2 * Math.cos(agl), R2 * Math.sin(agl));
-      }
+class StarIcon0 implements Icon {
+  private static final int SIZE = 80;
+  private static final double SCALE = SIZE / 100d;
+  // Corner radius in the 100x100 coordinates (4px after scaling)
+  private static final double CORNER_RADIUS = 5d;
+  private final Path2D path;
+
+  protected StarIcon0() {
+    // <blockquote cite="https://gihyo.jp/dev/serial/01/javafx/0009?page=2">
+    List<Point2D> vertices = Arrays.asList(
+        new Point2D.Double(50.000, 0.0000),
+        new Point2D.Double(61.803, 38.196),
+        new Point2D.Double(100.00, 38.196),
+        new Point2D.Double(69.098, 61.804),
+        new Point2D.Double(80.902, 100.00),
+        new Point2D.Double(50.000, 76.394),
+        new Point2D.Double(19.098, 100.00),
+        new Point2D.Double(30.902, 61.804),
+        new Point2D.Double(0.0000, 38.196),
+        new Point2D.Double(38.197, 38.196));
+    // </blockquote>
+    path = createRoundedPath(vertices, CORNER_RADIUS);
+    // Scale the 100x100 path down to 80x80 at once instead of scaling each coordinate
+    path.transform(AffineTransform.getScaleInstance(SCALE, SCALE));
+  }
+
+  private static Path2D createRoundedPath(List<Point2D> vertices, double radius) {
+    Path2D rounded = new Path2D.Double();
+    Arc2D arc = new Arc2D.Double();
+    int size = vertices.size();
+    for (int i = 0; i < size; i++) {
+      Point2D prev = vertices.get((i + size - 1) % size);
+      Point2D next = vertices.get((i + 1) % size);
+      // Replace the corner with an arc tangent to both adjacent edges
+      arc.setArcByTangent(prev, vertices.get(i), next, radius);
+      // connect = true: add a straight line from the end of the previous arc
+      rounded.append(arc, true);
     }
-    p.closePath();
-    at = AffineTransform.getRotateInstance(-Math.PI / 2, R2, 0);
-    star = new Path2D.Double(p, at);
+    rounded.closePath();
+    return rounded;
+  }
+
+  @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.translate(x, y);
+    g2.setPaint(Color.YELLOW);
+    g2.fill(path);
+    g2.setPaint(Color.BLACK);
+    g2.draw(path);
+    g2.dispose();
   }
 
   @Override public int getIconWidth() {
-    return 2 * R2;
+    return SIZE;
   }
 
   @Override public int getIconHeight() {
-    return 2 * R2;
+    return SIZE;
+  }
+}
+
+class StarIcon2 implements Icon {
+  private static final int OUTER_RADIUS = 40;
+  private static final int INNER_RADIUS = 20;
+  // Inner radius of a regular pentagram:
+  // OUTER_RADIUS * Math.cos(2d * Math.PI / 5d) / Math.cos(Math.PI / 5d); // = 15.28...
+  private static final int VERTEX_COUNT = 5; // 16;
+  private final Shape star;
+
+  protected StarIcon2() {
+    double step = Math.PI / VERTEX_COUNT;
+    Path2D path = new Path2D.Double();
+    path.moveTo(OUTER_RADIUS, 0d);
+    for (int i = 1; i < VERTEX_COUNT * 2; i++) {
+      // odd indices are the inner (concave) vertices
+      double r = i % 2 == 0 ? OUTER_RADIUS : INNER_RADIUS;
+      double angle = step * i;
+      path.lineTo(r * Math.cos(angle), r * Math.sin(angle));
+    }
+    path.closePath();
+    AffineTransform at = AffineTransform.getRotateInstance(
+        -Math.PI / 2d, OUTER_RADIUS, 0d);
+    star = new Path2D.Double(path, at);
   }
 
   @Override public void paintIcon(Component c, Graphics g, int x, int y) {
@@ -77,6 +141,14 @@ class StarIcon2 implements Icon {
     g2.draw(star);
     g2.dispose();
   }
+
+  @Override public int getIconWidth() {
+    return 2 * OUTER_RADIUS;
+  }
+
+  @Override public int getIconHeight() {
+    return 2 * OUTER_RADIUS;
+  }
 }
 }}
 
@@ -84,22 +156,67 @@ class StarIcon2 implements Icon {
 - 上段、左
 -- `GeneralPath`(=`Path2D.Float`)を使用して星型図形を作成
 -- `%JAVA_HOME%/demo/jfc/Java2D/src/java2d/demos/Lines/Joins.java`を参考
+-- `GeneralPath`のデフォルトの塗りつぶし規則は`Path2D.WIND_NON_ZERO`なので、辺が交差する一筆書きの星型でも中央の五角形が塗りつぶされる
 - 上段、中
 -- `Polygon`を使用して星型図形を作成
+-- `Polygon`の頂点座標は`int`なので、`Math.round(...)`で丸めて追加
+-- `Polygon`の塗りつぶし規則は偶奇規則(`PathIterator.WIND_EVEN_ODD`)なので、中央の五角形は塗りつぶされない
 - 上段、右
--- `Font`から星型文字★(`U+2605`)のアウトラインを取得して描画
+-- `Font`から星型文字★(`U+2605`)のアウトラインを`TextLayout#getOutline(...)`で取得して描画
 - 下段、左
--- `10`個の頂点を予め計算して`GeneralPath`で星型を作成
+-- 予め計算した`10`個の頂点から`Path2D.Double`で角を丸めた星型を作成
+-- 各頂点で`Arc2D#setArcByTangent(...)`を使用して隣り合う`2`辺に接する円弧を作成し、`Path2D#append(arc, true)`で直線で連結しながら追加
+--- 凸の頂点と凹の頂点の両方が同じ半径で丸められる
+--- 半径を大きくしすぎると同じ辺上で隣り合う円弧の接点が交差して輪郭が崩れるので注意が必要(このサンプルでは縮小後の半径で約`8px`が上限)
+-- 角の半径: `4px`(縮小前の座標では`5`)
+-- `100x100`の座標で作成したパスを`Path2D#transform(AffineTransform.getScaleInstance(.8, .8))`で`80x80`に縮小
 -- [https://gihyo.jp/dev/serial/01/javafx/0009?page=2 ついにベールを脱いだJavaFX：第9回 アニメーションを用いてより魅力的に［応用編］｜gihyo.jp … 技術評論社] を参考
 - 下段、中
 -- `Icon#paintIcon(...)`メソッドをオーバーライドして`Path2D.Double`で星型図形を描画
+-- 正五角形の頂点を一つ飛ばし(`4π/5`ずつ回転)で結んで星型を作成
 -- 外周の半径: `40px`
 - 下段、右
 -- `Icon#paintIcon(...)`メソッドをオーバーライドして`Path2D.Double`で星型図形を描画
+-- 外周と内周の頂点を`π/5`ずつ回転しながら交互に結んで星型を作成
 -- 外周の半径: `40px`
 -- 内周の半径: `20px`
+--- 正五芒星になる内周の半径は`40 * cos(2π/5) / cos(π/5) ≈ 15.28px`
+-- 作成した図形は`AffineTransform.getRotateInstance(-Math.PI / 2d, 40d, 0d)`で回転し、頂点が上、中心が`(40, 40)`になるよう移動
+
+#en{{
+- Top left
+    - Create a star shape using `GeneralPath`(=`Path2D.Float`)
+    - Based on `%JAVA_HOME%/demo/jfc/Java2D/src/java2d/demos/Lines/Joins.java`
+    - The default winding rule of `GeneralPath` is `Path2D.WIND_NON_ZERO`, so the central pentagon is filled even though the edges of the star cross each other
+- Top center
+    - Create a star shape using `Polygon`
+    - Since the vertex coordinates of a `Polygon` are `int`, they are rounded with `Math.round(...)` before being added
+    - `Polygon` uses the even-odd winding rule (`PathIterator.WIND_EVEN_ODD`), so the central pentagon is not filled
+- Top right
+    - Get the outline of the star character ★(`U+2605`) from a `Font` with `TextLayout#getOutline(...)` and draw it
+- Bottom left
+    - Create a star shape with rounded corners with `Path2D.Double` from `10` precomputed vertices
+    - At each vertex, create an arc tangent to the two adjacent edges with `Arc2D#setArcByTangent(...)` and add it with `Path2D#append(arc, true)`, which connects the arcs with straight lines
+        - Both the convex and concave vertices are rounded with the same radius
+        - If the radius is too large, the tangent points of adjacent arcs cross on their shared edge and the outline breaks (in this example the limit is about `8px` after scaling)
+    - Corner radius: `4px` (`5` in the coordinates before scaling)
+    - Shrink the path created with `100x100` coordinates to `80x80` using `Path2D#transform(AffineTransform.getScaleInstance(.8, .8))`
+    - Based on [https://gihyo.jp/dev/serial/01/javafx/0009?page=2 ついにベールを脱いだJavaFX：第9回 アニメーションを用いてより魅力的に［応用編］｜gihyo.jp … 技術評論社]
+- Bottom center
+    - Override the `Icon#paintIcon(...)` method to draw a star shape with `Path2D.Double`
+    - Create the star shape by connecting every second vertex of a regular pentagon (rotating by `4π/5` each time)
+    - Outer radius: `40px`
+- Bottom right
+    - Override the `Icon#paintIcon(...)` method to draw a star shape with `Path2D.Double`
+    - Create the star shape by alternately connecting the outer and inner vertices while rotating by `π/5`
+    - Outer radius: `40px`
+    - Inner radius: `20px`
+        - The inner radius of a regular pentagram is `40 * cos(2π/5) / cos(π/5) ≈ 15.28px`
+    - The created shape is rotated with `AffineTransform.getRotateInstance(-Math.PI / 2d, 40d, 0d)` so that a vertex points up and the center moves to `(40, 40)`
+}}
 
 * Reference [#reference]
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/geom/Arc2D.html#setArcByTangent-java.awt.geom.Point2D-java.awt.geom.Point2D-java.awt.geom.Point2D-double- Arc2D#setArcByTangent(...) (Java Platform SE 8)]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/geom/GeneralPath.html GeneralPath (Java Platform SE 8)]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Polygon.html Polygon (Java Platform SE 8)]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/geom/Path2D.html Path2D (Java Platform SE 8)]

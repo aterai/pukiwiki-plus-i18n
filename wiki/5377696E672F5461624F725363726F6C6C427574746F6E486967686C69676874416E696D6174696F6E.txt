@@ -1,0 +1,155 @@
+---
+category: swing
+folder: TabOrScrollButtonHighlightAnimation
+title: JTabbedPaneのタブ追加位置をハイライト表示する
+title-en: Highlighting the location where a tab is added to a JTabbedPane
+tags: [JTabbedPane, JLayer, Animation]
+author: aterai
+pubdate: 2025-11-03T05:15:42+09:00
+description: JTabbedPaneのタブ追加時にそのタブ領域、領域が非表示の場合はスクロールボタンをハイライトするアニメーションで追加位置を知らせるよう設定します。
+summary-ja: JTabbedPaneのタブ追加時にそのタブ領域、領域が非表示の場合はスクロールボタンをハイライトするアニメーションで追加位置を知らせるよう設定します。
+summary-en: When adding a tab to a JTabbedPane, the added position will be indicated by an animation that highlights the tab area, or if the area is hidden, the scroll button.
+image: https://drive.google.com/uc?id=1TgONMnx7Ui87bY2DEa8uVA6lClmVIidO
+---
+* Summary [#summary]
+`JTabbedPane`のタブ追加時にそのタブ領域、領域が非表示の場合はスクロールボタンをハイライトするアニメーションで追加位置を知らせるよう設定します。
+
+#en{{
+When adding a tab to a `JTabbedPane`, the added position is indicated by an animation that highlights the tab area, or the scroll button if the area is hidden.
+}}
+
+#download(https://drive.google.com/uc?id=1TgONMnx7Ui87bY2DEa8uVA6lClmVIidO)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class TabHighlightLayerUI extends LayerUI<JTabbedPane> {
+  private static final int MAX_ALPHA = 32;
+  private final Rectangle highlightRect = new Rectangle();
+  private final Timer animator = new Timer(10, null);
+  private transient ActionListener listener;
+  private int alpha;
+
+  @Override public void installUI(JComponent c) {
+    super.installUI(c);
+    if (c instanceof JLayer) {
+      JLayer<?> layer = (JLayer<?>) c;
+      layer.setLayerEventMask(AWTEvent.HIERARCHY_EVENT_MASK);
+      listener = e -> updateAlpha(layer);
+      animator.addActionListener(listener);
+    }
+  }
+
+  @Override public void uninstallUI(JComponent c) {
+    if (c instanceof JLayer) {
+      ((JLayer<?>) c).setLayerEventMask(0);
+      animator.stop();
+      animator.removeActionListener(listener);
+      alpha = 0;
+    }
+    super.uninstallUI(c);
+  }
+
+  @Override public void paint(Graphics g, JComponent c) {
+    super.paint(g, c);
+    if (alpha > 0) {
+      Graphics2D g2 = (Graphics2D) g.create();
+      g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha / 100f));
+      g2.setPaint(Color.RED);
+      g2.fill(highlightRect);
+      g2.dispose();
+    }
+  }
+
+  @Override protected void processHierarchyEvent(
+        HierarchyEvent e, JLayer<? extends JTabbedPane> l) {
+    super.processHierarchyEvent(e, l);
+    // The same event is also dispatched to all descendants of the added component,
+    // such as the JViewport of a JScrollPane, so ignore everything but the component itself.
+    Component c = e.getComponent();
+    boolean isAdded = Objects.equals(c, e.getChanged())
+        && Objects.equals(e.getChangedParent(), l.getView());
+    if (isAdded && e.getChangeFlags() == HierarchyEvent.PARENT_CHANGED) {
+      EventQueue.invokeLater(() -> startAnimation(l, c));
+    }
+  }
+
+  private void startAnimation(JLayer<? extends JTabbedPane> l, Component c) {
+    JTabbedPane tabs = l.getView();
+    // The JTabbedPane also adds its own children, such as the scroll buttons,
+    // and the tab may already have been removed.
+    int idx = tabs.indexOfComponent(c);
+    if (idx >= 0) {
+      getHighlightBounds(tabs, idx).ifPresent(r -> {
+        l.repaint(highlightRect); // Erase the highlight of the animation in progress
+        highlightRect.setBounds(r);
+        alpha = 0;
+        animator.restart();
+      });
+    }
+  }
+
+  private void updateAlpha(JLayer<?> l) {
+    if (alpha < MAX_ALPHA) {
+      alpha += 1;
+    } else {
+      alpha = 0;
+      animator.stop();
+    }
+    l.paintImmediately(highlightRect);
+  }
+
+  private static Optional<Rectangle> getHighlightBounds(JTabbedPane tabs, int idx) {
+    Rectangle tabRect = tabs.getBoundsAt(idx);
+    // JTabbedPane#getBoundsAt(...) returns the bounds in the JTabbedPane coordinate system
+    return new Rectangle(tabs.getSize()).contains(tabRect)
+        ? Optional.of(tabRect)
+        : getScrollForwardButton(tabs).map(Component::getBounds);
+  }
+
+  // The scrollTabsForward button is placed to the right of the scrollTabsBackward button.
+  private static Optional<JButton> getScrollForwardButton(JTabbedPane tabs) {
+    return Arrays.stream(tabs.getComponents())
+        .filter(JButton.class::isInstance)
+        .map(JButton.class::cast)
+        .max(Comparator.comparingInt(Component::getX));
+  }
+}
+}}
+
+* Description [#description]
+- `JTabbedPane.SCROLL_TAB_LAYOUT`を設定した`JTabbedPane`をラップする`JLayer`を設定
+- `LayerUI#installUI(...)`をオーバーライドして`JLayer#setLayerEventMask(AWTEvent.HIERARCHY_EVENT_MASK)`で階層イベントを取得するよう設定
+- `LayerUI#processHierarchyEvent(...)`をオーバーライドして`JLayer`を設定した`JTabbedPane`の子としてタブコンテンツコンポーネントが追加された後にハイライトアニメーションを開始するよう設定
+-- 階層イベントは追加されたコンポーネントの子孫にも配信される(たとえば`JScrollPane`を追加すると`JViewport`や`JScrollBar`などにも配信される)ので、`HierarchyEvent#getComponent()`と`HierarchyEvent#getChanged()`が一致するイベントのみ処理する
+-- スクロールボタンなど`JTabbedPane`自身が追加する子コンポーネントのイベントも取得するので、`JTabbedPane#indexOfComponent(...)`の戻り値が`-1`の場合は無視する
+- `JTabbedPane#indexOfComponent(...)`で追加されたタブのインデックスを取得し、`JTabbedPane#getBoundsAt(...)`でその領域を取得
+-- 取得したタブ領域が`JTabbedPane`領域内に含まれる場合はそのタブ領域をハイライトする
+-- 取得したタブ領域が`JTabbedPane`領域内に含まれない場合はスクロールボタンの領域をハイライトする
+--- このサンプルではタブは末尾にのみ追加するので、`scrollTabsBackward`ボタンより右側に配置された`scrollTabsForward`ボタンをハイライトする
+- `Timer`を使用してアルファ値を変更しながら`JLayer#paintImmediately(Rectangle)`でハイライト領域を再描画してアニメーションを実行
+-- アニメーション中に別のタブが追加された場合は、以前のハイライト領域を再描画で消去し、アルファ値を`0`に戻してアニメーションをやり直す
+-- `LayerUI#uninstallUI(...)`で`Timer`を停止し、`ActionListener`を削除する
+- `Close all but active`メニューでは、アクティブなタブを再追加するとハイライトアニメーションが開始されるので、それ以外のタブのみを`JTabbedPane#removeTabAt(...)`で削除する
+
+#en{{
+- Set a `JLayer` that wraps a `JTabbedPane` configured with `JTabbedPane.SCROLL_TAB_LAYOUT`
+- Override `LayerUI#installUI(...)` and receive hierarchy events by calling `JLayer#setLayerEventMask(AWTEvent.HIERARCHY_EVENT_MASK)`
+- Override `LayerUI#processHierarchyEvent(...)` to start the highlight animation after a tab content component has been added as a child of the `JTabbedPane` wrapped by the `JLayer`
+    - Hierarchy events are also dispatched to the descendants of the added component (for example, adding a `JScrollPane` also dispatches them to its `JViewport` and `JScrollBar`), so only events where `HierarchyEvent#getComponent()` and `HierarchyEvent#getChanged()` match are processed
+    - Events for child components that the `JTabbedPane` adds by itself, such as the scroll buttons, are also received, so they are ignored when `JTabbedPane#indexOfComponent(...)` returns `-1`
+- Get the index of the added tab with `JTabbedPane#indexOfComponent(...)`, and get its bounds with `JTabbedPane#getBoundsAt(...)`
+    - If the tab bounds are contained in the `JTabbedPane` area, highlight the tab bounds
+    - If the tab bounds are not contained in the `JTabbedPane` area, highlight the bounds of the scroll button
+        - In this example, tabs are only added to the end, so the `scrollTabsForward` button, located to the right of the `scrollTabsBackward` button, is highlighted
+- Use a `Timer` to change the alpha value and repaint the highlight area with `JLayer#paintImmediately(Rectangle)` to run the animation
+    - If another tab is added during the animation, the previous highlight area is repainted to erase it, the alpha value is reset to `0`, and the animation restarts
+    - `LayerUI#uninstallUI(...)` stops the `Timer` and removes its `ActionListener`
+- The `Close all but active` menu item removes only the other tabs with `JTabbedPane#removeTabAt(...)`, because re-adding the active tab would start the highlight animation
+}}
+
+* Reference [#reference]
+- [[JTabbedPaneのタブをドラッグ＆ドロップ>Swing/DnDTabbedPane]]
+
+* Comment [#comment]
+#comment
+#comment

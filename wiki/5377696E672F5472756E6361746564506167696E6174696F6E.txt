@@ -1,0 +1,173 @@
+---
+category: swing
+folder: TruncatedPagination
+title: JTableの行をRowFilterで絞り込み、中間は省略記号で表示するPaginationBarを作成する
+title-en: Creating a Pagination Bar for JTable with RowFilter and Ellipses for Intermediate Pages
+tags: [JTable, RowFilter, JToggleButton]
+author: aterai
+pubdate: 2026-07-27T01:21:39+09:00
+description: JTableの行をRowFilterでページ単位に絞り込み、先頭と末尾のページ番号だけを固定表示して中間を...で省略するページネーションバーを作成します。
+summary-ja: JTableの行をRowFilterでページ単位に絞り込み、先頭と末尾のページ番号だけを固定表示して中間を...で省略するページネーションバーを作成します。
+summary-en: Create a pagination bar that filters JTable rows by page using RowFilter, displaying only the first and last page numbers while using ellipses (...) to represent the intermediate pages.
+image: https://drive.google.com/uc?id=1P-wUNlrlnCOPLnqjXOSdThqupqi8GmrD
+---
+* Summary [#summary]
+`JTable`の行を`RowFilter`でページ単位に絞り込み、先頭と末尾のページ番号だけを固定表示して中間を`...`で省略するページネーションバーを作成します。
+
+#en{{
+Create a pagination bar that filters `JTable` rows by page using `RowFilter`, displaying only the first and last page numbers while using ellipses (...) to represent the intermediate pages.
+}}
+
+#download(https://drive.google.com/uc?id=1P-wUNlrlnCOPLnqjXOSdThqupqi8GmrD)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+/**
+ * Filters {@link #sorter} down to {@code currentPageIndex} and rebuilds
+ * {@link #paginationBar} to match. Every pagination control invokes this method
+ * with its own target page, so it doubles as the pagination bar's click handler.
+ * Must be called on the EDT, since it mutates live Swing components.
+ *
+ * @param itemsPerPage     number of rows shown on a single page
+ * @param currentPageIndex 1-based index of the page to display
+ */
+private void showPage(int itemsPerPage, int currentPageIndex) {
+  sorter.setRowFilter(new RowFilter<TableModel, Integer>() {
+    @Override public boolean include(
+        Entry<? extends TableModel, ? extends Integer> entry) {
+      int ti = currentPageIndex - 1;
+      int ei = entry.getIdentifier();
+      return ti * itemsPerPage <= ei && ei < ti * itemsPerPage + itemsPerPage;
+    }
+  });
+
+  // "maxPageIndex" gives one blank page if the module of the division is not zero.
+  //   pointed out by erServi
+  // e.g. rowCount=100, maxPageIndex=100
+  int rowCount = model.getRowCount();
+  int extraPage = rowCount % itemsPerPage == 0 ? 0 : 1;
+  int maxPageIndex = rowCount / itemsPerPage + extraPage;
+
+  paginationBar.removeAll();
+  if (maxPageIndex <= SINGLE_PAGE_COUNT) {
+    // if I only have one page, Y don't want to see pagination buttons
+    // suggested by erServi
+    return;
+  }
+
+  boolean hasPreviousPage = currentPageIndex > 1;
+  paginationBar.add(
+      createPrevNextButton(itemsPerPage, currentPageIndex - 1, "<", hasPreviousPage));
+
+  paginationBar.add(Box.createHorizontalGlue());
+  ButtonGroup pageButtonGroup = new ButtonGroup();
+  for (int pageIndex : createPageIndexList(currentPageIndex, maxPageIndex)) {
+    if (pageIndex == ELLIPSIS) {
+      paginationBar.add(createEllipsisLabel());
+    } else {
+      AbstractButton pageButton = createPageButton(
+          itemsPerPage, currentPageIndex, pageIndex);
+      paginationBar.add(pageButton);
+      pageButtonGroup.add(pageButton);
+    }
+  }
+  paginationBar.add(Box.createHorizontalGlue());
+
+  boolean hasNextPage = currentPageIndex < maxPageIndex;
+  paginationBar.add(
+      createPrevNextButton(itemsPerPage, currentPageIndex + 1, ">", hasNextPage));
+  paginationBar.revalidate();
+  paginationBar.repaint();
+}
+
+/**
+ * Builds the list of page numbers to render, pinning {@link #EDGE_PAGE_COUNT} pages
+ * at each end and {@link #PAGE_WINDOW_DELTA} pages around {@code currentPageIndex},
+ * collapsing any gap between those visible pages into a single
+ * {@link #ELLIPSIS} entry.
+ *
+ * <p>e.g. {@code currentPageIndex=12, maxPageIndex=21} -&gt;
+ * {@code 1 2 ... 10 11 12 13 14 ... 20 21}
+ */
+private static List<Integer> createPageIndexList(
+    int currentPageIndex, int maxPageIndex) {
+  List<Integer> pageIndexList = new ArrayList<>();
+  int previousIndex = 0;
+  for (int i = 1; i <= maxPageIndex; i++) {
+    boolean isVisible = i <= EDGE_PAGE_COUNT
+        || i > maxPageIndex - EDGE_PAGE_COUNT
+        || isWithinPageWindow(i, currentPageIndex);
+    if (!isVisible) {
+      continue;
+    }
+    if (previousIndex != 0 && i != previousIndex + 1) {
+      pageIndexList.add(ELLIPSIS);
+    }
+    pageIndexList.add(i);
+    previousIndex = i;
+  }
+  return pageIndexList;
+}
+
+// True if pageIndex is within PAGE_WINDOW_DELTA pages of currentPageIndex,
+// in either direction.
+private static boolean isWithinPageWindow(int pageIndex, int currentPageIndex) {
+  return Math.abs(pageIndex - currentPageIndex) <= PAGE_WINDOW_DELTA;
+}
+
+// Non-interactive placeholder shown for a collapsed run of page numbers.
+private static JComponent createEllipsisLabel() {
+  JLabel label = new JLabel("...");
+  label.setForeground(Color.GRAY);
+  label.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
+  return label;
+}
+
+// Toggle button that jumps to targetPageIndex, selected when it is the current page.
+private AbstractButton createPageButton(
+    int itemsPerPage, int currentPageIndex, int targetPageIndex) {
+  AbstractButton button = new JToggleButton(Objects.toString(targetPageIndex)) {
+    @Override public void updateUI() {
+      super.updateUI();
+      setMargin(new Insets(2, 4, 2, 4));
+    }
+  };
+  if (targetPageIndex == currentPageIndex) {
+    button.setSelected(true);
+  }
+  button.addActionListener(e -> showPage(itemsPerPage, targetPageIndex));
+  return button;
+}
+}}
+
+* Description [#description]
+このサンプルでは`JTable`の行を`RowFilter`でページ単位に絞り込むページネーションバーを作成します。ページ数が多い場合でも、先頭と末尾の数ページ、および現在のページの前後数ページだけを`JToggleButton`で表示し、それ以外のページ番号は`...`(省略記号)にまとめて表示します。
+
+- `RowFilter`を使用したページ単位の絞り込みは[[RowFilterでJTableのページ分割>Swing/TablePagination]]と同じで、ページネーションバーのボタンの並びなどが異なる
+-- `TablePagination`は現在のページを中心に固定件数(`LR_PAGE_SIZE`)のページ番号を単純にスクロールさせるだけで、`TruncatedPagination`のような先頭・末尾のページ番号や省略記号(`...`)による表示はない
+-- `TablePagination`はページ番号に`JRadioButton`をリンク風の見た目にカスタマイズして使用しているが、`TruncatedPagination`は見た目のカスタマイズをしない標準の`JToggleButton`を使用している
+-- `TablePagination`は最初のページ・最後のページへ直接ジャンプするボタン(`|<`, `>|`)を持つが、`TruncatedPagination`は先頭・末尾のページ番号が常時表示されるため、そのボタンの代わりに前後移動のみの`<`, `>`ボタンだけを持つ
+- ページ番号ボタンの並びは`createPageIndexList(currentPageIndex, maxPageIndex)`で生成する
+-- 先頭・末尾それぞれ`EDGE_PAGE_COUNT`(`=2`)ページ、現在ページの前後`PAGE_WINDOW_DELTA`(`=2`)ページ分のページ番号のみを対象にし、それ以外の連番が途切れる箇所には`ELLIPSIS`を挿入する
+-- `ELLIPSIS`はページ番号として使用しない`-1`を割り当て、実際の描画時にはクリック不可の`JLabel("...")`に変換する
+-- 例: `currentPageIndex=12, maxPageIndex=21`の場合、`1 2 ... 10 11 12 13 14 ... 20 21`という並びになる
+
+#en{{
+Filters the rows of a `JTable` page by page with a `RowFilter`, pinning only the page numbers at the start and end while collapsing the pages in between into an ellipsis ("...")
+
+- The page-based filtering using `RowFilter` is the same as in the [[JTable Pagination with RowFilter > Swing/TablePagination]] example, though the layout of the pagination bar buttons differs.
+    - `TablePagination` simply scrolls a fixed number of page-number buttons (`LR_PAGE_SIZE`) centered on the current page, with no pinned start/end pages and no ellipsis
+    - `TablePagination` customizes `JRadioButton` to look like hyperlinks for its page numbers, whereas `TruncatedPagination` uses a plain, unstyled `JToggleButton`
+    - `TablePagination` has buttons that jump directly to the first/last page (`|<`, `>|`), while `TruncatedPagination` always shows the first/last page numbers instead, so it only needs simple previous/next buttons (`<`, `>`)
+- `createPageIndexList(currentPageIndex, maxPageIndex)` builds the list of page numbers to render
+    - It only keeps `EDGE_PAGE_COUNT` (= 2) pages at each end and `PAGE_WINDOW_DELTA` (= 2) pages around the current page, inserting `ELLIPSIS` wherever the remaining sequence of page numbers is not contiguous
+    - `ELLIPSIS` uses the sentinel value `-1` (not a valid page number) and is converted into a non-clickable `JLabel` showing `"..."` at render time
+    - e.g. for `currentPageIndex=12, maxPageIndex=21` the result is `1 2 ... 10 11 12 13 14 ... 20 21`
+}}
+
+* Reference [#reference]
+- [[RowFilterでJTableのページ分割>Swing/TablePagination]]
+
+* Comment [#comment]
+#comment
+#comment

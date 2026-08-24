@@ -2,14 +2,21 @@
 category: swing
 folder: JWindowFocus
 title: JWindow内にフォーカス可能なコンポーネントを配置する
+title-en: Place a focusable component in a JWindow
 tags: [JWindow, Focus, JFrame, JPopupMenu]
 author: aterai
 pubdate: 2021-02-22T08:23:09+09:00
 description: JWindowや装飾なしのJFrame、JPopupMenuなどにフォーカス可能なコンポーネントを配置するテストを実行します。
+summary-ja: JWindowや装飾なしのJFrame、JPopupMenuなどにフォーカス可能なコンポーネントを配置するテストを実行します。
+summary-en: Test placing a focusable component in a JWindow, an undecorated JFrame, a JPopupMenu, and so on.
 image: https://drive.google.com/uc?id=1tjnD9mtXy7CD07S9aW8kNU7FyC25yk00
 ---
 * Summary [#summary]
 `JWindow`や装飾なしの`JFrame`、`JPopupMenu`などにフォーカス可能なコンポーネントを配置するテストを実行します。
+
+#en{{
+Test placing a focusable component in a `JWindow`, an undecorated `JFrame`, a `JPopupMenu`, and so on.
+}}
 
 #download(https://drive.google.com/uc?id=1tjnD9mtXy7CD07S9aW8kNU7FyC25yk00)
 
@@ -42,6 +49,15 @@ button4.addActionListener(e -> {
 -- 親`JFrame`内にポップアップする`LightWeightPopup`で`JPopupMenu#pack()`を実行すると子の`JTextArea`からフォーカスが移動してしまうので`JTextArea#requestFocusInWindow()`で再設定する必要がある
 -- 親`JFrame`外にポップアップする`HeavyWeightPopup`で`JPopupMenu#pack()`を実行すると一瞬親`JFrame`タイトルバーの描画などが乱れる
 
+#en{{
+- `JPopupMenu`
+    - Places a `JTextArea` in a `JPopupMenu` as a focusable component
+    - Clicking the title bar or similar of the parent `JFrame` automatically hides the `JPopupMenu`
+    - A `JPopupMenu` cannot be opened from the child `JTextArea` placed in the `JPopupMenu`
+    - When `JPopupMenu#pack()` is executed on a `LightWeightPopup` displayed inside the parent `JFrame`, the focus moves away from the child `JTextArea`, so it must be set again with `JTextArea#requestFocusInWindow()`
+    - When `JPopupMenu#pack()` is executed on a `HeavyWeightPopup` displayed outside the parent `JFrame`, the painting of the parent `JFrame` title bar and others is disturbed for a moment
+}}
+
 #code{{
 button1.addActionListener(e -> {
   JButton b = (JButton) e.getSource();
@@ -62,6 +78,14 @@ button1.addActionListener(e -> {
 -- 親`JFrame`がアクティブ`Window`でなくなるためグローバルフォーカスが外れて親`JFrame`のタイトルバーの描画などが変化する
 -- `JTextArea`外をクリックして編集終了と合わせて`JFrame`を閉じる場合、親`JFrame`に`MouseListener`や`ComponentListener`を追加する必要がある
 --- 親`JFrame`のタイトルバーをクリックしてもそのイベントを取得する方法がない？ため、その動作で`JTextArea`を閉じることができない
+
+#en{{
+- `JFrame#setUndecorated(true)`
+    - Places a `JTextArea` as a focusable component in a `JFrame` whose decorations such as the title bar are hidden with `JFrame#setUndecorated(true)`
+    - Since the parent `JFrame` is no longer the active `Window`, it loses the global focus, and the painting of its title bar and others changes
+    - To finish editing and close the `JFrame` when the area outside the `JTextArea` is clicked, a `MouseListener`, a `ComponentListener`, and so on need to be added to the parent `JFrame`
+        - There seems to be no way to receive the event when the title bar of the parent `JFrame` is clicked, so the `JTextArea` cannot be closed by that action
+}}
 
 #code{{
 JButton button2 = new JButton("JFrame#setUndecorated(true)");
@@ -90,6 +114,15 @@ button2.addActionListener(e -> {
 -- `JWindow#setFocusableWindowState(true)`を指定しても効果がない？
 -- 非表示の`JFrame`が別途表示された後(このサンプルでは`button2`や`button4`が実行された後)ならマウスで`JTextArea`の文字列を選択することなどが可能になる
 
+#en{{
+- `JWindow()`
+    - Places a `JTextArea` in a `JWindow` as a focusable component
+    - Since no parent `JFrame` is specified, a hidden `JFrame` becomes the parent frame, and the component placed in the `JWindow` cannot receive focus
+        - [https://docs.oracle.com/javase/tutorial/uiswing/misc/focus.html How to Use the Focus Subsystem (The Java™ Tutorials > Creating a GUI With JFC/Swing > Using Other Swing Features)]
+    - Specifying `JWindow#setFocusableWindowState(true)` does not seem to have any effect
+    - After the hidden `JFrame` has been displayed separately (after `button2` or `button4` has been executed in this example), it becomes possible, for example, to select text in the `JTextArea` with the mouse
+}}
+
 #code{{
 JButton button3 = new JButton("JWindow()");
 button3.addActionListener(e -> {
@@ -116,6 +149,15 @@ button3.addActionListener(e -> {
 -- `JTextArea`外をクリックして編集終了と合わせて`JWindow`を閉じる場合、親`JFrame`に`MouseListener`や`ComponentListener`を追加する必要がある
 --- 装飾なしの`JFrame`と同様に親`JFrame`のタイトルバーをクリックしてもそのイベントを取得する方法がない？ため、その動作で`JTextArea`を閉じることができない
 -- `JWindow#setAlwaysOnTop(true)`を設定していると別アプリケーションのウィンドウが重なってもその手前にセルエディタが表示されることになるので、代わりに`Window#setModalExclusionType(Dialog.ModalExclusionType.APPLICATION_EXCLUDE)`を設定して回避
+
+#en{{
+- `JWindow(owner)`
+    - Creates a `JWindow` with the visible parent `JFrame` as its owner, and places a `JTextArea` in it as a focusable component
+    - Since the parent `JFrame` remains the active `Window`, the painting of its title bar and others does not change
+    - To finish editing and close the `JWindow` when the area outside the `JTextArea` is clicked, a `MouseListener`, a `ComponentListener`, and so on need to be added to the parent `JFrame`
+        - As with the undecorated `JFrame`, there seems to be no way to receive the event when the title bar of the parent `JFrame` is clicked, so the `JTextArea` cannot be closed by that action
+    - If `JWindow#setAlwaysOnTop(true)` is set, the cell editor is displayed in front even when a window of another application overlaps it, so this is avoided by setting `Window#setModalExclusionType(Dialog.ModalExclusionType.APPLICATION_EXCLUDE)` instead
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/tutorial/uiswing/misc/focus.html How to Use the Focus Subsystem (The Java™ Tutorials > Creating a GUI With JFC/Swing > Using Other Swing Features)]

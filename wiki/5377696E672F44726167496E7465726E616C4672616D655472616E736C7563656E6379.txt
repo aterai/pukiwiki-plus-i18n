@@ -2,21 +2,43 @@
 category: swing
 folder: DragInternalFrameTranslucency
 title: JInternalFrameがマウスドラッグで移動中はそのフレームを半透明に変更する
+title-en: Make JInternalFrame semi-transparent while it is being dragged with the mouse
 tags: [JInternalFrame, JDesktopPane, DesktopManager]
 author: aterai
 pubdate: 2022-01-17T05:22:52+09:00
 description: JInternalFrameがマウスドラッグで移動中の場合はそのフレームを半透明に変更して背景が確認できるよう設定します。
+summary-ja: JInternalFrameがマウスドラッグで移動中の場合はそのフレームを半透明に変更して背景が確認できるよう設定します。
+summary-en: When a JInternalFrame is being moved by mouse dragging, the frame is made semi-transparent so that the background behind it can be seen.
 image: https://drive.google.com/uc?id=190_fQzLU52FgANH4SrQqL-psTVSgQ0RS
 ---
 * Summary [#summary]
 `JInternalFrame`がマウスドラッグで移動中の場合はそのフレームを半透明に変更して背景が確認できるよう設定します。
 
+#en{{
+When a `JInternalFrame` is being moved by mouse dragging, the frame is made semi-transparent so that the background behind it can be seen.
+}}
+
 #download(https://drive.google.com/uc?id=190_fQzLU52FgANH4SrQqL-psTVSgQ0RS)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JDesktopPane desktop = new JDesktopPane();
-desktop.setDesktopManager(new DefaultDesktopManager() {
+class DragDesktopManager extends DefaultDesktopManager {
+  private final JDesktopPane desktop;
+  private JComponent draggingFrame;
+
+  protected DragDesktopManager(JDesktopPane desktop) {
+    super();
+    this.desktop = desktop;
+  }
+
+  private void setDraggingFrame(JComponent f) {
+    draggingFrame = f;
+  }
+
+  public boolean isDraggingFrame(JComponent f) {
+    return f != null && Objects.equals(draggingFrame, f);
+  }
+
   @Override public void beginDraggingFrame(JComponent f) {
     setDraggingFrame(f);
     super.beginDraggingFrame(f);
@@ -38,23 +60,39 @@ desktop.setDesktopManager(new DefaultDesktopManager() {
     setDraggingFrame(null);
     desktop.setDragMode(JDesktopPane.LIVE_DRAG_MODE);
     super.endResizingFrame(f);
+    // The bounds may not change (e.g. just clicking the border), so repaint
+    // explicitly to clear the semi-transparent state
+    f.repaint();
   }
-});
+}
 }}
 
 * Description [#description]
-- `DesktopManager#beginDraggingFrame(...)`をオーバーライドしてマウスでドラッグ中の`JInternalFrame`を記憶
+- `DefaultDesktopManager`を継承する`DragDesktopManager`を作成し、`DesktopManager#beginDraggingFrame(...)`をオーバーライドしてマウスでドラッグ中の`JInternalFrame`を記憶
 -- `DefaultDesktopManager`では`JInternalFrame#isDragging`を切り替えているが、このフィールドはパッケージプライベートなのでこのサンプルでは使用できない
+- `JInternalFrame#paintComponent(...)`をオーバーライドして`JInternalFrame#getDesktopPane()`から取得した`DragDesktopManager`で自身がドラッグ中と判定された場合は半透明で描画する
+-- `paintComponent(...)`に渡された`Graphics`は境界や子コンポーネントの描画にも使用されるので、ここで`AlphaComposite`を設定するとフレーム全体が半透明になる
+-- 半透明化することで`JDesktopPane#setDragMode(JDesktopPane.OUTLINE_DRAG_MODE)`のアウトラインモードにしなくても移動中の背景が確認しやすくなる
 
-- `JInternalFrame#paintComponent(...)`をオーバーライドして自身がドラッグ中の場合は半透明で描画する
--- 半透明化することで`JDesktop#setDragMode(JDesktopPane.OUTLINE_DRAG_MODE)`のアウトラインモードにしなくても移動中の背景が確認しやすくなる
+#en{{
+- Create a `DragDesktopManager` that extends `DefaultDesktopManager` and override `DesktopManager#beginDraggingFrame(...)` to remember the `JInternalFrame` being dragged with the mouse
+    - `DefaultDesktopManager` toggles `JInternalFrame#isDragging`, but this field is package-private and cannot be used in this example
+- Override `JInternalFrame#paintComponent(...)` to paint the frame semi-transparently when the `DragDesktopManager` obtained from `JInternalFrame#getDesktopPane()` reports that the frame itself is being dragged
+    - The `Graphics` passed to `paintComponent(...)` is also used to paint the border and child components, so setting an `AlphaComposite` here makes the entire frame semi-transparent
+    - Making the frame semi-transparent makes the background easier to see while moving, without switching to the outline mode with `JDesktopPane#setDragMode(JDesktopPane.OUTLINE_DRAG_MODE)`
+}}
+
 #code{{
 JInternalFrame frame = new JInternalFrame(title, true, true, true, true) {
   @Override protected void paintComponent(Graphics g) {
     // if (isDragging) { // JInternalFrame#isDragging: package private
-    if (getDraggingFrame() == this) {
-      ((Graphics2D) g).setComposite(
-          AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .2f));
+    JDesktopPane desktop = getDesktopPane();
+    DesktopManager m = desktop == null ? null : desktop.getDesktopManager();
+    if (m instanceof DragDesktopManager && ((DragDesktopManager) m).isDraggingFrame(this)) {
+      // The same Graphics is also used to paint the border and children,
+      // so the whole frame is drawn semi-transparent
+      AlphaComposite comp = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .2f);
+      ((Graphics2D) g).setComposite(comp);
     }
     super.paintComponent(g);
   }
@@ -62,12 +100,20 @@ JInternalFrame frame = new JInternalFrame(title, true, true, true, true) {
 }}
 
 - `DesktopManager#endDraggingFrame(...)`をオーバーライドしてマウスでドラッグ中の`JInternalFrame`の参照をクリアし、自身を再描画
--- `JDesktopPane.LIVE_DRAG_MODE`ではドラッグ移動終了後自動的に再描画は実行されないので、ここで`JInternalFrame.repaint()`を実行しないとフレームが半透明のままになってしまう
-
-----
+-- `JDesktopPane.LIVE_DRAG_MODE`ではドラッグ移動終了後自動的に再描画は実行されないので、ここで`JInternalFrame#repaint()`を実行しないとフレームが半透明のままになってしまう
 - 同様に`DesktopManager#beginResizingFrame(...)`、`DesktopManager#endResizingFrame(...)`をオーバーライドしてリサイズ中の`JInternalFrame`を半透明に変更することも可能
-- このサンプルではリサイズ中の半透明と合わせて`JDesktop#setDragMode(...)`でリサイズ中開始時に`JDesktopPane.OUTLINE_DRAG_MODE`、リサイズ終了時に`JDesktopPane.LIVE_DRAG_MODE`に切り替えている
+-- リサイズ終了時にフレームのサイズが変化しない(縁をクリックしただけなど)場合は自動的に再描画されないので、`endResizingFrame(...)`でも`JInternalFrame#repaint()`を実行する
+- このサンプルではリサイズ中の半透明と合わせて`JDesktopPane#setDragMode(...)`でリサイズ開始時に`JDesktopPane.OUTLINE_DRAG_MODE`、リサイズ終了時に`JDesktopPane.LIVE_DRAG_MODE`に切り替えている
 -- [[JInternalFrameのリサイズ中に表示されるアウトラインを点線に変更する>Swing/OutlineDragStroke]]
+
+#en{{
+- Override `DesktopManager#endDraggingFrame(...)` to clear the reference to the `JInternalFrame` being dragged with the mouse and repaint the frame
+    - In `JDesktopPane.LIVE_DRAG_MODE`, no repaint is performed automatically after the drag move ends, so the frame would remain semi-transparent unless `JInternalFrame#repaint()` is called here
+- Similarly, `DesktopManager#beginResizingFrame(...)` and `DesktopManager#endResizingFrame(...)` can be overridden to make the `JInternalFrame` semi-transparent while it is being resized
+    - If the frame size does not change when resizing ends (e.g. just clicking the border), it is not repainted automatically, so `JInternalFrame#repaint()` is also called in `endResizingFrame(...)`
+- In this example, along with the semi-transparency during resizing, `JDesktopPane#setDragMode(...)` switches to `JDesktopPane.OUTLINE_DRAG_MODE` when resizing starts and back to `JDesktopPane.LIVE_DRAG_MODE` when resizing ends
+    - [[JInternalFrameのリサイズ中に表示されるアウトラインを点線に変更する>Swing/OutlineDragStroke]]
+}}
 
 * Reference [#reference]
 - [[JInternalFrameを半透明にする>Swing/TransparentFrame]]

@@ -2,14 +2,21 @@
 category: swing
 folder: DropFileOnFileChooser
 title: JFileChooserにTransferHandlerを設定してFileをドロップ可能にする
+title-en: Set a TransferHandler in JFileChooser to enable dropping files
 tags: [JFileChooser, TransferHandler, File, DragAndDrop]
 author: aterai
 pubdate: 2019-10-21T16:31:38+09:00
 description: JFileChooserにTransferHandlerを設定してFileやDirectoryをドロップ可能にします。
+summary-ja: JFileChooserにTransferHandlerを設定してFileやDirectoryをドロップ可能にします。
+summary-en: Set a TransferHandler in JFileChooser to enable drag-and-drop of files and directories.
 image: https://drive.google.com/uc?id=1NA-vGQgCHGvMjG9nrxYwpTVuYCIgeFFZ
 ---
 * Summary [#summary]
 `JFileChooser`に`TransferHandler`を設定して`File`や`Directory`をドロップ可能にします。
+
+#en{{
+Set a `TransferHandler` in `JFileChooser` to enable drag-and-drop of files and directories.
+}}
 
 #download(https://drive.google.com/uc?id=1NA-vGQgCHGvMjG9nrxYwpTVuYCIgeFFZ)
 
@@ -21,31 +28,57 @@ class FileChooserTransferHandler extends TransferHandler {
   @Override public boolean canImport(TransferSupport support) {
     boolean canDrop = support.isDataFlavorSupported(DataFlavor.javaFileListFlavor);
     boolean isTarget = support.getComponent() instanceof JFileChooser;
+    // boolean isMultiSelection = true;
+    // if (isTarget && canDrop) {
+    //   try {
+    //     JFileChooser fc = (JFileChooser) support.getComponent();
+    //     // XXX: java.awt.dnd.InvalidDnDOperationException: No drop current
+    //     List<?> list = (List<?>) support.getTransferable()
+    //         .getTransferData(DataFlavor.javaFileListFlavor);
+    //     isMultiSelection = list.size() != 1;
+    //   } catch (IOException | UnsupportedFlavorException ex) {
+    //     ex.printStackTrace();
+    //   }
+    // }
     return support.isDrop() && canDrop && isTarget; // && !isMultiSelection;
   }
 
   @Override public boolean importData(TransferSupport support) {
+    File[] files = getFiles(support.getTransferable());
+    Component c = support.getComponent();
+    boolean ret = c instanceof JFileChooser && files.length > 0;
+    if (ret) {
+      updateSelectedFiles((JFileChooser) c, files);
+    }
+    return ret;
+  }
+
+  private static File[] getFiles(Transferable transferable) {
+    Object data;
     try {
-      JFileChooser fc = (JFileChooser) support.getComponent();
-      List<?> list = (List<?>) support.getTransferable()
-          .getTransferData(DataFlavor.javaFileListFlavor);
-      File[] files = new File[list.size()];
-      for (int i = 0; i < list.size(); i++) {
-        files[i] = (File) list.get(i);
-      }
-      if (fc.isMultiSelectionEnabled()) {
-        fc.setSelectedFiles(files);
-      } else {
-        File f = files[0];
-        if (f.isDirectory()) {
-          fc.setCurrentDirectory(f);
-        } else {
-          fc.setSelectedFile(f);
-        }
-      }
-      return true;
+      data = transferable.getTransferData(DataFlavor.javaFileListFlavor);
     } catch (IOException | UnsupportedFlavorException ex) {
-      return false;
+      data = Collections.emptyList();
+    }
+    // Skip unexpected elements instead of throwing ClassCastException
+    return data instanceof List<?>
+        ? ((List<?>) data).stream()
+            .filter(File.class::isInstance)
+            .map(File.class::cast)
+            .toArray(File[]::new)
+        : new File[0];
+  }
+
+  private static void updateSelectedFiles(JFileChooser fileChooser, File... files) {
+    if (fileChooser.isMultiSelectionEnabled()) {
+      fileChooser.setSelectedFiles(files);
+    } else {
+      File file = files[0];
+      if (file.isDirectory()) {
+        fileChooser.setCurrentDirectory(file);
+      } else {
+        fileChooser.setSelectedFile(file);
+      }
     }
   }
 }
@@ -56,13 +89,32 @@ class FileChooserTransferHandler extends TransferHandler {
 -- `JFileChooser`の`JTextField`に文字列はドロップ可能だがファイルはドロップ不可
 - `TransferHandler`
 -- `JFileChooser`内の`JTable`、`JList`、`JTextField`以外にファイルをドロップ可能にする`TransferHandler`を設定
+-- `TransferHandler#importData(...)`で`DataFlavor.javaFileListFlavor`のデータを取得し、`File`以外の要素は除外して`File`配列に変換
 -- `JFileChooser#setMultiSelectionEnabled(true)`の場合、選択された複数ファイル(ディレクトリを除く)のファイル名が`JTextField`に表示される
 -- `JFileChooser#setMultiSelectionEnabled(false)`の場合、選択された複数ファイルの先頭ファイルがドロップの対象になる
 --- ドロップの対象ファイルがディレクトリの場合、`JFileChooser#setCurrentDirectory(dir)`でカレントディレクトリを変更
 --- ドロップの対象ファイルがファイルの場合、`JFileChooser#setSelectedFile(file)`で選択ファイルを変更
+- `isMultiSelection`チェックボックスで複数選択を有効にして`JFileChooser`を閉じた場合、`JFileChooser#getSelectedFiles()`で取得したすべての選択ファイルを`JTextArea`に表示
+
+#en{{
+- `Default`
+    - Strings can be dropped onto the `JTextField` in `JFileChooser`, but files cannot
+- `TransferHandler`
+    - Set a `TransferHandler` that allows files to be dropped onto `JFileChooser` areas other than the `JTable`, `JList`, and `JTextField`
+    - In `TransferHandler#importData(...)`, get the `DataFlavor.javaFileListFlavor` data and convert it to a `File` array, skipping non-`File` elements
+    - With `JFileChooser#setMultiSelectionEnabled(true)`, the names of the dropped files (excluding directories) are shown in the `JTextField`
+    - With `JFileChooser#setMultiSelectionEnabled(false)`, only the first of the dropped files is used
+        - If the target is a directory, change the current directory with `JFileChooser#setCurrentDirectory(dir)`
+        - If the target is a file, change the selected file with `JFileChooser#setSelectedFile(file)`
+- When the `isMultiSelection` check box enables multi-selection and the `JFileChooser` is approved, all selected files obtained by `JFileChooser#getSelectedFiles()` are shown in the `JTextArea`
+}}
 
 ----
 - 以下のように`TransferHandler#canImport(...)`をオーバーライドして複数ファイルが選択されている場合はドロップを拒否すると、`InvalidDnDOperationException: No drop current`が発生する？
+
+#en{{
+- Overriding `TransferHandler#canImport(...)` as shown below to reject the drop when multiple files are selected seems to throw `InvalidDnDOperationException: No drop current`
+}}
 
 #code{{
 class FileChooserTransferHandler extends TransferHandler {

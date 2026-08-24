@@ -2,10 +2,13 @@
 category: swing
 folder: JumpToClickedPositionSlider
 title: JSliderでクリックした位置にノブをスライド
+title-en: Slide the knob to the position you clicked in JSlider
 tags: [JSlider, MouseMotionListener, MouseListener]
 author: aterai
 pubdate: 2009-07-27T11:47:16+09:00
 description: JSliderをマウスでクリックした場合、その位置にノブをスライド、続けてドラッグ可能にします。
+summary-ja: JSliderをマウスでクリックした場合、その位置にノブをスライド、続けてドラッグ可能にします。
+summary-en: When you click on JSlider with the mouse, the knob slides to that position and becomes draggable.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTOt05WV7I/AAAAAAAAAc0/Eobj6KIAQzk/s800/JumpToClickedPositionSlider.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2009/11/jump-to-clicked-position-jslider.html
@@ -14,41 +17,37 @@ hreflang:
 * Summary [#summary]
 `JSlider`をマウスでクリックした場合、その位置にノブをスライド、続けてドラッグ可能にします。
 
+#en{{
+When you click on `JSlider` with the mouse, the knob slides to that position and becomes draggable.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTOt05WV7I/AAAAAAAAAc0/Eobj6KIAQzk/s800/JumpToClickedPositionSlider.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-slider.setUI(new MetalSliderUI() {
-  @Override protected TrackListener createTrackListener(JSlider slider) {
-    return new TrackListener() {
-      @Override public void mousePressed(MouseEvent e) {
-        if (UIManager.getBoolean("Slider.onlyLeftMouseButtonDrag")
-              && SwingUtilities.isLeftMouseButton(e)) {
-          JSlider slider = (JSlider) e.getComponent();
-          switch (slider.getOrientation()) {
-          case SwingConstants.VERTICAL:
-            slider.setValue(valueForYPosition(e.getY()));
-            break;
-          case SwingConstants.HORIZONTAL:
-            slider.setValue(valueForXPosition(e.getX()));
-            break;
-          default:
-            throw new IllegalArgumentException(
-                "orientation must be one of: VERTICAL, HORIZONTAL");
-          }
-          super.mousePressed(e); //isDragging = true;
-          super.mouseDragged(e);
-        } else {
-          super.mousePressed(e);
-        }
-      }
-
-      @Override public boolean shouldScroll(int direction) {
-        return false;
-      }
-    };
+class JumpToClickedPositionSlider extends JSlider {
+  protected JumpToClickedPositionSlider(int orientation, int min, int max, int value) {
+    super(orientation, min, max, value);
   }
-});
+
+  @Override protected void processMouseEvent(MouseEvent e) {
+    if (e.getID() == MouseEvent.MOUSE_PRESSED && isJumpEvent(e)) {
+      setValue(getValueForPoint(e.getPoint()));
+    }
+    super.processMouseEvent(e);
+  }
+
+  private boolean isJumpEvent(MouseEvent e) {
+    return isEnabled() && getUI() instanceof BasicSliderUI
+        && SwingUtilities.isLeftMouseButton(e);
+  }
+
+  private int getValueForPoint(Point pt) {
+    BasicSliderUI ui = (BasicSliderUI) getUI();
+    boolean horizontal = getOrientation() == HORIZONTAL;
+    return horizontal ? ui.valueForXPosition(pt.x) : ui.valueForYPosition(pt.y);
+  }
+}
 }}
 
 * Description [#description]
@@ -58,13 +57,40 @@ slider.setUI(new MetalSliderUI() {
 -- ノブ以外の場所をクリックするとタイマーでノブの幅分だけその方向に移動
 - 縦右、横下の`JSlider`:
 -- クリックした位置までスライドし継続してドラッグ可能
---- 目盛の間隔が広い場合、ノブがスナップされてマウスカーソルからはずれてしまい継続ドラッグがキャンセルされる場合がある
+-- `JSlider#processMouseEvent(MouseEvent)`をオーバーライドし、`MOUSE_PRESSED`をスーパークラスに委譲する前にクリック位置から求めた値を`JSlider#setValue(int)`で設定する
+--- `BasicSliderUI.TrackListener#mousePressed(...)`は、マウスがノブ(`thumbRect`)の内側で押された場合のみノブのドラッグを開始し、それ以外の場合はブロックスクロールを実行する
+--- 値を先に更新すると`BasicSliderUI`の`ChangeListener`から`BasicSliderUI#calculateThumbLocation()`が呼ばれてノブがマウスカーソルの位置に移動するため、`TrackListener`は通常のノブのドラッグを開始し、`BasicSliderUI#shouldScroll(int)`は`false`を返すのでブロックスクロールも発生しない
+--- ドラッグ、マウスのリリース、ノブの`PRESSED`やロールオーバー状態の描画などはすべて`LookAndFeel`側の`TrackListener`が処理するため、デフォルトの`JSlider`と同じ操作感、外観になる
+-- マウスカーソルの座標から値への変換には`public`な`BasicSliderUI#valueForXPosition(int)`と`BasicSliderUI#valueForYPosition(int)`を使用するので、`protected`な`thumbRect`や`TrackListener`にアクセスする必要がなく、`SliderUI`のサブクラスを作成しなくてもよい
+--- 以前のバージョンでは`MetalSliderUI`、`com.sun.java.swing.plaf.windows.WindowsSliderUI`、`BasicSliderUI`を継承して`TrackListener#mousePressed(...)`と`TrackListener#shouldScroll(int)`をオーバーライドしていたが、この方法は`LookAndFeel`ごとに`SliderUI`のサブクラスが必要で、`NimbusLookAndFeel`など`BasicSliderUI`を直接継承しない`LookAndFeel`では外観が変化してしまう
+-- 目盛の間隔が広い場合、ノブがスナップされてマウスカーソルからはずれてしまい継続ドラッグがキャンセルされる場合がある
+--- `JSlider#setSnapToTicks(true)`をドラッグ中にも適用する場合は[[JSliderのSnapToTicksをマウスのドラッグでも適用する>Swing/SnapToTicksDrag]]のように`MOUSE_PRESSED`などを消費する方法を使用する
+
+#en{{
+- `JSlider` on the left (vertical) and at the top (horizontal):
+    - Default
+    - Clicking directly on the knob makes it draggable
+    - Clicking outside the knob moves it in that direction by the knob width with a timer
+- `JSlider` on the right (vertical) and at the bottom (horizontal):
+    - The knob slides to the clicked position and remains draggable
+    - Override `JSlider#processMouseEvent(MouseEvent)` and set the value calculated from the clicked position with `JSlider#setValue(int)` before delegating `MOUSE_PRESSED` to the superclass
+        - `BasicSliderUI.TrackListener#mousePressed(...)` starts a knob drag only if the mouse is pressed inside the knob (`thumbRect`) and performs a block scroll otherwise
+        - Updating the value first calls `BasicSliderUI#calculateThumbLocation()` from the `ChangeListener` of `BasicSliderUI` and moves the knob under the mouse cursor, so the `TrackListener` starts a normal knob drag and `BasicSliderUI#shouldScroll(int)` returns `false`, meaning no block scroll occurs
+        - The drag, the mouse release, and the painting of the `PRESSED` and rollover states of the knob are all handled by the `TrackListener` of the `LookAndFeel`, so the behavior and the appearance are the same as those of the default `JSlider`
+    - Converting the mouse cursor location into a value only uses the `public` `BasicSliderUI#valueForXPosition(int)` and `BasicSliderUI#valueForYPosition(int)`, so there is no need to access the `protected` `thumbRect` or `TrackListener`, and no `SliderUI` subclass is required
+        - A previous version extended `MetalSliderUI`, `com.sun.java.swing.plaf.windows.WindowsSliderUI` and `BasicSliderUI` to override `TrackListener#mousePressed(...)` and `TrackListener#shouldScroll(int)`, but that approach needs one `SliderUI` subclass per `LookAndFeel` and changes the appearance under a `LookAndFeel` that does not directly extend `BasicSliderUI`, such as `NimbusLookAndFeel`
+    - If the tick spacing is wide, the knob is snapped away from the mouse cursor and the continuous drag may be canceled
+        - To apply `JSlider#setSnapToTicks(true)` while dragging as well, consume `MOUSE_PRESSED` and so on as in [Apply JSlider's SnapToTicks to mouse drags as well](SnapToTicksDrag.html)
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/518471/jslider-question-position-after-leftclick JSlider question: Position after leftclick - Stack Overflow]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicSliderUI.TrackListener.html BasicSliderUI.TrackListener (Java Platform SE 8)]
 - [[JScrollBarのトラック内でクリックした位置につまみを移動する>Swing/AllowsAbsolutePositioning]]
 -- `JScrollBar`の場合、`UIManager.put("ScrollBar.allowsAbsolutePositioning", Boolean.TRUE);`を設定すると中ボタンクリックで絶対位置移動と続けてドラッグが可能になる
 
 * Comment [#comment]
 #comment
+- `SliderUI`のサブクラスを作成せず`JSlider#processMouseEvent(...)`のオーバーライドのみで実装するよう変更。 -- &user(aterai); &new{2026-08-24 (月) 17:22:36};
+
 #comment

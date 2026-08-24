@@ -2,65 +2,91 @@
 category: swing
 folder: SortableTable
 title: JTableのソート
+title-en: Sort a JTable
 tags: [JTable, JTableHeader]
 author: aterai
 pubdate: 2004-01-05
 description: JTableのカラムヘッダをクリックすることで、行表示を降順、昇順にソートします。
+summary-ja: JTableのカラムヘッダをクリックすることで、行表示を降順、昇順にソートします。
+summary-en: Sorts the rows of a JTable in descending or ascending order when a column header is clicked.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTTXXYDR5I/AAAAAAAAAkQ/DeBHN6piDhQ/s800/SortableTable.png
 ---
 * Summary [#summary]
 `JTable`のカラムヘッダをクリックすることで、行表示を降順、昇順にソートします。以下のサンプルは、%%[http://www2.gol.com/users/tame/swing/examples/JTableExamples5.html SortableTableExample]%%を参考にして作成しています。
+
+#en{{
+Sorts the rows of a `JTable` in descending or ascending order when a column header is clicked. The following example is based on %%[http://www2.gol.com/users/tame/swing/examples/JTableExamples5.html SortableTableExample]%%.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTTXXYDR5I/AAAAAAAAAkQ/DeBHN6piDhQ/s800/SortableTable.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class SortableTableModel extends DefaultTableModel {
-  public SortableTableModel(String[] str, int row) {
-    super(str, row);
-  }
-
-  public void sortByColumn(int column, boolean isAscent) {
-    Collections.sort(
-      getDataVector(),
-      new ColumnComparator(column, isAscent));
+  @SuppressWarnings({"unchecked", "JdkObsolete"})
+  public final void sortByColumn(int column, boolean ascending) {
+    getDataVector().sort(new ColumnComparator(column, ascending));
     fireTableDataChanged();
   }
 }
 
 class ColumnComparator implements Comparator<Object>, Serializable {
   private static final long serialVersionUID = 1L;
-  protected final int index;
-  protected final boolean ascending;
+  private final int index;
+  private final boolean ascending;
 
   protected ColumnComparator(int index, boolean ascending) {
     this.index = index;
     this.ascending = ascending;
   }
 
-  @SuppressWarnings("unchecked")
   @Override public int compare(Object one, Object two) {
-    if (one instanceof List && two instanceof List) {
-      Comparable<Object> o1 =
-        (Comparable<Object>) ((List<Object>) one).get(index);
-      Comparable<Object> o2 =
-        (Comparable<Object>) ((List<Object>) two).get(index);
-      int c = Objects.compare(
-          o1, o2, Comparator.nullsFirst(
-            Comparator.<Comparable<Object>>naturalOrder()));
-      return c * (ascending ? 1 : -1);
-    }
-    return 0;
+    return one instanceof List && two instanceof List
+        ? columnCompare((List<?>) one, (List<?>) two) : 0;
+  }
+
+  @SuppressWarnings("unchecked")
+  private int columnCompare(List<?> one, List<?> two) {
+    Comparable<Object> o1 = (Comparable<Object>) one.get(index);
+    Comparable<Object> o2 = (Comparable<Object>) two.get(index);
+    int c = Objects.compare(o1, o2, Comparator.nullsFirst(Comparator.naturalOrder()));
+    return ascending ? c : -c;
+  }
 }
 }}
 
 * Description [#description]
 上記のサンプルでは、各カラムヘッダのクリックでソート可能になっています。
 
+- `SortableTableModel#sortByColumn(...)`で`DefaultTableModel#getDataVector()`の行データを`ColumnComparator`を使用してソートし、`fireTableDataChanged()`で`JTable`を更新
+- `JTableHeader`のデフォルトレンダラーに`JButton`を継承する`SortButtonRenderer`を設定し、ソート中の列に昇順、降順の矢印アイコンを表示
+-- アイコンは`UIManager.getIcon("Table.ascendingSortIcon")`、`UIManager.getIcon("Table.descendingSortIcon")`を使用
+-- 未ソートの列は同サイズの空アイコンを表示してヘッダ文字列の位置がずれないように調整
+- `JTableHeader`に追加した`MouseListener`でクリックされた列を取得してソート
+-- 未ソートの列をクリックすると昇順、ソート中の列を再度クリックすると昇順、降順を切り替え
+-- `mousePressed`でクリックされた列のボタンを押下状態で描画し、`mouseReleased`で押下状態を解除
+-- 列の入れ替えに対応するため、ソート状態は`JTable#convertColumnIndexToModel(...)`で変換したモデルの列番号で保持
 - 複数の列をキーにしてソートしたい場合は`TableSorter.java`が利用可能
 -- [[TableSorterでJTableをソート>Swing/TableSorter]]
 - `JDK 1.6.0`から`JTable`のソートが標準機能として追加された
 -- [[TableRowSorterでJTableのソート>Swing/TableRowSorter]]
+
+#en{{
+In the example above, the table can be sorted by clicking each column header.
+
+- `SortableTableModel#sortByColumn(...)` sorts the row data of `DefaultTableModel#getDataVector()` with a `ColumnComparator` and updates the `JTable` by calling `fireTableDataChanged()`
+- A `SortButtonRenderer` that extends `JButton` is set as the default renderer of the `JTableHeader`, and it shows an ascending or descending arrow icon on the sorted column
+    - The icons are obtained from `UIManager.getIcon("Table.ascendingSortIcon")` and `UIManager.getIcon("Table.descendingSortIcon")`
+    - Unsorted columns show an empty icon of the same size so that the header text does not shift
+- A `MouseListener` added to the `JTableHeader` gets the clicked column and sorts it
+    - Clicking an unsorted column sorts it in ascending order, and clicking the sorted column again toggles between ascending and descending order
+    - The button of the clicked column is drawn pressed in `mousePressed` and released in `mouseReleased`
+    - To support column reordering, the sort state is kept by the model column index converted with `JTable#convertColumnIndexToModel(...)`
+- To sort by multiple columns, `TableSorter.java` can be used
+    - [[TableSorterでJTableをソート>Swing/TableSorter]]
+- Sorting was added to `JTable` as a standard feature in `JDK 1.6.0`
+    - [[TableRowSorterでJTableのソート>Swing/TableRowSorter]]
+}}
 
 * Reference [#reference]
 - %%[http://www2.gol.com/users/tame/swing/examples/JTableExamples5.html SortableTableExample]%%

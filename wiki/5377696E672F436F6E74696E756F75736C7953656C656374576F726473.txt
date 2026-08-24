@@ -2,10 +2,13 @@
 category: swing
 folder: ContinuouslySelectWords
 title: JTextAreaのCaretを変更してマウスのダブルクリックによる単語選択の動作を変更する
+title-en: Change the JTextArea Caret to modify word selection behavior on mouse double-click
 tags: [JTextArea, Caret, JTextComponent, MouseMotionListener]
 author: aterai
 pubdate: 2019-11-18T02:00:49+09:00
 description: JTextAreaのCaretを変更してマウスのダブルクリックで単語を選択したあとの継続ドラッグで次の単語まで選択範囲を拡張するよう変更します。
+summary-ja: JTextAreaのCaretを変更してマウスのダブルクリックで単語を選択したあとの継続ドラッグで次の単語まで選択範囲を拡張するよう変更します。
+summary-en: Modify the Caret of the JTextArea so that, after selecting a word by double-clicking the mouse, continuing to drag extends the selection to the next word.
 image: https://drive.google.com/uc?id=1O1N1ZcEKZi7XbOU5jOojctlGn3hY5MJ7
 hreflang:
     href: https://java-swing-tips.blogspot.com/2019/11/change-word-selection-behavior-by.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTextArea`の`Caret`を変更してマウスのダブルクリックで単語を選択したあとの継続ドラッグで次の単語まで選択範囲を拡張するよう変更します。
+
+#en{{
+Modify the `Caret` of the `JTextArea` so that, after selecting a word by double-clicking the mouse, continuing to drag extends the selection to the next word.
+}}
 
 #download(https://drive.google.com/uc?id=1O1N1ZcEKZi7XbOU5jOojctlGn3hY5MJ7)
 
@@ -26,12 +33,14 @@ class SelectWordCaret extends DefaultCaret {
   @Override public void mousePressed(MouseEvent e) {
     super.mousePressed(e);
     int clickCount = e.getClickCount();
-    if (SwingUtilities.isLeftMouseButton(e) && !e.isConsumed()) {
-      if (clickCount == 2) {
+    if (SwingUtilities.isLeftMouseButton(e) && !e.isConsumed() && clickCount > 1) {
+      boolean isDoubleClicked = clickCount == 2;
+      if (isDoubleClicked) {
+        // The word has already been selected by DefaultCaret#mousePressed(...)
         selectingMode = SelectingMode.WORD;
         p0 = Math.min(getDot(), getMark());
         p1 = Math.max(getDot(), getMark());
-      } else if (clickCount >= 3) {
+      } else {
         selectingMode = SelectingMode.ROW;
         JTextComponent target = getComponent();
         int offs = target.getCaretPosition();
@@ -50,13 +59,13 @@ class SelectWordCaret extends DefaultCaret {
   }
 
   @Override public void mouseDragged(MouseEvent e) {
-    if (!e.isConsumed() && SwingUtilities.isLeftMouseButton(e)) {
-      if (selectingMode == SelectingMode.WORD) {
-        continuouslySelectWords(e);
-      } else if (selectingMode == SelectingMode.ROW) {
-        continuouslySelectRows(e);
-      }
+    boolean isLeftDrag = !e.isConsumed() && SwingUtilities.isLeftMouseButton(e);
+    if (isLeftDrag && selectingMode == SelectingMode.WORD) {
+      continuouslySelectWords(e);
+    } else if (isLeftDrag && selectingMode == SelectingMode.ROW) {
+      continuouslySelectRows(e);
     } else {
+      // Fall back to the default character-by-character drag selection
       super.mouseDragged(e);
     }
   }
@@ -64,22 +73,24 @@ class SelectWordCaret extends DefaultCaret {
   private void continuouslySelectWords(MouseEvent e) {
     Position.Bias[] biasRet = new Position.Bias[1];
     JTextComponent c = getComponent();
-    int pos = getCaretPositionByLocation(c, e.getPoint(), biasRet);
+    int pos = getCaretPositionByLocation(c, biasRet, e.getPoint());
     try {
-      if (p0 < pos && pos < p1) {
-        setDot(p0);
-        moveDot(p1, biasRet[0]);
-      } else if (p1 < pos) {
-        setDot(p0);
-        moveDot(Utilities.getWordEnd(c, pos), biasRet[0]);
-      } else if (p0 > pos) {
+      if (pos < p0) {
         setDot(p1);
         moveDot(Utilities.getWordStart(c, pos), biasRet[0]);
+      } else if (pos > p1) {
+        setDot(p0);
+        moveDot(Utilities.getWordEnd(c, pos), biasRet[0]);
+      } else {
+        // Restore the initially selected word when dragging back into it
+        setDot(p0);
+        moveDot(p1, biasRet[0]);
       }
     } catch (BadLocationException ex) {
       UIManager.getLookAndFeel().provideErrorFeedback(c);
     }
   }
+
   // ...
 }
 }}
@@ -95,25 +106,46 @@ class SelectWordCaret extends DefaultCaret {
 -- ダブルプレスで単語選択後、継続してマウスをドラッグした場合:
 --- 選択範囲内のドラッグでは単語選択状態は変化しない
 --- 選択範囲外へのドラッグは現在の単語選択状態は維持したまま前後の単語まで選択状態を拡張する
+--- 選択範囲外から選択範囲内にドラッグで戻ると、最初に選択した単語のみの選択状態に戻る
 -- トリプルプレスで行全体を選択後、継続してマウスをドラッグした場合:
 --- 選択範囲内のドラッグでは行選択状態は変化しない
 --- 選択範囲外へのドラッグは現在の行選択状態は維持したまま前後の行まで選択状態を拡張する
+-- シングルプレス後のドラッグは`DefaultCaret#mouseDragged(...)`に処理を委譲して通常の文字単位の選択を行う
+
+#en{{
+- `default`
+    - A word can be selected by double-clicking
+    - A word can also be selected by double-pressing, but if you continue to drag the mouse to the left, the word selection is canceled and the normal character selection mode is used, selecting from the beginning of the word to the drag position
+    - The entire line can be selected by triple-clicking
+    - Triple-pressing does not yet select the line
+- `setCaret`
+    - Create a `Caret` that overrides the `DefaultCaret#mousePressed(...)` and `DefaultCaret#mouseDragged(...)` methods and set it with `JTextComponent#setCaret(...)` to perform the following mouse selection behaviors
+    - When continuing to drag the mouse after selecting a word by double-pressing:
+        - Dragging within the selection range does not change the word selection
+        - Dragging outside the selection range extends the selection to the previous or next words while keeping the current word selection
+        - Dragging back into the selection range from outside restores the selection to the initially selected word only
+    - When continuing to drag the mouse after selecting the entire line by triple-pressing:
+        - Dragging within the selection range does not change the line selection
+        - Dragging outside the selection range extends the selection to the previous or next lines while keeping the current line selection
+    - Dragging after a single press is delegated to `DefaultCaret#mouseDragged(...)` to perform the normal character-by-character selection
+}}
 
 #code{{
 private void continuouslySelectRows(MouseEvent e) {
   Position.Bias[] biasRet = new Position.Bias[1];
   JTextComponent c = getComponent();
-  int pos = getCaretPositionByLocation(c, e.getPoint(), biasRet);
+  int pos = getCaretPositionByLocation(c, biasRet, e.getPoint());
   try {
-    if (p0 < pos && pos < p1) {
-      setDot(p0);
-      moveDot(p1, biasRet[0]);
-    } else if (p1 < pos) {
-      setDot(p0);
-      moveDot(Utilities.getRowEnd(c, pos), biasRet[0]);
-    } else if (p0 > pos) {
+    if (pos < p0) {
       setDot(p1);
       moveDot(Utilities.getRowStart(c, pos), biasRet[0]);
+    } else if (pos > p1) {
+      setDot(p0);
+      moveDot(Utilities.getRowEnd(c, pos), biasRet[0]);
+    } else {
+      // Restore the initially selected row when dragging back into it
+      setDot(p0);
+      moveDot(p1, biasRet[0]);
     }
   } catch (BadLocationException ex) {
     UIManager.getLookAndFeel().provideErrorFeedback(c);

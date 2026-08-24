@@ -2,30 +2,44 @@
 category: swing
 folder: FileChooserIconImage
 title: JFileChooserのタイトルバーのIconImageを変更する
+title-en: Change the IconImage in the JFileChooser title bar
 tags: [JFileChooser, JDialog]
 author: aterai
 pubdate: 2018-08-06T17:20:50+09:00
 description: JFileChooserのタイトルバーアイコンを親のJFrameとは別のアイコンに変更します。
+summary-ja: JFileChooserのタイトルバーアイコンを親のJFrameとは別のアイコンに変更します。
+summary-en: This changes the title bar icon of the JFileChooser to a different icon from that of its parent JFrame.
 image: https://drive.google.com/uc?id=1eUMSRA3bh0DZYC2DrIVsGRXTqW_ZsGmHCA
 ---
 * Summary [#summary]
 `JFileChooser`のタイトルバーアイコンを親の`JFrame`とは別のアイコンに変更します。
 
+#en{{
+This changes the title bar icon of the `JFileChooser` to a different icon from that of its parent `JFrame`.
+}}
+
 #download(https://drive.google.com/uc?id=1eUMSRA3bh0DZYC2DrIVsGRXTqW_ZsGmHCA)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JButton button2 = new JButton("makeImage(16, Color.WHITE)");
+JButton button2 = new JButton("createImage(16, Color.WHITE)");
 button2.addActionListener(e -> {
-  JFileChooser fileChooser = new JFileChooser() {
-    @Override protected JDialog createDialog(Component p) throws HeadlessException {
-      JDialog dialog = super.createDialog(p);
-      dialog.setIconImage(makeImage(16, Color.WHITE));
+  JFileChooser fileChooser = createFileChooser(createImage(16, Color.WHITE));
+  fileChooser.showOpenDialog(getRootPane());
+});
+// ...
+// There is no method to set the window icon of a JFileChooser directly,
+// so override createDialog(...) and set the icon on the JDialog it creates.
+private static JFileChooser createFileChooser(Image icon) {
+  return new JFileChooser() {
+    @Override protected JDialog createDialog(Component parent) {
+        // throws HeadlessException {
+      JDialog dialog = super.createDialog(parent);
+      dialog.setIconImage(icon);
       return dialog;
     }
   };
-  fileChooser.showOpenDialog(getRootPane());
-});
+}
 }}
 
 * Description [#description]
@@ -33,7 +47,7 @@ button2.addActionListener(e -> {
 
 - `default icon`
 -- デフォルトの`JFileChooser`のウィンドウアイコンには親`JFrame`のウィンドウアイコンが適用される
-- `makeImage(16, Color.WHITE)`
+- `createImage(16, Color.WHITE)`
 -- 直接`JFileChooser`のウィンドウアイコンを変更するメソッドはデフォルトでは存在しないので`JFileChooser#createDialog(...)`メソッドをオーバーライドし`JFileChooser`が使用する`JDialog`に別アイコンを設定
 -- `Window#setIconImage(Image)`でウィンドウアイコンを設定した場合適当な大きさにリサイズされる
 -- 「適当な大きさ」は環境や表示スケールなどによって変化する？
@@ -42,6 +56,22 @@ button2.addActionListener(e -> {
 
 ----
 - `JFrame.setDefaultLookAndFeelDecorated(true);`でデフォルト`LookAndFeel`のウィンドウ修飾をタイトルバーに適用する場合、表示スケールに関係なくウィンドウアイコンには`16x16`のサイズが適用される？
+
+#en{{
+In the above example, the window icon displayed in the title bar of the `JFileChooser` is changed to a different icon from that of its parent `JFrame`.
+
+- `default icon`
+    - By default, the window icon of the parent `JFrame` is applied to the `JFileChooser` window
+- `createImage(16, Color.WHITE)`
+    - Since there is no method to change the window icon of a `JFileChooser` directly, override the `JFileChooser#createDialog(...)` method and set a different icon on the `JDialog` used by the `JFileChooser`
+    - When a window icon is set with `Window#setIconImage(Image)`, it is resized to an appropriate size
+    - This "appropriate size" seems to vary depending on the environment, display scaling, etc.
+        - Example: window icon size on `Windows 10` with `100%` display scaling: `16x16`
+        - Example: window icon size on `Windows 10` with `125%` display scaling: `20x20`
+
+----
+- When `JFrame.setDefaultLookAndFeelDecorated(true);` is used to apply the default `LookAndFeel` window decorations to the title bar, the window icon seems to be `16x16` regardless of the display scaling
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/18224184/sizes-of-frame-icons-used-in-swing java - Sizes of frame icons used in Swing - Stack Overflow]

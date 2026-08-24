@@ -2,14 +2,21 @@
 category: swing
 folder: AlignedLabel
 title: JLabelの最大幅を共有して異なるパネル間で垂直位置を揃える
+title-en: Share the maximum width of JLabels to align them vertically across different panels
 tags: [JLabel, JPanel, BoxLayout]
 author: aterai
 pubdate: 2018-02-19T16:26:52+09:00
 description: JLabelの垂直位置を異なるパネル間でも揃えるため、最大幅のJLabelを検索してこれをすべての推奨サイズとして使用します。
+summary-ja: JLabelの垂直位置を異なるパネル間でも揃えるため、最大幅のJLabelを検索してこれをすべての推奨サイズとして使用します。
+summary-en: To align JLabels vertically across different panels, search for the widest JLabel and use its width as the preferred width of all of them.
 image: https://drive.google.com/uc?id=1OYxUdKX7mxvEzkX5pjBjy2IFjYRLtfmKMw
 ---
 * Summary [#summary]
 `JLabel`の垂直位置を異なるパネル間でも揃えるため、最大幅の`JLabel`を検索してこれをすべての推奨サイズとして使用します。
+
+#en{{
+To align `JLabel`s vertically across different panels, search for the widest `JLabel` and use its width as the preferred width of all of them.
+}}
 
 #download(https://drive.google.com/uc?id=1OYxUdKX7mxvEzkX5pjBjy2IFjYRLtfmKMw)
 
@@ -18,40 +25,45 @@ image: https://drive.google.com/uc?id=1OYxUdKX7mxvEzkX5pjBjy2IFjYRLtfmKMw
 // @see javax/swing/plaf/metal/MetalFileChooserUI.java
 class AlignedLabel extends JLabel {
   private static final int INDENT = 10;
-  // private AlignedLabel[] group;
-  protected List<AlignedLabel> group;
-  protected int maxWidth;
+  // An ungrouped label is aligned only with itself.
+  private List<AlignedLabel> group = Collections.singletonList(this);
 
   protected AlignedLabel(String text) {
-    super(text);
-    // setAlignmentX(JComponent.LEFT_ALIGNMENT);
-    setHorizontalAlignment(SwingConstants.RIGHT);
+    super(text, RIGHT);
   }
 
   @Override public Dimension getPreferredSize() {
     Dimension d = super.getPreferredSize();
     // Align the width with all other labels in group.
-    return new Dimension(getMaxWidth() + INDENT, d.height);
+    d.width = getMaxWidth() + INDENT;
+    return d;
   }
 
+  // BasicLabelUI calculates the minimum and maximum sizes without calling
+  // the overridden getPreferredSize(), so BoxLayout would resize the labels unevenly.
+  @Override public Dimension getMinimumSize() {
+    return getPreferredSize();
+  }
+
+  @Override public Dimension getMaximumSize() {
+    return getPreferredSize();
+  }
+
+  // The width is not cached so that changes of the text or font are reflected.
   private int getMaxWidth() {
-    if (maxWidth == 0 && group != null) {
-      int max = group.stream()
-        .map(AlignedLabel::getSuperPreferredWidth)
-        .reduce(0, Integer::max);
-      group.forEach(al -> al.maxWidth = max);
-    }
-    return maxWidth;
+    return group.stream()
+        .mapToInt(AlignedLabel::getSuperPreferredWidth)
+        .max()
+        .orElse(0);
   }
 
   private int getSuperPreferredWidth() {
     return super.getPreferredSize().width;
   }
 
-  public static void groupLabels(List<AlignedLabel> group) {
-    for (AlignedLabel al: group) {
-      al.group = group;
-    }
+  public static void groupLabels(AlignedLabel... labels) {
+    List<AlignedLabel> group = Arrays.asList(labels);
+    group.forEach(al -> al.group = group);
   }
 }
 }}
@@ -62,10 +74,30 @@ class AlignedLabel extends JLabel {
 - `AlignedLabel`
 -- `JLabel`を継承
 -- `JLabel#getPreferredSize()`を垂直位置揃えを適用するラベルの中での最大幅を検索取得して返すようオーバーライド
+--- 最大幅はキャッシュせず毎回検索するので、文字列やフォントが変更されてもその幅に追従する
+--- `AlignedLabel.groupLabels(...)`でグループ化していない場合はそのラベル自身の幅を使用する
+-- `BasicLabelUI`が返す最小サイズと最大サイズはオーバーライドした推奨サイズを考慮しないため、`JLabel#getMinimumSize()`と`JLabel#getMaximumSize()`も推奨サイズを返すようオーバーライド
+--- これらをオーバーライドしない場合、パネルの幅を狭くすると`BoxLayout`が各ラベルの幅を別々に縮小して垂直位置がずれる
 - `BoxLayout`
 -- `AlignedLabel`とその右に配置するコンポーネントを`Box.createHorizontalBox()`で作成した`Box`に追加
 -- `FileChooser`と`HTTP Proxy`のタイトルを`TitledBorder`で設定した`Box`を`2`個作成し、上記の`AlignedLabel`を配置した`Box`をそれぞれ追加
 -- 複数の`Box`に`AlignedLabel`が配置されていても各`AlignedLabel`の推奨サイズの幅はすべて同じになっているため垂直位置は揃う
+
+#en{{
+This example aligns `JLabel`s vertically across different panels, based on the `AlignedLabel` class in `javax/swing/plaf/metal/MetalFileChooserUI.java`.
+
+- `AlignedLabel`
+    - Extends `JLabel`
+    - Overrides `JLabel#getPreferredSize()` to search for and return the maximum width among the labels to be aligned
+        - The maximum width is not cached but searched for each time, so it follows changes of the text or font
+        - A label that has not been grouped with `AlignedLabel.groupLabels(...)` uses its own width
+    - The minimum and maximum sizes returned by `BasicLabelUI` do not take the overridden preferred size into account, so `JLabel#getMinimumSize()` and `JLabel#getMaximumSize()` are also overridden to return the preferred size
+        - Without these overrides, `BoxLayout` shrinks each label by a different amount when the panel is narrowed, and the labels become misaligned
+- `BoxLayout`
+    - Adds each `AlignedLabel` and the component to its right to a `Box` created with `Box.createHorizontalBox()`
+    - Creates two `Box`es with a `TitledBorder` titled `FileChooser` and `HTTP Proxy`, and adds the above `Box`es containing an `AlignedLabel` to them
+    - Even though the `AlignedLabel`s are placed in multiple `Box`es, they are aligned vertically because all of them have the same preferred width
+}}
 
 * Reference [#reference]
 - [[GroupLayoutの使用>Swing/GroupLayout]]

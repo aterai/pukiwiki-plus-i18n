@@ -2,108 +2,144 @@
 category: swing
 folder: TableModelEvent
 title: JTableのモデルが変更されたことをイベントで受け取る
+title-en: Receive an event when the JTable model is changed
 tags: [JTable, TableModelListener, TableModelEvent, JCheckBox]
 author: aterai
 pubdate: 2014-03-31T00:21:38+09:00
 description: JTableのモデルの変更を受け取ってJTableHeaderに追加したJCheckBoxを更新します。
+summary-ja: JTableのモデルの変更を受け取ってJTableHeaderに追加したJCheckBoxを更新します。
+summary-en: Receives changes to the JTable model and updates the JCheckBox added to the JTableHeader.
 image: https://lh3.googleusercontent.com/-Mndxsu0wtCM/Uzg00YuVfyI/AAAAAAAACCw/HoRS9CVP_-o/s800/TableModelEvent.png
 ---
 * Summary [#summary]
 `JTable`のモデルの変更を受け取って`JTableHeader`に追加した`JCheckBox`を更新します。
 
+#en{{
+Receives changes to the `JTable` model and updates the `JCheckBox` added to the `JTableHeader`.
+}}
+
 #download(https://lh3.googleusercontent.com/-Mndxsu0wtCM/Uzg00YuVfyI/AAAAAAAACCw/HoRS9CVP_-o/s800/TableModelEvent.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class HeaderCheckBoxHandler implements TableModelListener {
-  private final JTable table;
-  private final int targetColumnIndex;
-  public HeaderCheckBoxHandler(JTable table, int index) {
-    this.table = table;
-    this.targetColumnIndex = index;
-  }
-
-  @Override public void tableChanged(TableModelEvent e) {
+@Override public void tableChanged(TableModelEvent e) {
+  int col = e.getColumn();
+  boolean targetChanged = col == targetColumnIndex
+      || col == TableModelEvent.ALL_COLUMNS;
+  if (targetChanged && e.getFirstRow() != TableModelEvent.HEADER_ROW) {
     int vci = table.convertColumnIndexToView(targetColumnIndex);
-    TableColumn column = table.getColumnModel().getColumn(vci);
-    Object status = column.getHeaderValue();
-    TableModel m = table.getModel();
-    if (e.getType() == TableModelEvent.DELETE) {
-      if (m.getRowCount() == 0) {
-        column.setHeaderValue(Status.DESELECTED);
-      } else if (Status.INDETERMINATE.equals(status)) {
-        boolean selected = true;
-        boolean deselected = true;
-        for (int i = 0; i < m.getRowCount(); i++) {
-          Boolean b = (Boolean) m.getValueAt(i, targetColumnIndex);
-          selected &= b;
-          deselected &= !b;
-        }
-        if (deselected) {
-          column.setHeaderValue(Status.DESELECTED);
-        } else if (selected) {
-          column.setHeaderValue(Status.SELECTED);
-        } else {
-          return;
-        }
-      }
-    } else if (e.getType() == TableModelEvent.INSERT
-               && !Status.INDETERMINATE.equals(status)) {
-      boolean selected = Status.DESELECTED.equals(status);
-      boolean deselected = Status.SELECTED.equals(status);
-      for (int i = e.getFirstRow(); i <= e.getLastRow(); i++) {
-        Boolean b = (Boolean) m.getValueAt(i, targetColumnIndex);
-        selected &= b;
-        deselected &= !b;
-      }
-      if (selected && m.getRowCount() == 1) {
-        column.setHeaderValue(Status.SELECTED);
-      } else if (selected || deselected) {
-        column.setHeaderValue(Status.INDETERMINATE);
-      }
-    } else if (e.getType() == TableModelEvent.UPDATE
-               && e.getColumn() == targetColumnIndex) {
-      if (Status.INDETERMINATE.equals(status)) {
-        boolean selected = true;
-        boolean deselected = true;
-        for (int i = 0; i < m.getRowCount(); i++) {
-          Boolean b = (Boolean) m.getValueAt(i, targetColumnIndex);
-          selected &= b;
-          deselected &= !b;
-          if (selected == deselected) {
-            return;
-          }
-        }
-        if (deselected) {
-          column.setHeaderValue(Status.DESELECTED);
-        } else if (selected) {
-          column.setHeaderValue(Status.SELECTED);
-        } else {
-          return;
-        }
-      } else {
-        column.setHeaderValue(Status.INDETERMINATE);
-      }
+    if (vci >= 0) {
+      TableColumn column = table.getColumnModel().getColumn(vci);
+      Object value = column.getHeaderValue();
+      Status status = value instanceof Status
+          ? (Status) value : Status.INDETERMINATE;
+      Status newStatus = e.getType() == TableModelEvent.DELETE
+          ? getStatusAfterDelete(status)
+          : getStatusAfterChange(status, e);
+      setHeaderStatus(vci, newStatus);
     }
-    JTableHeader h = table.getTableHeader();
-    h.repaint(h.getHeaderRect(vci));
   }
+}
+
+// TableModelEvent.DELETE: the deleted rows no longer exist in the model
+private Status getStatusAfterDelete(Status status) {
+  TableModel m = table.getModel();
+  int rowCount = m.getRowCount();
+  Status newStatus;
+  if (rowCount == 0) {
+    newStatus = Status.DESELECTED;
+  } else if (status == Status.INDETERMINATE) {
+    newStatus = resolveStatus(m, 0, rowCount - 1);
+  } else {
+    // Deleting rows from a uniform column does not change its state
+    newStatus = status;
+  }
+  return newStatus;
+}
+
+// TableModelEvent.INSERT or TableModelEvent.UPDATE
+private Status getStatusAfterChange(Status status, TableModelEvent e) {
+  TableModel m = table.getModel();
+  int lastIndex = m.getRowCount() - 1;
+  int firstRow = Math.max(0, e.getFirstRow());
+  // fireTableDataChanged() sets lastRow to Integer.MAX_VALUE
+  int lastRow = Math.min(e.getLastRow(), lastIndex);
+  boolean allRowsChanged = firstRow == 0 && lastRow == lastIndex;
+  boolean isUpdate = e.getType() == TableModelEvent.UPDATE;
+  Status newStatus;
+  if (allRowsChanged || isUpdate && status == Status.INDETERMINATE) {
+    newStatus = resolveStatus(m, 0, lastIndex);
+  } else {
+    // The unchanged rows are uniform (or already mixed if INDETERMINATE),
+    // so only the changed rows need to be checked
+    Status changed = resolveStatus(m, firstRow, lastRow);
+    newStatus = changed == status ? status : Status.INDETERMINATE;
+  }
+  return newStatus;
+}
+
+private Status resolveStatus(TableModel m, int firstRow, int lastRow) {
+  List<Boolean> values = IntStream.rangeClosed(firstRow, lastRow)
+      .mapToObj(i -> Objects.equals(m.getValueAt(i, targetColumnIndex), true))
+      .distinct()
+      .limit(2)
+      .collect(Collectors.toList()); // Java 16: .toList();
+  Status status;
+  if (values.isEmpty()) {
+    status = Status.DESELECTED;
+  } else {
+    boolean isUniform = values.size() == 1;
+    if (isUniform) {
+      boolean isSelected = values.get(0); // Java 21: values.getFirst();
+      status = isSelected ? Status.SELECTED : Status.DESELECTED;
+    } else {
+      status = Status.INDETERMINATE;
+    }
+  }
+  return status;
 }
 }}
 
 * Description [#description]
 上記のサンプルでは、`0`列目のセルの値(`boolean`)変更、行の追加、削除イベントなどを受け取って、`JTableHeader`のチェック状態を更新する`TableModelListener`を作成して、これを`TableModel#addTableModelListener(...)`で設定しています。
 
+- `TableModelEvent#getColumn()`が`0`列目、または`TableModelEvent.ALL_COLUMNS`(行の追加、削除、`fireTableDataChanged()`など)の場合のみ`JTableHeader`の状態を更新する
 - 行の削除: `e.getType() == TableModelEvent.DELETE`
 -- 削除によって行数が`0`になった場合は`JTableHeader`は未選択状態
 -- `JTableHeader`が選択状態、または未選択状態の場合、削除によってその状態は変化しない
 -- `JTableHeader`が不定状態の場合は全行を検索して選択状態を変更するかどうかを調査する
 - 行の追加: `e.getType() == TableModelEvent.INSERT`
+-- 追加された行のみを調査し、その状態が`JTableHeader`の状態と一致すれば変化なし、異なれば不定状態になる
 -- `JTableHeader`がすでに不定状態の場合は追加される行の選択状態にかかわらずその状態は変化しない
--- `JTableHeader`が不定状態でない場合は追加される行と`JTableHeader`の選択状態を合わせて調査する
+-- 空のテーブルに行が追加されたなど、全行が追加された行の場合は追加された行の状態がそのまま`JTableHeader`の状態になる
 - 行(`0`列目)の更新: `e.getType() == TableModelEvent.UPDATE`
 -- `JTableHeader`が不定状態の場合は全行を検索して選択状態を変更するかどうかを調査する
--- `JTableHeader`が不定状態でない場合はこの更新によって`JTableHeader`は不定状態になる
+-- `JTableHeader`が不定状態でない場合は更新された行のみを調査し、その状態が`JTableHeader`の状態と一致すれば変化なし、異なれば不定状態になる
+--- 以前は更新されると常に不定状態にしていたため、同じ値で更新された場合や`1`行のみのテーブルで値を変更した場合も不定状態になっていた
+-- `fireTableDataChanged()`などで全行が更新された場合は全行を検索する
+- 行の状態の調査は`distinct()`と`limit(2)`で異なる値が`2`種類見つかった時点で打ち切る
+- ヘッダのクリックで全行の値を一括変更する場合は`TableModelListener`を一時的に削除し、行ごとにヘッダの状態を再計算しないようにしている
+
+#en{{
+This demo creates a `TableModelListener` that receives events such as value changes of the cells in column `0` (`boolean`), row insertions, and row deletions, and updates the check state of the `JTableHeader`. The listener is set with `TableModel#addTableModelListener(...)`.
+
+- The `JTableHeader` state is updated only when `TableModelEvent#getColumn()` is column `0` or `TableModelEvent.ALL_COLUMNS` (row insertion, row deletion, `fireTableDataChanged()`, etc.).
+- Row deletion: `e.getType() == TableModelEvent.DELETE`
+    - If the deletion leaves `0` rows, the `JTableHeader` becomes deselected.
+    - If the `JTableHeader` is selected or deselected, deleting rows does not change its state.
+    - If the `JTableHeader` is indeterminate, all rows are examined to determine whether its state should change.
+- Row insertion: `e.getType() == TableModelEvent.INSERT`
+    - Only the inserted rows are examined; if their state matches the `JTableHeader` state, nothing changes, otherwise it becomes indeterminate.
+    - If the `JTableHeader` is already indeterminate, its state does not change regardless of the inserted rows.
+    - If the inserted rows are all the rows, for example when rows are added to an empty table, the state of the inserted rows becomes the `JTableHeader` state as is.
+- Row update (column `0`): `e.getType() == TableModelEvent.UPDATE`
+    - If the `JTableHeader` is indeterminate, all rows are examined to determine whether its state should change.
+    - Otherwise, only the updated rows are examined; if their state matches the `JTableHeader` state, nothing changes, otherwise it becomes indeterminate.
+        - Previously, any update always made the header indeterminate, so it also became indeterminate when a cell was updated with the same value or when the value was changed in a single-row table.
+    - If all rows are updated, for example by `fireTableDataChanged()`, all rows are examined.
+- The scan of the row states stops as soon as `distinct()` and `limit(2)` find two different values.
+- When a header click changes the values of all rows at once, the `TableModelListener` is temporarily removed so the header state is not recalculated for every row.
+}}
 
 * Reference [#reference]
 - [[JTableHeaderにJCheckBoxを追加してセルの値を切り替える>Swing/TableHeaderCheckBox]]

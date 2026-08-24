@@ -2,10 +2,13 @@
 category: swing
 folder: ModalInternalFrame
 title: JInternalFrameをModalにする
+title-en: Make a JInternalFrame modal
 tags: [JInternalFrame, GlassPane, Mnemonic, JDesktopPane, JToolTip, JLayeredPane]
 author: aterai
 pubdate: 2007-10-15T13:16:07+09:00
 description: JInternalFrameをModalにして、他のJInternalFrameなどを操作できないようにブロックします。
+summary-ja: JInternalFrameをModalにして、他のJInternalFrameなどを操作できないようにブロックします。
+summary-en: Makes a JInternalFrame modal and blocks interaction with other components such as other JInternalFrames.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTP9wW-lJI/AAAAAAAAAe0/xQ9vJrX3MuQ/s800/ModalInternalFrame.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/10/modal-internal-frame.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JInternalFrame`を`Modal`にして、他の`JInternalFrame`などを操作できないようにブロックします。
+
+#en{{
+Makes a `JInternalFrame` modal and blocks interaction with other components such as other `JInternalFrame`s.
+}}
 
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTP9wW-lJI/AAAAAAAAAe0/xQ9vJrX3MuQ/s800/ModalInternalFrame.png)
 
@@ -101,7 +108,7 @@ class ModalInternalFrameAction3 extends AbstractAction {
 --- `showInternalMessageDialog(...)`メソッド内で、`pane.putClientProperty(PopupFactory_FORCE_HEAVYWEIGHT_POPUP, Boolean.TRUE)`(`JDK 1.6.0`の場合の`Key`は`PopupFactory.forceHeavyWeightPopupKey`) されているため、`JComboBox`などのドロップダウンメニューも正常
 
 - KBD{Alt+2}: KBD{Alt+1}と同様に`JOptionPane.showInternalMessageDialog`メソッドを使用し、かつ半透明な`GlassPane`を`JLayeredPane.MODAL_LAYER`に追加
--- 動作、制限などはKBD{Alt+2}の`InternalMessageDialog`と同じ
+-- 動作、制限などはKBD{Alt+1}の`InternalMessageDialog`と同じ
 -- `JDesktopPane`内にマスクが掛かる
 
 - KBD{Alt+3}: `JFrame`に半透明な`GlassPane`を追加しそこに`JInternalFrame`を追加することで`Modal`に設定
@@ -113,6 +120,30 @@ class ModalInternalFrameAction3 extends AbstractAction {
 ----
 - KBD{Alt+3}の方法で、`InternalOptionDialog`に`JComboBox`を追加する場合、ドロップダウンメニューを正しく表示させるにはリフレクションを使って`ClientProperty`を設定するしかない？
 -- `JInternalFrame#putClientProperty(PopupFactory_FORCE_HEAVYWEIGHT_POPUP, Boolean.TRUE)`とすればシステムメニューも正常に表示されるが、`JOptionPane.showInternalXXXDialog`ではなぜか`JOptionPane`に設定するようになっている(`JInternalFrame`は使い回ししているから？)
+
+#en{{
+- KBD{Alt+1}: Uses the `JOptionPane.showInternalMessageDialog` method to display a modal `Dialog` with a simple message inside the `JDesktopPane`
+    - Mouse clicks on the `JButton` are disabled, but its `Mnemonic` is not
+        - The button can still be pressed with KBD{Alt+B}
+        - Components with a `Mnemonic` need to be disabled with `setEnabled(false)`
+    - If a `Mnemonic` is set on a `JMenu`, it responds to the KBD{Alt} key even after `setEnabled(false)`
+        - Update: this seems likely to be fixed by [https://bugs.openjdk.org/browse/JDK-6921687 JDK-6921687 Mnemonic disappears after repeated attempts to open menu items using mnemonics - Java Bug System]
+        - While this `InternalMessageDialog` is displayed, the `JMenuBar` is disabled by swapping it with another display-only `JMenuBar`
+    - The application cannot be closed with KBD{Alt+F4} or similar until this `InternalMessageDialog` is closed
+    - The system menu of the `InternalMessageDialog` (displayed by clicking the icon in the upper left) cannot be operated with the mouse
+    - `JToolTip`s work correctly
+        - Drop-down menus such as those of a `JComboBox` also work correctly, because `pane.putClientProperty(PopupFactory_FORCE_HEAVYWEIGHT_POPUP, Boolean.TRUE)` is called inside the `showInternalMessageDialog(...)` method (in `JDK 1.6.0` the `Key` is `PopupFactory.forceHeavyWeightPopupKey`)
+- KBD{Alt+2}: Uses the `JOptionPane.showInternalMessageDialog` method as with KBD{Alt+1}, and also adds a translucent `GlassPane` to the `JLayeredPane.MODAL_LAYER`
+    - The behavior and limitations are the same as those of the KBD{Alt+1} `InternalMessageDialog`
+    - The inside of the `JDesktopPane` is masked
+- KBD{Alt+3}: Adds a translucent `GlassPane` to the `JFrame` and adds the `JInternalFrame` to it to make it modal
+    - The entire inside of the `JFrame` (including the `JMenuBar`) is masked
+    - The system menu of the `InternalMessageDialog` is displayed behind its own layer, so the listener is removed to prevent the icon (`JLabel`) from responding to clicks
+    - If a `JComboBox` is added to the `InternalMessageDialog`, its drop-down menu is displayed behind the dialog
+    - The application can be closed with KBD{Alt+F4} or similar even while this `InternalMessageDialog` is open
+- When adding a `JComboBox` to the `InternalOptionDialog` with the KBD{Alt+3} approach, setting the `ClientProperty` via reflection seems to be the only way to display the drop-down menu correctly
+    - With `JInternalFrame#putClientProperty(PopupFactory_FORCE_HEAVYWEIGHT_POPUP, Boolean.TRUE)`, the system menu is also displayed correctly, but for some reason `JOptionPane.showInternalXXXDialog` sets the property on the `JOptionPane` instead (perhaps because the `JInternalFrame` is reused)
+}}
 
 #code{{
 JInternalFrame modal = optionPane.createInternalFrame(desktop, "modal3");
@@ -146,6 +177,18 @@ optionPane.setMessageType(JOptionPane.QUESTION_MESSAGE);
 -- ただし表示されないだけで、クリックしてからカーソル移動やダブルクリックなどが動いてしまう
 - モーダルにした`JInternalFrame`の右上の閉じるボタンの`JToolTip`が`JDesktopPane`内で表示される場合、空の`JToolTip`が背面に表示される
 -- `UIManager.put("InternalFrame.titleButtonToolTipsOn", Boolean.FALSE);`で非表示になる
+
+#en{{
+- If the `GlassPane` is modified as follows, based on [http://weblogs.java.net/blog/alexfromsun/archive/2008/01/ Alexander Potochkin's Blog: Disabling Swing Containers, the final solution?] (`print` is used instead of `paint`), the KBD{Alt+3} case in the example above can also block `Mnemonic`s properly (with KBD{Alt+2}, the rendering is corrupted)
+- The `Mnemonic`s of the `JFrame`'s menu bar can also be blocked
+    - The `LayeredPane` obtained from the `JRootPane` is hidden, so all key events of its child components (`JMenuBar`, `ContentPane`, and so on) are disabled
+    - As shown in the diagram in [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JRootPane.html JRootPane (Java Platform SE 8)], the `GlassPane` is the topmost child component of the `JRootPane`, so it displays the `LayeredPane` as an image
+- The system menu of the `JFrame` cannot be blocked
+- The system menu of the modal `JInternalFrame` is not displayed
+    - However, it is merely invisible: moving the cursor after clicking, double-clicking, and so on still take effect
+- If the `JToolTip` of the close button in the upper right of the modal `JInternalFrame` is displayed inside the `JDesktopPane`, an empty `JToolTip` is displayed behind it
+    - It can be hidden with `UIManager.put("InternalFrame.titleButtonToolTipsOn", Boolean.FALSE);`
+}}
 
 #code{{
 class PrintGlassPane extends JPanel {
@@ -182,6 +225,11 @@ class PrintGlassPane extends JPanel {
 ----
 - `JDK 6`の場合、[https://tips4java.wordpress.com/2008/11/07/disabled-glass-pane/ Disabled Glass Pane « Java Tips Weblog]のようにキー入力を無効にするキーリスナーを追加する方法もある
 -- `JDK 5`などの場合、`WindowsLookAndFeel`でKBD{Alt}キーを押すとメニューバーにフォーカスが移動してしまう
+
+#en{{
+- In `JDK 6`, another approach is to add a key listener that disables key input, as in [https://tips4java.wordpress.com/2008/11/07/disabled-glass-pane/ Disabled Glass Pane « Java Tips Weblog]
+    - In `JDK 5` and similar versions, pressing the KBD{Alt} key in `WindowsLookAndFeel` moves the focus to the menu bar
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JOptionPane.html#showInternalMessageDialog-java.awt.Component-java.lang.Object- JOptionPane#showInternalMessageDialog(...) (Java Platform SE 8)]

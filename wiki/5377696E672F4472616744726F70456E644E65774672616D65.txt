@@ -2,10 +2,13 @@
 category: swing
 folder: DragDropEndNewFrame
 title: JTabbedPaneのタブがフレーム外にドロップされたら新規JFrameを作成する
+title-en: Create a new JFrame when a JTabbedPane tab is dropped outside the frame
 tags: [JTabbedPane, DragAndDrop, JFrame]
 author: aterai
 pubdate: 2022-02-14T02:16:38+09:00
 description: JTabbedPaneのタブをドラッグしてフレーム外にドロップされたら新規JFrameとそのタブを配置したJTabbedPaneを作成します。
+summary-ja: JTabbedPaneのタブをドラッグしてフレーム外にドロップされたら新規JFrameとそのタブを配置したJTabbedPaneを作成します。
+summary-en: When a tab from a JTabbedPane is dragged and dropped outside the frame, a new JFrame and a JTabbedPane containing that tab are created.
 image: https://drive.google.com/uc?id=1q7P74R90Zr4SF7HSk3SnhVhHaj5tap4P
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/02/create-new-jframe-when-jtabbedpane-tab.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTabbedPane`のタブをドラッグしてフレーム外にドロップされたら新規`JFrame`とそのタブを配置した`JTabbedPane`を作成します。
+
+#en{{
+When a tab from a `JTabbedPane` is dragged and dropped outside the frame, a new `JFrame` and a `JTabbedPane` containing that tab are created.
+}}
 
 #download(https://drive.google.com/uc?id=1q7P74R90Zr4SF7HSk3SnhVhHaj5tap4P)
 
@@ -27,6 +34,10 @@ class TabDragSourceListener implements DragSourceListener {
     e.getDragSourceContext().setCursor(DragSource.DefaultMoveNoDrop);
   }
 
+  @Override public void dragOver(DragSourceDragEvent e) {
+    /* not needed */
+  }
+
   @Override public void dragDropEnd(DragSourceDropEvent e) {
     Component c = e.getDragSourceContext().getComponent();
     JRootPane root = ((JComponent) c).getRootPane();
@@ -38,18 +49,7 @@ class TabDragSourceListener implements DragSourceListener {
     Window w = SwingUtilities.getWindowAncestor(c);
     boolean outOfFrame = !w.getBounds().contains(e.getLocation());
     if (dropSuccess && outOfFrame && c instanceof DnDTabbedPane) {
-      DnDTabbedPane src = (DnDTabbedPane) c;
-      int index = src.dragTabIndex;
-      final Component cmp = src.getComponentAt(index);
-      final Component tab = src.getTabComponentAt(index);
-      final String title = src.getTitleAt(index);
-      final Icon icon = src.getIconAt(index);
-      final String tip = src.getToolTipTextAt(index);
-      src.remove(index);
-      DnDTabbedPane tabs = new DnDTabbedPane();
-      tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
-      tabs.addTab(title, icon, cmp, tip);
-      tabs.setTabComponentAt(0, tab);
+      DnDTabbedPane tabs = makeDnDTabbedPane((DnDTabbedPane) c);
       JFrame frame = new JFrame();
       frame.getContentPane().add(tabs);
       frame.setSize(320, 240);
@@ -58,11 +58,22 @@ class TabDragSourceListener implements DragSourceListener {
     }
   }
 
-  @Override public void dropActionChanged(DragSourceDragEvent e) {
-    /* not needed */
+  private static DnDTabbedPane makeDnDTabbedPane(DnDTabbedPane src) {
+    int index = src.getDragTabIndex();
+    final Component cmp = src.getComponentAt(index);
+    final Component tab = src.getTabComponentAt(index);
+    final String title = src.getTitleAt(index);
+    final Icon icon = src.getIconAt(index);
+    final String tip = src.getToolTipTextAt(index);
+    src.remove(index);
+    DnDTabbedPane tabs = new DnDTabbedPane();
+    tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+    tabs.addTab(title, icon, cmp, tip);
+    tabs.setTabComponentAt(0, tab);
+    return tabs;
   }
 
-  @Override public void dragOver(DragSourceDragEvent e) {
+  @Override public void dropActionChanged(DragSourceDragEvent e) {
     /* not needed */
   }
 }
@@ -75,11 +86,24 @@ class TabDragSourceListener implements DragSourceListener {
 -- ドラッグ中にKBD{ESC}キーなどでドロップがキャンセルされたら`DragSourceDropEvent#getDropSuccess()`が`false`になるので、この場合は何もせずにドラッグ終了
 - タブのドロップ先のアプリケーションが空ファイルのドロップに対応している場合、そのアプリケーションが新規`JFrame`より手前に表示されることがある
 - ファイルのドロップが不可のアプリケーション上では新規`JFrame`を作成できない
+- `getTargetTabIndex(...)`はドロップ位置を含むタブを検索し、そのタブの中心線より前半かどうかで挿入インデックスを決定([[JTabbedPaneのタブをドラッグ＆ドロップ>Swing/DnDTabbedPane]]と同一)
+-- どのタブにも含まれない位置の場合はタブ数(末尾に挿入)を返す
+
+#en{{
+- `DragSourceListener#dragDropEnd(DragSourceDropEvent e)` is overridden so that when a tab drop finishes outside the bounds of the parent `JFrame` of the `JTabbedPane`, a new `JFrame` and `JTabbedPane` are created and the contents of the tab are moved into them
+- To support cancelling a drop with the KBD{ESC} key or a right click of the mouse, not only a `DataFlavor` whose `MimeType` is `DataFlavor.javaJVMLocalObjectMimeType` but also the file list `DataFlavor.javaFileListFlavor` is made droppable, and when a tab is dropped on the parent `JFrame`, an empty file list is copied (since it is empty, nothing is actually copied) so that the drop appears to have succeeded
+-- If the drop succeeds by copying the empty file list, a new `JFrame` is created, the tab is copied into it, and the tab is removed from the drag source
+-- If the drop is cancelled with the KBD{ESC} key or the like while dragging, `DragSourceDropEvent#getDropSuccess()` becomes `false`, so in that case the drag simply ends without doing anything
+- If the application the tab is dropped on accepts an empty file drop, that application is sometimes displayed in front of the new `JFrame`
+- A new `JFrame` cannot be created over an application that does not accept file drops
+- `getTargetTabIndex(...)` searches for the tab that contains the drop point and decides the insertion index from whether the point is before or after the center line of that tab (the same as [[Drag and drop tabs in a JTabbedPane>Swing/DnDTabbedPane]])
+-- If the point is not inside any tab, the tab count is returned, which inserts the tab at the end
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブをドラッグ＆ドロップ>Swing/DnDTabbedPane]]
 - [[JTabbedPaneのタブのドラッグアウトで新規JFrameの作成と空JFrameの破棄を実行する>Swing/DockAndUndockTabs]]
--- `Java 6`で導入された`TransferHandler`を使用してタブドラッグアウトで新規`JFrame`を作成サンプル
+-- `Java 6`で導入された`TransferHandler`を使用してタブドラッグアウトで新規`JFrame`を作成するサンプル
 
 * Comment [#comment]
 #comment

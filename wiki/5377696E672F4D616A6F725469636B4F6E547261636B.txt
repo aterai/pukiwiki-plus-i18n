@@ -2,10 +2,13 @@
 category: swing
 folder: MajorTickOnTrack
 title: JSliderのトラック内部に目盛りを描画する
+title-en: Paint the major tick marks inside the JSlider track
 tags: [JSlider, NimbusLookAndFeel]
 author: aterai
 pubdate: 2022-03-14T01:15:06+09:00
 description: JSliderのトラック内部に大目盛り、ノブ内部に現在値を描画します。
+summary-ja: JSliderのトラック内部に大目盛り、ノブ内部に現在値を描画します。
+summary-en: Paint the major tick marks inside the JSlider track and the current value inside the thumb.
 image: https://drive.google.com/uc?id=1L0-XlJbF6L06V-UhIgnH2jae6Zs2kCVq
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/03/paint-major-tick-marks-inside-jslider.html
@@ -14,102 +17,137 @@ hreflang:
 * Summary [#summary]
 `JSlider`のトラック内部に大目盛り、ノブ内部に現在値を描画します。
 
+#en{{
+Paint the major tick marks inside the `JSlider` track and the current value inside the thumb.
+}}
+
 #download(https://drive.google.com/uc?id=1L0-XlJbF6L06V-UhIgnH2jae6Zs2kCVq)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+UIDefaults overrides = new UIDefaults();
+overrides.put("Slider.thumbWidth", THUMB_SIZE);
+overrides.put("Slider.thumbHeight", THUMB_SIZE);
+// Paint a filled circle with the current value drawn on top as the slider thumb.
+Painter<JSlider> thumbPainter = (g, c, w, h) -> {
+  g.setPaint(THUMB_COLOR);
+  g.fillOval(0, 0, w, h);
+  NumberIcon icon = new NumberIcon(c.getValue());
+  int iconX = (w - icon.getIconWidth()) / 2;
+  int iconY = (h - icon.getIconHeight()) / 2;
+  icon.paintIcon(c, g, iconX, iconY);
+};
+overrides.put("Slider:SliderThumb[Disabled].backgroundPainter", thumbPainter);
+overrides.put("Slider:SliderThumb[Enabled].backgroundPainter", thumbPainter);
+overrides.put("Slider:SliderThumb[Focused+MouseOver].backgroundPainter", thumbPainter);
+overrides.put("Slider:SliderThumb[Focused+Pressed].backgroundPainter", thumbPainter);
+overrides.put("Slider:SliderThumb[Focused].backgroundPainter", thumbPainter);
+overrides.put("Slider:SliderThumb[MouseOver].backgroundPainter", thumbPainter);
+overrides.put("Slider:SliderThumb[Pressed].backgroundPainter", thumbPainter);
+overrides.put(
+    "Slider:SliderTrack[Enabled].backgroundPainter", new SliderTrackPainter(THUMB_SIZE));
+
 JSlider slider = new JSlider();
 slider.setSnapToTicks(true);
 slider.setMajorTickSpacing(10);
-slider.addMouseMotionListener(new MouseAdapter() {
-  @Override public void mouseDragged(MouseEvent e) {
-    super.mouseDragged(e);
-    e.getComponent().repaint();
+// While dragging, the UI repaints only the thumb area, so repaint the whole
+// slider whenever the value changes to keep the filled track in sync.
+slider.addChangeListener(e -> ((JComponent) e.getSource()).repaint());
+slider.putClientProperty("Nimbus.Overrides", overrides);
+
+// ...
+class SliderTrackPainter implements Painter<JSlider> {
+  private static final Color TRACK_COLOR = new Color(0xC6_E4_FC);
+  private static final Color TICK_COLOR = new Color(0x31_A8_F8);
+  private static final Color FILL_COLOR = new Color(0x21_98_F6);
+  private static final int TRACK_HEIGHT = 8;
+  private static final int TICK_SIZE = 4;
+  private static final int ARC = 10;
+  private final int thumbSize;
+
+  protected SliderTrackPainter(int thumbSize) {
+    this.thumbSize = thumbSize;
   }
-});
 
-UIDefaults d = new UIDefaults();
-d.put("Slider.thumbWidth", 24);
-d.put("Slider.thumbHeight", 24);
-Painter<JSlider> thumbPainter = (g, c, w, h) -> {
-  g.setPaint(new Color(0x21_98_F6));
-  g.fillOval(0, 0, w, h);
-  NumberIcon icon = new NumberIcon(c.getValue());
-  int xx = (w - icon.getIconWidth()) / 2;
-  int yy = (h - icon.getIconHeight()) / 2;
-  icon.paintIcon(c, g, xx, yy);
-};
-d.put("Slider:SliderThumb[Disabled].backgroundPainter", thumbPainter);
-d.put("Slider:SliderThumb[Enabled].backgroundPainter", thumbPainter);
-d.put("Slider:SliderThumb[Focused+MouseOver].backgroundPainter", thumbPainter);
-d.put("Slider:SliderThumb[Focused+Pressed].backgroundPainter", thumbPainter);
-d.put("Slider:SliderThumb[Focused].backgroundPainter", thumbPainter);
-d.put("Slider:SliderThumb[MouseOver].backgroundPainter", thumbPainter);
-d.put("Slider:SliderThumb[Pressed].backgroundPainter", thumbPainter);
+  @Override public void paint(Graphics2D g, JSlider slider, int width, int height) {
+    // The track starts and ends half a thumb inside the painted area.
+    Rectangle trackRect = new Rectangle(
+        thumbSize / 2, (thumbSize - TRACK_HEIGHT) / 2, width - thumbSize, TRACK_HEIGHT);
 
-d.put("Slider:SliderTrack[Enabled].backgroundPainter", new Painter<JSlider>() {
-  @Override public void paint(Graphics2D g, JSlider c, int w, int h) {
-    int arc = 10;
-    int thumbSize = 24;
-    int trackHeight = 8;
-    int tickSize = 4;
-    int trackWidth = w - thumbSize;
-    int fillTop = (thumbSize - trackHeight) / 2;
-    int fillLeft = thumbSize / 2;
-
-    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    g.setColor(new Color(0xC6_E4_FC));
-    g.fillRoundRect(fillLeft, fillTop + 2, trackWidth, trackHeight - 4, arc, arc);
-
-    // Paint track
-    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    g.setColor(new Color(0xC6_E4_FC));
-    g.fillRoundRect(fillLeft, fillTop + 2, trackWidth, trackHeight - 4, arc, arc);
-
-    int fillBottom = fillTop + trackHeight;
-    Rectangle r = new Rectangle(fillLeft, fillTop, trackWidth, fillBottom - fillTop);
+    // Paint a thin track
+    g.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g.setColor(TRACK_COLOR);
+    g.fillRoundRect(
+        trackRect.x, trackRect.y + 2, trackRect.width, trackRect.height - 4, ARC, ARC);
 
     // Paint the major tick marks on the track
-    g.setColor(new Color(0x31_A8_F8));
-    int value = c.getMinimum();
-    while (value <= c.getMaximum()) {
-      int xpt = getXPositionForValue(c, r, value);
-      g.fillOval(xpt, (int) r.getCenterY() - tickSize / 2, tickSize, tickSize);
-      // Overflow checking
-      if (Integer.MAX_VALUE - c.getMajorTickSpacing() < value) {
-        break;
+    int spacing = slider.getMajorTickSpacing();
+    if (spacing > 0) { // a spacing of 0 or less would loop forever
+      g.setColor(TICK_COLOR);
+      int tickY = (int) trackRect.getCenterY() - TICK_SIZE / 2;
+      int max = slider.getMaximum();
+      for (int value = slider.getMinimum(); value <= max; value += spacing) {
+        // Center the tick mark on the value position, like the thumb
+        int tickX = getPositionForValue(slider, trackRect, value) - TICK_SIZE / 2;
+        g.fillOval(tickX, tickY, TICK_SIZE, TICK_SIZE);
+        // Overflow checking
+        if (Integer.MAX_VALUE - spacing < value) {
+          break;
+        }
       }
-      value += c.getMajorTickSpacing();
     }
 
-    // JSlider.isFilled
-    int fillRight = getXPositionForValue(c, r, c.getValue());
-    g.setColor(new Color(0x21_98_F6));
-    g.fillRoundRect(fillLeft, fillTop, fillRight - fillLeft, fillBottom - fillTop, arc, arc);
+    // Fill the track up to the current value (like JSlider.isFilled),
+    // hiding the tick marks below the current value
+    int fillRight = getPositionForValue(slider, trackRect, slider.getValue());
+    g.setColor(FILL_COLOR);
+    g.fillRoundRect(
+        trackRect.x, trackRect.y, fillRight - trackRect.x, trackRect.height, ARC, ARC);
   }
 
   // @see javax/swing/plaf/basic/BasicSliderUI#xPositionForValue(int value)
-  private int getXPositionForValue(JSlider slider, Rectangle trackRect, float value) {
+  private int getPositionForValue(JSlider slider, Rectangle trackRect, float value) {
     float min = slider.getMinimum();
     float max = slider.getMaximum();
     float pixelsPerValue = trackRect.width / (max - min);
     int trackLeft = trackRect.x;
     int trackRight = trackRect.x + trackRect.width - 1;
     int pos = trackLeft + Math.round(pixelsPerValue * (value - min));
-    return Math.max(trackLeft, Math.min(trackRight, pos));
+    return Math.min(Math.max(pos, trackLeft), trackRight);
+    // Java 21: return Math.clamp(pos, trackLeft, trackRight);
   }
-});
-slider.putClientProperty("Nimbus.Overrides", d);
+}
 }}
 
 * Description [#description]
 - `Slider:SliderTrack[Enabled].backgroundPainter`
 -- トラック描画用の`Painter<JSlider>`を作成し、その`Painter#paint(...)`メソッドをオーバーライドしてトラック内部に大目盛りを描画
+-- 大目盛りは`JSlider#getMajorTickSpacing()`の間隔で、ノブと同じく値の位置が中心になるよう描画
+-- 大目盛りの間隔が`0`以下の場合は無限ループになるので大目盛りの描画を省略
+-- 現在値までのトラックを塗りつぶして、その範囲の大目盛りは非表示にする
 -- [[NimbusLookAndFeelを適用したJSliderで範囲の塗りつぶしを行う>Swing/NimbusFilledSlider]]
+-- ノブのドラッグ中はノブ領域のみ再描画されるので、`ChangeListener`で値が変化したら`JSlider`全体を再描画してトラックの塗りつぶしを更新
 -- 垂直`JSlider`や`JSlider#setInverted(true)`で値が通常の順序と逆に設定されている場合には未対応
 - `Slider:SliderThumb[Enabled].backgroundPainter`
 -- ノブ描画用の`Painter<JSlider>`を作成し、その`Painter#paint(...)`メソッドをオーバーライドしてノブ内に`JSlider#getValue()`で取得した現在値を描画
+-- `3`文字以上の値は水平方向に縮小して描画し、`999`を超える値は`1K`と表示
 -- [[JLabel内のアイコンにJLayerを使用してバッジを表示する>Swing/NotificationBadge]]
+
+#en{{
+- `Slider:SliderTrack[Enabled].backgroundPainter`
+    - Create a `Painter<JSlider>` for painting the track and override its `Painter#paint(...)` method to paint the major tick marks inside the track
+    - The major tick marks are painted at intervals of `JSlider#getMajorTickSpacing()`, centered on the value position just like the thumb
+    - If the major tick spacing is `0` or less, painting the major tick marks is skipped to avoid an infinite loop
+    - The track is filled up to the current value, which hides the major tick marks within that range
+    - [[Use a JSlider with NimbusLookAndFeel applied to fill a range>Swing/NimbusFilledSlider]]
+    - While the thumb is being dragged only the thumb area is repainted, so a `ChangeListener` repaints the whole `JSlider` when the value changes to update the filled track
+    - Vertical `JSlider` and a `JSlider` with values in reverse order via `JSlider#setInverted(true)` are not supported
+- `Slider:SliderThumb[Enabled].backgroundPainter`
+    - Create a `Painter<JSlider>` for painting the thumb and override its `Painter#paint(...)` method to paint the current value obtained with `JSlider#getValue()` inside the thumb
+    - Values of `3` or more characters are squeezed horizontally, and values greater than `999` are displayed as `1K`
+    - [[Display a badge on the icon of a JLabel using JLayer>Swing/NotificationBadge]]
+}}
 
 * Reference [#reference]
 - [[JSliderでオン・オフ切り替え可能なスイッチボタンを作成する>Swing/ToggleSwitch]]

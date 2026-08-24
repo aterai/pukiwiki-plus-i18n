@@ -2,76 +2,130 @@
 category: swing
 folder: FileAndTextTransferHandler
 title: JTextComponentにファイルとテキストをドロップ可能に設定する
+title-en: Make files and text droppable in a JTextComponent
 tags: [JTextComponent, DragAndDrop, DropTargetListener, TransferHandler]
 author: aterai
 pubdate: 2022-11-21T00:21:27+09:00
 description: JTextComponentにデフォルトの文字列だけでなくファイルもドロップ可能になるようなTransferHandlerを設定します。
+summary-ja: JTextComponentにデフォルトの文字列だけでなくファイルもドロップ可能になるようなTransferHandlerを設定します。
+summary-en: Set a TransferHandler so that files as well as the default text strings can be dropped into a JTextComponent.
 image: https://drive.google.com/uc?id=19UPpYiiOmU-vIAHpCt35QmXdofVKz3nO
 ---
 * Summary [#summary]
 `JTextComponent`にデフォルトの文字列だけでなくファイルもドロップ可能になるような`TransferHandler`を設定します。
 
+#en{{
+Set a `TransferHandler` so that files as well as the default text strings can be dropped into a `JTextComponent`.
+}}
+
 #download(https://drive.google.com/uc?id=19UPpYiiOmU-vIAHpCt35QmXdofVKz3nO)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-public void addTab(File file) {
-  JTextArea textArea = new JTextArea();
+private void addTab(String title, Document doc) {
+  JTextArea textArea = new JTextArea(doc);
   textArea.setDragEnabled(true);
   new DropTarget(textArea, DnDConstants.ACTION_COPY,
                  new FileDropTargetListener(), true);
-  if (file != null) {
-    try (Reader in = Files.newBufferedReader(
-            file.toPath(), StandardCharsets.UTF_8)) {
-      textArea.read(in, "File");
-      tabbedPane.addTab(file.getName(), new JScrollPane(textArea));
-    } catch (IOException ex) {
-      UIManager.getLookAndFeel().provideErrorFeedback(textArea);
-    }
-  } else {
-    tabbedPane.addTab("*untitled*", new JScrollPane(textArea));
-  }
+  tabbedPane.addTab(title, new JScrollPane(textArea));
   tabbedPane.setSelectedIndex(tabbedPane.getTabCount() - 1);
 }
 
-public void addFile(Transferable transferable)
-      throws UnsupportedFlavorException, IOException {
-  List<?> list = (List<?>) transferable.getTransferData(
-      DataFlavor.javaFileListFlavor);
-  new SwingWorker<Void, Void>() {
-    @Override protected Void doInBackground() {
-      for (Object o : list) {
-        if (o instanceof File) {
-          addTab((File) o);
-        }
-      }
-      return null;
-    }
-  }.execute();
+private boolean addFileTabs(List<?> list) {
+  new FileTabLoader(list).execute();
+  return !list.isEmpty();
 }
 
-private class FileDropTargetListener extends DropTargetAdapter {
-  @Override public void drop(DropTargetDropEvent e) {
-    Transferable transferable = e.getTransferable();
-    if (e.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-      e.acceptDrop(DnDConstants.ACTION_COPY);
-      try {
-        addFile(transferable);
-        e.dropComplete(true);
-      } catch (UnsupportedFlavorException | IOException ex) {
-        e.dropComplete(false);
-      }
-    } else {
-      JTextComponent textArea = (JTextComponent) e.getSource();
-      TransferHandler textHandler = textArea.getTransferHandler();
-      if (textHandler != null) {
-        textHandler.importData(textArea, transferable);
+private final class FileTabLoader
+      extends SwingWorker<Void, Map.Entry<String, Document>> {
+  private final List<?> list;
+  // Written in doInBackground() and read in done(),
+  // which is guaranteed to run after doInBackground() has completed.
+  private boolean failed;
+
+  private FileTabLoader(List<?> list) {
+    super();
+    this.list = list;
+  }
+
+  @Override protected Void doInBackground() {
+    // Read the files off the EDT into documents that are not displayed yet,
+    // and add the tabs on the EDT in process(...)
+    for (Object o : list) {
+      if (o instanceof File) {
+        File file = (File) o;
+        try {
+          publish(new AbstractMap.SimpleImmutableEntry<>(
+              file.getName(), readDocument(file)));
+        } catch (IOException | BadLocationException ex) {
+          failed = true;
+        }
       }
     }
+    return null;
+  }
+
+  @Override protected void process(List<Map.Entry<String, Document>> chunks) {
+    for (Map.Entry<String, Document> entry : chunks) {
+      addTab(entry.getKey(), entry.getValue());
+    }
+  }
+
+  @Override protected void done() {
+    if (failed) {
+      UIManager.getLookAndFeel().provideErrorFeedback(tabbedPane);
+    }
+  }
+
+  private Document readDocument(File file)
+        throws IOException, BadLocationException {
+    Document doc = new PlainDocument();
+    try (Reader in = Files.newBufferedReader(
+            file.toPath(), StandardCharsets.UTF_8)) {
+      // Same as JTextArea#read(...): DefaultEditorKit normalizes the line separators
+      new DefaultEditorKit().read(in, doc, 0);
+    }
+    return doc;
   }
 }
 
-private class FileTransferHandler extends TransferHandler {
+private static List<?> getFileList(Transferable transferable) {
+  List<?> list;
+  try {
+    list = (List<?>) transferable.getTransferData(
+        DataFlavor.javaFileListFlavor);
+  } catch (UnsupportedFlavorException | IOException ex) {
+    list = Collections.emptyList();
+  }
+  return list;
+}
+
+private final class FileDropTargetListener extends DropTargetAdapter {
+  @Override public void drop(DropTargetDropEvent e) {
+    Transferable transferable = e.getTransferable();
+    // The source of a DropTargetDropEvent is the DropTargetContext, not the DropTarget
+    Component c = e.getDropTargetContext().getComponent();
+    if (e.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+      e.acceptDrop(DnDConstants.ACTION_COPY);
+      e.dropComplete(addFileTabs(getFileList(transferable)));
+    } else if (c instanceof JTextComponent) {
+      // The drop must be accepted before the dropped data can be transferred
+      e.acceptDrop(DnDConstants.ACTION_COPY);
+      e.dropComplete(importText((JTextComponent) c, transferable));
+    } else {
+      e.rejectDrop();
+    }
+  }
+
+  private boolean importText(
+        JTextComponent textComponent, Transferable transferable) {
+    TransferHandler textHandler = textComponent.getTransferHandler();
+    return textHandler != null
+        && textHandler.importData(textComponent, transferable);
+  }
+}
+
+private final class FileTransferHandler extends TransferHandler {
   @Override public boolean canImport(TransferSupport support) {
     boolean isDrop = support.isDrop();
     boolean supported = support.isDataFlavorSupported(
@@ -80,24 +134,34 @@ private class FileTransferHandler extends TransferHandler {
   }
 
   @Override public boolean importData(TransferSupport support) {
-    Transferable transferable = support.getTransferable();
-    try {
-      addFile(transferable);
-      return true;
-    } catch (IOException | UnsupportedFlavorException ex) {
-      return false;
-    }
+    return addFileTabs(getFileList(support.getTransferable()));
   }
 }
 }}
 
 * Description [#description]
 - `FileTransferHandler`を設定した`JFrame`
--- 子コンポーネントやタイトルバーを含む領域にファイルをドロップ可能
+-- `JFrame`、`JRootPane`、`JLayeredPane`、`ContentPane`に同じ`FileTransferHandler`を設定し、子コンポーネントやタイトルバーを含む領域にファイルをドロップ可能
+-- ドロップされたファイルは`SwingWorker`のバックグラウンドスレッドで`Document`に読み込み、`SwingWorker#process(...)`でイベントディスパッチスレッドから`JTabbedPane`にタブとして追加
+
+#en{{
+- `JFrame` with `FileTransferHandler`
+    - The same `FileTransferHandler` is set on the `JFrame`, `JRootPane`, `JLayeredPane`, and `ContentPane`, so files can be dropped onto the area including the child components and the title bar
+    - Dropped files are read into a `Document` on a `SwingWorker` background thread, and added as tabs to the `JTabbedPane` on the event dispatch thread in `SwingWorker#process(...)`
+}}
+
 #code{{
-Window window = SwingUtilities.getWindowAncestor(tabbedPane);
+JRootPane root = getRootPane();
+FileTransferHandler handler = new FileTransferHandler();
+root.setTransferHandler(handler);
+root.getLayeredPane().setTransferHandler(handler);
+Container container = root.getContentPane();
+if (container instanceof JComponent) {
+  ((JComponent) container).setTransferHandler(handler);
+}
+Window window = SwingUtilities.getWindowAncestor(root);
 if (window instanceof JFrame) {
-  ((JFrame) window).setTransferHandler(new FileTransferHandler());
+  ((JFrame) window).setTransferHandler(handler);
 }
 }}
 
@@ -106,12 +170,33 @@ if (window instanceof JFrame) {
 -- `JTextArea#setDragEnabled(true)`を設定して選択文字列をドラッグ可能に設定
 
 - `FileDropTargetListener`を追加した`JTextArea`
--- `DropTargetAdapter#drop(...)`をオーバーライドしてドロップイベントが`DataFlavor.javaFileListFlavor`をサポートしている場合はファイルを`JTextArea`に読み込んで`JTabbedPane`に追加、それ以外は`JTextArea`から`BasicTextUI.TextTransferHandler`を取得して`TransferHandler#importData(...)`を実行してテキストをドロップ
+-- `DropTargetAdapter#drop(...)`をオーバーライドしてドロップイベントが`DataFlavor.javaFileListFlavor`をサポートしている場合はファイルを読み込んで`JTabbedPane`に追加、それ以外は`DropTargetDropEvent#getDropTargetContext()#getComponent()`でドロップ先の`JTextArea`を取得し、`BasicTextUI.TextTransferHandler`の`TransferHandler#importData(...)`を実行してテキストをドロップ
+--- `DropTargetDropEvent#getSource()`が返すのは`DropTarget`やコンポーネントではなく`DropTargetContext`なので注意が必要
+--- `DropTargetDropEvent#acceptDrop(...)`でドロップを受け入れてからデータを取得し、`DropTargetDropEvent#dropComplete(...)`で結果を通知する
 -- `JTextArea#setDragEnabled(true)`を設定すれば選択文字列をドラッグ可能になるが、テキストドラッグオーバー中のキャレット描画に未対応
+-- テキストは`TransferHandler#importData(JComponent, Transferable)`で現在のキャレット位置(選択範囲)に挿入されるため、ドロップ位置には挿入されない
+
+#en{{
+- `JTextArea` with the default settings
+    - Since `BasicTextUI.TextTransferHandler` is set by default, text strings can be dropped (pasted) from other components, but files cannot be dropped because the `FileTransferHandler` set on the parent `JFrame` is overridden by this `BasicTextUI.TextTransferHandler`
+    - `JTextArea#setDragEnabled(true)` is set to make the selected text draggable
+- `JTextArea` with `FileDropTargetListener`
+    - Overrides `DropTargetAdapter#drop(...)`: if the drop event supports `DataFlavor.javaFileListFlavor`, the files are read and added to the `JTabbedPane`; otherwise the target `JTextArea` is obtained with `DropTargetDropEvent#getDropTargetContext()#getComponent()`, and the text is dropped by calling `TransferHandler#importData(...)` of `BasicTextUI.TextTransferHandler`
+        - Note that `DropTargetDropEvent#getSource()` returns a `DropTargetContext`, not a `DropTarget` or a component
+        - The drop is accepted with `DropTargetDropEvent#acceptDrop(...)` before the data is retrieved, and the result is reported with `DropTargetDropEvent#dropComplete(...)`
+    - `JTextArea#setDragEnabled(true)` makes the selected text draggable, but the caret is not painted while text is being dragged over
+    - The text is inserted at the current caret position (selection) by `TransferHandler#importData(JComponent, Transferable)`, not at the drop location
+}}
 
 ---
 - `JTextArea`に`JFrame`に設定した`FileTransferHandler`を設定すると、デフォルトの`BasicTextUI.TextTransferHandler`が置き換えられてテキストがドロップ不可になる
 - これを回避するため、以下のような`TransferHandler`でラップしてファイルとテキストのドロップに対応する方法もあるが、`JTextArea#setDragEnabled(true)`を設定済みの`JTextArea`でも文字列を選択してドラッグアウトが不可になる
+
+#en{{
+- If the `FileTransferHandler` set on the `JFrame` is also set on the `JTextArea`, it replaces the default `BasicTextUI.TextTransferHandler`, and text can no longer be dropped
+- To avoid this, the handlers can be wrapped in a `TransferHandler` as shown below to support dropping both files and text, but then the selected text cannot be dragged out even if `JTextArea#setDragEnabled(true)` is set
+}}
+
 #code{{
 TransferHandler textHandler = textArea.getTransferHandler();
 TransferHandler fileHandler = new FileTransferHandler();

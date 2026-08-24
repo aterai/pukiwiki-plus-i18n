@@ -2,61 +2,67 @@
 category: swing
 folder: ScrollToFirstOrLastTabAction
 title: JTabbedPaneの矢印ボタンに先頭もしくは末尾のタブまでスクロールするアクションを設定する
+title-en: Set the JTabbedPane arrow buttons to scroll to the first or last tab
 tags: [JTabbedPane, JScrollPane, ActionMap]
 author: aterai
 pubdate: 2022-06-06T00:51:31+09:00
 description: JTabbedPaneのスクロールタブレイアウトで矢印ボタンにCtrlキーを押しながらクリックすると先頭もしくは末尾のタブまでスクロールするアクションを追加します。
+summary-ja: JTabbedPaneのスクロールタブレイアウトで矢印ボタンにCtrlキーを押しながらクリックすると先頭もしくは末尾のタブまでスクロールするアクションを追加します。
+summary-en: Add an action to the arrow buttons of a JTabbedPane with the scroll tab layout that scrolls to the first or last tab when clicked while holding down the Ctrl key.
 image: https://drive.google.com/uc?id=1eNSI9wDlm4F4yA6Xm0Df6YOcHqmTYlHS
 ---
 * Summary [#summary]
 `JTabbedPane`のスクロールタブレイアウトで矢印ボタンにKBD{Ctrl}キーを押しながらクリックすると先頭もしくは末尾のタブまでスクロールするアクションを追加します。
+
+#en{{
+Add an action to the arrow buttons of a `JTabbedPane` with the scroll tab layout that scrolls to the first or last tab when clicked while holding down the KBD{Ctrl} key.
+}}
 
 #download(https://drive.google.com/uc?id=1eNSI9wDlm4F4yA6Xm0Df6YOcHqmTYlHS)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ScrollTabsAction extends AbstractAction {
+  private static final String FORWARD = "scrollTabsForwardAction";
   private final JTabbedPane tabbedPane;
-  private final Action action;
-  private final int index;
+  private final transient Action action;
+  private final boolean forward;
 
   protected ScrollTabsAction(JTabbedPane tabbedPane, Action action) {
     super();
     this.tabbedPane = tabbedPane;
     this.action = action;
-    Object name = action.getValue(Action.NAME);
-    String forward = "scrollTabsForwardAction";
-    this.index = Objects.equals(name, forward) ? tabbedPane.getTabCount() - 1 : 0;
+    this.forward = Objects.equals(action.getValue(NAME), FORWARD);
   }
 
   @Override public void actionPerformed(ActionEvent e) {
     if (action != null && action.isEnabled()) {
       boolean isCtrlDown = (e.getModifiers() & ActionEvent.CTRL_MASK) != 0;
-      if (isCtrlDown) {
-        scrollTabAt(tabbedPane, index);
+      int tabCount = tabbedPane.getTabCount();
+      if (isCtrlDown && tabCount > 0) {
+        // Resolve the last index at the time of the action,
+        // since tabs may have been added or removed after construction
+        scrollTabAt(tabbedPane, forward ? tabCount - 1 : 0);
       } else {
-        action.actionPerformed(new ActionEvent(tabbedPane,
-            ActionEvent.ACTION_PERFORMED, null,
-            e.getWhen(), e.getModifiers()));
+        // The source of this event is already the JTabbedPane
+        // (see BasicTabbedPaneUI.ScrollableTabSupport#actionPerformed)
+        action.actionPerformed(e);
       }
     }
   }
 
   public static void scrollTabAt(JTabbedPane tabbedPane, int index) {
-    Component cmp = null;
     for (Component c : tabbedPane.getComponents()) {
-      if ("TabbedPane.scrollableViewport".equals(c.getName())) {
-        cmp = c;
+      if (c instanceof JViewport
+          && Objects.equals("TabbedPane.scrollableViewport", c.getName())) {
+        Rectangle r = tabbedPane.getBoundsAt(index);
+        // Expand the tab bounds horizontally to the width of the JTabbedPane
+        // so that the target tab is scrolled as close to the center as possible
+        int gw = (tabbedPane.getWidth() - r.width) / 2;
+        r.grow(gw, 0);
+        ((JViewport) c).scrollRectToVisible(r);
         break;
       }
-    }
-    if (cmp instanceof JViewport) {
-      JViewport viewport = (JViewport) cmp;
-      Dimension d = tabbedPane.getSize();
-      Rectangle r = tabbedPane.getBoundsAt(index);
-      int gw = (d.width - r.width) / 2;
-      r.grow(gw, 0);
-      viewport.scrollRectToVisible(r);
     }
   }
 }
@@ -71,9 +77,30 @@ class ScrollTabsAction extends AbstractAction {
 -- `JTabbedPane.getActionMap().get("scrollTabsBackwardAction")`でアクションを取得
 -- `AbstractAction#actionPerformed(...)`をオーバーライドしてKBD{Ctrl}キーが押されている`(ActionEvent#getModifiers() & ActionEvent.CTRL_MASK) != 0`場合は、先頭タブ`0`までスクロール、それ以外は先に取得した`scrollTabsBackwardAction`を実行するよう設定
 -- `JTabbedPane.getActionMap().put("scrollTabsBackwardAction", action)`でアクションを置換
+- 末尾タブのインデックスはアクション実行時に`JTabbedPane#getTabCount()`から取得するため、アクション設定後にタブが追加、削除されても正しく末尾タブまでスクロールする
+- 矢印ボタンから実行されるアクションの`ActionEvent`のソースはすでに`JTabbedPane`なので、元のアクションにはそのまま`ActionEvent`を渡している
+- スクロールは`TabbedPane.scrollableViewport`という名前の`JViewport`を検索し、対象タブの領域を`JTabbedPane`の幅まで左右に拡張した矩形で`JViewport#scrollRectToVisible(...)`を実行して、対象タブをなるべく中央に表示している
+
+#en{{
+- `scrollTabsForwardAction`
+    - Get the action with `JTabbedPane.getActionMap().get("scrollTabsForwardAction")`
+    - Override `AbstractAction#actionPerformed(...)` so that it scrolls to the last tab `tabbedPane.getTabCount() - 1` when the KBD{Ctrl} key is pressed `(ActionEvent#getModifiers() & ActionEvent.CTRL_MASK) != 0`, and otherwise executes the previously obtained `scrollTabsForwardAction`
+    - Replace the action with `JTabbedPane.getActionMap().put("scrollTabsForwardAction", action)`
+- `scrollTabsBackwardAction`
+    - Get the action with `JTabbedPane.getActionMap().get("scrollTabsBackwardAction")`
+    - Override `AbstractAction#actionPerformed(...)` so that it scrolls to the first tab `0` when the KBD{Ctrl} key is pressed `(ActionEvent#getModifiers() & ActionEvent.CTRL_MASK) != 0`, and otherwise executes the previously obtained `scrollTabsBackwardAction`
+    - Replace the action with `JTabbedPane.getActionMap().put("scrollTabsBackwardAction", action)`
+- The index of the last tab is obtained from `JTabbedPane#getTabCount()` when the action is performed, so it scrolls to the correct last tab even if tabs are added or removed after the action is set
+- The source of the `ActionEvent` fired by the arrow buttons is already the `JTabbedPane`, so the `ActionEvent` is passed to the original action as is
+- To scroll, search for the `JViewport` named `TabbedPane.scrollableViewport`, expand the bounds of the target tab horizontally to the width of the `JTabbedPane`, and call `JViewport#scrollRectToVisible(...)` with that rectangle so that the target tab is displayed as close to the center as possible
+}}
 
 ----
 - `scrollTabsForwardAction`、`scrollTabsBackwardAction`はスクロールするだけなので、このサンプルで置換したアクションでも先頭末尾へのスクロールのみ実行してタブの選択状態は変化しない
+
+#en{{
+- Since `scrollTabsForwardAction` and `scrollTabsBackwardAction` only scroll the tab area, the replaced actions in this example also only scroll to the first or last tab and do not change the tab selection
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのTabAreaをスクロール>Swing/ScrollTabToVisible]]

@@ -1,0 +1,360 @@
+---
+category: swing
+folder: Avatars
+title: JButtonの左右が重なるレイアウトでアバターグループを作成する
+title-en: Create an avatar group with a layout where the left and right JButtons overlap
+tags: [JButton, JLayer, LayoutManager, Animation, Graphics, JToolTip]
+author: aterai
+pubdate: 2026-04-27T00:06:02+09:00
+description: JButtonに円形の切り抜きアイコンを設定し、これらの左右がデフォルトでは重なり、マウスオーバー時に水平方向に拡大するようレイアウトされたアバターグループを作成します。
+summary-ja: JButtonに円形の切り抜きアイコンを設定し、これらの左右がデフォルトでは重なり、マウスオーバー時に水平方向に拡大するようレイアウトされたアバターグループを作成します。
+summary-en: Set circular clipped icons on the JButtons, and create an avatar group where these overlap horizontally by default and expand horizontally on mouseover.
+image: https://drive.google.com/uc?id=1NUyVLQnl24GN6oQko7kNm1sFyRlFOqB6
+---
+* Summary [#summary]
+`JButton`に円形の切り抜きアイコンを設定し、これらの左右がデフォルトでは重なり、マウスオーバー時に水平方向に拡大するようレイアウトされたアバターグループを作成します。
+
+#en{{
+Set circular clipped icons on the `JButton`s, and create an avatar group where these overlap horizontally by default and expand horizontally on mouseover.
+}}
+
+#download(https://drive.google.com/uc?id=1NUyVLQnl24GN6oQko7kNm1sFyRlFOqB6)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class StackedLayout implements LayoutManager {
+  private final boolean leftForeground;
+  private double gapFraction;
+
+  protected StackedLayout(double gapFraction, boolean leftForeground) {
+    this.gapFraction = gapFraction;
+    this.leftForeground = leftForeground;
+  }
+
+  public void setGapFraction(double gapFrac) {
+    this.gapFraction = gapFrac;
+  }
+
+  @Override public void layoutContainer(Container parent) {
+    int n = parent.getComponentCount();
+    if (n > 0) {
+      Insets insets = parent.getInsets();
+      int x = insets.left;
+      int y = insets.top;
+
+      // leftForeground:
+      //   true -> Arrange from index 0 upwards (Add order = Display order)
+      //   false -> Arrange from index n-1 downwards (Reverse add order = Display order)
+      // setBounds only affects position, not Z-order, ensuring stability.
+      int start = leftForeground ? 0 : n - 1;
+      int end = leftForeground ? n : -1;
+      int step = leftForeground ? 1 : -1;
+      for (int i = start; i != end; i += step) {
+        Component c = parent.getComponent(i);
+        Dimension d = c.getPreferredSize();
+        c.setBounds(x, y, d.width, d.height);
+        // Step calc: 60% of width as default overlap, 40% as animated spread
+        x += (int) (d.width * .6 + d.width * .4 * gapFraction);
+      }
+    }
+  }
+
+  @Override public Dimension preferredLayoutSize(Container parent) {
+    Dimension size = new Dimension();
+    int n = parent.getComponentCount();
+    if (n > 0) {
+      int totalWidth = 0;
+      int maxHeight = 0;
+      for (int i = 0; i < n; i++) {
+        Component c = parent.getComponent(i);
+        Dimension d = c.getPreferredSize();
+        maxHeight = Math.max(maxHeight, d.height);
+        if (i < n - 1) {
+          // Add overlap for all but the last component
+          totalWidth += (int) (d.width * .6 + d.width * .4 * gapFraction);
+        } else {
+          totalWidth += d.width;
+        }
+      }
+      Insets insets = parent.getInsets();
+      totalWidth += insets.left + insets.right;
+      maxHeight += insets.top + insets.bottom;
+      size.setSize(totalWidth, maxHeight);
+    }
+    return size;
+  }
+
+  @Override public Dimension minimumLayoutSize(Container parent) {
+    return preferredLayoutSize(parent);
+  }
+
+  @Override public void addLayoutComponent(String name, Component comp) {
+    // not used
+  }
+
+  @Override public void removeLayoutComponent(Component comp) {
+    // not used
+  }
+}
+}}
+
+* Description [#description]
+- アバター`JButton`の重なり状態を調整可能な`StackedLayout`を作成
+-- `StackedLayout`は`LayoutManager#layoutContainer(...)`を実装し、デフォルトの重なり幅は`60%`、アニメーションによる広がり幅は`40%`で各アバター`JButton`を配置可能
+-- 上: 左側のアバター`JButton`を手前のレイヤに表示するレイアウト
+-- 下: 右側のアバター`JButton`を手前のレイヤに表示するレイアウト
+- アバター画像を円形切り抜きして`JButton`に表示
+-- アバター画像(このサンプルでは任意のサイズのカラー`Icon`)を円図形で切り抜き、サイズを一定に揃えて`JButton`に配置
+-- `Graphics#setClip(...)`で円形に切り抜くと縁にジャギーが発生するので、[[JPanelに色相環を描画する>Swing/ColorWheel]]と同様のソフトクリッピングで縁をなめらかにしている
+-- `JButton#getToolTipLocation(...)`をオーバーライドして、[[JTabbedPaneのツールヒントをタブ位置に対応したふきだしに変更する>Swing/SpeechBalloonToolTipTail]]と同様に中央にふきだしのしっぽが存在する`JToolTip`を`JButton`の中央上部に表示するよう位置を調整
+-- マウスクリックやマウスオーバーで反応する領域を`JButton#contains(...)`をオーバーライドして円形に制限
+
+#en{{
+- Create a `StackedLayout` that can adjust the overlap of the avatar `JButton`s
+-- `StackedLayout` implements `LayoutManager#layoutContainer(...)` and can arrange each avatar `JButton` with a default overlap of `60%` and an animated spread of `40%`
+-- Top: a layout that displays the left avatar `JButton` in the front layer
+-- Bottom: a layout that displays the right avatar `JButton` in the front layer
+- Display the avatar images clipped into circles on `JButton`s
+-- Clip the avatar image (an arbitrarily sized color `Icon` in this example) with a circular shape, scale it to a fixed size, and place it on a `JButton`
+-- Clipping a circle with `Graphics#setClip(...)` produces jagged edges, so the edges are smoothed with the same soft clipping as [[Draw a color wheel on JPanel>Swing/ColorWheel]]
+-- Override `JButton#getToolTipLocation(...)` to adjust the position so that a `JToolTip` with a tail at its center, in the same way as [[Change the tooltips in JTabbedPane to speech bubbles that correspond to the tab position>Swing/SpeechBalloonToolTipTail]], is displayed above the center of the `JButton`
+-- Restrict the area that reacts to mouse clicks and mouseover to a circle by overriding `JButton#contains(...)`
+}}
+
+#code{{
+class AvatarButton extends JButton {
+  private static final int DIAMETER = 24;
+  private static final int TIP_GAP = 2;
+  private static final Insets INSETS = new Insets(2, 2, 2, 2);
+  private transient JToolTip tip;
+
+  protected AvatarButton(Icon icon) {
+    super(icon);
+  }
+
+  @Override public void updateUI() {
+    super.updateUI();
+    setContentAreaFilled(false);
+    setBorderPainted(false);
+    setFocusPainted(false);
+  }
+
+  @Override public Dimension getPreferredSize() {
+    int w = DIAMETER + INSETS.left + INSETS.right;
+    int h = DIAMETER + INSETS.top + INSETS.bottom;
+    return new Dimension(w, h);
+  }
+
+  @Override public boolean contains(int x, int y) {
+    return new Ellipse2D.Double(0, 0, getWidth(), getHeight()).contains(x, y);
+  }
+
+  @Override public JToolTip createToolTip() {
+    if (tip == null) {
+      tip = new BalloonToolTip();
+      tip.setComponent(this);
+    }
+    return tip;
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING,
+        RenderingHints.VALUE_ANTIALIAS_ON);
+    int w = getWidth();
+    int h = getHeight();
+
+    // 1. Draw the background (matches parent background)
+    g2.setColor(getParent().getBackground());
+    g2.fill(new Ellipse2D.Double(0, 0, w, h));
+
+    // 2. Render with Soft Clipping
+    GraphicsConfiguration gc = g2.getDeviceConfiguration();
+    BufferedImage buffer = gc.createCompatibleImage(
+        w, h, Transparency.TRANSLUCENT);
+    Graphics2D g2d = buffer.createGraphics();
+    g2d.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING,
+        RenderingHints.VALUE_ANTIALIAS_ON);
+    g2d.setRenderingHint(
+        RenderingHints.KEY_INTERPOLATION,
+        RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+    g2d.setComposite(AlphaComposite.Src);
+    g2d.fill(new Ellipse2D.Double(INSETS.left, INSETS.top, DIAMETER, DIAMETER));
+
+    // Composite icon inside the circle using SrcAtop
+    g2d.setComposite(AlphaComposite.SrcAtop);
+
+    // Scale icon to fit the circle
+    Icon icon = getIcon();
+    double scale = (double) DIAMETER / Math.max(icon.getIconWidth(), icon.getIconHeight());
+
+    AffineTransform at = AffineTransform.getTranslateInstance(
+        INSETS.left, INSETS.top);
+    at.scale(scale, scale);
+    g2d.transform(at);
+
+    icon.paintIcon(this, g2d, 0, 0);
+    g2d.dispose();
+
+    g2.drawImage(buffer, 0, 0, null);
+    g2.dispose();
+  }
+
+  // Balloon tooltip bounds in this button's coordinate system. This is based on
+  // the preferred size instead of the current size so that the caller can also
+  // use it before this button gets laid out.
+  public Rectangle getToolTipBounds(String toolTipText) {
+    JToolTip toolTip = createToolTip();
+    toolTip.setTipText(toolTipText);
+    Dimension tooltipSize = toolTip.getPreferredSize();
+    Dimension buttonSize = getPreferredSize();
+    Insets insets = getInsets();
+    double centerX = insets.left + (buttonSize.width - insets.left - insets.right) / 2d;
+    int x = (int) (centerX - tooltipSize.getWidth() / 2d);
+    int y = insets.top - tooltipSize.height - TIP_GAP;
+    return new Rectangle(x, y, tooltipSize.width, tooltipSize.height);
+  }
+
+  @Override public Point getToolTipLocation(MouseEvent e) {
+    return Optional.ofNullable(getToolTipText(e))
+        .map(this::getToolTipBounds)
+        .map(Rectangle::getLocation)
+        .orElse(null);
+  }
+}
+}}
+
+- ふきだしの表示領域を`JLayer`の内側に確保
+-- ふきだしはアバター`JButton`の上部かつその範囲外に表示されるため、そのままではふきだしの上にマウスカーソルを移動した時点で`JLayer`の外に出てしまい、発生した`MOUSE_EXITED`でアバターグループが縮小してしまう
+-- `ToolTipManager#mouseExited(...)`はマウスカーソルの脱出位置がふきだしの矩形内部の場合はふきだしを非表示にしない仕様のため、上記の場合はふきだしが表示されたままアバターグループのみが縮小するという不整合が発生する
+-- そこで`AvatarButton#getToolTipBounds(...)`ですべてのアバター`JButton`のふきだしの矩形を取得し、これらを内包可能な余白を親`JPanel`の`EmptyBorder`として確保することで、ふきだしの上にマウスカーソルが移動しても`JLayer`の内側に留まるよう変更している
+--- `AvatarButton#getToolTipBounds(...)`は`JPanel`へのレイアウト実行前でも呼び出せるように、現在のサイズではなく`JButton#getPreferredSize()`を基準にふきだしの矩形を計算している
+
+#en{{
+- Reserve the display area of the speech bubble inside the `JLayer`
+-- The speech bubble is displayed above an avatar `JButton` and outside of its bounds, so by default the pointer leaves the `JLayer` as soon as it moves onto the bubble, and the resulting `MOUSE_EXITED` collapses the avatar group
+-- `ToolTipManager#mouseExited(...)` does not hide the tooltip when the position where the pointer exits is inside the bounds of the tooltip, so in the above case only the avatar group collapses while the speech bubble remains visible
+-- Therefore this example obtains the bubble bounds of every avatar `JButton` with `AvatarButton#getToolTipBounds(...)` and reserves a margin that can contain all of them as an `EmptyBorder` of the parent `JPanel`, so that the pointer stays inside the `JLayer` even when it moves onto the bubble
+--- `AvatarButton#getToolTipBounds(...)` computes the bubble bounds from `JButton#getPreferredSize()` instead of the current size so that it can also be called before the layout of the `JPanel` is performed
+}}
+
+#code{{
+private static JLayer<JPanel> createAvatarGroup(
+    String[] names, Color[] colors, boolean leftForeground) {
+  JPanel avatarPanel = new JPanel(new StackedLayout(0d, leftForeground));
+  // ...
+  avatarPanel.setBorder(createToolTipMargin(avatarPanel));
+  return new JLayer<JPanel>(avatarPanel, new AvatarLayerUI());
+}
+
+// Empty border wide enough to contain every avatar's balloon tooltip.
+// The balloon is drawn above an avatar and outside of its bounds, so without
+// this margin the pointer leaves the JLayer as soon as it moves onto the
+// tooltip: the resulting MOUSE_EXITED collapses the avatar group even though
+// the tooltip is still visible.
+private static Border createToolTipMargin(Container avatarPanel) {
+  int top = PADDING;
+  int side = PADDING;
+  for (Component c : avatarPanel.getComponents()) {
+    AvatarButton b = (AvatarButton) c;
+    Rectangle r = b.getToolTipBounds(b.getToolTipText());
+    int overhang = Math.max(-r.x, r.x + r.width - b.getPreferredSize().width);
+    top = Math.max(top, PADDING - r.y);
+    side = Math.max(side, PADDING + overhang);
+  }
+  return BorderFactory.createEmptyBorder(top, side, PADDING, side);
+}
+}}
+
+- マウスイベント検知用`JLayer`
+-- 各`JButton`やそれらを配置した親`JPanel`などに`MouseListener`を設定するとマウスの出入りの制御が複雑になるので、`JLayer`でラップして展開・縮小アニメーションの開始、終了を`LayerUI#processMouseEvent(...)`で実行している
+-- 展開・縮小アニメーションのフレーム更新は`LayerUI`内に作成した`Timer`を使用し、`StackedLayout`の重なり状態を更新することで実行している
+-- `JLayer`は自身とそのすべての子孫のマウスイベントを受け取るため、アバター`JButton`間の移動でも`MOUSE_ENTERED`や`MOUSE_EXITED`が発生する
+--- このため展開はアバター`JButton`への`MOUSE_ENTERED`の場合のみ、縮小は座標が`JLayer`の外側になる`MOUSE_EXITED`の場合のみ実行するよう制限している
+-- ふきだしを経由して`JLayer`の外側にマウスカーソルが移動した場合、`ToolTipManager`は`dismissDelay`(デフォルトは`4000`ms)が経過するまでふきだしを非表示にしないため、縮小アニメーションの開始と同時に`ToolTipManager#setEnabled(false)`、`ToolTipManager#setEnabled(true)`を実行して強制的に非表示にしている
+
+#en{{
+- `JLayer` for detecting mouse events
+-- Setting a `MouseListener` on each `JButton` or on the parent `JPanel` that contains them makes the control of the mouse entering and exiting complicated, so this example wraps them in a `JLayer` and starts and stops the expand and collapse animation in `LayerUI#processMouseEvent(...)`
+-- The frame update of the expand and collapse animation uses a `Timer` created in the `LayerUI` and is performed by updating the overlap of the `StackedLayout`
+-- A `JLayer` receives the mouse events of itself and of all its descendants, so `MOUSE_ENTERED` and `MOUSE_EXITED` also occur when the pointer moves between the avatar `JButton`s
+--- For this reason the expansion is restricted to `MOUSE_ENTERED` on an avatar `JButton`, and the collapse to `MOUSE_EXITED` whose location is outside of the `JLayer`
+-- When the pointer leaves the `JLayer` through the speech bubble, `ToolTipManager` does not hide the bubble until the `dismissDelay` (`4000`ms by default) has elapsed, so `ToolTipManager#setEnabled(false)` and `ToolTipManager#setEnabled(true)` are called to force it to hide at the same time as the collapse animation starts
+}}
+
+#code{{
+class AvatarLayerUI extends LayerUI<JPanel> {
+  private final Timer timer = new Timer(15, null);
+  private double currentFraction;
+  private double targetFraction;
+
+  @Override public void installUI(JComponent c) {
+    super.installUI(c);
+    JLayer<?> l = (JLayer<?>) c;
+    l.setLayerEventMask(AWTEvent.MOUSE_EVENT_MASK);
+    timer.addActionListener(e -> updateAnimation((JPanel) l.getView()));
+  }
+
+  // Ease-Out animation: Moves 25% closer to target per frame
+  private void updateAnimation(JPanel panel) {
+    double diff = targetFraction - currentFraction;
+    boolean isEnd = Math.abs(diff) < .1;
+    if (isEnd) {
+      currentFraction = targetFraction;
+      timer.stop();
+    } else {
+      currentFraction += diff * .25;
+    }
+    StackedLayout layout = (StackedLayout) panel.getLayout();
+    layout.setGapFraction(currentFraction);
+    panel.revalidate();
+    panel.repaint();
+  }
+
+  // A JLayer also receives the mouse events of all its descendants, so moving
+  // between child buttons fires MOUSE_ENTERED and MOUSE_EXITED as well. Expand
+  // only when entering an avatar, and collapse only when the pointer really
+  // leaves the JLayer, which now includes the balloon tooltip area.
+  @Override protected void processMouseEvent(MouseEvent e, JLayer<? extends JPanel> l) {
+    if (e.getID() == MouseEvent.MOUSE_ENTERED && e.getComponent() instanceof AvatarButton) {
+      startAnimation(1d);
+    } else if (e.getID() == MouseEvent.MOUSE_EXITED && !contains(e, l)) {
+      hideToolTip();
+      startAnimation(0d);
+    }
+  }
+
+  private static boolean contains(MouseEvent e, JLayer<? extends JPanel> l) {
+    return l.contains(SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), l));
+  }
+
+  // ToolTipManager keeps a tooltip visible when the pointer exits a component
+  // into the tooltip itself, so leaving the JLayer through the balloon would
+  // otherwise keep it on screen until the dismiss delay expires.
+  private static void hideToolTip() {
+    ToolTipManager manager = ToolTipManager.sharedInstance();
+    manager.setEnabled(false);
+    manager.setEnabled(true);
+  }
+
+  private void startAnimation(double target) {
+    this.targetFraction = target;
+    if (!timer.isRunning()) {
+      timer.start();
+    }
+  }
+}
+}}
+
+* Reference [#reference]
+- [[JToggleButtonをFlowLayoutで重ねて表示する>Swing/BackgroundButtonIcon]]
+- [[ImageIconの形でJButtonを作成>Swing/RoundImageButton]]
+- [[JPanelに色相環を描画する>Swing/ColorWheel]]
+- [[JTabbedPaneのツールヒントをタブ位置に対応したふきだしに変更する>Swing/SpeechBalloonToolTipTail]]
+
+* Comment [#comment]
+#comment
+#comment

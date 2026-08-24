@@ -2,30 +2,35 @@
 category: swing
 folder: SortTabs
 title: JTabbedPaneのタブをソート
+title-en: Sort JTabbedPane tabs
 tags: [JTabbedPane]
 author: aterai
 pubdate: 2006-04-24T15:47:22+09:00
 description: JTabbedPaneのタブタイトルでその並び順をソートします。
+summary-ja: JTabbedPaneのタブタイトルでその並び順をソートします。
+summary-en: Sort the tabs in JTabbedPane by their titles.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTTe98QmaI/AAAAAAAAAkc/w7tzozy5FqM/s800/SortTabs.png
 ---
 * Summary [#summary]
 `JTabbedPane`のタブタイトルでその並び順をソートします。
 
+#en{{
+Sort the tabs in `JTabbedPane` by their titles.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTTe98QmaI/AAAAAAAAAkc/w7tzozy5FqM/s800/SortTabs.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class SortAction extends AbstractAction {
-  @Override public void actionPerformed(ActionEvent e) {
-    JTabbedPane t = (JTabbedPane) getInvoker();
-    List<ComparableTab> list = IntStream.range(0, t.getTabCount())
-      .mapToObj(i -> new ComparableTab(t.getTitleAt(i), t.getComponentAt(i)))
+sortTabs.addActionListener(e -> {
+  JTabbedPane tabs = (JTabbedPane) getInvoker();
+  List<ComparableTab> list = IntStream.range(0, tabs.getTabCount())
+      .mapToObj(i -> new ComparableTab(tabs.getTitleAt(i), tabs.getComponentAt(i)))
       .sorted(Comparator.comparing(ComparableTab::getTitle))
       .collect(Collectors.toList());
-    t.removeAll();
-    list.forEach(c -> t.addTab(c.getTitle(), c.getComponent()));
-  }
-}
+  tabs.removeAll();
+  list.forEach(c -> tabs.addTab(c.getTitle(), c.getComponent()));
+});
 
 class ComparableTab {
   private final String title;
@@ -33,7 +38,7 @@ class ComparableTab {
 
   protected ComparableTab(String title, Component comp) {
     this.title = title;
-    this.comp  = comp;
+    this.comp = comp;
   }
 
   public String getTitle() {
@@ -53,6 +58,15 @@ class ComparableTab {
 + ソートしたタブのリストを作成
 + `JTabbedPane`から一旦タブをすべて削除
 + ソート済みのリストから`JTabbedPane`にタブを戻す
+
+#en{{
+In the above sample, tabs can be added, removed, and renamed by double-clicking, so that sorting by tab title can be tested.
+
+- Tabs are sorted with the following steps
+    1. Build a list of the tabs sorted by their titles
+    2. Remove all tabs from the `JTabbedPane` once
+    3. Add the tabs back to the `JTabbedPane` from the sorted list
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTabbedPane.html#removeAll-- JTabbedPane#removeAll() (Java Platform SE 8)]

@@ -2,32 +2,42 @@
 category: swing
 folder: DnDBetweenTrees
 title: JTree間でのドラッグ＆ドロップによるノードの移動
+title-en: Moving nodes between JTree instances using drag and drop
 tags: [JTree, DragAndDrop, TransferHandler]
 author: aterai
 pubdate: 2016-02-22T00:58:53+09:00
 description: JTree間でのドラッグ＆ドロップによるノードの移動を行います。
+summary-ja: JTree間でのドラッグ＆ドロップによるノードの移動を行います。
+summary-en: You can move nodes between JTree objects using drag and drop.
 image: https://lh3.googleusercontent.com/-orv222AWr0E/VsnVITv64uI/AAAAAAAAOPE/vGmbPDCu4nY/s800-Ic42/DnDBetweenTrees.png
 ---
 * Summary [#summary]
 `JTree`間でのドラッグ＆ドロップによるノードの移動を行います。
+
+#en{{
+You can move nodes between `JTree` objects using drag and drop.
+}}
 
 #download(https://lh3.googleusercontent.com/-orv222AWr0E/VsnVITv64uI/AAAAAAAAOPE/vGmbPDCu4nY/s800-Ic42/DnDBetweenTrees.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class TreeTransferHandler extends TransferHandler {
-  private static final DataFlavor FLAVOR = new DataFlavor(
-      DefaultMutableTreeNode[].class,
-      "Array of DefaultMutableTreeNode");
+  // protected static final DataFlavor FLAVOR = new ActivationDataFlavor(
+  //     DefaultMutableTreeNode[].class,
+  //     DataFlavor.javaJVMLocalObjectMimeType,
+  //     "Array of TreeNode");
+  private static final String NAME = "List of DefaultMutableTreeNode";
+  protected static final DataFlavor FLAVOR = new DataFlavor(List.class, NAME);
   private JTree source;
 
   @Override protected Transferable createTransferable(JComponent c) {
     source = (JTree) c;
     TreePath[] paths = source.getSelectionPaths();
-    DefaultMutableTreeNode[] nodes = new DefaultMutableTreeNode[paths.length];
-    for (int i = 0; i < paths.length; i++) {
-      nodes[i] = (DefaultMutableTreeNode) paths[i].getLastPathComponent();
-    }
+    // An empty list is transferred when nothing is selected, and importData(...) rejects it
+    List<Object> nodes = paths == null ? Collections.emptyList() : Arrays.stream(paths)
+        .map(TreePath::getLastPathComponent)
+        .collect(Collectors.toList()); // Java 16: .toList();
     return new Transferable() {
       @Override public DataFlavor[] getTransferDataFlavors() {
         return new DataFlavor[] {FLAVOR};
@@ -37,8 +47,7 @@ class TreeTransferHandler extends TransferHandler {
         return Objects.equals(FLAVOR, flavor);
       }
 
-      @Override public Object getTransferData(DataFlavor flavor)
-            throws UnsupportedFlavorException, IOException {
+      @Override public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
         if (isDataFlavorSupported(flavor)) {
           return nodes;
         } else {
@@ -52,68 +61,73 @@ class TreeTransferHandler extends TransferHandler {
     return MOVE;
   }
 
-  @Override public boolean canImport(TransferHandler.TransferSupport support) {
-    if (!support.isDrop()) {
-      return false;
-    }
-    if (!support.isDataFlavorSupported(FLAVOR)) {
-      return false;
-    }
-    JTree tree = (JTree) support.getComponent();
-    return !tree.equals(source);
+  @Override public boolean canImport(TransferSupport support) {
+    boolean isSource = Objects.equals(source, support.getComponent());
+    return !isSource && support.isDrop() && support.isDataFlavorSupported(FLAVOR);
   }
 
-  @Override public boolean importData(TransferHandler.TransferSupport support) {
-    DefaultMutableTreeNode[] nodes = null;
+  @Override public boolean importData(TransferSupport support) {
+    Component c = support.getComponent();
+    DropLocation dl = support.getDropLocation();
+    boolean imported = false;
+    if (c instanceof JTree && dl instanceof JTree.DropLocation) {
+      List<?> nodes = getTransferData(support.getTransferable());
+      imported = insertNodes((JTree) c, (JTree.DropLocation) dl, nodes);
+    }
+    // Returning true lets exportDone(...) remove the nodes from the source tree,
+    // so report success only when the nodes were actually inserted
+    return imported;
+  }
+
+  private static boolean insertNodes(JTree tree, JTree.DropLocation dl, List<?> nodes) {
+    int childIndex = dl.getChildIndex();
+    DefaultMutableTreeNode parent = (DefaultMutableTreeNode) dl.getPath().getLastPathComponent();
+    DefaultTreeModel model = (DefaultTreeModel) tree.getModel();
+    int index = childIndex < 0 ? parent.getChildCount() : childIndex;
+    boolean inserted = false;
+    for (Object o : nodes) {
+      if (o instanceof DefaultMutableTreeNode) {
+        // Insert a copy without a parent: inserting the original node would detach it
+        // from the source model, and exportDone(...) could no longer remove it
+        model.insertNodeInto(deepCopy((DefaultMutableTreeNode) o), parent, index);
+        index++;
+        inserted = true;
+      }
+    }
+    return inserted;
+  }
+
+  private static List<?> getTransferData(Transferable transferable) {
+    List<?> nodes;
     try {
-      Transferable t = support.getTransferable();
-      nodes = (DefaultMutableTreeNode[]) t.getTransferData(FLAVOR);
+      nodes = (List<?>) transferable.getTransferData(FLAVOR);
     } catch (UnsupportedFlavorException | IOException ex) {
-      ex.printStackTrace();
+      nodes = Collections.emptyList();
     }
-    TransferHandler.DropLocation tdl = support.getDropLocation();
-    if (tdl instanceof JTree.DropLocation) {
-      JTree.DropLocation dl = (JTree.DropLocation) tdl;
-      int childIndex = dl.getChildIndex();
-      TreePath dest = dl.getPath();
-      DefaultMutableTreeNode parent =
-        (DefaultMutableTreeNode) dest.getLastPathComponent();
-      JTree tree = (JTree) support.getComponent();
-      DefaultTreeModel model = (DefaultTreeModel) tree.getModel();
-      int idx = childIndex < 0 ? parent.getChildCount() : childIndex;
-      // DefaultTreeModel sm = (DefaultTreeModel) source.getModel();
-      for (DefaultMutableTreeNode node : nodes) {
-        // sm.removeNodeFromParent(node);
-        // model.insertNodeInto(node, parent, idx++);
-        DefaultMutableTreeNode clone = new DefaultMutableTreeNode(node.getUserObject());
-        model.insertNodeInto(deepCopyTreeNode(node, clone), parent, idx++);
-      }
-      return true;
-    }
-    return false;
+    return nodes;
   }
 
-  private static DefaultMutableTreeNode deepCopyTreeNode(
-      DefaultMutableTreeNode src, DefaultMutableTreeNode tgt) {
+  private static DefaultMutableTreeNode deepCopy(DefaultMutableTreeNode src) {
+    DefaultMutableTreeNode copy = new DefaultMutableTreeNode(src.getUserObject());
     for (int i = 0; i < src.getChildCount(); i++) {
-      DefaultMutableTreeNode node  = (DefaultMutableTreeNode) src.getChildAt(i);
-      DefaultMutableTreeNode clone = new DefaultMutableTreeNode(node.getUserObject());
-      tgt.add(clone);
-      if (!node.isLeaf()) {
-        deepCopyTreeNode(node, clone);
+      TreeNode child = src.getChildAt(i);
+      if (child instanceof DefaultMutableTreeNode) {
+        copy.add(deepCopy((DefaultMutableTreeNode) child));
       }
     }
-    return tgt;
+    return copy;
   }
 
-  @Override protected void exportDone(
-      JComponent source, Transferable data, int action) {
-    if (action == TransferHandler.MOVE) {
-      JTree tree = (JTree) source;
-      DefaultTreeModel model = (DefaultTreeModel) tree.getModel();
-      for (TreePath path : tree.getSelectionPaths()) {
-        model.removeNodeFromParent((MutableTreeNode) path.getLastPathComponent());
-      }
+  @Override protected void exportDone(JComponent src, Transferable data, int action) {
+    if (action == MOVE && src instanceof JTree) {
+      // Remove the transferred nodes rather than the current selection,
+      // which may have changed since the drag started
+      DefaultTreeModel model = (DefaultTreeModel) ((JTree) src).getModel();
+      getTransferData(data).stream()
+          .filter(MutableTreeNode.class::isInstance)
+          .map(MutableTreeNode.class::cast)
+          .filter(node -> node.getParent() != null)
+          .forEach(model::removeNodeFromParent);
     }
   }
 }
@@ -124,12 +138,33 @@ class TreeTransferHandler extends TransferHandler {
 
 - `TransferHandler#importData(...)`メソッド内でドラッグして移動する`DefaultMutableTreeNode`をドラッグ元の`DefaultTreeModel`から削除せずに`DefaultTreeModel#insertNodeInto(...)`メソッドでドロップ先の`JTree`の`DefaultTreeModel`に挿入すると、ノードの親子関係がおかしくなってドラッグ元の`JTree`から`DefaultTreeModel#removeNodeFromParent(...)`メソッドでノードを削除できなくなる
 -- `DefaultTreeModel.reload()`ですべて再評価すると正常に表示されるが、ノードがすべて折り畳まれてしまう
--- 回避方法は移動する`DefaultMutableTreeNode`のクローン(親ノードは未設定)を作成してドロップ元に追加し、ドラッグ元からの削除は`TransferHandler#exportDone(...)`で実行する
+-- 回避方法は移動する`DefaultMutableTreeNode`のディープコピー(親ノードは未設定)を作成してドロップ先に追加し、ドラッグ元からの削除は`TransferHandler#exportDone(...)`で実行する
+-- `TransferHandler#exportDone(...)`では現在の選択ノードではなく、`Transferable`から取得した転送対象ノードを削除する
+- `TransferHandler#importData(...)`はノードを実際に挿入した場合のみ`true`を返す
+-- `false`を返した場合、`TransferHandler#exportDone(...)`の`action`は`TransferHandler.NONE`になるのでドラッグ元のノードは削除されない
 - 制限:
 -- 同一`JTree`内でのノード入れ替えには未対応
 -- `TreeSelectionModel.SINGLE_TREE_SELECTION`で選択、移動できるのは`1`ノードのみに制限
 -- `TransferHandler.MOVE`で移動のみに対応
+--- 切り取りアクションは何もしない`Action`で上書きして無効化
 -- ルートノードは、`JTree#setRootVisible(false)`で非表示にして移動禁止
+
+#en{{
+In the above example, a `TransferHandler` that enables moving nodes between `JTree` components is created and set with `JTree#setTransferHandler(...)`.
+
+- If the dragged `DefaultMutableTreeNode` is inserted into the `DefaultTreeModel` of the drop target `JTree` with `DefaultTreeModel#insertNodeInto(...)` inside `TransferHandler#importData(...)` without first removing it from the source `DefaultTreeModel`, the parent-child relationship of the node is broken and it can no longer be removed from the source `JTree` with `DefaultTreeModel#removeNodeFromParent(...)`
+    - Re-evaluating everything with `DefaultTreeModel.reload()` displays the trees correctly, but all nodes are collapsed
+    - As a workaround, a deep copy (with no parent node) of the moved `DefaultMutableTreeNode` is added to the drop target, and the removal from the drag source is performed in `TransferHandler#exportDone(...)`
+    - `TransferHandler#exportDone(...)` removes the transferred nodes obtained from the `Transferable` rather than the currently selected nodes
+- `TransferHandler#importData(...)` returns `true` only if the nodes are actually inserted
+    - If it returns `false`, the `action` of `TransferHandler#exportDone(...)` becomes `TransferHandler.NONE`, so the nodes in the drag source are not removed
+- Limitations:
+    - Reordering nodes within the same `JTree` is not supported
+    - Only one node can be selected and moved because of `TreeSelectionModel.SINGLE_TREE_SELECTION`
+    - Only moving with `TransferHandler.MOVE` is supported
+        - The cut action is disabled by replacing it with an `Action` that does nothing
+    - The root node is hidden with `JTree#setRootVisible(false)` so that it cannot be moved
+}}
 
 * Reference [#reference]
 - [[JTreeのノードをドラッグ＆ドロップ>Swing/DnDTree]]

@@ -2,14 +2,21 @@
 category: swing
 folder: RendererUseListColors
 title: NimbusLookAndFeelでセル選択色をJListから取得するよう変更する
+title-en: Use the JList cell selection colors in NimbusLookAndFeel
 tags: [NimbusLookAndFeel, JList, JComboBox, UIManager, LookAndFeel]
 author: aterai
 pubdate: 2022-04-11T04:12:31+09:00
 description: NimbusLookAndFeelでセル選択色をUIDefaultsで設定された色ではなくJListから取得するよう変更します。
+summary-ja: NimbusLookAndFeelでセル選択色をUIDefaultsで設定された色ではなくJListから取得するよう変更します。
+summary-en: Change NimbusLookAndFeel to get the cell selection colors from the JList instead of using the colors set in UIDefaults.
 image: https://drive.google.com/uc?id=18L0O-5XjxIFGLpTCKDqLk4voZpSmNMoc
 ---
 * Summary [#summary]
 `NimbusLookAndFeel`でセル選択色を`UIDefaults`で設定された色ではなく`JList`から取得するよう変更します。
+
+#en{{
+Change `NimbusLookAndFeel` to get the cell selection colors from the `JList` instead of using the colors set in `UIDefaults`.
+}}
 
 #download(https://drive.google.com/uc?id=18L0O-5XjxIFGLpTCKDqLk4voZpSmNMoc)
 
@@ -29,16 +36,34 @@ list.putClientProperty(key, d);
 -- `true`(右)に設定すると`UIDefaults`ではなく`JList#getSelectionBackground()`と`JList#getSelectionForeground()`で取得される色でセル選択を描画する
 - `ComboBox.rendererUseListColors`
 -- `ComboBox.rendererUseListColors: true`
---- `ComboBox.rendererUseListColors`を`ture`に設定すると`JComboBox`のドロップダウンリスト内に配置される`JList`が使用する`NimbusLookAndFeel`のデフォルトセルレンダラーである`SynthComboBoxRenderer`は`JList#getSelectionBackground()`と`JList#getSelectionForeground()`で取得される色でセルを描画する
---- `ComboBox.rendererUseListColors`を`ture`に設定するとセル背景色が描画されなくなるため設定する意味がない？
+--- `ComboBox.rendererUseListColors`を`true`に設定すると`JComboBox`のドロップダウンリスト内に配置される`JList`が使用する`NimbusLookAndFeel`のデフォルトセルレンダラーである`SynthComboBoxRenderer`は`JList#getSelectionBackground()`と`JList#getSelectionForeground()`で取得される色でセルを描画する
+--- `ComboBox.rendererUseListColors`を`true`に設定するとセル背景色が描画されなくなるため設定する意味がない？
 -- `DefaultListCellRenderer`
 --- `JComboBox`に`DefaultListCellRenderer`を設定すると`UIDefaults`ではなく`JList#getSelectionBackground()`と`JList#getSelectionForeground()`で取得される色でセル選択を描画する
 -- `BasicComboBoxRenderer`
 --- `DefaultListCellRenderer`ではなく`BasicComboBoxRenderer`を使用するとセル背景色が描画されない？
 -- `SynthComboBoxRenderer + ListCellRenderer`
 --- `SynthComboBoxRenderer`を使用してデフォルトの`UIDefaults`から取得した色でセルを描画する
---- `ComboBox.rendererUseListColors`を`ture`に設定している別`JComboBox`が存在すると`LookAndFeel`を変更したときにその値が影響してしまうバグ？があるため、`JComboBox#updateUI()`をオーバーライドして常に`ComboBox.rendererUseListColors`を`false`に再設定している
+--- `ComboBox.rendererUseListColors`を`true`に設定している別`JComboBox`が存在すると`LookAndFeel`を変更したときにその値が影響してしまうバグ？があるため、`JComboBox#updateUI()`をオーバーライドして常に`ComboBox.rendererUseListColors`を`false`に再設定している
 --- `List.rendererUseListColors`は`LookAndFeel`を変更しても他の`JList`の設定に影響しない
+
+#en{{
+- `List.rendererUseListColors`
+    - The default of this setting is `false` (left), and it works only in `NimbusLookAndFeel`
+    - When it is set to `true` (right), the cell selection is painted in the colors obtained with `JList#getSelectionBackground()` and `JList#getSelectionForeground()` instead of those in `UIDefaults`
+- `ComboBox.rendererUseListColors`
+    - `ComboBox.rendererUseListColors: true`
+        - When `ComboBox.rendererUseListColors` is set to `true`, `SynthComboBoxRenderer`, the default `NimbusLookAndFeel` cell renderer used by the `JList` in the drop-down list of the `JComboBox`, paints cells in the colors obtained with `JList#getSelectionBackground()` and `JList#getSelectionForeground()`
+        - Setting `ComboBox.rendererUseListColors` to `true` seems pointless because the cell background color is no longer painted
+    - `DefaultListCellRenderer`
+        - When a `DefaultListCellRenderer` is set on the `JComboBox`, the cell selection is painted in the colors obtained with `JList#getSelectionBackground()` and `JList#getSelectionForeground()` instead of those in `UIDefaults`
+    - `BasicComboBoxRenderer`
+        - When `BasicComboBoxRenderer` is used instead of `DefaultListCellRenderer`, the cell background color does not seem to be painted
+    - `SynthComboBoxRenderer + ListCellRenderer`
+        - Uses `SynthComboBoxRenderer` to paint cells in the colors obtained from the default `UIDefaults`
+        - If there is another `JComboBox` with `ComboBox.rendererUseListColors` set to `true`, there seems to be a bug where that value has an effect when the `LookAndFeel` is changed, so `JComboBox#updateUI()` is overridden to always reset `ComboBox.rendererUseListColors` to `false`
+        - `List.rendererUseListColors` does not affect the settings of other `JList`s even if the `LookAndFeel` is changed
+}}
 
 * Reference [#reference]
 - [[JComboBoxのドロップダウンリストでの選択背景色を変更する>Swing/ComboBoxSelectionBackground]]

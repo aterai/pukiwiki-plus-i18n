@@ -2,14 +2,21 @@
 category: swing
 folder: ToolTipOnCellBounds
 title: JListのセル上にToolTipを表示する
+title-en: Display a ToolTip over a JList cell
 tags: [JList, JToolTip, ListCellRenderer]
 author: aterai
 pubdate: 2014-05-05T01:10:29+09:00
 description: JListのセル内に文字列が収まらない場合のみ、その上にToolTipを重ねて表示します。
+summary-ja: JListのセル内に文字列が収まらない場合のみ、その上にToolTipを重ねて表示します。
+summary-en: Displays a ToolTip over a JList cell only when the text does not fit in the cell.
 image: https://lh3.googleusercontent.com/-KLOWyeZG-zU/U2Zif591XkI/AAAAAAAACE0/JDZZwAWkY50/s800/ToolTipOnCellBounds.png
 ---
 * Summary [#summary]
 `JList`のセル内に文字列が収まらない場合のみ、その上に`ToolTip`を重ねて表示します。
+
+#en{{
+Displays a `ToolTip` over a `JList` cell only when the text does not fit in the cell.
+}}
 
 #download(https://lh3.googleusercontent.com/-KLOWyeZG-zU/U2Zif591XkI/AAAAAAAACE0/JDZZwAWkY50/s800/ToolTipOnCellBounds.png)
 
@@ -54,6 +61,20 @@ class TooltipList<E> extends JList<E> {
 
 ----
 - セル内に文字列が収まっているかは以下のように調査している
+
+#en{{
+- Left: `CellBounds`
+    - Overrides `JList#getToolTipLocation()` to change the origin of the `JToolTip` to the upper left corner of the cell bounds obtained with `JList#getCellBounds(int, int)`
+- Center: `ListCellRenderer`
+    - Overrides `JList#getToolTipLocation()` to change the origin of the `JToolTip` to the upper left corner of the cell bounds obtained with `JList#getCellBounds(int, int)`
+    - Overrides `JList#createToolTip()` to add the cell renderer itself, which is used to draw the cell, to the `JToolTip`
+        - Therefore, when the target cell is selected, the background color of the `JToolTip` is also the same as the cell selection color
+- Right: `Default`
+    - The `JToolTip` is displayed at the default position, to the lower right of the mouse cursor
+
+- Whether the text fits in the cell is checked as follows
+}}
+
 #code{{
 class TooltipListCellRenderer extends DefaultListCellRenderer {
   @Override public Component getListCellRendererComponent(

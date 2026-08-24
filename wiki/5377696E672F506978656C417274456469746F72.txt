@@ -1,0 +1,182 @@
+---
+category: swing
+folder: PixelArtEditor
+title: MemoryImageSourceで作成した画像を拡大表示してドット絵を描画する
+title-en: Zoom in on an image created with MemoryImageSource and draw pixel art
+tags: [MemoryImageSource, Graphics, MouseListener, MouseMotionListener, MouseWheelListener, JScrollPane]
+author: aterai
+pubdate: 2026-10-26T02:31:47+09:00
+description: MemoryImageSourceで作成した画像を拡大表示し、表示倍率に関係なく画像のピクセル単位で描画するドット絵エディタを作成します。
+summary-ja: MemoryImageSourceで作成した画像を拡大表示し、表示倍率に関係なく画像のピクセル単位で描画するドット絵エディタを作成します。
+summary-en: Zoom in on an image created with MemoryImageSource and draw on it in image pixel units regardless of the zoom factor, like a pixel art editor.
+image: https://drive.google.com/uc?id=1wmm47DYu21o7n9cvFtHhYmkfJzNFc-BC
+---
+* Summary [#summary]
+`MemoryImageSource`で作成した画像を拡大表示し、表示倍率に関係なく画像のピクセル単位で描画するドット絵エディタを作成します。
+
+#en{{
+This example zooms in on an image created with `MemoryImageSource` and draws on it in image pixel units regardless of the zoom factor, like a pixel art editor.
+}}
+
+#download(https://drive.google.com/uc?id=1wmm47DYu21o7n9cvFtHhYmkfJzNFc-BC)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+protected PixelCanvas(int width, int height) {
+  super();
+  imageWidth = width;
+  imageHeight = height;
+  imageBounds = new Rectangle(width, height);
+  pixels = new int[width * height];
+  source = new MemoryImageSource(width, height, pixels, 0, width);
+  // Reuse a single Image and send only the changed area with newPixels(...)
+  source.setAnimated(true);
+  image = Toolkit.getDefaultToolkit().createImage(source);
+}
+
+@Override public Dimension getPreferredSize() {
+  return new Dimension(imageWidth * zoom, imageHeight * zoom);
+}
+
+@Override protected void paintComponent(Graphics g) {
+  Graphics2D g2 = (Graphics2D) g.create();
+  int w = imageWidth * zoom;
+  int h = imageHeight * zoom;
+  // ...
+  g2.setRenderingHint(
+      RenderingHints.KEY_INTERPOLATION,
+      RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+  g2.drawImage(image, 0, 0, w, h, this);
+  // ...
+}
+
+// Converts a point in this component's coordinates to an image pixel position
+private Point toImagePoint(Point pt) {
+  return new Point(Math.floorDiv(pt.x, zoom), Math.floorDiv(pt.y, zoom));
+}
+
+// The pen tip always covers penSize x penSize image pixels,
+// regardless of the zoom factor
+private Rectangle getPenRect(int px, int py) {
+  int offset = (penSize - 1) / 2;
+  return new Rectangle(px - offset, py - offset, penSize, penSize);
+}
+
+private void stamp(int px, int py, int color) {
+  Rectangle r = getPenRect(px, py).intersection(imageBounds);
+  // When the pen tip is outside the image, the intersection may have
+  // a negative width, and Arrays#fill(...) would throw an exception
+  if (r.isEmpty()) {
+    return;
+  }
+  for (int y = r.y; y < r.y + r.height; y++) {
+    Arrays.fill(pixels, y * imageWidth + r.x, y * imageWidth + r.x + r.width, color);
+  }
+}
+// ...
+// drawLine(Point p0, Point p1, int color):
+// Every point of the line lies within the bounding box of both end points,
+// so the changed area is the union of the pen tips at both ends
+Rectangle dirty = getPenRect(p0.x, p0.y).union(getPenRect(p1.x, p1.y))
+    .intersection(imageBounds);
+if (!dirty.isEmpty()) {
+  source.newPixels(dirty.x, dirty.y, dirty.width, dirty.height);
+  repaint(toViewRect(dirty));
+}
+
+// Copies the pixels into a new ARGB image, keeping the transparent pixels
+public BufferedImage toBufferedImage() {
+  BufferedImage img = new BufferedImage(
+      imageWidth, imageHeight, BufferedImage.TYPE_INT_ARGB);
+  img.setRGB(0, 0, imageWidth, imageHeight, pixels, 0, imageWidth);
+  return img;
+}
+
+// Copies the pixels of the image into the canvas, whose size is fixed.
+// BufferedImage#getRGB(...) converts any image type (indexed, gray, RGB)
+// to ARGB, and the area outside the canvas is clipped
+public void setImage(BufferedImage img) {
+  Arrays.fill(pixels, 0x0);
+  int w = Math.min(imageWidth, img.getWidth());
+  int h = Math.min(imageHeight, img.getHeight());
+  img.getRGB(0, 0, w, h, pixels, 0, imageWidth);
+  source.newPixels();
+  repaint();
+}
+}}
+
+* Description [#description]
+上記のサンプルでは、`128x128`ピクセルの画像を`MemoryImageSource`で作成し、これを`1`倍から`32`倍まで拡大表示してマウスで描画するドット絵エディタを作成しています。
+
+- ペン先のサイズは表示上のサイズではなく画像のピクセル数で指定
+-- たとえばペン先のサイズが`1`の場合、表示倍率が`2`倍でも`8`倍でも画像の`1x1`ピクセル分の領域を描画する
+-- マウス位置は`Math.floorDiv(x, zoom)`で画像のピクセル位置に変換してから描画するため、拡大表示中は`zoom x zoom`の領域内のどこをクリックしても同じピクセルが描画される
+-- マウスカーソル位置にペン先が描画する範囲を矩形で表示
+- ドラッグ中のマウス位置の間は画像のピクセル座標上で`Bresenham`のアルゴリズムを使って直線補間
+-- 高倍率で素早くドラッグしても描画が途切れず、低倍率でも`1`ピクセル幅の連続した線になる
+-- キャンバス外までドラッグした場合も、ペン先の矩形を画像の範囲でクリップし、空になった場合は描画しない
+--- `Rectangle#intersection(...)`の結果は幅や高さが負になる場合があるので、`Rectangle#isEmpty()`で確認してから`Arrays.fill(...)`で塗りつぶす
+- 左ボタンのドラッグで選択色、右ボタンのドラッグで透過色(`0x0`、消しゴム)を描画
+- `MemoryImageSource#setAnimated(true)`を設定して`Image`は`1`度だけ作成し、変更した範囲のみ`MemoryImageSource#newPixels(x, y, w, h)`で更新
+-- 描画のたびに`createImage(...)`で新しい`Image`を作成する必要はない([[MemoryImageSourceで配列から画像を生成>Swing/MemoryImageSource]]と同じ方法)
+-- 直線上の点はすべて始点と終点を囲む矩形内に含まれるため、更新範囲は両端のペン先矩形の和集合を画像の範囲でクリップして求める
+- `RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR`を指定して`Graphics#drawImage(...)`で拡大描画し、各ピクセルがぼやけずに`zoom x zoom`の正方形で表示されるよう設定
+-- 表示倍率が`4`倍以上の場合はピクセル境界にグリッドを描画
+- `JSpinner`、または`Ctrl`キーを押しながらマウスホイールで表示倍率を変更
+-- マウスホイールの場合はマウスカーソル下の位置、`JSpinner`の場合は表示領域の中央の位置が変わらないよう`JViewport#setViewPosition(...)`で表示位置を調整
+-- `Ctrl`キーを押していない場合は`MouseWheelEvent`を親に転送して通常のスクロールを実行
+-- キャンバスは`GridBagLayout`を設定した`JPanel`に配置して`JScrollPane`に追加し、表示領域より小さい場合は中央に表示
+- `Save`、`Load`ボタンで画像を`PNG`形式のファイルに保存、読み込み
+-- 描画用の`int`配列を保持しているので、`PixelGrabber`で`Image`からピクセルを取得し直す必要はない
+-- 保存は`TYPE_INT_ARGB`の`BufferedImage`を作成して`BufferedImage#setRGB(0, 0, w, h, pixels, 0, w)`で配列をコピーし、`ImageIO.write(...)`で書き出す
+--- アルファ値をそのまま保存するので、透過色で描画したピクセルは`PNG`でも透過になる
+--- ファイル名の拡張子が`.png`でない場合は追加し、同名のファイルが存在する場合は上書きするか確認する
+-- 読み込みは`ImageIO.read(...)`で取得した`BufferedImage`から`BufferedImage#getRGB(0, 0, w, h, pixels, 0, imageWidth)`で配列に直接コピーし、`MemoryImageSource#newPixels()`で画像全体を更新
+--- `BufferedImage#getRGB(...)`はインデックスカラーやグレースケールなどの画像も`ARGB`の値に変換する
+--- キャンバスのサイズは`128x128`で固定し、これより大きい画像は左上を基準に範囲外を切り捨て、小さい画像は残りの領域を透過色にする(走査線の幅`scansize`にキャンバスの幅を指定してコピー)
+--- `ImageIO.read(...)`は対応する`ImageReader`がないファイルの場合に`null`を返すので、エラーメッセージを表示する
+
+#en{{
+In this example, a `128x128` pixel image is created with `MemoryImageSource`, zoomed from `1x` to `32x`, and drawn on with the mouse like a pixel art editor.
+
+- The size of the pen tip is specified in image pixels, not in screen pixels.
+    - For example, when the pen size is `1`, it paints a `1x1` pixel area of the image whether the zoom factor is `2x` or `8x`.
+    - The mouse location is converted to an image pixel position with `Math.floorDiv(x, zoom)` before painting, so clicking anywhere in a `zoom x zoom` area of the zoomed view paints the same pixel.
+    - A rectangle showing the area the pen tip paints is drawn at the mouse cursor.
+- The gap between mouse locations while dragging is filled with the `Bresenham` line algorithm in image pixel coordinates.
+    - The line does not break even when dragging fast at a high zoom factor, and it stays a continuous `1` pixel wide line at a low zoom factor.
+    - Even when dragging outside the canvas, the pen tip rectangle is clipped to the image bounds, and nothing is painted if it becomes empty.
+        - The result of `Rectangle#intersection(...)` may have a negative width or height, so `Rectangle#isEmpty()` is checked before filling with `Arrays.fill(...)`.
+- Dragging with the left button paints the selected color, and dragging with the right button paints the transparent color (`0x0`, eraser).
+- `MemoryImageSource#setAnimated(true)` is set so that the `Image` is created only once, and only the changed area is updated with `MemoryImageSource#newPixels(x, y, w, h)`.
+    - There is no need to create a new `Image` with `createImage(...)` every time it is painted (the same approach as [[Create an image from an array with MemoryImageSource>Swing/MemoryImageSource]]).
+    - Since every point of a line lies within the bounding box of its two end points, the area to update is the union of the pen tip rectangles at both ends, clipped to the image bounds.
+- The image is enlarged with `Graphics#drawImage(...)` using `RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR`, so each pixel is shown as a sharp `zoom x zoom` square.
+    - When the zoom factor is `4x` or more, a grid is drawn on the pixel boundaries.
+- The zoom factor is changed with the `JSpinner`, or with the mouse wheel while holding down the `Ctrl` key.
+    - `JViewport#setViewPosition(...)` adjusts the view so that the point under the mouse cursor (mouse wheel) or the center of the visible area (`JSpinner`) stays in place.
+    - Without the `Ctrl` key, the `MouseWheelEvent` is forwarded to the parent to scroll as usual.
+    - The canvas is placed in a `JPanel` with a `GridBagLayout` inside the `JScrollPane`, so it is centered when it is smaller than the visible area.
+- The `Save` and `Load` buttons save and load the image as a `PNG` file.
+    - Since the canvas keeps the `int` array it paints on, there is no need to grab the pixels from the `Image` again with `PixelGrabber`.
+    - To save, a `TYPE_INT_ARGB` `BufferedImage` is created, the array is copied into it with `BufferedImage#setRGB(0, 0, w, h, pixels, 0, w)`, and it is written with `ImageIO.write(...)`.
+        - The alpha values are saved as they are, so the pixels painted with the transparent color are also transparent in the `PNG` file.
+        - The `.png` extension is appended if the file name does not have it, and a confirmation dialog is shown before replacing an existing file.
+    - To load, the pixels of the `BufferedImage` read with `ImageIO.read(...)` are copied directly into the array with `BufferedImage#getRGB(0, 0, w, h, pixels, 0, imageWidth)`, and the whole image is updated with `MemoryImageSource#newPixels()`.
+        - `BufferedImage#getRGB(...)` also converts indexed color and grayscale images to `ARGB` values.
+        - The canvas size is fixed at `128x128`: a larger image is clipped from the upper left corner, and the rest of the canvas is transparent for a smaller image (the canvas width is passed as the `scansize` of the copy).
+        - `ImageIO.read(...)` returns `null` when no `ImageReader` can read the file, so an error message is shown in that case.
+}}
+
+* Reference [#reference]
+- [[MemoryImageSourceで配列から画像を生成>Swing/MemoryImageSource]]
+- [[PixelGrabberで画像を配列として取得し編集、書出し>Swing/PixelGrabber]]
+- [[JPanelにマウスで自由曲線を描画>Swing/PaintPanel]]
+- [[JScrollPaneのViewportをマウスで掴んでスクロール>Swing/HandScroll]]
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/image/MemoryImageSource.html#setAnimated-boolean- MemoryImageSource#setAnimated(boolean) (Java Platform SE 8)]
+- [https://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm Bresenham's line algorithm - Wikipedia]
+- [https://aidiary.hatenablog.com/entry/20050402/1251514618 ブレゼンハムアルゴリズム - 人工知能に関する断創録]
+
+* Comment [#comment]
+#comment
+#comment

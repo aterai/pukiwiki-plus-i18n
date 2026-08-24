@@ -2,19 +2,28 @@
 category: swing
 folder: SelectedTextColor
 title: JEditorPaneで選択した文字列の色反転を無効化
+title-en: Disable color inversion of selected text in JEditorPane
 tags: [JEditorPane, HTMLEditorKit, StyleSheet]
 author: aterai
 pubdate: 2018-12-17T15:32:38+09:00
 description: JEditorPaneで選択した文字のレンダリングに使用する色をnullにして選択文字色の変更を無効化します。
+summary-ja: JEditorPaneで選択した文字のレンダリングに使用する色をnullにして選択文字色の変更を無効化します。
+summary-en: Sets the color used to render the selected text in JEditorPane to null so that the color of the selected text is not changed.
 image: https://drive.google.com/uc?id=1Jv8dY71xTfQSscUwHdO-aekbqgRTFmfzwA
 ---
 * Summary [#summary]
 `JEditorPane`で選択した文字のレンダリングに使用する色を`null`にして選択文字色の変更を無効化します。
 
+#en{{
+Sets the color used to render the selected text in `JEditorPane` to `null` so that the color of the selected text is not changed.
+}}
+
 #download(https://drive.google.com/uc?id=1Jv8dY71xTfQSscUwHdO-aekbqgRTFmfzwA)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+// An EditorKit instance should not be shared between JEditorPanes,
+// since HTMLEditorKit#install(...) keeps a reference to the editor.
 HTMLEditorKit htmlEditorKit = new HTMLEditorKit();
 htmlEditorKit.setStyleSheet(styleSheet);
 editor.setEditorKit(htmlEditorKit);
@@ -30,12 +39,32 @@ editor.setBackground(new Color(0xEE_EE_EE));
 --- たとえば`WindowsLookAndFeel`の場合選択文字色は`Color.WHITE`になる
 - 下:
 -- 選択した文字のレンダリングを`JTextComponent#setSelectedTextColor(null)`で無効化して`CSS`で設定した文字色を変更しないよう設定
--- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/JTextComponent.html#setSelectedTextColor-java.awt.Color- JTextComponent#setSelectedTextColor(Color) (Java Platform SE 8)]のドキュメントには「色に`null`を設定することは、`Color.black`と同じです。」と記述されており、`JTextArea`などは`Color.black`になるが、`JEditorPane`では`null`を設定すると選択文字色の変更は無効になる
+-- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/JTextComponent.html#setSelectedTextColor-java.awt.Color- JTextComponent#setSelectedTextColor(Color) (Java Platform SE 8)]のドキュメントには「色に`null`を設定することは、`Color.black`と同じです。」と記述されているが、`JEditorPane`では`null`を設定すると選択文字色の変更は無効になる
+--- `JTextArea`などで使用される`PlainView`では`Graphics#setColor(null)`が無視されて直前の`Graphics`の色で選択文字列が描画されるため、`Color.black`になるとは限らない
+--- たとえばキャレット点滅などで選択範囲の内側から始まる領域のみ再描画されると、背景描画で設定された背景色で選択文字列が描画されてしまう
+--- [[JTextComponentの文字列選択ハイライトのすべての角を丸めて半透明で描画する>Swing/TranslucentRoundedSelection]]
+- 注:
+-- `HTMLEditorKit#install(JEditorPane)`は設定先の`JEditorPane`への参照を保持するため、`HTMLEditorKit`のインスタンスは`JEditorPane`ごとに作成し、`StyleSheet`のみ共有している
+
+#en{{
+- Top:
+    - The color used to render the selected text is the `LookAndFeel` default
+        - For example, the selected text color is `Color.WHITE` in `WindowsLookAndFeel`
+- Bottom:
+    - Rendering of the selected text color is disabled with `JTextComponent#setSelectedTextColor(null)` so that the text color set by `CSS` is not changed
+    - The documentation of [https://docs.oracle.com/javase/8/docs/api/javax/swing/text/JTextComponent.html#setSelectedTextColor-java.awt.Color- JTextComponent#setSelectedTextColor(Color) (Java Platform SE 8)] says "Setting the color to null is the same as Color.black", but in `JEditorPane` setting `null` disables changing the selected text color
+        - `PlainView` used by `JTextArea` and others ignores `Graphics#setColor(null)` and paints the selected text in the current color of the `Graphics`, so it is not always `Color.black`
+        - For example, when only an area starting inside the selection is repainted, such as by the caret blinking, the selected text is painted in the background color set when painting the background
+        - [[Round all corners of the text selection highlight in a JTextComponent and paint it translucent>Swing/TranslucentRoundedSelection]]
+- Note:
+    - `HTMLEditorKit#install(JEditorPane)` keeps a reference to the target `JEditorPane`, so an `HTMLEditorKit` instance is created for each `JEditorPane` and only the `StyleSheet` is shared
+}}
 
 * Reference [#reference]
 - [[JEditorPaneで選択色を半透明化>Swing/SelectionColor]]
 - [[JEditorPaneにソースコードをシンタックスハイライトして表示する>Swing/SyntaxHighlightingEditorPane]]
-- [https://stackoverflow.com/questions/22605666/java-access-files-in-jar-causes-java-nio-file-filesystemnotfoundexception Java access files in jar causes java.nio.file.FileSystemNotFoundException - Stack Overflow]
+- [[JTextComponentの文字列選択ハイライトのすべての角を丸めて半透明で描画する>Swing/TranslucentRoundedSelection]]
+// - [https://stackoverflow.com/questions/22605666/java-access-files-in-jar-causes-java-nio-file-filesystemnotfoundexception Java access files in jar causes java.nio.file.FileSystemNotFoundException - Stack Overflow]
 
 * Comment [#comment]
 #comment

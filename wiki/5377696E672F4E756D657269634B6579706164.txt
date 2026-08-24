@@ -2,30 +2,37 @@
 category: swing
 folder: NumericKeypad
 title: JButton内に複数のJLabelをBorderLayoutで配置する
+title-en: Place multiple JLabels in a JButton with BorderLayout
 tags: [GridBagLayout, BorderLayout, JButton, LayoutManager]
 author: aterai
 pubdate: 2024-10-07T06:51:52+09:00
 description: JLabelをBorderLayoutでJButton内に2つ配置したキーキャップを作成し、それをJPanel内にGridBagLayoutでテンキー状にレイアウトします。
+summary-ja: JLabelをBorderLayoutでJButton内に2つ配置したキーキャップを作成し、それをJPanel内にGridBagLayoutでテンキー状にレイアウトします。
+summary-en: Creates keycaps by placing two JLabels in a JButton with BorderLayout, and lays them out like a numeric keypad in a JPanel with GridBagLayout.
 image: https://drive.google.com/uc?id=10kZwvZ1VvIWSHcNZcCwCsdJ0nb_Mus-b
 ---
 * Summary [#summary]
-`JLabel`を`BorderLayout`で`JButton内`に`2`つ配置したキーキャップを作成し、それを`JPanel`内に`GridBagLayout`でテンキー状にレイアウトします。
+`JLabel`を`BorderLayout`で`JButton`内に`2`つ配置したキーキャップを作成し、それを`JPanel`内に`GridBagLayout`でテンキー状にレイアウトします。
+
+#en{{
+Creates keycaps by placing two `JLabel`s in a `JButton` with `BorderLayout`, and lays them out like a numeric keypad in a `JPanel` with `GridBagLayout`.
+}}
 
 #download(https://drive.google.com/uc?id=10kZwvZ1VvIWSHcNZcCwCsdJ0nb_Mus-b)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static JButton makeButton(String... s) {
-  String key = s[0];
-  String sub = s.length > 1 ? s[1] : " ";
+private static JButton makeButton(String... labels) {
+  String key = labels[0];
+  String sub = labels.length > 1 ? labels[1] : " ";
   int gap = 2;
   Border border = BorderFactory.createEmptyBorder(gap, gap, gap, gap);
-  JLabel l1 = new JLabel(key);
-  l1.setFont(l1.getFont().deriveFont(12f));
-  l1.setBorder(border);
-  JLabel l2 = new JLabel(sub);
-  l2.setFont(l2.getFont().deriveFont(9.5f));
-  l2.setBorder(border);
+  JLabel keyLabel = new JLabel(key);
+  keyLabel.setFont(keyLabel.getFont().deriveFont(12f));
+  keyLabel.setBorder(border);
+  JLabel subLabel = new JLabel(sub);
+  subLabel.setFont(subLabel.getFont().deriveFont(9.5f));
+  subLabel.setBorder(border);
   JButton button = new JButton() {
     @Override public void updateUI() {
       super.updateUI();
@@ -34,15 +41,15 @@ private static JButton makeButton(String... s) {
     }
 
     @Override public Dimension getPreferredSize() {
-      int sz = SIZE - gap * 2;
-      return new Dimension(sz, sz);
+      int size = SIZE - gap * 2;
+      return new Dimension(size, size);
     }
   };
   if (Objects.equals(key, sub)) {
-    button.add(l1);
+    button.add(keyLabel);
   } else {
-    button.add(l1, BorderLayout.NORTH);
-    button.add(l2, BorderLayout.SOUTH);
+    button.add(keyLabel, BorderLayout.NORTH);
+    button.add(subLabel, BorderLayout.SOUTH);
   }
   return button;
 }
@@ -53,10 +60,23 @@ private static JButton makeButton(String... s) {
 -- `JButton#getPreferredSize()`をオーバーライドして指定したサイズの正方形になるよう設定
 -- 文字列やアイコンなしの空`JButton`に`BorderLayout`を設定
 --- キーキャップの印字を`2`つの`JLabel`で別々に作成して`JButton#add(..., BorderLayout.NORTH)`、`JButton#add(..., BorderLayout.SOUTH)`で`JButton`にレイアウト
+--- 上下の印字が同じ`+`や`Enter`キーは`JLabel`を`1`つだけ`BorderLayout.CENTER`に配置
 - `JPanel`にキーキャップを配置してテンキーを作成
 -- `JPanel`に`GridBagLayout`を設定
 -- `GridBagConstraints.gridwidth`、`GridBagConstraints.gridheight`でキーキャップが占有する領域のセル行数、列数を指定して`JPanel`にレイアウト
 -- [[GridBagLayoutを使ってJButtonをキーボード状に配置する>Swing/KeyboardLayout]]
+
+#en{{
+- Create keycaps with `JButton`s
+    - Override `JButton#getPreferredSize()` so that the button is a square of the specified size
+    - Set `BorderLayout` on an empty `JButton` without text or an icon
+        - Create the keycap legends separately with two `JLabel`s and lay them out in the `JButton` with `JButton#add(..., BorderLayout.NORTH)` and `JButton#add(..., BorderLayout.SOUTH)`
+        - For keys with the same upper and lower legends, such as `+` and `Enter`, place only one `JLabel` in `BorderLayout.CENTER`
+- Place the keycaps in a `JPanel` to create a numeric keypad
+    - Set `GridBagLayout` on the `JPanel`
+    - Specify the number of cell rows and columns occupied by each keycap with `GridBagConstraints.gridwidth` and `GridBagConstraints.gridheight`, and lay it out in the `JPanel`
+    - [[GridBagLayoutを使ってJButtonをキーボード状に配置する>Swing/KeyboardLayout]]
+}}
 
 #code{{
 GridBagConstraints c = new GridBagConstraints();
@@ -94,8 +114,9 @@ panel.add(makeButton("3", "PgDn"), c);
 c.gridheight = 2;
 JButton enter = makeButton("Enter", "Enter");
 panel.add(enter, c);
+// The root pane is not available until the keypad is added to a window
 EventQueue.invokeLater(() -> {
-  getRootPane().setDefaultButton(enter);
+  panel.getRootPane().setDefaultButton(enter);
   enter.requestFocusInWindow();
 });
 c.gridx = 0;

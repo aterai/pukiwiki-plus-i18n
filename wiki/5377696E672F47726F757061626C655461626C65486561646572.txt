@@ -2,27 +2,35 @@
 category: swing
 folder: GroupableTableHeader
 title: JTableHeaderでTableColumnのグループ化を行う
+title-en: Grouping TableColumns using JTableHeader
 tags: [JTable, JTableHeader, TableColumn]
 author: aterai
 pubdate: 2016-05-02T00:35:46+09:00
 description: TableColumnのグループ化を可能にし、JTableHeaderでの列結合を実現します。
+summary-ja: TableColumnのグループ化を可能にし、JTableHeaderでの列結合を実現します。
+summary-en: Enables grouping of TableColumns and merges column header cells in a JTableHeader.
 image: https://lh3.googleusercontent.com/-DIZZyiOX9YU/VyYbXr9opNI/AAAAAAAAOTs/QhLBqtw5Z34ULclU9aZHnVjnEZMJvhJmgCCo/s800/GroupableTableHeader.png
 ---
 * Summary [#summary]
 `TableColumn`のグループ化を可能にし、`JTableHeader`での列結合を実現します。%%[http://www2.gol.com/users/tame/swing/examples/JTableExamples1.html Groupable Header - JTable Examples 1]%%からの引用です。
 
+#en{{
+This example enables grouping of `TableColumn`s and merges column header cells in a `JTableHeader`. It is quoted from %%[http://www2.gol.com/users/tame/swing/examples/JTableExamples1.html Groupable Header - JTable Examples 1]%%.
+}}
+
 #download(https://lh3.googleusercontent.com/-DIZZyiOX9YU/VyYbXr9opNI/AAAAAAAAOTs/QhLBqtw5Z34ULclU9aZHnVjnEZMJvhJmgCCo/s800/GroupableTableHeader.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-/** GroupableTableHeader
- * http://www2.gol.com/users/tame/swing/examples/JTableExamples1.html
- * @version 1.0 10/20/98
+/**
+ * GroupableTableHeader.
+ *
  * @author Nobuo Tamemasa
- * modified by aterai@outlook.com
+ * @author aterai aterai@outlook.com
+ * @see http://www2.gol.com/users/tame/swing/examples/JTableExamples1.html
  */
 class GroupableTableHeader extends JTableHeader {
-  private transient List<ColumnGroup> columnGroups;
+  private final List<ColumnGroup> columnGroups = new ArrayList<>();
 
   protected GroupableTableHeader(TableColumnModel model) {
     super(model);
@@ -30,31 +38,47 @@ class GroupableTableHeader extends JTableHeader {
 
   @Override public void updateUI() {
     super.updateUI();
+    // Replacing the UI delegate uninstalls the LookAndFeel specific header renderer
+    // (Synth: HeaderRenderer, Windows: XPDefaultRenderer), so use a renderer that
+    // paints the same cell lines on every LookAndFeel
     setUI(new GroupableTableHeaderUI());
+    setDefaultRenderer(new HeaderCellRenderer());
   }
 
+  // [java] BooleanGetMethodName: Don't report bad method names on @Override #97
+  // https://github.com/pmd/pmd/pull/97
   @Override public boolean getReorderingAllowed() {
     return false;
   }
 
-  public void addColumnGroup(ColumnGroup g) {
-    if (columnGroups == null) {
-      columnGroups = new ArrayList<>();
-    }
+  @Override public void setReorderingAllowed(boolean b) {
+    super.setReorderingAllowed(false);
+  }
+
+  protected void addColumnGroup(ColumnGroup g) {
     columnGroups.add(g);
   }
 
-  public List<?> getColumnGroups(TableColumn col) {
-    if (columnGroups == null) {
-      return Collections.emptyList();
-    }
-    for (ColumnGroup cGroup : columnGroups) {
-      List<?> groups = cGroup.getColumnGroupList(col, new ArrayList<Object>());
-      if (!groups.isEmpty()) {
-        return groups;
-      }
-    }
-    return Collections.emptyList();
+  public List<ColumnGroup> getColumnGroups(TableColumn col) {
+    return columnGroups
+        .stream()
+        .map(cg -> cg.getColumnGroupList(col, createMutableList()))
+        .filter(groups -> !groups.isEmpty())
+        .findFirst()
+        .orElse(Collections.emptyList());
+  }
+
+  private static <E> List<E> createMutableList() {
+    return new ArrayList<>();
+  }
+
+  private void writeObject(ObjectOutputStream stream) throws IOException {
+    stream.defaultWriteObject();
+  }
+
+  private void readObject(ObjectInputStream stream)
+      throws IOException, ClassNotFoundException {
+    stream.defaultReadObject();
   }
 }
 }}
@@ -62,17 +86,48 @@ class GroupableTableHeader extends JTableHeader {
 * Description [#description]
 上記のサンプルでは、`JTableHeader`に列のグループ化設定を追加し、`BasicTableHeaderUI#paint(...)`をオーバーライドしてヘッダセルの描画領域を変更することで、`TableColumn`の列結合を実現しています。
 
+- `ColumnGroup`には`TableColumn`または別の`ColumnGroup`を追加可能で、グループの入れ子に対応
+- `GroupableTableHeader#getColumnGroups(TableColumn)`で指定した列が属するグループを外側から順に`List<ColumnGroup>`で取得
+- `GroupableTableHeaderUI#paint(...)`で各列のヘッダセルの上部にグループのヘッダセルを描画
+-- クリップ領域がグループの途中から始まる場合でもグループのヘッダセルがずれないよう、その描画領域の`x`座標はグループに属する先頭列の位置から計算
+- ヘッダセルは独自の`HeaderCellRenderer`を使用し、`JTable#getGridColor()`で取得した線色の`MatteBorder`で下辺と右辺の罫線を描画
+-- `JTableHeader#updateUI()`内の`setUI(new GroupableTableHeaderUI())`で`TableHeaderUI`を置き換えると、`LookAndFeel`固有のヘッダセルレンダラー(`SynthTableHeaderUI`の`HeaderRenderer`、`WindowsTableHeaderUI`の`XPDefaultRenderer`)がアンインストールされて既定の`DefaultTableCellHeaderRenderer`に戻る
+-- このため`NimbusLookAndFeel`では`TableHeader.cellBorder`が`null`でヘッダセルの枠が消え、`WindowsLookAndFeel`ではクラシック表示用の立体的な`Border`が使用されて枠線が太くなる
+-- `setUI(...)`の後で`JTableHeader#setDefaultRenderer(new HeaderCellRenderer())`を実行し、どの`LookAndFeel`でも同じ`1px`の罫線を描画するよう設定
+-- `MetalLookAndFeel`や`MotifLookAndFeel`の立体的なヘッダセルも平坦な罫線表示になる
+- 列の結合が崩れないよう`JTableHeader#getReorderingAllowed()`をオーバーライドして列の入れ替えは不可に設定
 - %%[http://www2.gol.com/users/tame/swing/examples/JTableExamples1.html オリジナル]%%からの主な変更点:
 -- ヘッダセルと本体セルがずれてしまうので`header.getColumnModel().getColumnMargin()`で取得した余白を無視
 -- グループ化設定の保持に`Vector`ではなく`ArrayList`を使用
 -- グループ化しない場合は`null`ではなく`Collections.emptyList()`を返す
 -- `BasicTableHeaderUI`からコピーしている各`private`メソッドを最新版に更新
 
+#en{{
+In the above example, column grouping settings are added to the `JTableHeader`, and `BasicTableHeaderUI#paint(...)` is overridden to change the painting area of the header cells so that the `TableColumn` header cells are merged.
+
+- A `ColumnGroup` can contain `TableColumn`s or other `ColumnGroup`s, so groups can be nested
+- `GroupableTableHeader#getColumnGroups(TableColumn)` returns the groups that the specified column belongs to as a `List<ColumnGroup>`, ordered from the outermost group
+- `GroupableTableHeaderUI#paint(...)` paints the group header cells above the header cell of each column
+    - The `x` coordinate of a group header cell is calculated from the position of the first column in the group, so the cell is not shifted even if the clip area starts in the middle of the group
+- The header cells use a custom `HeaderCellRenderer` that paints the bottom and right lines with a `MatteBorder` of the color obtained by `JTable#getGridColor()`
+    - Replacing the `TableHeaderUI` with `setUI(new GroupableTableHeaderUI())` in `JTableHeader#updateUI()` uninstalls the `LookAndFeel` specific header cell renderer (`HeaderRenderer` of `SynthTableHeaderUI`, `XPDefaultRenderer` of `WindowsTableHeaderUI`) and restores the default `DefaultTableCellHeaderRenderer`
+    - As a result, the header cell border disappears on `NimbusLookAndFeel` because `TableHeader.cellBorder` is `null`, and the lines become thick on `WindowsLookAndFeel` because the beveled `Border` for the classic theme is used
+    - `JTableHeader#setDefaultRenderer(new HeaderCellRenderer())` is called after `setUI(...)` so that the same `1px` lines are painted on every `LookAndFeel`
+    - The beveled header cells of `MetalLookAndFeel` and `MotifLookAndFeel` are also painted with flat lines
+- `JTableHeader#getReorderingAllowed()` is overridden to disable column reordering so that the merged columns are not broken
+- Main changes from the %%[http://www2.gol.com/users/tame/swing/examples/JTableExamples1.html original]%%:
+    - The margin obtained by `header.getColumnModel().getColumnMargin()` is ignored because it causes the header cells and the body cells to be misaligned
+    - `ArrayList` is used instead of `Vector` to store the grouping settings
+    - `Collections.emptyList()` is returned instead of `null` if the column is not grouped
+    - Each `private` method copied from `BasicTableHeaderUI` is updated to the latest version
+}}
+
 * Reference [#reference]
 - %%[http://www2.gol.com/users/tame/swing/examples/JTableExamples1.html Groupable Header - JTable Examples 1]%%
 -- オリジナル版
 - [http://www.java2s.com/Code/Java/Swing-Components/GroupableGroupHeaderExample.htm Groupable(Group) Header Example : Grid Table « Swing Components « Java]
 -- `revised by Java2s.com`でいくつか変更点がある模様
+- [[MatteBorderで行見出しの階層を表現するJTableを作成する>Swing/HierarchicalTable]]
 
 * Comment [#comment]
 #comment

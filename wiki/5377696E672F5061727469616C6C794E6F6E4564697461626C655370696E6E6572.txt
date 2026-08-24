@@ -1,0 +1,157 @@
+---
+category: swing
+folder: PartiallyNonEditableSpinner
+title: JSpinnerのテキストフィールド内に選択不可の文字を追加する
+title-en: Adding non-selectable characters to a JSpinner text field
+tags: [JSpinner, Border]
+author: aterai
+pubdate: 2010-01-04T15:04:02+09:00
+description: JSpinnerのテキストフィールド内に選択や編集ができない文字列を追加します。
+summary-ja: JSpinnerのテキストフィールド内に選択や編集ができない文字列を追加します。
+summary-en: Adds a string that cannot be selected or edited inside the text field of a JSpinner.
+image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQ5w9QfII/AAAAAAAAAgU/iBrVcxeaFS4/s800/ParticularyNonEditableSpinner.png
+---
+* Summary [#summary]
+`JSpinner`のテキストフィールド内に選択や編集ができない文字列を追加します。
+
+#en{{
+Adds a string that cannot be selected or edited inside the text field of a `JSpinner`.
+}}
+
+#download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQ5w9QfII/AAAAAAAAAgU/iBrVcxeaFS4/s800/ParticularyNonEditableSpinner.png)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class StringBorder implements Border {
+  private final String text;
+
+  protected StringBorder(String text) {
+    this.text = text;
+  }
+
+  @Override public Insets getBorderInsets(Component c) {
+    // Measure with the current font of the component so that the insets
+    // follow font and LookAndFeel changes
+    int w = c.getFontMetrics(c.getFont()).stringWidth(text);
+    return new Insets(0, 0, 0, w);
+  }
+
+  @Override public boolean isBorderOpaque() {
+    return false;
+  }
+
+  @Override public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    // Use the same text antialiasing as the text field
+    Object hints = Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints");
+    if (hints instanceof Map) {
+      g2.addRenderingHints((Map<?, ?>) hints);
+    }
+    Font font = c.getFont();
+    g2.setFont(font);
+    boolean disabled = c instanceof JTextComponent && !c.isEnabled();
+    g2.setPaint(disabled ? ((JTextComponent) c).getDisabledTextColor() : c.getForeground());
+    FontMetrics fm = c.getFontMetrics(font);
+    int tx = x + width - fm.stringWidth(text);
+    int ty = y + (height - fm.getHeight()) / 2 + fm.getAscent();
+    g2.drawString(text, tx, ty);
+    g2.dispose();
+  }
+}
+}}
+
+* Description [#description]
+- `JSpinner.NumberEditor` + `DecimalFormat`
+-- [[JSpinnerの値をパーセントで指定>Swing/NumberEditor]]
+-- `DecimalFormat`のパターン`"0%"`で値をパーセント表示するため、`%`も編集可能な文字列の一部になる
+
+#en{{
+- `JSpinner.NumberEditor` + `DecimalFormat`
+    - Specify the JSpinner value as a percentage
+    - Because the value is displayed as a percentage with the `DecimalFormat` pattern `"0%"`, the `%` is also part of the editable string.
+}}
+
+#code{{
+JSpinner spinner1 = new JSpinner(new SpinnerNumberModel(0d, 0d, 1d, .01));
+JSpinner.NumberEditor editor1 = new JSpinner.NumberEditor(spinner1, "0%");
+spinner1.setEditor(editor1);
+}}
+
+- `JSpinner` + `StringBorder`
+-- `JSpinner`のエディタ内の`JFormattedTextField`に右余白を持つ`StringBorder`を設定し、その余白内に文字列`%`を描画
+-- 余白内の文字列はテキストではないので、キャレットの移動、選択、編集はできない
+-- `StringBorder`の余白幅と文字列の描画位置はコンポーネントの現在のフォントから`FontMetrics`で毎回取得するため、フォントや`LookAndFeel`の変更に追従する
+-- 文字列は`JFormattedTextField`の文字色(無効時は`getDisabledTextColor()`)と、デスクトップのテキストアンチエイリアス設定(`awt.font.desktophints`)で描画
+-- `NimbusLookAndFeel`などの`SynthLookAndFeel`ではテキストフィールドの背景を`Border`で描画しているため、元の`Border`と`StringBorder`を`CompoundBorder`で合成して設定
+-- `LookAndFeel`変更時は`JFormattedTextField`の`Border`を`null`にしてから更新し、新しい`LookAndFeel`の`Border`が設定された後で`StringBorder`を再設定する
+
+#en{{
+- `JSpinner` + `StringBorder`
+    - Set a `StringBorder` that has a right inset to the `JFormattedTextField` in the `JSpinner` editor, and draw the string `%` inside that inset.
+    - The string drawn in the inset is not text, so the caret cannot move into it and it cannot be selected or edited.
+    - The inset width and the drawing position of the string are obtained from the current font of the component with `FontMetrics` each time, so they follow changes of the font and `LookAndFeel`.
+    - The string is drawn with the foreground color of the `JFormattedTextField` (`getDisabledTextColor()` when disabled) and the desktop text antialiasing settings (`awt.font.desktophints`).
+    - In `SynthLookAndFeel`s such as `NimbusLookAndFeel`, the text field background is painted by its `Border`, so the original `Border` and the `StringBorder` are combined with a `CompoundBorder`.
+    - When the `LookAndFeel` is changed, the `Border` of the `JFormattedTextField` is set to `null` before updating, and the `StringBorder` is set again after the new `LookAndFeel` has installed its `Border`.
+}}
+
+#code{{
+JSpinner spinner2 = new JSpinner(new SpinnerNumberModel(0, 0, 100, 1));
+JSpinner.NumberEditor editor2 = new JSpinner.NumberEditor(spinner2) {
+  @Override public void updateUI() {
+    if (getComponentCount() > 0) {
+      JFormattedTextField f = getTextField();
+      f.setBorder(null); // Nimbus
+      super.updateUI();
+      initTextFieldBorder(f);
+    } else {
+      super.updateUI();
+    }
+  }
+};
+spinner2.setEditor(editor2);
+initTextFieldBorder(editor2.getTextField());
+// ...
+private static void initTextFieldBorder(JTextField textField) {
+  // The child JFormattedTextField is updated after this editor by
+  // SwingUtilities.updateComponentTreeUI(...), so wait until its new border is installed
+  EventQueue.invokeLater(() -> {
+    Border b = new StringBorder("%");
+    // Synth(Nimbus) paints the text field background with its border, so keep it
+    if (textField.getUI() instanceof SynthUI) {
+      Border c = textField.getBorder();
+      textField.setBorder(Objects.nonNull(c) ? BorderFactory.createCompoundBorder(c, b) : b);
+    } else {
+      textField.setBorder(b);
+    }
+  });
+}
+}}
+
+- 以下のように`JLabel`を余白に描画する方法もある
+-- [https://tips4java.wordpress.com/2009/09/27/component-border/ Component Border ≪ Java Tips Weblog]
+
+#en{{
+- It is also possible to paint a `JLabel` in the inset as shown below.
+    - [https://tips4java.wordpress.com/2009/09/27/component-border/ Component Border ≪ Java Tips Weblog]
+}}
+
+#code{{
+JLabel label = new JLabel("%");
+label.setBorder(BorderFactory.createEmptyBorder());
+label.setOpaque(true);
+label.setBackground(Color.WHITE);
+ComponentBorder cb = new ComponentBorder(label);
+cb.setGap(0);
+cb.install(editor2);
+}}
+
+* Reference [#reference]
+- [[JSpinnerの値をパーセントで指定>Swing/NumberEditor]]
+- [https://tips4java.wordpress.com/2009/09/27/component-border/ Component Border ≪ Java Tips Weblog]
+
+* Comment [#comment]
+#comment
+- `1.7.0`以上でないとコンパイルできなかったのを修正。 -- &user(aterai); &new{2012-10-15 (月) 18:30:23};
+
+#comment

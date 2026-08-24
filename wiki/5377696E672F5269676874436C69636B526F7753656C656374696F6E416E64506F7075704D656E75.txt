@@ -2,14 +2,21 @@
 category: swing
 folder: RightClickRowSelectionAndPopupMenu
 title: JTableの行を右クリックで選択して同時にJPopupMenuを開く
+title-en: Select a JTable row with a right-click and open a JPopupMenu at the same time
 tags: [JTable, JPopupMenu, MouseListener, PopupMenuListener, JLayer]
 author: aterai
 pubdate: 2023-11-06T01:41:53+09:00
 description: JTableの行を右クリックした場合、その選択状態の変更とJPopupMenuの表示を両方実行する方法をテストします。
+summary-ja: JTableの行を右クリックした場合、その選択状態の変更とJPopupMenuの表示を両方実行する方法をテストします。
+summary-en: This tests how to both change the selection state of a JTable row and display the JPopupMenu when the row is right-clicked.
 image: https://drive.google.com/uc?id=1dB25osj9KkSJRo10xdTA9IJhMoHz3Fm0
 ---
 * Summary [#summary]
 `JTable`の行を右クリックした場合、その選択状態の変更と`JPopupMenu`の表示を両方実行する方法をテストします。
+
+#en{{
+This tests how to both change the selection state of a `JTable` row and display the `JPopupMenu` when the row is right-clicked.
+}}
 
 #download(https://drive.google.com/uc?id=1dB25osj9KkSJRo10xdTA9IJhMoHz3Fm0)
 
@@ -33,24 +40,11 @@ class RightMouseButtonLayerUI extends LayerUI<JScrollPane> {
   @Override protected void processMouseEvent(
         MouseEvent e, JLayer<? extends JScrollPane> l) {
     Component c = e.getComponent();
-    if (c instanceof JTable && SwingUtilities.isRightMouseButton(e)) {
-      JTable table = (JTable) c;
-      if (table.isEditing()) {
-        table.removeEditor();
-      }
-      Point pt = e.getPoint();
-      Rectangle r = TableUtils.getCellArea(table);
-      if (r.contains(pt)) {
-        int currentRow = table.rowAtPoint(pt);
-        int currentColumn = table.columnAtPoint(pt);
-        if (TableUtils.isNotRowContains(table.getSelectedRows(), currentRow)) {
-          table.changeSelection(currentRow, currentColumn, false, false);
-        }
-      } else {
-        table.clearSelection();
-      }
-    } else {
-      super.processMouseEvent(e, l);
+    // Update the selection only once on MOUSE_PRESSED,
+    // not on MOUSE_RELEASED or MOUSE_CLICKED
+    boolean pressed = e.getID() == MouseEvent.MOUSE_PRESSED;
+    if (pressed && c instanceof JTable && SwingUtilities.isRightMouseButton(e)) {
+      TableUtils.updateSelection((JTable) c, e.getPoint());
     }
   }
 }
@@ -60,21 +54,18 @@ final class TableUtils {
     /* Singleton */
   }
 
-  public static Rectangle getCellArea(JTable table) {
-    Rectangle start = table.getCellRect(0, 0, true);
-    int rc = table.getRowCount();
-    int cc = table.getColumnCount();
-    Rectangle end = table.getCellRect(rc - 1, cc - 1, true);
-    return start.union(end);
-  }
-
-  public static boolean isNotRowContains(int[] selectedRows, int currentRow) {
-    for (int i : selectedRows) {
-      if (i == currentRow) {
-        return false;
-      }
+  public static void updateSelection(JTable table, Point pt) {
+    if (table.isEditing()) {
+      table.removeEditor();
     }
-    return true;
+    int row = table.rowAtPoint(pt);
+    int column = table.columnAtPoint(pt);
+    // rowAtPoint(...) or columnAtPoint(...) returns -1 outside the cell area
+    if (row < 0 || column < 0) {
+      table.clearSelection();
+    } else if (!table.isRowSelected(row)) {
+      table.changeSelection(row, column, false, false);
+    }
   }
 }
 }}
@@ -86,17 +77,41 @@ final class TableUtils {
 - `MouseListener`
 -- `JTable`に`MouseListener`を追加して`mousePressed(...)`をオーバーライドし、`JPopupMenu`を開く動作はそのまま残して別途右クリックでの選択状態変更動作を定義
 --- `JTable`が編集状態の場合は`JTable#removeEditor()`を実行してそれをキャンセル
---- `JTable`のセル領域以外で右クリックされた場合は`JTable#clearSelection()`を実行して選択状態をクリアし、`JPopupMenu`を開く
---- `JTable`の行選択領域内で右クリックされた場合は選択状態を維持したまま`JPopupMenu`を開く
---- `JTable`のセル領域かつ行選択領域外で右クリックされた場合は右クリックされた行のみを選択状に変更し、`JPopupMenu`を開く
+--- `JTable#rowAtPoint(...)`、または`JTable#columnAtPoint(...)`が`-1`となる`JTable`のセル領域外で右クリックされた場合は`JTable#clearSelection()`を実行して選択状態をクリアし、`JPopupMenu`を開く
+--- `JTable#isRowSelected(...)`で右クリックされた行が選択済みと判断された場合は選択状態を維持したまま`JPopupMenu`を開く
+--- `JTable`のセル領域かつ行選択領域外で右クリックされた場合は右クリックされた行のみを選択状態に変更し、`JPopupMenu`を開く
 -- 制限: `JPopupMenu`が開いた状態のまま連続して右クリックすると`MouseListener#mousePressed(...)`が実行されない(`Windows 11`環境では問題ない？)ため、`JPopupMenu`は右クリックした位置に再オープンされるが行選択状態は変更できない
 - `PopupMenuListener`
 -- `JPopupMenu`に`PopupMenuListener`を追加して`popupMenuWillBecomeVisible(PopupMenuEvent)`をオーバーライドし、`JPopupMenu`を開く動作はそのまま残して別途右クリックでの選択状態変更動作を定義
+--- `popupMenuWillBecomeVisible(...)`の時点では`JPopupMenu`の表示位置が未確定なので、`SwingUtilities.invokeLater(...)`で選択状態の変更を実行する
 --- 右クリックで実行する動作の定義は`MouseListener`と同様
 -- 制限: `JPopupMenu`の左上隅を右クリックされた位置として使用するため、画面端などで`JPopupMenu`の表示位置が調整される場合は右クリックされた行が選択されない場合がある
 - `JLayer`
 -- `JTable`の親`JScrollPane`を`JLayer`でラップして`processMouseEvent(...)`をオーバーライドし、`JPopupMenu`を開く動作はそのまま残して別途右クリックでの選択状態変更動作を定義
+--- `MOUSE_RELEASED`や`MOUSE_CLICKED`では重複して選択状態を変更しないよう、`MouseEvent#getID()`が`MOUSE_PRESSED`の場合のみ実行する
 --- 右クリックで実行する動作の定義は`MouseListener`と同様
+
+#en{{
+- `Default`
+    - In the default row selection by mouse click in `JTable`, clicks other than left clicks are ignored by `!SwingUtilities.isLeftMouseButton(MouseEvent)`
+    - Therefore, right-clicking does not change the row selection state
+- `MouseListener`
+    - Add a `MouseListener` to the `JTable` and override `mousePressed(...)` to define a separate action that changes the selection state with a right-click, while leaving the action of opening the `JPopupMenu` as is
+        - If the `JTable` is in editing state, execute `JTable#removeEditor()` to cancel it
+        - If the right-click occurs outside the cell area of the `JTable`, where `JTable#rowAtPoint(...)` or `JTable#columnAtPoint(...)` returns `-1`, execute `JTable#clearSelection()` to clear the selection state and open the `JPopupMenu`
+        - If `JTable#isRowSelected(...)` determines that the right-clicked row is already selected, open the `JPopupMenu` while keeping the selection state
+        - If the right-click occurs within the cell area but outside the selected rows, change the selection to only the right-clicked row and open the `JPopupMenu`
+    - Limitation: When right-clicking repeatedly while the `JPopupMenu` is open, `MouseListener#mousePressed(...)` is not executed (no problem in `Windows 11` environment?), so the `JPopupMenu` is reopened at the right-clicked position, but the row selection state cannot be changed
+- `PopupMenuListener`
+    - Add a `PopupMenuListener` to the `JPopupMenu` and override `popupMenuWillBecomeVisible(PopupMenuEvent)` to define a separate action that changes the selection state with a right-click, while leaving the action of opening the `JPopupMenu` as is
+        - Since the location of the `JPopupMenu` is not yet determined in `popupMenuWillBecomeVisible(...)`, the selection state is changed with `SwingUtilities.invokeLater(...)`
+        - The action executed by a right-click is the same as in `MouseListener`
+    - Limitation: Since the upper left corner of the `JPopupMenu` is used as the right-clicked position, the right-clicked row may not be selected if the display position of the `JPopupMenu` is adjusted, for example at the edge of the screen
+- `JLayer`
+    - Wrap the parent `JScrollPane` of the `JTable` with a `JLayer` and override `processMouseEvent(...)` to define a separate action that changes the selection state with a right-click, while leaving the action of opening the `JPopupMenu` as is
+        - To avoid changing the selection state repeatedly on `MOUSE_RELEASED` or `MOUSE_CLICKED`, it is executed only when `MouseEvent#getID()` is `MOUSE_PRESSED`
+        - The action executed by a right-click is the same as in `MouseListener`
+}}
 
 * Reference [#reference]
 - [[JTableで文字列をクリックした場合だけセルを選択状態にする>Swing/TableFileList]]

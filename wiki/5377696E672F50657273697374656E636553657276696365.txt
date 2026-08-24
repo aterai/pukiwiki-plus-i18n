@@ -2,14 +2,21 @@
 category: swing
 folder: PersistenceService
 title: PersistenceServiceを使ってJFrameの位置・サイズを記憶
+title-en: Save the position and size of a JFrame with PersistenceService
 tags: [ServiceManager, PersistenceService, JFrame, SwingWorker, XMLEncoder, XMLDecoder, Preferences]
 author: aterai
 pubdate: 2012-03-26T15:45:39+09:00
 description: ServiceManagerからPersistenceServiceを取得し、JFrameなどの位置・サイズの保存、呼び出しを行います。
+summary-ja: ServiceManagerからPersistenceServiceを取得し、JFrameなどの位置・サイズの保存、呼び出しを行います。
+summary-en: Gets PersistenceService from ServiceManager to save and load the position and size of a JFrame and so on.
 image: https://lh6.googleusercontent.com/-PyOW5DW5kHU/T3APD_Cq_bI/AAAAAAAABKk/i9eivMuQZ0Y/s800/PersistenceService.png
 ---
 * Summary [#summary]
 `ServiceManager`から`PersistenceService`を取得し、`JFrame`などの位置・サイズの保存、呼び出しを行います。
+
+#en{{
+Gets `PersistenceService` from `ServiceManager` to save and load the position and size of a `JFrame` and so on.
+}}
 
 #download(https://lh6.googleusercontent.com/-PyOW5DW5kHU/T3APD_Cq_bI/AAAAAAAABKk/i9eivMuQZ0Y/s800/PersistenceService.png)
 
@@ -96,6 +103,11 @@ class LoadSaveTask extends SwingWorker<WindowAdapter, Void> {
 - `JFrame`の位置とサイズを`PersistenceService`で確保したファイルに`XMLEncoder`で保存、`XMLDecoder`でそのファイルから値を復元
 - `Windows`環境では`C:\Users\(user)\AppData\LocalLow\Sun\Java\Deployment\cache\6.0\muffin`以下に次のような`muf`ファイルが作成される
 
+#en{{
+- Saves the position and size of the `JFrame` with `XMLEncoder` to a file allocated by `PersistenceService` and restores the values from that file with `XMLDecoder`
+- In a `Windows` environment, a `muf` file like the following is created under `C:\Users\(user)\AppData\LocalLow\Sun\Java\Deployment\cache\6.0\muffin`
+}}
+
 #code{{
 <?xml version="1.0" encoding="UTF-8"?>
 <java version="1.7.0_03" class="java.beans.XMLDecoder">
@@ -121,6 +133,18 @@ class LoadSaveTask extends SwingWorker<WindowAdapter, Void> {
 -- `WindowListener`を実装する匿名内部クラスを`public class`(`Java Beans`)に変更する
 -- または、`removeWindowListener`で取り除く
 -- または、`XMLEncoder#setExceptionListener(...)`で、何もしない`ExceptionListener`を設定し、警告を捨ててしまう
+
+#en{{
+- If the above `JFrame` is written directly with `XMLEncoder`, an `IllegalAccessException` like the following is thrown
+
+ java.lang.IllegalAccessException: Class sun.reflect.misc.Trampoline can not access a member of class MainPanel$2 with modifiers ""
+ Continuing ...
+
+- Workarounds
+    - Change the anonymous inner class that implements `WindowListener` to a `public class` (`Java Beans`)
+    - Alternatively, remove it with `removeWindowListener`
+    - Alternatively, set an `ExceptionListener` that does nothing with `XMLEncoder#setExceptionListener(...)` to discard the warning
+}}
 
 #code{{
 import java.awt.*;

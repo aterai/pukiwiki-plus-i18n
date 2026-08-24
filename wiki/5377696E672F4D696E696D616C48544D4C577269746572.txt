@@ -2,14 +2,21 @@
 category: swing
 folder: MinimalHTMLWriter
 title: JTextPaneのStyledDocumentからhtmlテキストを生成する
-tags: [JTextPane, StyledDocument, Html, Clipboard]
+title-en: Generate HTML text from the StyledDocument of a JTextPane
+tags: [JTextPane, StyledDocument, HTML, Clipboard]
 author: aterai
 pubdate: 2023-06-05T03:07:49+09:00
 description: JTextPaneから取得したStyledDocumentをMinimalHTMLWriterで変換してhtmlテキストを生成します。
+summary-ja: JTextPaneから取得したStyledDocumentをMinimalHTMLWriterで変換してhtmlテキストを生成します。
+summary-en: Generate HTML text by converting the StyledDocument obtained from a JTextPane with MinimalHTMLWriter.
 image: https://drive.google.com/uc?id=1vmydUsUDHmnZMDK1ZRv5Ww-K7NjwCC1F
 ---
 * Summary [#summary]
 `JTextPane`から取得した`StyledDocument`を`MinimalHTMLWriter`で変換して`html`テキストを生成します。
+
+#en{{
+Generate `HTML` text by converting the `StyledDocument` obtained from a `JTextPane` with `MinimalHTMLWriter`.
+}}
 
 #download(https://drive.google.com/uc?id=1vmydUsUDHmnZMDK1ZRv5Ww-K7NjwCC1F)
 
@@ -52,6 +59,20 @@ public void copyHtmlTextToClipboard(JTextPane textPane) {
 --- `MinimalHTMLWriter`で`Html`化するとタグ間に空白文字が追加されたり、改行文字が追加・除去される場合がある？
 -- `HTMLEditorKit#write(Writer out, Document doc, int pos, int len)`では、以下のように`HTMLDocument`は`HTMLWriter`で、`StyledDocument`は`MinimalHTMLWriter`で`html`テキストに変換しているのでこれを参考にしている
 
+#en{{
+- `copy-to-clipboard`
+    - Copies the selected text using `DefaultEditorKit.CopyAction()`
+    - This is the same as copying with KBD{Ctrl+C}
+    - When pasted into the source `JTextPane`, the text keeps its styles because the `DataFlavor` supports `application/x-java-jvm-local-objectref`
+    - When pasted into a `JEditorPane` that uses `HTMLEditorKit` by setting `JEditorPane#setContentType("text/html")`, the styles are removed from the text
+- `copy-html-and-text-to-clipboard`
+    - Converts the styled text to `HTML` text using `MinimalHTMLWriter` and copies it to the clipboard
+        - Uses a copy of `javax/swing/plaf/basic/BasicTransferable.java` to create a `Transferable` that holds both the plain text and the `HTML` text, and copies it to the clipboard
+        - Therefore, it can be pasted as `HTML` text into a `JEditorPane` that uses `HTMLEditorKit` by setting `JEditorPane#setContentType("text/html")`
+        - Converting to `HTML` with `MinimalHTMLWriter` seems to sometimes add whitespace between tags, or add or remove newline characters
+    - This is based on `HTMLEditorKit#write(Writer out, Document doc, int pos, int len)`, which converts an `HTMLDocument` with `HTMLWriter` and a `StyledDocument` with `MinimalHTMLWriter` to `HTML` text as follows
+}}
+
 #code{{
 public void write(Writer out, Document doc, int pos, int len)
     throws IOException, BadLocationException {
@@ -70,6 +91,12 @@ public void write(Writer out, Document doc, int pos, int len)
 - `copy-html-to-clipboard`
 -- `copy-html-and-text-to-clipboard`と同様に`MinimalHTMLWriter`を使用してスタイル付きテキストを`Html`テキストに変換し、以下のような`Html`テキストのみを保持する簡易`Transferable`を生成してクリップボードにコピー
 -- `JEditorPane#setContentType("text/html")`を設定して`HTMLEditorKit`を使用する`JEditorPane`に`Html`テキストとしてペーストが可能だが、コピー元の`JTextPane`にペースト不可になる
+
+#en{{
+- `copy-html-to-clipboard`
+    - As with `copy-html-and-text-to-clipboard`, converts the styled text to `HTML` text using `MinimalHTMLWriter`, then creates a simple `Transferable` that holds only the `HTML` text as follows and copies it to the clipboard
+    - It can be pasted as `HTML` text into a `JEditorPane` that uses `HTMLEditorKit` by setting `JEditorPane#setContentType("text/html")`, but it can no longer be pasted into the source `JTextPane`
+}}
 
 #code{{
 class HtmlTransferable implements Transferable {

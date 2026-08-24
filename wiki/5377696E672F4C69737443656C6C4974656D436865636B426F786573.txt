@@ -2,10 +2,13 @@
 category: swing
 folder: ListCellItemCheckBoxes
 title: JListのセルに項目選択チェックボックスを追加する
+title-en: Add an item selection checkbox to a JList cell
 tags: [JList, ListCellRenderer, JCheckBox]
 author: aterai
 pubdate: 2023-07-10T00:36:53+09:00
 description: JListのセルに項目選択チェックボックスを追加表示してキー操作なしで複数選択可能にします。
+summary-ja: JListのセルに項目選択チェックボックスを追加表示してキー操作なしで複数選択可能にします。
+summary-en: This adds item selection checkboxes to JList cells, allowing multiple selections without keyboard input.
 image: https://drive.google.com/uc?id=1VwvQktyjmLrWzhYNd_jdwr5DdArY9mqD
 hreflang:
     href: https://java-swing-tips.blogspot.com/2023/07/add-item-check-boxes-to-jlist-cells.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JList`のセルに項目選択チェックボックスを追加表示してキー操作なしで複数選択可能にします。
+
+#en{{
+This adds item selection checkboxes to `JList` cells, allowing multiple selections without keyboard input.
+}}
 
 #download(https://drive.google.com/uc?id=1VwvQktyjmLrWzhYNd_jdwr5DdArY9mqD)
 
@@ -32,11 +39,6 @@ hreflang:
   }
 }
 
-protected boolean isDragging() {
-  Rectangle r = getRubberBand().getBounds();
-  return r.width != 0 || r.height != 0;
-}
-
 @Override public void removeSelectionInterval(int index0, int index1) {
   if (checkedIndex < 0) {
     super.removeSelectionInterval(index0, index1);
@@ -45,113 +47,116 @@ protected boolean isDragging() {
   }
 }
 
-private static <E> Optional<AbstractButton> getItemCheckBox(
-    JList<E> list, MouseEvent e, int index) {
-  if (e.isShiftDown() || e.isControlDown() || e.isAltDown()) {
-    return Optional.empty();
-  }
-  E proto = list.getPrototypeCellValue();
-  ListCellRenderer<? super E> cr = list.getCellRenderer();
-  Component c = cr.getListCellRendererComponent(
-      list, proto, index, false, false);
-  Rectangle r = list.getCellBounds(index, index);
-  c.setBounds(r);
-  Point pt = e.getPoint();
-  pt.translate(-r.x, -r.y);
-  return Optional
-    .ofNullable(SwingUtilities.getDeepestComponentAt(c, pt.x, pt.y))
-    .filter(AbstractButton.class::isInstance)
-    .map(AbstractButton.class::cast);
+protected boolean isDragging() {
+  Rectangle r = getRubberBand().getBounds();
+  return r.width != 0 || r.height != 0;
 }
 
-private final class ItemCheckBoxesListener extends MouseAdapter {
+private final class RubberBandingListener extends MouseAdapter {
   private final Point srcPoint = new Point();
 
   @Override public void mouseDragged(MouseEvent e) {
     checkedIndex = -1;
-    JList<?> l = (JList<?>) e.getComponent();
-    l.setFocusable(true);
-    Point destPoint = e.getPoint();
+    Point dstPoint = e.getPoint();
     Path2D rb = getRubberBand();
     rb.reset();
     rb.moveTo(srcPoint.x, srcPoint.y);
-    rb.lineTo(destPoint.x, srcPoint.y);
-    rb.lineTo(destPoint.x, destPoint.y);
-    rb.lineTo(srcPoint.x, destPoint.y);
+    rb.lineTo(dstPoint.x, srcPoint.y);
+    rb.lineTo(dstPoint.x, dstPoint.y);
+    rb.lineTo(srcPoint.x, dstPoint.y);
     rb.closePath();
-
-    int[] indices = IntStream.range(0, l.getModel().getSize())
-            .filter(i -> rb.intersects(l.getCellBounds(i, i))).toArray();
-    l.setSelectedIndices(indices);
-    l.repaint();
+    int[] indices = IntStream.range(0, getModel().getSize())
+        .filter(i -> rb.intersects(getCellBounds(i, i)))
+        .toArray();
+    setSelectedIndices(indices);
+    repaint();
   }
 
   @Override public void mouseExited(MouseEvent e) {
-    rollOverIndex = -1;
-    e.getComponent().repaint();
+    rolloverIndex = -1;
+    repaint();
   }
 
   @Override public void mouseMoved(MouseEvent e) {
-    Point pt = e.getPoint();
-    int idx = locationToIndex(pt);
-    if (!getCellBounds(idx, idx).contains(pt)) {
-      idx = -1;
-    }
-    Rectangle rect = new Rectangle();
-    if (idx > 0) {
-      rect.add(getCellBounds(idx, idx));
-      if (rollOverIndex >= 0 && idx != rollOverIndex) {
-        rect.add(getCellBounds(rollOverIndex, rollOverIndex));
+    int idx = getIndexAt(e.getPoint());
+    if (idx != rolloverIndex) {
+      Rectangle rect = new Rectangle();
+      if (idx >= 0) {
+        rect.add(getCellBounds(idx, idx));
       }
-      rollOverIndex = idx;
-    } else {
-      if (rollOverIndex >= 0) {
-        rect.add(getCellBounds(rollOverIndex, rollOverIndex));
+      if (rolloverIndex >= 0) {
+        rect.add(getCellBounds(rolloverIndex, rolloverIndex));
       }
-      rollOverIndex = -1;
+      rolloverIndex = idx;
+      repaint(rect);
     }
-    ((JComponent) e.getComponent()).repaint(rect);
   }
 
   @Override public void mouseReleased(MouseEvent e) {
     getRubberBand().reset();
-    Component c = e.getComponent();
-    c.setFocusable(true);
-    c.repaint();
+    repaint();
   }
 
   @Override public void mousePressed(MouseEvent e) {
-    JList<?> l = (JList<?>) e.getComponent();
-    int index = l.locationToIndex(e.getPoint());
-    if (l.getCellBounds(index, index).contains(e.getPoint())) {
-      l.setFocusable(true);
-      cellPressed(l, e, index);
+    Point pt = e.getPoint();
+    int index = getIndexAt(pt);
+    if (index >= 0) {
+      cellPressed(e, index);
     } else {
-      l.setFocusable(false);
-      l.clearSelection();
-      l.getSelectionModel().setAnchorSelectionIndex(-1);
-      l.getSelectionModel().setLeadSelectionIndex(-1);
+      EventQueue.invokeLater(() -> {
+        getSelectionModel().setAnchorSelectionIndex(-1);
+        getSelectionModel().setLeadSelectionIndex(-1);
+        rolloverIndex = -1;
+        checkedIndex = -1;
+        clearSelection();
+      });
     }
-    srcPoint.setLocation(e.getPoint());
-    l.repaint();
+    srcPoint.setLocation(pt);
+    repaint();
   }
 
-  private void cellPressed(JList<?> l, MouseEvent e, int index) {
-    if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() > 1) {
+  // Returns the index of the cell that actually contains pt, or -1
+  private int getIndexAt(Point pt) {
+    int index = locationToIndex(pt);
+    Rectangle r = getCellBounds(index, index);
+    return r != null && r.contains(pt) ? index : -1;
+  }
+
+  private void cellPressed(MouseEvent e, int index) {
+    if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() > 1) {
       ListItem item = getModel().getElementAt(index);
-      JOptionPane.showMessageDialog(l.getRootPane(), item.title);
+      JOptionPane.showMessageDialog(getRootPane(), item.getTitle());
     } else {
       checkedIndex = -1;
-      getItemCheckBox(l, e.getPoint(), index).ifPresent(rb -> {
+      getCheckBoxAt(e, index).ifPresent(button -> {
         checkedIndex = index;
-        if (l.isSelectedIndex(index)) {
-          l.setFocusable(false);
+        if (isSelectedIndex(index)) {
           removeSelectionInterval(index, index);
         } else {
           setSelectionInterval(index, index);
         }
       });
     }
+  }
+
+  private Optional<AbstractButton> getCheckBoxAt(MouseEvent e, int index) {
+    JList<E> list = RubberBandSelectionList.this;
+    boolean b = e.isShiftDown() || e.isControlDown() || e.isAltDown();
+    return b ? Optional.empty() : getDeepestButtonAt(list, index, e.getPoint());
+  }
+
+  private Optional<AbstractButton> getDeepestButtonAt(
+      JList<E> list, int index, Point pt) {
+    E proto = list.getPrototypeCellValue();
+    ListCellRenderer<? super E> cr = list.getCellRenderer();
+    Component c = cr.getListCellRendererComponent(list, proto, index, false, false);
+    Rectangle r = list.getCellBounds(index, index);
+    c.setBounds(r);
+    // c.doLayout(); // may be needed for other layout managers (e.g. FlowLayout)
+    pt.translate(-r.x, -r.y);
+    return Optional.ofNullable(SwingUtilities.getDeepestComponentAt(c, pt.x, pt.y))
+        .filter(AbstractButton.class::isInstance)
+        .map(AbstractButton.class::cast);
   }
 }
 }}
@@ -164,38 +169,71 @@ private final class ItemCheckBoxesListener extends MouseAdapter {
 -- セルがロールオーバーの場合は`JCheckBox#setVisible(true)`で項目選択チェックボックスを表示
 --- 幅が`JCheckBox`と同じで高さ`0`のコンポーネントとあわせて`JPanel(new BorderLayout())`に配置することでロールオーバーなしで非表示状態の場合でもセル内のレイアウトが変化しないよう設定
 
+#en{{
+- Create a `JList` whose cells are laid out horizontally from the top-left corner in the [https://docs.oracle.com/javase/8/docs/api/javax/swing/JList.html#HORIZONTAL_WRAP horizontal newspaper-style layout] by using the `JList#setLayoutOrientation(JList.HORIZONTAL_WRAP)` method
+-- [[Select multiple items in a JList by dragging a rubber band>Swing/RubberBanding]]
+- Create a cell renderer that displays a `JCheckBox` in the top-right corner of each cell
+-- If the cell is selected, the checkbox is put in the selected state with `JCheckBox#setSelected(true)`
+-- If the cell is in the rollover state, the item selection checkbox is shown with `JCheckBox#setVisible(true)`
+--- The checkbox is placed in a `JPanel(new BorderLayout())` together with a component that has the same width as the `JCheckBox` and a height of `0`, so the layout inside the cell does not change even when the checkbox is hidden without rollover
+}}
+
 #code{{
-class ListItemCellRenderer implements ListCellRenderer<E> {
-    private final JPanel renderer = new JPanel(new BorderLayout(0, 0));
-    private final AbstractButton check = new JCheckBox();
-    private final JLabel icon = new JLabel("", null, SwingConstants.CENTER);
-    private final JLabel label = new JLabel("", SwingConstants.CENTER);
-    private final JPanel itemPanel = new JPanel(new BorderLayout(2, 2)) {
-      @Override protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        if (SELECTED_COLOR.equals(getBackground())) {
-          Graphics2D g2 = (Graphics2D) g.create();
-          g2.setPaint(SELECTED_COLOR);
-          g2.fillRect(0, 0, getWidth(), getHeight());
-          g2.dispose();
-        }
+protected class ListItemCellRenderer implements ListCellRenderer<E> {
+  private final JPanel renderer = new JPanel(new BorderLayout(0, 0));
+  private final AbstractButton check = new JCheckBox();
+  private final JLabel icon = new JLabel("", null, SwingConstants.CENTER);
+  private final JLabel label = new JLabel("", SwingConstants.CENTER);
+  private final JPanel itemPanel = new JPanel(new BorderLayout(2, 2)) {
+    @Override protected void paintComponent(Graphics g) {
+      super.paintComponent(g);
+      if (SELECTED_COLOR.equals(getBackground())) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setPaint(SELECTED_COLOR);
+        g2.fillRect(0, 0, getWidth(), getHeight());
+        g2.dispose();
       }
-    };
-    protected ListItemCellRenderer() {
-      // ...
-      Dimension d = check.getPreferredSize();
-      JPanel p = new JPanel(new BorderLayout(0, 0));
-      p.setOpaque(false);
-      p.add(check, BorderLayout.NORTH);
-      p.add(Box.createHorizontalStrut(d.width), BorderLayout.SOUTH);
-      itemPanel.add(p, BorderLayout.EAST);
-      itemPanel.add(Box.createHorizontalStrut(d.width), BorderLayout.WEST);
-      itemPanel.add(icon);
-      itemPanel.add(label, BorderLayout.SOUTH);
-      itemPanel.setOpaque(true);
-      renderer.add(itemPanel);
-      renderer.setOpaque(false);
-      // ...
+    }
+  };
+
+  protected ListItemCellRenderer() {
+    // ...
+    Dimension d = check.getPreferredSize();
+    JPanel p = new JPanel(new BorderLayout(0, 0));
+    p.setOpaque(false);
+    p.add(check, BorderLayout.NORTH);
+    p.add(Box.createHorizontalStrut(d.width), BorderLayout.SOUTH);
+    itemPanel.add(p, BorderLayout.EAST);
+    itemPanel.add(Box.createHorizontalStrut(d.width), BorderLayout.WEST);
+    itemPanel.add(icon);
+    itemPanel.add(label, BorderLayout.SOUTH);
+    itemPanel.setOpaque(true);
+    renderer.add(itemPanel);
+    renderer.setOpaque(false);
+    // ...
+  }
+
+  @Override public Component getListCellRendererComponent(
+      JList<? extends E> list, E value, int index,
+      boolean isSelected, boolean cellHasFocus) {
+    label.setText(value.getTitle());
+    itemPanel.setBorder(cellHasFocus ? focusBorder : noFocusBorder);
+    icon.setIcon(value.getIcon());
+    check.setSelected(isSelected);
+    check.getModel().setRollover(index == rolloverIndex);
+    boolean isRollover = index == rolloverIndex;
+    check.setVisible(isSelected || isRollover);
+    label.setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
+    if (isSelected) {
+      itemPanel.setBackground(SELECTED_COLOR);
+    } else if (isRollover) {
+      itemPanel.setBackground(ROLLOVER_COLOR);
+    } else {
+      itemPanel.setBackground(list.getBackground());
+    }
+    return renderer;
+  }
+}
 }}
 
 - セルがクリックされたとき、その位置に存在するコンポーネントを`SwingUtilities.getDeepestComponentAt(...)`メソッドで検索
@@ -204,6 +242,15 @@ class ListItemCellRenderer implements ListCellRenderer<E> {
 --- [[JListをマウスクリックのみで複数選択する>Swing/ListMouseSelection]]
 --- すでにクリックした`JCheckBox`のセルが選択状態の場合は、オーバーライドした`JList#removeSelectionInterval(...)`で対象セルのみ選択状態を解除
 -- コンポーネントが`JCheckBox`ではない場合、通常のセル選択を実行
+
+#en{{
+- When a cell is clicked, the component at that position is searched for with the `SwingUtilities.getDeepestComponentAt(...)` method
+-- [[Place JButtons inside JList cells>Swing/ButtonsInListCell]]
+-- If the component is a `JCheckBox`, the overridden `JList#setSelectionInterval(...)` keeps the current selection and adds only the cell containing the clicked `JCheckBox` to the selection with `super.addSelectionInterval(checkedIndex, checkedIndex)`
+--- [[Select multiple items in a JList with mouse clicks only>Swing/ListMouseSelection]]
+--- If the cell of the clicked `JCheckBox` is already selected, the overridden `JList#removeSelectionInterval(...)` deselects only that cell
+-- If the component is not a `JCheckBox`, the normal cell selection is performed
+}}
 
 * Reference [#reference]
 - [[JListのアイテムを範囲指定で選択>Swing/RubberBanding]]

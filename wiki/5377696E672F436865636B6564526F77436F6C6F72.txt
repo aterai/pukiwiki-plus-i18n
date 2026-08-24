@@ -2,60 +2,122 @@
 category: swing
 folder: CheckedRowColor
 title: JTableのセルにJCheckBoxを表示して行背景色を変更
+title-en: Change the row background color when a JCheckBox in a JTable cell is checked
 tags: [JTable, JCheckBox, TableModelListener, TableCellRenderer, TableCellEditor]
 author: aterai
 pubdate: 2008-07-14T14:18:45+09:00
 description: JTableのセルに表示されているJCheckBoxがチェックされていれば、その行の背景色を変更します。
+summary-ja: JTableのセルに表示されているJCheckBoxがチェックされていれば、その行の背景色を変更します。
+summary-en: Changes the background color of a row when the JCheckBox displayed in its JTable cell is checked.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTI7wkSMbI/AAAAAAAAATk/uGVLWCqLJUI/s800/CheckedRowColor.png
 ---
 * Summary [#summary]
 `JTable`のセルに表示されている`JCheckBox`がチェックされていれば、その行の背景色を変更します。
 
+#en{{
+Changes the background color of a row when the `JCheckBox` displayed in its `JTable` cell is checked.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTI7wkSMbI/AAAAAAAAATk/uGVLWCqLJUI/s800/CheckedRowColor.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JTable table = new JTable(model) {
-  @Override public Component prepareEditor(
-        TableCellEditor editor, int row, int column) {
-    Component cmp = super.prepareEditor(editor, row, column);
-    if (convertColumnIndexToModel(column) == BOOLEAN_COLUMN) {
-      JCheckBox c = (JCheckBox) cmp;
-      c.setBackground(c.isSelected() ? Color.ORANGE : getBackground());
-    }
-    return cmp;
+class CheckedRowColorTable extends JTable {
+  CheckedRowColorTable(TableModel model) {
+    super(model);
   }
 
   @Override public Component prepareRenderer(
-        TableCellRenderer renderer, int row, int column) {
+      TableCellRenderer renderer, int row, int column) {
     Component c = super.prepareRenderer(renderer, row, column);
-    Boolean isChecked = (Boolean) model.getValueAt(
-      convertRowIndexToModel(row), BOOLEAN_COLUMN);
-    c.setForeground(getForeground());
-    c.setBackground(isChecked ? Color.ORANGE : getBackground());
+    // Keep the selection colors set by the renderer for the selected rows
+    if (!isRowSelected(row)) {
+      Object value = getModel().getValueAt(
+          convertRowIndexToModel(row), BOOLEAN_COLUMN);
+      c.setForeground(getForeground());
+      c.setBackground(
+          Boolean.TRUE.equals(value) ? CHECKED_COLOR : getBackground());
+    }
     return c;
   }
-};
+
+  @Override public Component prepareEditor(
+      TableCellEditor editor, int row, int column) {
+    Component c = super.prepareEditor(editor, row, column);
+    updateEditorBackground(c, row);
+    return c;
+  }
+
+  @Override public void valueChanged(ListSelectionEvent e) {
+    super.valueChanged(e);
+    // A mouse press starts editing before the row is selected,
+    // so the editor background also has to follow the selection change
+    if (isEditing()) {
+      updateEditorBackground(getEditorComponent(), getEditingRow());
+    }
+  }
+
+  private void updateEditorBackground(Component c, int row) {
+    if (c instanceof JCheckBox) {
+      Color bgc;
+      if (isRowSelected(row)) {
+        bgc = getSelectionBackground();
+      } else {
+        bgc = ((JCheckBox) c).isSelected() ? CHECKED_COLOR : getBackground();
+      }
+      c.setBackground(bgc);
+    }
+  }
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`JTable`の`prepareEditor`、`prepareRenderer`をオーバーライドして編集中のセルエディタ(`JCheckBox`)や同じ行の背景色を変更しています。
+上記のサンプルでは、`JTable#prepareRenderer(...)`、`JTable#prepareEditor(...)`をオーバーライドして、チェックされた行の背景色と編集中のセルエディタ(`JCheckBox`)の背景色を変更しています。
 
-- デフォルトのセルレンダラーの場合、例えばチェックボックスがクリックされてモデルが更新されるとその対応するセルのみ再描画さる
-- このサンプルでは対象セルだけではなくそのセルが存在する行全体の背景色を変更しているので、`TableModelListener`でモデルの更新を検出し、以下のように`JTable#repaint(...)`メソッドを使って行を再描画
+- 選択されている行はセルレンダラーが設定した選択色をそのまま使用し、選択されていない行のみチェック状態に応じて背景色を変更
+- セルエディタの背景色も同様に選択されている行では選択色、選択されていない行ではチェック状態に応じた色に変更
+-- マウスでチェックボックスをクリックすると、行が選択される前に`JTable#editCellAt(...)`で編集が開始されるため、`JTable#prepareEditor(...)`の時点では`JTable#isRowSelected(...)`が`false`になる
+-- このため`JTable#valueChanged(ListSelectionEvent)`をオーバーライドし、編集中に行選択が変更されたらセルエディタの背景色を更新する
+-- これを行わないとマウスボタンを押している間、選択色の行の中でチェックボックスのセルのみチェック状態の背景色で描画される
+- デフォルトでは、例えばチェックボックスがクリックされてモデルが更新されると、対応するセルのみ再描画される
+- このサンプルでは対象セルだけでなくそのセルが存在する行全体の背景色を変更しているので、`TableModelListener`でチェックボックス列の更新を検出し、以下のように`JTable#repaint(...)`メソッドを使って行全体を再描画
+-- 一行のみ更新された場合はその行だけを再描画し、複数行が更新された場合は`JTable`全体を再描画
+-- `RowSorter`のフィルタで非表示になっている行は`JTable#convertRowIndexToView(...)`が`-1`を返すので再描画しない
+
+#en{{
+In the sample above, `JTable#prepareRenderer(...)` and `JTable#prepareEditor(...)` are overridden to change the background color of checked rows and of the cell editor (`JCheckBox`) being edited.
+
+- Selected rows keep the selection colors set by the cell renderer; only unselected rows change their background color according to the check state.
+- The background color of the cell editor likewise uses the selection color in a selected row, and the color matching the check state in an unselected row.
+    - When a checkbox is clicked with the mouse, `JTable#editCellAt(...)` starts editing before the row is selected, so `JTable#isRowSelected(...)` still returns `false` in `JTable#prepareEditor(...)`.
+    - Therefore `JTable#valueChanged(ListSelectionEvent)` is overridden to update the background color of the cell editor when the row selection changes during editing.
+    - Without this, while the mouse button is held down, only the checkbox cell is painted with the check state color inside a row painted with the selection color.
+- By default, when a checkbox is clicked and the model is updated, only the corresponding cell is repainted.
+- Because this sample changes the background color of the entire row that contains the cell, not just the cell itself, a `TableModelListener` detects updates to the checkbox column and repaints the whole row with `JTable#repaint(...)`, as shown above.
+    - If only one row is updated, only that row is repainted; if multiple rows are updated, the entire `JTable` is repainted.
+    - A row hidden by the `RowSorter` filter is not repainted, since `JTable#convertRowIndexToView(...)` returns `-1` for it.
+}}
+
 #code{{
-model.addTableModelListener(new TableModelListener() {
-  @Override public void tableChanged(TableModelEvent e) {
-    if (e.getType() == TableModelEvent.UPDATE) {
-      // rowRepaint(table, table.convertRowIndexToView(e.getFirstRow()));
-      Rectangle r = table.getCellRect(
-          table.convertRowIndexToView(e.getFirstRow()), 0, true);
-      r.width  = table.getWidth();
-      // table.repaint(); // table全体をリペイントする必要はないので
-      table.repaint(r);   // 一行だけリペイント
+table.getModel().addTableModelListener(e -> {
+  // Only a change in the check box column affects the row background color
+  if (e.getType() == TableModelEvent.UPDATE
+      && e.getColumn() == BOOLEAN_COLUMN) {
+    if (e.getFirstRow() == e.getLastRow()) {
+      repaintRow(table, table.convertRowIndexToView(e.getFirstRow()));
+    } else {
+      table.repaint();
     }
   }
 });
+
+private static void repaintRow(JTable table, int viewRow) {
+  // The row may be filtered out by the RowSorter
+  if (viewRow >= 0) {
+    Rectangle r = table.getCellRect(viewRow, 0, true);
+    table.repaint(0, r.y, table.getWidth(), r.height);
+  }
+}
 }}
 
 * Reference [#reference]

@@ -2,14 +2,21 @@
 category: swing
 folder: TreeLineColor
 title: JTreeのノード間の接続線の色を変更する
+title-en: Change the color of the connection lines between JTree nodes
 tags: [JTree, LookAndFeel, UIManager, BasicStroke]
 author: aterai
 pubdate: 2017-07-03T14:32:43+09:00
 description: JTreeのノード間の接続線の色、太さなどを変更します。
+summary-ja: JTreeのノード間の接続線の色、太さなどを変更します。
+summary-en: Changes the color, thickness, and other properties of the connection lines between JTree nodes.
 image: https://drive.google.com/uc?id=1btj2ocoJQdwg8t8Smv1O29xUUFsfjbR5zA
 ---
 * Summary [#summary]
 `JTree`のノード間の接続線の色、太さなどを変更します。
+
+#en{{
+Changes the color, thickness, and other properties of the connection lines between `JTree` nodes.
+}}
 
 #download(https://drive.google.com/uc?id=1btj2ocoJQdwg8t8Smv1O29xUUFsfjbR5zA)
 
@@ -70,6 +77,23 @@ tree2.setUI(new BasicTreeUI() {
 -- 接続線の色は`BasicTreeUI#getHashColor()`をオーバーライドして変更
 -- `UIManager.put("Tree.lineTypeDashed", Boolean.TRUE)`の場合`Graphics2D#setStroke(...)`の設定が無効になる場合がある？
 -- `BasicTreeUI`は点線の描画に`BasicStroke`を使用せず以下のように`1px`の線を描画しているため？
+
+#en{{
+- Left: `lineTypeDashed`
+    - Sets `UIManager.put("Tree.lineTypeDashed", Boolean.TRUE)` to change the connection lines to dotted lines
+    - The line color can be changed with `UIManager.put("Tree.hash", Color.RED)`
+- Center: `lineStyle`
+    - Sets `tree1.putClientProperty("JTree.lineStyle", "Horizontal")` to change to a style that shows horizontal lines above and below parent nodes
+        - Reference: [[JTreeのノード間の接続線のスタイルを変更する>Swing/TreeLineStyle]]
+    - The color of the horizontal lines can be changed with `UIManager.put("Tree.line", Color.GREEN)`
+        - This does not affect the color of the connection lines
+- Right: `BasicTreeUI`
+    - Overrides `BasicTreeUI#paintHorizontalPartOfLeg(...)` and `BasicTreeUI#paintVerticalPartOfLeg(...)` to change the thickness of the connection lines
+    - Overrides `BasicTreeUI#getHashColor()` to change the color of the connection lines
+    - With `UIManager.put("Tree.lineTypeDashed", Boolean.TRUE)`, the `Graphics2D#setStroke(...)` setting may have no effect
+    - This may be because `BasicTreeUI` draws dotted lines as a series of `1px` lines, as shown below, instead of using a `BasicStroke`
+}}
+
 #code{{
 // This method is slow -- revisit when Java2D is ready.
 // assumes y1 <= y2

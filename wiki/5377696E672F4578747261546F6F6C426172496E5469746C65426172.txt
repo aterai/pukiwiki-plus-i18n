@@ -1,0 +1,160 @@
+---
+category: swing
+folder: ExtraToolBarInTitleBar
+title: JFrameのデフォルトWindow装飾タイトルバー上にJButtonを配置する
+title-en: Place JButtons on the title bar of a JFrame with default window decorations
+tags: [JFrame, JWindow, JButton, WindowListener]
+author: aterai
+pubdate: 2025-09-22T16:47:35+09:00
+description: JFrameがデフォルトWindow装飾を使用する場合、JButtonなどを配置したJWindowをタイトルバー内のアイコン化ボタン位置に連動して表示します。
+summary-ja: JFrameがデフォルトWindow装飾を使用する場合、JButtonなどを配置したJWindowをタイトルバー内のアイコン化ボタン位置に連動して表示します。
+summary-en: When a JFrame uses the default Window decorations, displays a JWindow containing JButtons and other components next to the iconify button in the title bar and keeps it aligned with that button.
+image: https://drive.google.com/uc?id=1xtEpIPfhARrCvMt0IzawZ448jeA1YefK
+---
+* Summary [#summary]
+`JFrame`がデフォルト`Window`装飾を使用する場合、`JButton`などを配置した`JWindow`をタイトルバー内のアイコン化ボタン位置に連動して表示します。
+
+#en{{
+When a `JFrame` uses the default `Window` decorations, displays a `JWindow` containing `JButton`s and other components next to the iconify button in the title bar and keeps it aligned with that button.
+}}
+
+#download(https://drive.google.com/uc?id=1xtEpIPfhARrCvMt0IzawZ448jeA1YefK)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class ExtraBarComponentHandler implements ComponentListener {
+  private final JWindow extraBar;
+
+  protected ExtraBarComponentHandler(JWindow extraBar) {
+    super();
+    this.extraBar = extraBar;
+  }
+
+  @Override public void componentResized(ComponentEvent e) {
+    // When the frame is restored from the maximized state, the title bar
+    // buttons may not have been laid out yet, so defer the update once more.
+    EventQueue.invokeLater(() -> ExtraBarWindowHandler.relocateBar(e.getComponent(), extraBar));
+  }
+
+  @Override public void componentMoved(ComponentEvent e) {
+    ExtraBarWindowHandler.relocateBar(e.getComponent(), extraBar);
+  }
+
+  @Override public void componentShown(ComponentEvent e) {
+    ExtraBarWindowHandler.relocateBar(e.getComponent(), extraBar);
+    extraBar.setVisible(true);
+  }
+
+  @Override public void componentHidden(ComponentEvent e) {
+    extraBar.setVisible(false);
+  }
+}
+
+class ExtraBarWindowHandler extends WindowAdapter {
+  private final JWindow extraBar;
+
+  protected ExtraBarWindowHandler(JWindow extraBar) {
+    super();
+    this.extraBar = extraBar;
+  }
+
+  @Override public void windowActivated(WindowEvent e) {
+    extraBar.setBackground(UIManager.getColor("activeCaption"));
+  }
+
+  @Override public void windowDeactivated(WindowEvent e) {
+    extraBar.setBackground(UIManager.getColor("inactiveCaption"));
+  }
+
+  @Override public void windowOpened(WindowEvent e) {
+    relocateBar(e.getWindow(), extraBar);
+    extraBar.setVisible(true);
+  }
+
+  @Override public void windowClosed(WindowEvent e) {
+    extraBar.setVisible(false);
+  }
+
+  @Override public void windowIconified(WindowEvent e) {
+    extraBar.setVisible(false);
+  }
+
+  @Override public void windowDeiconified(WindowEvent e) {
+    relocateBar(e.getWindow(), extraBar);
+    extraBar.setVisible(true);
+  }
+
+  public static void relocateBar(Component p, JWindow extraBar) {
+    // Wait until the title bar of the JRootPane has been laid out
+    EventQueue.invokeLater(() -> updateBarLocation(p, extraBar));
+  }
+
+  private static void updateBarLocation(Component p, JWindow extraBar) {
+    JRootPane root = SwingUtilities.getRootPane(p);
+    if (root == null) {
+      return;
+    }
+    // The JRootPane border is removed when the frame is maximized
+    boolean maximized = p instanceof Frame
+        && ((Frame) p).getExtendedState() == Frame.MAXIMIZED_BOTH;
+    Border border = root.getBorder();
+    int top = maximized || border == null ? 0 : border.getBorderInsets(root).top;
+    Icon iconifyIcon = UIManager.getIcon("InternalFrame.iconifyIcon");
+    // The location of the iconify button is relative to the title pane,
+    // so convert it to the JRootPane coordinate system first
+    Point pt = findIconifyButton(root, iconifyIcon)
+        .map(b -> SwingUtilities.convertPoint(b.getParent(), b.getLocation(), root))
+        .orElseGet(Point::new);
+    SwingUtilities.convertPointToScreen(pt, root);
+    int x = pt.x - extraBar.getWidth();
+    int y = p.getY() + top + 1;
+    extraBar.setLocation(x, y);
+  }
+
+  private static Optional<JButton> findIconifyButton(JRootPane root, Icon iconifyIcon) {
+    return SwingUtils
+        .descendants(root)
+        .filter(JButton.class::isInstance)
+        .map(JButton.class::cast)
+        .filter(b -> Objects.equals(b.getIcon(), iconifyIcon))
+        .findFirst();
+  }
+}
+}}
+
+* Description [#description]
+- `JFrame.setDefaultLookAndFeelDecorated(true)`を指定して`JFrame`がデフォルトの`Window`装飾を使用するよう設定
+-- このため`MetalLookAndFeel`以外には未対応で、`LookAndFeel`の切り替えにも対応していない
+- デフォルトの`Window`装飾を使用する場合、アイコン化`JButton`は`UIManager.getIcon("InternalFrame.iconifyIcon")`アイコンが適用されるので、`JRootPane`内でこれを使用する`JButton`を探し、その位置を取得する
+- アイコン化`JButton`の位置はタイトルバー相対なので`SwingUtilities.convertPoint(...)`で`JRootPane`相対に変換し、さらに`SwingUtilities.convertPointToScreen(pt, root)`でスクリーン相対に変換して、親`JFrame`を所有者とする子`JWindow`をアイコン化`JButton`のとなりに配置する
+-- [https://forums.oracle.com/ords/apexds/post/how-to-add-icon-to-jframe-s-title-bar-5581 How to add icon to JFrame's title bar - Oracle Forums]
+-- `JWindow#setAlwaysOnTop(true)`を設定すると別アプリケーションより手前に子`JWindow`が表示されてしまう
+- `WindowAdapter`を継承する`WindowListener`と、`ComponentListener`を実装するイベントリスナーを親`JFrame`に追加して、常に親`JFrame`の移動やリサイズに子`JWindow`の位置が追従するよう設定
+-- 親`JFrame`のリサイズで子`JWindow`のサイズ以下になると、`JButton`がタイトルバーの外に表示されるので、これを防ぐために`JFrame#setMinimumSize(...)`で最小サイズを設定
+-- 親`JFrame`がアイコン化される場合は子`JWindow`を非表示に変更する
+-- `WindowAdapter#windowActivated(...)`が実行されたら子`JWindow`の背景色を`UIManager.getColor("activeCaption")`、`WindowAdapter#windowDeactivated(...)`が実行されたら`UIManager.getColor("inactiveCaption")`に切り替える
+-- 最大化解除時にタイトルバーのレイアウトが完了しておらず子`JWindow`の位置が正しく更新されない場合があるため、`ComponentListener#componentResized(...)`が実行されたら`EventQueue.invokeLater(...)`を二重に掛けて子`JWindow`の位置更新を実行している
+-- 親`JFrame`を最大化すると`JRootPane`の余白が除去されるので、子`JWindow`の`y`座標をその分修正する必要がある
+
+#en{{
+- Specify `JFrame.setDefaultLookAndFeelDecorated(true)` so that the `JFrame` uses the default `Window` decorations
+    - Therefore, only `MetalLookAndFeel` is supported, and switching the `LookAndFeel` is not supported either
+- When the default `Window` decorations are used, the iconify `JButton` has the `UIManager.getIcon("InternalFrame.iconifyIcon")` icon, so search the `JRootPane` for the `JButton` that uses this icon and get its location
+- The location of the iconify `JButton` is relative to the title bar, so convert it to the `JRootPane` coordinate system with `SwingUtilities.convertPoint(...)` and then to screen coordinates with `SwingUtilities.convertPointToScreen(pt, root)`, and place a child `JWindow` owned by the parent `JFrame` next to the iconify `JButton`
+    - [https://forums.oracle.com/ords/apexds/post/how-to-add-icon-to-jframe-s-title-bar-5581 How to add icon to JFrame's title bar - Oracle Forums]
+    - Setting `JWindow#setAlwaysOnTop(true)` causes the child `JWindow` to be displayed in front of other applications
+- Add a `WindowListener` that extends `WindowAdapter` and an event listener that implements `ComponentListener` to the parent `JFrame` so that the location of the child `JWindow` always follows the moving and resizing of the parent `JFrame`
+    - If the parent `JFrame` is resized smaller than the child `JWindow`, the `JButton`s are displayed outside the title bar, so a minimum size is set with `JFrame#setMinimumSize(...)` to prevent this
+    - When the parent `JFrame` is iconified, the child `JWindow` is hidden
+    - When `WindowAdapter#windowActivated(...)` is called, the background color of the child `JWindow` is changed to `UIManager.getColor("activeCaption")`, and when `WindowAdapter#windowDeactivated(...)` is called, it is changed to `UIManager.getColor("inactiveCaption")`
+    - When the frame is restored from the maximized state, the title bar may not have been laid out yet and the location of the child `JWindow` may not be updated correctly, so when `ComponentListener#componentResized(...)` is called, the location update of the child `JWindow` is wrapped in `EventQueue.invokeLater(...)` twice
+    - When the parent `JFrame` is maximized, the insets of the `JRootPane` are removed, so the `y` coordinate of the child `JWindow` must be adjusted accordingly
+}}
+
+* Reference [#reference]
+- [https://forums.oracle.com/ords/apexds/post/how-to-add-icon-to-jframe-s-title-bar-5581 How to add icon to JFrame's title bar - Oracle Forums]
+- [[JFrameがデフォルトのウィンドウ装飾を使用する場合のタイトルバー背景色を変更>Swing/WindowTitleBackground]]
+
+* Comment [#comment]
+#comment
+#comment

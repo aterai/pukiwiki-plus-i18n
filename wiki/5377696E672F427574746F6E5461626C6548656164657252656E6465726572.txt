@@ -2,10 +2,13 @@
 category: swing
 folder: ButtonTableHeaderRenderer
 title: JTableHeaderのセルレンダラーとしてJButtonを使用する
+title-en: Use JButton as the cell renderer for JTableHeader
 tags: [JTableHeader, JTable, JButton, TableCellRenderer]
 author: aterai
 pubdate: 2024-08-19T06:27:02+09:00
 description: JTableHeaderのカラムセルを描画するセルレンダラーとしてJButtonを適用します。
+summary-ja: JTableHeaderのカラムセルを描画するセルレンダラーとしてJButtonを適用します。
+summary-en: A JButton is applied as the cell renderer to draw the column cells of the JTableHeader.
 image: https://drive.google.com/uc?id=1QrljK9CDJh8m8kIyKSn06XROFHxP1Vty
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/08/set-jbutton-as-cell-renderer-for.html
@@ -14,12 +17,16 @@ hreflang:
 * Summary [#summary]
 `JTableHeader`のカラムセルを描画するセルレンダラーとして`JButton`を適用します。
 
+#en{{
+A `JButton` is applied as the cell renderer to draw the column cells of the `JTableHeader`.
+}}
+
 #download(https://drive.google.com/uc?id=1QrljK9CDJh8m8kIyKSn06XROFHxP1Vty)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ButtonHeaderRenderer extends JButton implements TableCellRenderer {
-  private int pushedColumn = -1;
+  private int pressedColumn = -1;
   private int rolloverColumn = -1;
 
   @Override public void updateUI() {
@@ -27,50 +34,45 @@ class ButtonHeaderRenderer extends JButton implements TableCellRenderer {
     setHorizontalTextPosition(LEFT);
   }
 
-  @Override public Component getTableCellRendererComponent(
-      JTable table, Object value,
-      boolean isSelected, boolean hasFocus,
-      int row, int column) {
+  @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
     setText(Objects.toString(value, ""));
     int modelColumn = table.convertColumnIndexToModel(column);
     JTableHeader header = table.getTableHeader();
     if (header != null) {
       // setColor(header, hasFocus);
+      ButtonModel model = getModel();
       boolean isPressed = modelColumn == pressedColumn;
-      getModel().setPressed(isPressed);
-      getModel().setArmed(isPressed);
-      getModel().setRollover(modelColumn == rolloverColumn);
+      model.setPressed(isPressed);
+      model.setArmed(isPressed);
+      model.setRollover(modelColumn == rolloverColumn);
+      model.setSelected(isSelected);
       setFont(header.getFont());
     }
-
-    Icon sortIcon = null;
-    if (table.getRowSorter() != null) {
-      List<? extends RowSorter.SortKey> sortKeys =
-          table.getRowSorter().getSortKeys();
-      if (!sortKeys.isEmpty() &&
-          sortKeys.get(0).getColumn() == modelColumn) {
-        SortOrder sortOrder = sortKeys.get(0).getSortOrder();
-        switch (sortOrder) {
-          case ASCENDING:
-            sortIcon = UIManager.getIcon("Table.ascendingSortIcon");
-            break;
-          case DESCENDING:
-            sortIcon = UIManager.getIcon("Table.descendingSortIcon");
-            break;
-          // case UNSORTED:
-          //   sortIcon = UIManager.getIcon("Table.naturalSortIcon");
-          //   break;
-          default:
-            sortIcon = UIManager.getIcon("Table.naturalSortIcon");
-        }
-      }
-    }
+    // Icon sortIcon = null;
+    // if (table.getRowSorter() != null) {
+    //   List<? extends RowSorter.SortKey> sortKeys = table.getRowSorter().getSortKeys();
+    //   if (!sortKeys.isEmpty() && sortKeys.get(0).getColumn() == modelColumn) {
+    //     sortIcon = SortIconType.getIcon(sortKeys.get(0).getSortOrder());
+    //     // Java 21: = SortIconType.getIcon(sortKeys.getFirst().getSortOrder());
+    //   }
+    // }
+    Icon sortIcon = Optional
+        .ofNullable(table.getRowSorter())
+        .map(RowSorter::getSortKeys)
+        .flatMap(keys -> keys.stream().findFirst())
+        .filter(k -> k.getColumn() == modelColumn)
+        .map(k -> SortIconType.getIcon(k.getSortOrder()))
+        .orElse(null);
     setIcon(sortIcon);
     return this;
   }
 
   public void setPressedColumn(int column) {
-    pushedColumn = column;
+    pressedColumn = column;
+  }
+
+  public int getRolloverColumn() {
+    return rolloverColumn;
   }
 
   public void setRolloverColumn(int column) {
@@ -78,43 +80,80 @@ class ButtonHeaderRenderer extends JButton implements TableCellRenderer {
   }
 }
 
+enum SortIconType {
+  ASCENDING(SortOrder.ASCENDING, "Table.ascendingSortIcon"),
+  DESCENDING(SortOrder.DESCENDING, "Table.descendingSortIcon"),
+  UNSORTED(null, "Table.naturalSortIcon");
+
+  private final SortOrder sortOrder;
+  private final String uiKey;
+
+  SortIconType(SortOrder sortOrder, String uiKey) {
+    this.sortOrder = sortOrder;
+    this.uiKey = uiKey;
+  }
+
+  public Icon getIcon() {
+    return UIManager.getIcon(uiKey);
+  }
+
+  public static Icon getIcon(SortOrder order) {
+    return Stream.of(values())
+        .filter(type -> type.sortOrder == order)
+        .findFirst()
+        .orElse(UNSORTED)
+        .getIcon();
+  }
+}
+
 class HeaderMouseListener extends MouseAdapter {
   @Override public void mousePressed(MouseEvent e) {
-    JTableHeader header = (JTableHeader) e.getComponent();
-    JTable table = header.getTable();
-    TableCellRenderer renderer = header.getDefaultRenderer();
-    int viewColumn = table.columnAtPoint(e.getPoint());
-    if (viewColumn >= 0 && renderer instanceof ButtonHeaderRenderer) {
-      int column = table.convertColumnIndexToModel(viewColumn);
-      ((ButtonHeaderRenderer) renderer).setPressedColumn(column);
-    }
+    // if (table.isEditing()) {
+    //   table.getCellEditor().stopCellEditing();
+    // }
+    getButtonHeaderRenderer(e).ifPresent(r -> {
+      r.setPressedColumn(getModelColumn(e));
+      e.getComponent().repaint();
+    });
   }
 
   @Override public void mouseReleased(MouseEvent e) {
-    JTableHeader header = (JTableHeader) e.getComponent();
-    TableCellRenderer renderer = header.getDefaultRenderer();
-    if (renderer instanceof ButtonHeaderRenderer) {
-      ((ButtonHeaderRenderer) renderer).setPressedColumn(-1);
-    }
+    getButtonHeaderRenderer(e).ifPresent(r -> {
+      r.setPressedColumn(-1);
+      e.getComponent().repaint();
+    });
   }
 
   @Override public void mouseMoved(MouseEvent e) {
-    JTableHeader header = (JTableHeader) e.getComponent();
-    JTable table = header.getTable();
-    TableCellRenderer renderer = header.getDefaultRenderer();
-    int viewColumn = table.columnAtPoint(e.getPoint());
-    if (viewColumn >= 0 && renderer instanceof ButtonHeaderRenderer) {
-      int column = table.convertColumnIndexToModel(viewColumn);
-      ((ButtonHeaderRenderer) renderer).setRolloverColumn(column);
-    }
+    getButtonHeaderRenderer(e).ifPresent(r -> {
+      int column = getModelColumn(e);
+      // Repaint only when the rollover column changes, because
+      // BasicTableHeaderUI (e.g. MetalLookAndFeel) does not repaint it.
+      if (r.getRolloverColumn() != column) {
+        r.setRolloverColumn(column);
+        e.getComponent().repaint();
+      }
+    });
   }
 
   @Override public void mouseExited(MouseEvent e) {
+    getButtonHeaderRenderer(e).ifPresent(r -> {
+      r.setRolloverColumn(-1);
+      e.getComponent().repaint();
+    });
+  }
+
+  private static Optional<ButtonHeaderRenderer> getButtonHeaderRenderer(MouseEvent e) {
+    return Optional.ofNullable(((JTableHeader) e.getComponent()).getDefaultRenderer())
+        .filter(ButtonHeaderRenderer.class::isInstance)
+        .map(ButtonHeaderRenderer.class::cast);
+  }
+
+  // Returns -1 if the point is outside the columns (e.g. the empty area on the right).
+  private static int getModelColumn(MouseEvent e) {
     JTableHeader header = (JTableHeader) e.getComponent();
-    TableCellRenderer renderer = header.getDefaultRenderer();
-    if (renderer instanceof ButtonHeaderRenderer) {
-      ((ButtonHeaderRenderer) renderer).setRolloverColumn(-1);
-    }
+    int viewColumn = header.columnAtPoint(e.getPoint());
+    return viewColumn < 0 ? -1 : header.getTable().convertColumnIndexToModel(viewColumn);
   }
 }
 }}
@@ -126,10 +165,31 @@ class HeaderMouseListener extends MouseAdapter {
 - 下:
 -- `JButton`を継承するセルレンダラーを作成して`JTableHeader#setDefaultRenderer(...)`で設定
 -- `JButton#setHorizontalTextPosition(LEFT)`を設定してソートアイコンをテキストの右側に表示するよう設定
--- クリック時などのセル描画を`JButton#setForeground(...)`、`JButton#setBackground(...)`ではなく`ButtonModel#setSelected(...)`、`ButtonModel#setPressed(...)`、`ButtonModel#setArmed(...)`で変更
+-- ソートアイコンは`RowSorter#getSortKeys()`の先頭キーの列と一致する場合のみ、その`SortOrder`に対応する`Table.ascendingSortIcon`などを`UIManager`から取得して設定
+-- クリック時などのセル描画を`JButton#setForeground(...)`、`JButton#setBackground(...)`ではなく`ButtonModel#setSelected(...)`、`ButtonModel#setPressed(...)`、`ButtonModel#setArmed(...)`、`ButtonModel#setRollover(...)`で変更
 -- ロールオーバー状態やプレス状態は`TableCellRenderer#getTableCellRendererComponent(...)`内で取得できないので、`JTableHeader`に`MouseListener`、`MouseMotionListener`を追加して現在ロールオーバー状態やプレス状態を描画する列を記憶することで対応
+--- 列はモデルのインデックスで記憶しているので、列をドラッグで入れ替えても状態がずれない
+--- 列が存在しないヘッダ右側の余白にマウスカーソルが移動した場合は`-1`を設定してロールオーバー状態を解除
+--- `BasicTableHeaderUI`(`MetalLookAndFeel`など)はロールオーバー列が変化しても`JTableHeader`を再描画しないので、状態が変化したら`JTableHeader#repaint()`を実行
 -- `MotifLookAndFeel`に切り替えると`JTableHeader`のデフォルトカーソルが列幅リサイズカーソルに固定されてしまう場合がある？
 --- `JTable#updateUI()`をオーバーライドし、`JTableHeader#setCursor(Cursor.getDefaultCursor())`を実行して回避
+
+#en{{
+- Top:
+    - The default cell renderer of `JTableHeader` is `sun.swing.table.DefaultTableCellHeaderRenderer`, which draws the cells with a `JLabel`
+    - Perhaps `DefaultTableCellRenderer` is not used as is because sort icon drawing was added in `Java 6`?
+- Bottom:
+    - Create a cell renderer that extends `JButton` and set it with `JTableHeader#setDefaultRenderer(...)`
+    - Set `JButton#setHorizontalTextPosition(LEFT)` to display the sort icon on the right side of the text
+    - The sort icon is set only when the column matches the first key of `RowSorter#getSortKeys()`, by getting the icon such as `Table.ascendingSortIcon` that corresponds to its `SortOrder` from `UIManager`
+    - The cell appearance when clicked, etc. is changed with `ButtonModel#setSelected(...)`, `ButtonModel#setPressed(...)`, `ButtonModel#setArmed(...)` and `ButtonModel#setRollover(...)` instead of `JButton#setForeground(...)` and `JButton#setBackground(...)`
+    - Since the rollover and pressed states cannot be obtained in `TableCellRenderer#getTableCellRendererComponent(...)`, add a `MouseListener` and a `MouseMotionListener` to the `JTableHeader` and remember the columns to be drawn in the rollover and pressed states
+        - The columns are remembered by their model index, so the states stay on the correct column even after the columns are reordered by dragging
+        - When the mouse cursor moves to the empty area on the right side of the header where no column exists, `-1` is set to clear the rollover state
+        - `BasicTableHeaderUI` (`MetalLookAndFeel`, etc.) does not repaint the `JTableHeader` when the rollover column changes, so `JTableHeader#repaint()` is called when the state changes
+    - When switching to `MotifLookAndFeel`, the default cursor of the `JTableHeader` may get stuck as the column resize cursor?
+        - Work around this by overriding `JTable#updateUI()` and calling `JTableHeader#setCursor(Cursor.getDefaultCursor())`
+}}
 
 * Reference [#reference]
 - [[JTableのソート>Swing/SortableTable]]

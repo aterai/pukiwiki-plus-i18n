@@ -1,0 +1,78 @@
+---
+category: swing
+folder: MenuDelayBeforePoppedUp
+title: JMenuからJPopupMenuが表示されるまでの遅延時間を設定する
+title-en: Set the delay before a JMenu submenu is popped up
+tags: [JMenu, JPopupMenu]
+author: aterai
+pubdate: 2023-07-31T01:52:11+09:00
+description: JMenuがサブメニューの場合、JPopupMenuが表示されるまでの遅延時間を設定します。
+summary-ja: JMenuがサブメニューの場合、JPopupMenuが表示されるまでの遅延時間を設定します。
+summary-en: Sets the delay, in milliseconds, before the JPopupMenu of a JMenu submenu is displayed.
+image: https://drive.google.com/uc?id=1M5LdPYH6ASqoI0ZrMN3X_RMQDKwy8_lB
+---
+* Summary [#summary]
+`JMenu`がサブメニューの場合、`JPopupMenu`が表示されるまでの遅延時間を設定します。
+
+#en{{
+Sets the delay, in milliseconds, before the `JPopupMenu` of a `JMenu` submenu is displayed.
+}}
+
+#download(https://drive.google.com/uc?id=1M5LdPYH6ASqoI0ZrMN3X_RMQDKwy8_lB)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+JPopupMenu popup = new JPopupMenu();
+JMenu sub0 = new JMenu("JMenu(Default)");
+sub0.add("JMenuItem:0");
+sub0.add("JMenuItem:1");
+popup.add(sub0);
+
+JMenu sub1 = createMenu("JMenu(0..2000)", 2000);
+sub1.add("JMenuItem:2");
+sub1.add("JMenuItem:3");
+popup.add(sub1);
+
+SpinnerNumberModel model = new SpinnerNumberModel(2000, 0, 2000, 100);
+JSpinner spinner = new JSpinner(model);
+model.addChangeListener(e -> sub1.setDelay(model.getNumber().intValue()));
+add(spinner);
+setComponentPopupMenu(popup);
+
+// ...
+private static JMenu createMenu(String title, int delay) {
+  JMenu menu = new JMenu(title);
+  menu.setDelay(delay);
+  return menu;
+}
+}}
+
+* Description [#description]
+- `JMenu#setDelay(...)`メソッドで`JMenu`にその`JPopupMenu`が表示されるまでの遅延時間をミリ秒単位で設定可能
+-- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JMenu.html#getDelay-- JMenu#getDelay() (Java Platform SE 8)]
+-- ドキュメントには「`delay`のデフォルトは`0`です。」と記述されているが、実際は`BasicMenuUI#installDefaults()`で`200`ミリ秒が直接設定されている
+--- `UIManager`などを使用せずに直接設定されているため`LookAndFeel`を変更すると`JMenu#setDelay(...)`で設定した値がすべて`200`ミリ秒に初期化されてしまう
+--- `NimbusLookAndFeel`は`SynthStyle#getInt(SynthContext, "Menu.delay", 200)`などで任意の値で初期化可能
+-- ドキュメントには「サブメニューを表示または非表示にするまでの、推奨される遅延時間をミリ秒単位で返します。」と記述されているが、「非表示」化にこの遅延時間を使用する`LookAndFeel`は存在しない？
+-- `JMenu`が`JMenuBar`に直接の子として配置されたトップレベル・メニューの場合(`JMenu#isTopLevelMenu()==true`)や、ドラッグ中はこの設定は無視される
+--- 「ドラッグ中は無視」: たとえば`JMenu(0)`をクリックしてその`JPopupMenu`を表示状態とし、クリックしたままマウスドラッグで直下の`JMenu(2000)`にカーソルが入る場合、この`2000`ミリ秒の遅延時間は無視されて`JMenu(2000)`の`JPopupMenu`に直ちに切り替わる
+// -- ドキュメントには「このメソッドはルック・アンド・フィールコードのプロパティであり、様々なUI実装の特質を管理するために使用されます。」と記述されているが、意味がよく分からない
+
+#en{{
+- `JMenu#setDelay(...)` sets, in milliseconds, the delay before the `JPopupMenu` of a `JMenu` is displayed
+    - [https://docs.oracle.com/javase/8/docs/api/javax/swing/JMenu.html#getDelay-- JMenu#getDelay() (Java Platform SE 8)]
+    - The documentation says the default `delay` is `0`, but `BasicMenuUI#installDefaults()` actually sets it directly to `200` milliseconds
+        - Since the value is set directly without using `UIManager` or similar, changing the `LookAndFeel` resets every value set with `JMenu#setDelay(...)` to `200` milliseconds
+        - `NimbusLookAndFeel` can initialize it to an arbitrary value with `SynthStyle#getInt(SynthContext, "Menu.delay", 200)` and so on
+    - The documentation says it returns the delay before the submenu is displayed or hidden, but is there any `LookAndFeel` that uses this delay when hiding?
+    - This setting is ignored for a top-level menu placed directly on a `JMenuBar` (`JMenu#isTopLevelMenu()==true`) and while dragging
+        - "Ignored while dragging": for example, if `JMenu(0)` is clicked to show its `JPopupMenu` and the mouse is then dragged, still pressed, onto `JMenu(2000)`, the `2000` millisecond delay is ignored and the `JPopupMenu` switches to that of `JMenu(2000)` immediately
+}}
+
+* Reference [#reference]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JMenu.html#getDelay-- JMenu#getDelay() (Java Platform SE 8)]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JMenu.html#setDelay-int- JMenu#setDelay(int) (Java Platform SE 8)]
+
+* Comment [#comment]
+#comment
+#comment

@@ -2,10 +2,13 @@
 category: swing
 folder: StickyHeaderList
 title: JListに固定ヘッダを実装する
+title-en: Implement a sticky header in a JList
 tags: [JList, JLayer, JScrollPane]
 author: aterai
 pubdate: 2024-11-25T03:44:44+09:00
 description: JListの表示領域に存在する行を検索して特定のデータを保持するセルをヘッダとしてJLayer上に固定して描画します。
+summary-ja: JListの表示領域に存在する行を検索して特定のデータを保持するセルをヘッダとしてJLayer上に固定して描画します。
+summary-en: Searches the rows in the visible area of a JList and paints a cell holding specific data as a sticky header fixed on a JLayer.
 image: https://drive.google.com/uc?id=10jL6lZDucL5QnzyCncMGUCzWx43xm-SW
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/12/implement-sticky-header-in-jlist.html
@@ -14,103 +17,83 @@ hreflang:
 * Summary [#summary]
 `JList`の表示領域に存在する行を検索して特定のデータを保持するセルをヘッダとして`JLayer`上に固定して描画します。
 
+#en{{
+Searches the rows in the visible area of a `JList` and paints a cell holding specific data as a sticky header fixed on a `JLayer`.
+}}
+
 #download(https://drive.google.com/uc?id=10jL6lZDucL5QnzyCncMGUCzWx43xm-SW)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class StickyLayerUI extends LayerUI<JScrollPane> {
+  // Rows whose text starts with this prefix (not indented) are headers.
+  private static final String HEADER_PREFIX = "0";
   private final JPanel renderer = new JPanel();
-  private int currentHeaderIdx = -1;
-  private int nextHeaderIdx = -1;
 
-  @Override public void installUI(JComponent c) {
-    super.installUI(c);
-    if (c instanceof JLayer) {
-      ((JLayer<?>) c).setLayerEventMask(
-          AWTEvent.MOUSE_WHEEL_EVENT_MASK
-          | AWTEvent.MOUSE_MOTION_EVENT_MASK);
-    }
-  }
-
-  @Override public void uninstallUI(JComponent c) {
-    if (c instanceof JLayer) {
-      ((JLayer<?>) c).setLayerEventMask(0);
-    }
-    super.uninstallUI(c);
-  }
-
-  @Override protected void processMouseMotionEvent(
-      MouseEvent e, JLayer<? extends JScrollPane> l) {
-    super.processMouseMotionEvent(e, l);
-    Component c = l.getView().getViewport().getView();
-    if (e.getID() == MouseEvent.MOUSE_DRAGGED && c instanceof JList) {
-      update((JList<?>) c);
-    }
-  }
-
-  @Override protected void processMouseWheelEvent(
-      MouseWheelEvent e, JLayer<? extends JScrollPane> l) {
-    super.processMouseWheelEvent(e, l);
-    Component c = l.getView().getViewport().getView();
-    if (c instanceof JList) {
-      update((JList<?>) c);
-    }
-  }
-
-  private void update(JList<?> list) {
-    int idx = list.getFirstVisibleIndex();
-    if (idx >= 0) {
-      currentHeaderIdx = getHeaderIndex1(list, idx);
-      nextHeaderIdx = getNextHeaderIndex1(list, idx);
-    } else {
-      currentHeaderIdx = -1;
-      nextHeaderIdx = -1;
-    }
-  }
-
+  // The header indices are computed while painting, so the sticky header
+  // stays in sync with every kind of scrolling (mouse wheel, scroll bar,
+  // keyboard, etc.) without listening to the mouse events.
   @Override public void paint(Graphics g, JComponent c) {
     super.paint(g, c);
     JList<?> list = getList(c);
-    if (list != null && currentHeaderIdx >= 0) {
-      JScrollPane scroll = (JScrollPane) ((JLayer<?>) c).getView();
-      Rectangle headerRect = scroll.getViewport().getBounds();
-      headerRect.height = list.getFixedCellHeight();
-        Graphics2D g2 = (Graphics2D) g.create();
-      int firstVisibleIdx = list.getFirstVisibleIndex();
-      if (firstVisibleIdx + 1 == nextHeaderIdx) {
-        Dimension d = headerRect.getSize();
-        Component c1 = getComponent(list, currentHeaderIdx);
-        Rectangle r1 = getHeaderRect(list, firstVisibleIdx, c, d);
-        SwingUtilities.paintComponent(g2, c1, renderer, r1);
-        Component c2 = getComponent(list, nextHeaderIdx);
-        Rectangle r2 = getHeaderRect(list, nextHeaderIdx, c, d);
-        SwingUtilities.paintComponent(g2, c2, renderer, r2);
-        } else {
-        Component c1 = getComponent(list, currentHeaderIdx);
-        SwingUtilities.paintComponent(g2, c1, renderer, headerRect);
-        }
-        g2.dispose();
+    int firstVisibleIdx = list == null ? -1 : list.getFirstVisibleIndex();
+    if (firstVisibleIdx >= 0) {
+      int headerIdx = getHeaderIndex(list, firstVisibleIdx);
+      int nextHeaderIdx = getNextHeaderIndex(list, firstVisibleIdx);
+      JViewport viewport = list.getParent() instanceof JViewport
+          ? (JViewport) list.getParent() : null;
+      if (headerIdx >= 0 && viewport != null) {
+        paintHeader(
+            g, c, list, viewport, headerIdx, nextHeaderIdx, firstVisibleIdx);
       }
     }
+  }
+
+  private void paintHeader(
+      Graphics g, JComponent c, JList<?> list, JViewport viewport,
+      int headerIdx, int nextHeaderIdx, int firstVisibleIdx) {
+    Rectangle headerRect = SwingUtilities.convertRectangle(
+        viewport.getParent(), viewport.getBounds(), c);
+    headerRect.height = list.getFixedCellHeight();
+    Graphics2D g2 = (Graphics2D) g.create();
+    if (firstVisibleIdx + 1 == nextHeaderIdx) {
+      // The next header is pushing the current header out of the viewport,
+      // so paint both headers at the positions of their cells.
+      Dimension d = headerRect.getSize();
+      Component c1 = getHeaderComponent(list, headerIdx);
+      Rectangle r1 = getHeaderRect(list, firstVisibleIdx, c, d);
+      SwingUtilities.paintComponent(g2, c1, renderer, r1);
+      Component c2 = getHeaderComponent(list, nextHeaderIdx);
+      Rectangle r2 = getHeaderRect(list, nextHeaderIdx, c, d);
+      SwingUtilities.paintComponent(g2, c2, renderer, r2);
+    } else {
+      Component c1 = getHeaderComponent(list, headerIdx);
+      SwingUtilities.paintComponent(g2, c1, renderer, headerRect);
+    }
+    g2.dispose();
+  }
 
   private static JList<?> getList(JComponent layer) {
-    JList<?> list = null;
+    Component c = null;
     if (layer instanceof JLayer) {
       JScrollPane scroll = (JScrollPane) ((JLayer<?>) layer).getView();
-      Component view = scroll.getViewport().getView();
-      if (view instanceof JList) {
-        list = (JList<?>) view;
-      }
+      c = scroll.getViewport().getView();
     }
-    return list;
+    return c instanceof JList ? (JList<?>) c : null;
   }
 
-  private static int getHeaderIndex1(JList<?> list, int start) {
-    return list.getNextMatch("0", start, Position.Bias.Backward);
+  // JList#getNextMatch(...) also checks the start index itself,
+  // so a header row that is the first visible row is its own header.
+  // It also wraps around the end of the list, so an index found on the
+  // wrong side of the start index is treated as "not found".
+  private static int getHeaderIndex(JList<?> list, int start) {
+    int idx = list.getNextMatch(HEADER_PREFIX, start, Position.Bias.Backward);
+    return idx <= start ? idx : -1;
   }
 
-  private static int getNextHeaderIndex1(JList<?> list, int start) {
-    return list.getNextMatch("0", start, Position.Bias.Forward);
+  private static int getNextHeaderIndex(JList<?> list, int start) {
+    int idx = list.getNextMatch(HEADER_PREFIX, start, Position.Bias.Forward);
+    return idx >= start ? idx : -1;
   }
 
   private static Rectangle getHeaderRect(
@@ -121,7 +104,7 @@ class StickyLayerUI extends LayerUI<JScrollPane> {
     return r;
   }
 
-  private static <E> Component getComponent(JList<E> list, int idx) {
+  private static <E> Component getHeaderComponent(JList<E> list, int idx) {
     E value = list.getModel().getElementAt(idx);
     ListCellRenderer<? super E> r = list.getCellRenderer();
     Component c = r.getListCellRendererComponent(
@@ -135,18 +118,35 @@ class StickyLayerUI extends LayerUI<JScrollPane> {
 
 * Description [#description]
 - `JList<String>`を配置した`JScrollPane`に`JLayer`を設定し、`JList<String>`のスクロールとは関係なく固定ヘッダを描画
--- このサンプルではセル文字列が空白文字ではなく`0`で開始する行を固定ヘッダとして使用するため、`JList#getNextMatch("0", startIndex, Position.Bias.Backward)`で前方検索している
+-- このサンプルではセル文字列が空白文字ではなく`0`で開始する行を固定ヘッダとして使用するため、`JList#getNextMatch("0", startIndex, Position.Bias.Backward)`で後方検索している
+-- `JList#getNextMatch(...)`はリストの端で折り返して検索を継続するため、後方検索で開始インデックスより大きいインデックス、前方検索で開始インデックスより小さいインデックスが見つかった場合は該当なし(`-1`)として扱う
 -- このサンプルでは`1`段の固定ヘッダにのみ対応し、多段階の固定ヘッダには未対応
 - 固定ヘッダは`LayerUI#paint(...)`をオーバーライドして以下のように描画する
--- `JViewport`原点直下に存在するセルのインデックス([https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#getFirstVisibleIndex-- JList#getFirstVisibleIndex()]で取得可能)を取得し、前方検索で固定ヘッダのインデックスを取得
+-- マウスイベントなどでヘッダのインデックスを保持せず、描画ごとに計算することでマウスホイール、スクロールバー、キー入力などスクロール方法に関係なく固定ヘッダを更新する
+-- `JViewport`原点直下に存在するセルのインデックス([https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#getFirstVisibleIndex-- JList#getFirstVisibleIndex()]で取得可能)を取得し、後方検索で固定ヘッダのインデックスを取得
 -- 取得した固定ヘッダのインデックスから`ListCellRenderer#getListCellRendererComponent(...)`で固定ヘッダセル描画用の`JLabel`を取得
 -- 取得した`JLabel`の背景色などを変更
--- 取得した`JLabel`の描画領域を縦スクロールバーの幅などを除く`JViewport#getViewRect()`の幅に変更して`SwingUtilities.paintComponent(...)`で描画
--- 次の固定ヘッダとなる文字列を所有する行のインデックスを後方検索で取得し、その表示領域が`JLayer`上に描画している固定ヘッダ内に含まれる位置までスクロールしている場合は現在の固定ヘッダと次の固定ヘッダの両方を`SwingUtilities.paintComponent(...)`で描画
+-- 取得した`JLabel`の描画領域を縦スクロールバーの幅などを除く`JViewport`の幅に変更して`SwingUtilities.paintComponent(...)`で描画
+-- 次の固定ヘッダとなる文字列を所有する行のインデックスを前方検索で取得し、その表示領域が`JLayer`上に描画している固定ヘッダ内に含まれる位置までスクロールしている場合は現在の固定ヘッダと次の固定ヘッダの両方を`SwingUtilities.paintComponent(...)`で描画
+
+#en{{
+- Set a `JLayer` on the `JScrollPane` containing the `JList<String>` and paint a sticky header regardless of the scrolling of the `JList<String>`
+    - This example uses rows whose cell text starts with `0` instead of a whitespace character as sticky headers, so it searches backward with `JList#getNextMatch("0", startIndex, Position.Bias.Backward)`
+    - `JList#getNextMatch(...)` wraps around the end of the list and continues searching, so an index greater than the start index found by a backward search, or less than it found by a forward search, is treated as not found (`-1`)
+    - This example supports only a single-level sticky header and does not support multi-level sticky headers
+- The sticky header is painted by overriding `LayerUI#paint(...)` as follows
+    - Instead of keeping the header indices updated by mouse events, compute them on every paint so that the sticky header is updated regardless of how the list is scrolled (mouse wheel, scroll bar, keyboard, etc.)
+    - Get the index of the cell directly under the origin of the `JViewport` (obtainable with [https://docs.oracle.com/javase/8/docs/api/javax/swing/JList.html#getFirstVisibleIndex-- JList#getFirstVisibleIndex()]), and get the index of the sticky header by searching backward
+    - Get the `JLabel` for painting the sticky header cell with `ListCellRenderer#getListCellRendererComponent(...)` using the obtained sticky header index
+    - Change the background color and other properties of the obtained `JLabel`
+    - Change the painting area of the obtained `JLabel` to the width of the `JViewport`, which excludes the width of the vertical scroll bar and so on, and paint it with `SwingUtilities.paintComponent(...)`
+    - Get the index of the row holding the text of the next sticky header by searching forward, and if the list is scrolled to a position where that row's area is inside the sticky header painted on the `JLayer`, paint both the current sticky header and the next sticky header with `SwingUtilities.paintComponent(...)`
+}}
 
 * Reference [#reference]
 - [https://github.com/aterai/java-swing-tips/discussions/28 Ideas how to make a "StickyHeaderList" with a `JList` and or `JTable` · aterai/java-swing-tips · Discussion #28]
 - [[JListのスクロールをセルユニット単位にするかを変更する>Swing/LockToPositionOnScroll]]
+- [[JTreeに多段階固定ヘッダを表示する>Swing/MultiLevelStickyHeaderTree]]
 
 * Comment [#comment]
 #comment

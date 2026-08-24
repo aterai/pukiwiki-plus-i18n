@@ -2,14 +2,21 @@
 category: swing
 folder: AlternateRowColorTree
 title: JTreeのセル背景を縞模様で描画する
+title-en: Paint the cell background of a JTree with stripes
 tags: [JTree]
 author: aterai
 pubdate: 2024-10-21T00:24:07+09:00
 description: JTreeのセル背景を交互に別の色で描画して縞模様になるよう設定します。
+summary-ja: JTreeのセル背景を交互に別の色で描画して縞模様になるよう設定します。
+summary-en: Paints the cell background of a JTree in alternating colors to create a striped pattern.
 image: https://drive.google.com/uc?id=1AgnshjkEEJpHs_GF_eCyNjOwklnBsjhd
 ---
 * Summary [#summary]
 `JTree`のセル背景を交互に別の色で描画して縞模様になるよう設定します。
+
+#en{{
+Paints the cell background of a `JTree` in alternating colors to create a striped pattern.
+}}
 
 #download(https://drive.google.com/uc?id=1AgnshjkEEJpHs_GF_eCyNjOwklnBsjhd)
 
@@ -17,39 +24,77 @@ image: https://drive.google.com/uc?id=1AgnshjkEEJpHs_GF_eCyNjOwklnBsjhd
 #code(link){{
 class AlternateRowColorTree extends JTree {
   private static final Color SELECTED_COLOR = new Color(0x64_32_64_FF, true);
+  private static final Color ALTERNATE_COLOR = new Color(0xCC_CC_CC);
+  private transient RepaintHandler handler;
 
   @Override protected void paintComponent(Graphics g) {
     Graphics2D g2 = (Graphics2D) g.create();
-    g2.setPaint(new Color(0xCC_CC_CC));
+    g2.setPaint(ALTERNATE_COLOR);
     IntStream.range(0, getRowCount())
         .filter(i -> i % 2 == 0)
         .mapToObj(this::getRowBounds)
+        .filter(Objects::nonNull)
         .forEach(r -> g2.fillRect(0, r.y, getWidth(), r.height));
-
-    int[] selections = getSelectionRows();
-    if (selections != null) {
+    int[] selectionRows = getSelectionRows();
+    if (selectionRows != null) {
       g2.setPaint(SELECTED_COLOR);
-      Arrays.stream(selections)
+      Arrays.stream(selectionRows)
           .mapToObj(this::getRowBounds)
+          .filter(Objects::nonNull)
           .forEach(r -> g2.fillRect(0, r.y, getWidth(), r.height));
-      super.paintComponent(g);
-      if (hasFocus()) {
-        Optional.ofNullable(getLeadSelectionPath()).ifPresent(path -> {
-          Rectangle r = getRowBounds(getRowForPath(path));
-          g2.setPaint(SELECTED_COLOR.darker());
-          g2.drawRect(0, r.y, getWidth() - 1, r.height - 1);
-        });
-      }
     }
+    // Paint the nodes only once, on top of the stripes and the selection rows
     super.paintComponent(g);
+    if (hasFocus()) {
+      Optional.ofNullable(getLeadSelectionPath()).map(this::getPathBounds).ifPresent(r -> {
+        g2.setPaint(SELECTED_COLOR.darker());
+        g2.drawRect(0, r.y, getWidth() - 1, r.height - 1);
+      });
+    }
     g2.dispose();
   }
 
+  private void repaintWholeRow(TreePath path) {
+    Optional.ofNullable(path)
+        .map(this::getPathBounds)
+        .ifPresent(r -> repaint(0, r.y, getWidth(), r.height));
+  }
+
   @Override public void updateUI() {
+    removeTreeSelectionListener(handler);
+    removePropertyChangeListener(LEAD_SELECTION_PATH_PROPERTY, handler);
+    removeFocusListener(handler);
     super.updateUI();
-    UIManager.put("Tree.repaintWholeRow", Boolean.TRUE);
+    // The selection background and the lead row border are painted across
+    // the whole width of the tree, but the TreeUI repaints only the node
+    // bounds, so repaint the whole row of the changed paths instead of using
+    // the global UIManager.put("Tree.repaintWholeRow", true) setting.
+    handler = new RepaintHandler();
+    addTreeSelectionListener(handler);
+    addPropertyChangeListener(LEAD_SELECTION_PATH_PROPERTY, handler);
+    addFocusListener(handler);
     setCellRenderer(new TransparentTreeCellRenderer());
     setOpaque(false);
+  }
+
+  private final class RepaintHandler
+      implements TreeSelectionListener, PropertyChangeListener, FocusListener {
+    @Override public void valueChanged(TreeSelectionEvent e) {
+      Arrays.stream(e.getPaths()).forEach(AlternateRowColorTree.this::repaintWholeRow);
+    }
+
+    @Override public void propertyChange(PropertyChangeEvent e) {
+      repaintWholeRow((TreePath) e.getOldValue());
+      repaintWholeRow((TreePath) e.getNewValue());
+    }
+
+    @Override public void focusGained(FocusEvent e) {
+      repaintWholeRow(getLeadSelectionPath());
+    }
+
+    @Override public void focusLost(FocusEvent e) {
+      repaintWholeRow(getLeadSelectionPath());
+    }
   }
 }
 }}
@@ -57,7 +102,19 @@ class AlternateRowColorTree extends JTree {
 * Description [#description]
 - `JTree#paintComponent(...)`をオーバーライドして縞模様を描画
 -- `TreeCellRenderer`で選択状態の背景は描画せず、代わりに`JTree#paintComponent(...)`で縞模様のあとに選択状態を行全体に拡張して描画
+-- ノードは縞模様と選択状態の背景の上に`super.paintComponent(...)`で一度だけ描画し、フォーカスがある場合はその上にリード選択行の枠を描画
 -- [[JTreeを行クリックで選択し、行全体を選択状態の背景色で描画>Swing/TreeRowSelection]]
+- `TreeUI`は選択状態やリード選択パス、フォーカスが変化した場合にノード領域のみ再描画するため、行全体に拡張した選択状態の背景や枠の左側が残ってしまう
+-- `UIManager.put("Tree.repaintWholeRow", true)`はアプリケーション全体の`JTree`に影響するので使用せず、`TreeSelectionListener`、`PropertyChangeListener`、`FocusListener`を追加して変化した行全体を再描画
+
+#en{{
+- Override `JTree#paintComponent(...)` to paint the stripes
+    - The `TreeCellRenderer` does not paint the selection background; instead, `JTree#paintComponent(...)` paints the selection extended to the whole row after the stripes
+    - The nodes are painted only once with `super.paintComponent(...)` on top of the stripes and the selection background, and the lead selection row border is painted over them when the tree has focus
+    - [[JTreeを行クリックで選択し、行全体を選択状態の背景色で描画>Swing/TreeRowSelection]]
+- The `TreeUI` repaints only the node bounds when the selection, the lead selection path, or the focus changes, which would leave parts of the full-row selection background and the left side of the border unrepainted
+    - Instead of `UIManager.put("Tree.repaintWholeRow", true)`, which affects every `JTree` in the application, add a `TreeSelectionListener`, a `PropertyChangeListener`, and a `FocusListener` to repaint the whole rows that changed
+}}
 
 * Reference [#reference]
 - [[JTreeを行クリックで選択し、行全体を選択状態の背景色で描画>Swing/TreeRowSelection]]

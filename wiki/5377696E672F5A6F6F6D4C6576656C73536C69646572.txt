@@ -2,66 +2,135 @@
 category: swing
 folder: ZoomLevelsSlider
 title: JSliderのノブをダブルクリックして値を初期値にリセットする
+title-en: Double-click the JSlider knob to reset its value to its initial value
 tags: [JSlider]
 author: aterai
 pubdate: 2022-04-18T00:31:55+09:00
 description: JSliderのノブをダブルクリックして値を初期値にリセットしたり、初期値近辺でノブの吸着を実行します。
+summary-ja: JSliderのノブをダブルクリックして値を初期値にリセットしたり、初期値近辺でノブの吸着を実行します。
+summary-en: Double-clicking a JSlider knob resets its value to its initial value, or makes the knob snap to a value near its initial value.
 image: https://drive.google.com/uc?id=1UUf36GRObxKK0Insuq9_W2-OhKEIRYmH
 ---
 * Summary [#summary]
 `JSlider`のノブをダブルクリックして値を初期値にリセットしたり、初期値近辺でノブの吸着を実行します。
 
+#en{{
+Double-clicking a `JSlider` knob resets its value to its initial value, or makes the knob snap to a value near its initial value.
+}}
+
 #download(https://drive.google.com/uc?id=1UUf36GRObxKK0Insuq9_W2-OhKEIRYmH)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-@Override protected TrackListener createTrackListener(JSlider slider) {
-  return new TrackListener() {
-    @Override public void mouseClicked(MouseEvent e) {
-      boolean doubleClick = SwingUtilities.isLeftMouseButton(e)
-          && e.getClickCount() >= 2;
-      if (doubleClick && thumbRect.contains(e.getPoint())) {
-        slider.setValue(0);
-      } else {
-        super.mouseClicked(e);
-      }
-    }
+class ZoomLevelsSlider extends JSlider {
+  private static final int MIN_TICK_SPACING = 10;
+  private final int defaultValue;
 
-    @Override public void mouseDragged(MouseEvent e) {
-      // case HORIZONTAL:
-      int halfThumbWidth = thumbRect.width / 2;
-      int trackLength = trackRect.width;
-      int pos = e.getX() + halfThumbWidth;
-      int possibleTickPos = slider.getMaximum() - slider.getMinimum();
-      int tickSp = Math.max(slider.getMajorTickSpacing(), 10);
-      int tickPixels = trackLength * tickSp / possibleTickPos;
-      int tickPixels2 = tickPixels / 2;
-      int trackCenter = (int) trackRect.getCenterX();
-      if (trackCenter - tickPixels2 < pos
-          && pos < trackCenter + tickPixels2) {
-        e.translatePoint(trackCenter - halfThumbWidth - e.getX(), 0);
-        offset = 0;
+  protected ZoomLevelsSlider(int min, int max, int value) {
+    super(min, max, value);
+    defaultValue = value;
+  }
+
+  @Override protected void processMouseEvent(MouseEvent e) {
+    int id = e.getID();
+    boolean isPressed = id == MouseEvent.MOUSE_PRESSED;
+    boolean isReleased = id == MouseEvent.MOUSE_RELEASED;
+    if ((isPressed || isReleased) && isThumbDragEvent(e)) {
+      if (isPressed) {
+        startThumbDrag(e);
+      } else {
+        setValueIsAdjusting(false);
       }
-      super.mouseDragged(e);
+    } else {
+      super.processMouseEvent(e);
     }
-  };
+  }
+
+  private void startThumbDrag(MouseEvent e) {
+    if (isRequestFocusEnabled()) {
+      requestFocusInWindow();
+    }
+    setValueIsAdjusting(true);
+    boolean isDoubleClick = e.getClickCount() >= 2;
+    setValue(isDoubleClick ? defaultValue : getSnappedValue(e.getPoint()));
+  }
+
+  @Override protected void processMouseMotionEvent(MouseEvent e) {
+    if (e.getID() == MouseEvent.MOUSE_DRAGGED && isThumbDragEvent(e)) {
+      setValue(getSnappedValue(e.getPoint()));
+    } else {
+      // MOUSE_MOVED is delegated to the TrackListener
+      super.processMouseMotionEvent(e);
+    }
+  }
+
+  private boolean isThumbDragEvent(MouseEvent e) {
+    return isEnabled() && getUI() instanceof BasicSliderUI
+        && SwingUtilities.isLeftMouseButton(e);
+  }
+
+  private int getSnappedValue(Point pt) {
+    BasicSliderUI ui = (BasicSliderUI) getUI();
+    boolean horizontal = getOrientation() == HORIZONTAL;
+    int value = horizontal
+        ? ui.valueForXPosition(pt.x)
+        : ui.valueForYPosition(pt.y);
+    int tickSpacing = Math.max(getMajorTickSpacing(), MIN_TICK_SPACING);
+    boolean nearDefaultValue = Math.abs(value - defaultValue) < tickSpacing / 2;
+    return nearDefaultValue ? defaultValue : value;
+  }
 }
 }}
 
 * Description [#description]
-- ノブのダブルクリック
--- `TrackListener#mouseClicked(MouseEvent)`をオーバーライドして、ノブ領域(`BasicSliderUI.thumbRect`)がマウスの左ボタンでダブルクリックされたら`JSlider`の値を初期値にリセット
--- `WindowsSliderUI`で使用する`WindowsTrackListener`はノブのロールオーバーを描画しているがプライベートクラスなのでこのサンプルでは使用しない
 - 初期値付近でのノブの吸着
--- `TrackListener#mouseDragged(MouseEvent)`をオーバーライドして、トラック領域(`BasicSliderUI.trackRect`)の中央付近にノブがドラッグされたら`MouseEvent#translatePoint(...)`メソッドでドラッグ位置を中央に移動するよう変換
+-- `JSlider#processMouseEvent(MouseEvent)`と`JSlider#processMouseMotionEvent(MouseEvent)`をオーバーライドして、マウスカーソルが初期値から目盛間隔の半分以内にある場合はノブが初期値の位置に吸着するよう設定
+-- `BasicSliderUI.TrackListener#mouseDragged(...)`はマウスカーソルの座標にそのままノブを移動し、`BasicSliderUI#calculateThumbLocation()`は`BasicSliderUI#isDragging()`が`false`の場合しか呼び出されない
+--- このため`MOUSE_PRESSED`, `MOUSE_DRAGGED`, `MOUSE_RELEASED`を消費して`BasicSliderUI.TrackListener`にノブのドラッグを開始させないようにすれば、`LookAndFeel`自身が現在の値と一致する位置にノブを配置する
+-- マウスカーソルの座標から値への変換には`public`な`BasicSliderUI#valueForXPosition(int)`と`BasicSliderUI#valueForYPosition(int)`を使用するので、`protected`な`thumbRect`, `trackRect`, `TrackListener#offset`などにアクセスする必要がなく、`SliderUI`のサブクラスを作成しなくてもよい
+--- 以前のバージョンでは`MetalSliderUI`や`com.sun.java.swing.plaf.windows.WindowsSliderUI`を継承して`TrackListener#mouseDragged(...)`をオーバーライドしていたが、この方法は`LookAndFeel`ごとに`SliderUI`のサブクラスが必要で、`NimbusLookAndFeel`など`BasicSliderUI`を直接継承しない`LookAndFeel`では外観が変化してしまう
+--- `UIManager.put("Slider.trackWidth", 0)`などで`MetalSliderUI`の外観を調整する必要もなくなる
+-- `MOUSE_MOVED`などはスーパークラスに委譲するため、`WindowsLookAndFeel`でのノブのロールオーバー描画は維持される
+--- ただし`WindowsSliderUI`がノブを押下中に使用する`PRESSED`状態の描画は行われなくなる
+-- トラック上をクリックした場合、デフォルトのブロックスクロールではなくクリックした位置にノブがジャンプする
+-- `SwingConstants.VERTICAL`にも対応している
+- ノブのダブルクリック
+-- `MOUSE_PRESSED`の`MouseEvent#getClickCount()`が`2`以上の場合、`JSlider`の値を初期値にリセット
+-- クリックした位置にノブがジャンプするため、ダブルクリックの2回目のクリック時点でマウスカーソルは必ずノブの上にある
+--- 以前のバージョンでは`TrackListener#mouseClicked(MouseEvent)`をオーバーライドしてノブ領域(`BasicSliderUI.thumbRect`)がダブルクリックされたかを判定していた
 - 初期値のラベル変更
 -- 各目盛りのラベルが最小値`-100`で`5%`、初期値`0`で`100%`、最大値`100`で`800%`、その他は空白文字になるよう変更
 -- [[JSliderの目盛にアイコンや文字列を追加する>Swing/SliderLabelTable]]
 
+#en{{
+- Snapping the knob near the initial value
+    - Override `JSlider#processMouseEvent(MouseEvent)` and `JSlider#processMouseMotionEvent(MouseEvent)` so that the knob snaps to the position of the initial value while the mouse cursor is within half a tick spacing from it
+    - `BasicSliderUI.TrackListener#mouseDragged(...)` moves the knob straight to the mouse cursor location, and `BasicSliderUI#calculateThumbLocation()` is only called while `BasicSliderUI#isDragging()` returns `false`
+        - Therefore, consuming `MOUSE_PRESSED`, `MOUSE_DRAGGED` and `MOUSE_RELEASED` so that `BasicSliderUI.TrackListener` never starts a knob drag makes the `LookAndFeel` itself place the knob at the position that matches the current value
+    - Converting the mouse cursor location into a value only uses the `public` `BasicSliderUI#valueForXPosition(int)` and `BasicSliderUI#valueForYPosition(int)`, so there is no need to access the `protected` `thumbRect`, `trackRect`, `TrackListener#offset`, etc., and no `SliderUI` subclass is required
+        - A previous version extended `MetalSliderUI` and `com.sun.java.swing.plaf.windows.WindowsSliderUI` to override `TrackListener#mouseDragged(...)`, but that approach needs one `SliderUI` subclass per `LookAndFeel` and changes the appearance under a `LookAndFeel` that does not directly extend `BasicSliderUI`, such as `NimbusLookAndFeel`
+        - It is also no longer necessary to adjust the appearance of `MetalSliderUI` with `UIManager.put("Slider.trackWidth", 0)` and so on
+    - `MOUSE_MOVED` and others are delegated to the superclass, so the rollover painting of the knob in `WindowsLookAndFeel` is preserved
+        - However, the `PRESSED` state that `WindowsSliderUI` uses while the knob is held down is no longer painted
+    - Clicking on the track makes the knob jump to the clicked position instead of performing the default block scroll
+    - `SwingConstants.VERTICAL` is also supported
+- Double-clicking the knob
+    - If `MouseEvent#getClickCount()` of `MOUSE_PRESSED` is `2` or more, the value of the `JSlider` is reset to its initial value
+    - Because the knob jumps to the clicked position, the mouse cursor is always on the knob at the second click of a double click
+        - A previous version overrode `TrackListener#mouseClicked(MouseEvent)` to test whether the knob area (`BasicSliderUI.thumbRect`) was double-clicked
+- Changing the label of the initial value
+    - The label of each tick is changed to `5%` for the minimum value `-100`, `100%` for the initial value `0`, `800%` for the maximum value `100`, and a blank character otherwise
+    - [Add icons and strings to the JSlider ticks](SliderLabelTable.html)
+}}
+
 * Reference [#reference]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicSliderUI.html BasicSliderUI (Java Platform SE 8)]
 - [[JSliderの目盛にアイコンや文字列を追加する>Swing/SliderLabelTable]]
 - [[JSliderの値を増減するJButtonを作成する>Swing/SliderWithArrowButtons]]
+- [[JSliderのSnapToTicksをマウスのドラッグでも適用する>Swing/SnapToTicksDrag]]
 
 * Comment [#comment]
 #comment
+- `SliderUI`のサブクラスを作成せず`JSlider#processMouseEvent(...)`と`JSlider#processMouseMotionEvent(...)`のオーバーライドのみで実装するよう変更。 -- &user(aterai); &new{2026-08-26 (水) 05:09:13};
+
 #comment

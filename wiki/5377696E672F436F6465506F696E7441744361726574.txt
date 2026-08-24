@@ -2,10 +2,13 @@
 category: swing
 folder: CodePointAtCaret
 title: JTextArea内にあるCaret位置の文字のUnicodeコードポイントを表示する
+title-en: Display the Unicode code point of the character at the caret position in a JTextArea
 tags: [Caret, JTextArea, Font]
 author: aterai
 pubdate: 2018-05-28T15:48:29+09:00
 description: JTextArea内にあるCaretの隣の位置にある文字のUnicodeコードポイントをJTextFieldに表示します。
+summary-ja: JTextArea内にあるCaretの隣の位置にある文字のUnicodeコードポイントをJTextFieldに表示します。
+summary-en: Display the Unicode code point of the character next to the Caret in a JTextArea in a JTextField.
 image: https://drive.google.com/uc?id=1t5jI8FiHF3xA21GNY307MZtNBUX5jP-O1A
 hreflang:
     href: https://java-swing-tips.blogspot.com/2020/02/display-unicode-code-point-of-character.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTextArea`内にある`Caret`の隣の位置にある文字の`Unicode`コードポイントを`JTextField`に表示します。
+
+#en{{
+Display the `Unicode` code point of the character next to the `Caret` in a `JTextArea` in a `JTextField`.
+}}
 
 #download(https://drive.google.com/uc?id=1t5jI8FiHF3xA21GNY307MZtNBUX5jP-O1A)
 
@@ -62,6 +69,17 @@ textArea.addCaretListener(e -> {
 -- `Character.isHighSurrogate(char)`メソッドで`Unicode`上位サロゲートコード単位かを調査し、サロゲートペアの場合は`JTextArea.getDocument().getText(dot, 2)`で取得した文字列の`Unicode`コードポイントを取得する
 - `JTextArea.getText().codePointAt(dot)`を使用する場合は文字列末尾で`StringIndexOutOfBoundsException`が発生するので注意が必要
 - `Swing`の`JTextComponent`を継承する`JTextArea`などはカラー絵文字には対応していない
+
+#en{{
+In the example above, a `CaretListener` is set on the `JTextArea` to get the character at the `Caret` position, and the `Unicode` code point of that character, obtained with the `String#codePointAt(...)` method, is displayed in a non-editable `JTextField`.
+
+- The position of the `Caret` is obtained with the `CaretEvent#getDot()` method
+- Nothing is displayed when text is selected (`CaretEvent#getDot() - CaretEvent#getMark() != 0`)
+- The character at the `Caret` position is obtained with the `JTextArea.getDocument().getText(dot, 1)` method, so for a surrogate pair, `String#codePointAt(...)` returns only the `Unicode` high-surrogate code unit
+    - The `Character.isHighSurrogate(char)` method is used to check whether it is a `Unicode` high-surrogate code unit, and for a surrogate pair, the `Unicode` code point of the string obtained with `JTextArea.getDocument().getText(dot, 2)` is used
+- Note that when `JTextArea.getText().codePointAt(dot)` is used, a `StringIndexOutOfBoundsException` occurs at the end of the text
+- `Swing` components that extend `JTextComponent`, such as `JTextArea`, do not support color emoji
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/lang/String.html#codePointAt-int- String#codePointAt(int) (Java Platform SE 8)]

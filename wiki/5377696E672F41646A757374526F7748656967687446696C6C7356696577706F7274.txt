@@ -2,63 +2,111 @@
 category: swing
 folder: AdjustRowHeightFillsViewport
 title: JTableの行高がJViewportの高さに合うまで調整する
+title-en: Adjust the row height of the JTable to match the height of the JViewport
 tags: [JTable, JViewport, JScrollPane]
 author: aterai
 pubdate: 2015-07-13T02:32:20+09:00
-description: JTableの各行の高さ変更することで行数などに変更があっても、JViewportに余白が発生しないように調整します。
+description: JTableの各行の高さを変更することで行数などに変更があっても、JViewportに余白が発生しないように調整します。
+summary-ja: JTableの各行の高さを変更することで行数などに変更があっても、JViewportに余白が発生しないように調整します。
+summary-en: Adjusts the height of each row in a JTable so that no blank space appears in the JViewport even if the number of rows or the viewport height changes.
 image: https://lh3.googleusercontent.com/-Poa86QgNChU/VaKgwOMpRdI/AAAAAAAAN9E/2gQi6newmek/s800-Ic42/AdjustRowHeightFillsViewport.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2015/09/adjust-height-of-every-row-in-jtable-to.html
     lang: en
 ---
 * Summary [#summary]
-`JTable`の各行の高さ変更することで行数などに変更があっても、`JViewport`に余白が発生しないように調整します。
+`JTable`の各行の高さを変更することで行数などに変更があっても、`JViewport`に余白が発生しないように調整します。
+
+#en{{
+Adjusts the height of each row in a `JTable` so that no blank space appears in the `JViewport` even if the number of rows or the viewport height changes.
+}}
 
 #download(https://lh3.googleusercontent.com/-Poa86QgNChU/VaKgwOMpRdI/AAAAAAAAN9E/2gQi6newmek/s800-Ic42/AdjustRowHeightFillsViewport.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JTable table = new JTable(model) {
-  int prevHeight = -1;
-  int prevCount = -1;
+class AdjustRowHeightTable extends JTable {
+  private int prevHeight = -1;
+  private int prevRowCount = -1;
 
-  private void updateRowsHeight(JViewport vport) {
-    int height = vport.getExtentSize().height;
-    int rowCount = getModel().getRowCount();
-    int defaultRowHeight = height / rowCount;
-    if ((height != prevHeight || rowCount != prevCount) && defaultRowHeight > 0) {
-      // int remainder = height - rowCount * defaultRowHeight;
-      int remainder = height % rowCount;
-      for (int i = 0; i < rowCount; i++) {
-        int a = remainder > 0 ? i == rowCount - 1 ? remainder : 1 : 0;
-        setRowHeight(i, defaultRowHeight + a);
-        remainder--;
-      }
-    }
-    prevHeight = height;
-    prevCount = rowCount;
+  protected AdjustRowHeightTable(TableModel model) {
+    super(model);
+  }
+
+  @Override public boolean getScrollableTracksViewportHeight() {
+    // Always follow the viewport height so that doLayout (and thus
+    // adjustRowHeights) runs again whenever the viewport is resized
+    return getParent() instanceof JViewport;
   }
 
   @Override public void doLayout() {
     super.doLayout();
-    Container p = SwingUtilities.getAncestorOfClass(JViewport.class, this);
-    if (p instanceof JViewport) {
-      updateRowsHeight((JViewport) p);
+    Container parent = getParent();
+    if (parent instanceof JViewport) {
+      adjustRowHeights(((JViewport) parent).getExtentSize().height);
     }
   }
-};
+
+  private void adjustRowHeights(int height) {
+    // Use the view row count, setRowHeight(int, int) takes a view index
+    int rowCount = getRowCount();
+    // setRowHeight(...) revalidates the table and calls doLayout() again,
+    // so skip the update if neither the height nor the row count has changed
+    if (rowCount > 0 && (height != prevHeight || rowCount != prevRowCount)) {
+      int baseRowHeight = height / rowCount;
+      if (baseRowHeight > 0) {
+        int remainder = height % rowCount;
+        // Distribute the remainder one pixel at a time to the first rows
+        for (int i = 0; i < rowCount; i++) {
+          setRowHeight(i, baseRowHeight + (i < remainder ? 1 : 0));
+        }
+      }
+    }
+    prevHeight = height;
+    prevRowCount = rowCount;
+  }
+}
 }}
 
 * Description [#description]
 上記のサンプルでは、`JViewport`のサイズまで`JTable`の各セルを`GridLayout`風に同比率で拡大縮小するよう`JTable#doLayout()`メソッドをオーバーライドしています。
 
 - 余白(高さ方向)の調整
--- `JViewport`の高さが変更されたり行数の増減が発生した場合、各行の高さを`JTable#setRowHeight(...)`で設定し直すことで`JViewport`に余白が生成されないように調整
+-- `JViewport`の高さが変更されたり行数の増減が発生した場合、各行の高さを`JTable#setRowHeight(int, int)`で設定し直すことで`JViewport`に余白が生成されないように調整
+-- `JViewport`の高さを行数で割った商を基本の行高とし、その余りは先頭の行から`1px`ずつ加算して配分
+-- `JTable#setRowHeight(int, int)`の行インデックスはビューの行インデックスなので、行数は`TableModel#getRowCount()`ではなく`JTable#getRowCount()`で取得
+-- `JTable#setRowHeight(...)`は`JTable`を再検証して`JTable#doLayout()`が再度呼び出されるため、前回の`JViewport`の高さと行数を保存し、どちらも変更がない場合は行高を更新しない
+-- `JTable`の親は`JViewport`なので、`SwingUtilities.getAncestorOfClass(...)`で祖先を検索せず`JTable#getParent()`で直接取得
+
+- `JViewport`の高さに常に追従
+-- `JTable#doLayout()`は`JTable`自体のサイズが変更されたときのみ呼び出されるため、行高の合計が`JViewport`より大きい状態で`JViewport`が縮小されても`JTable`のサイズは変わらず`JTable#doLayout()`が呼び出されない
+-- `JTable#setFillsViewportHeight(true)`は`JTable`の推奨サイズが`JViewport`より小さい場合しか高さを追従させないため、この状態は解消されない
+-- `JTable#getScrollableTracksViewportHeight()`をオーバーライドして常に`JViewport`の高さに追従するようにし、`JViewport`の拡大縮小で必ず`JTable#doLayout()`が呼び出されるように設定
+
+#en{{
+In the above example, the `JTable#doLayout()` method is overridden so that the cells of the `JTable` are scaled proportionally, like a `GridLayout`, up to the size of the `JViewport`.
+
+- Adjusting the blank space (vertical)
+    - When the height of the `JViewport` changes or rows are added or removed, the height of each row is reset with `JTable#setRowHeight(int, int)` so that no blank space appears in the `JViewport`
+    - The quotient of the `JViewport` height divided by the number of rows is used as the base row height, and the remainder is distributed one pixel at a time starting from the first row
+    - The row index of `JTable#setRowHeight(int, int)` is a view index, so the number of rows is obtained with `JTable#getRowCount()` instead of `TableModel#getRowCount()`
+    - `JTable#setRowHeight(...)` revalidates the `JTable` and `JTable#doLayout()` is called again, so the previous `JViewport` height and row count are stored, and the row heights are not updated if neither has changed
+    - The parent of the `JTable` is the `JViewport`, so it is obtained directly with `JTable#getParent()` instead of searching the ancestors with `SwingUtilities.getAncestorOfClass(...)`
+
+- Always tracking the `JViewport` height
+    - `JTable#doLayout()` is called only when the size of the `JTable` itself changes, so if the `JViewport` shrinks while the total row height is larger than the `JViewport`, the size of the `JTable` does not change and `JTable#doLayout()` is not called
+    - `JTable#setFillsViewportHeight(true)` makes the height track the viewport only when the preferred size of the `JTable` is smaller than the `JViewport`, so it does not solve this problem
+    - `JTable#getScrollableTracksViewportHeight()` is overridden so that the `JTable` always tracks the `JViewport` height, ensuring that `JTable#doLayout()` is called whenever the `JViewport` is resized
+}}
 
 ----
-- `JScrollPane`の高さだけ変更した場合、`JTable#doLayout()`が呼び出されなくなった？
--- `JTable#setFillsViewportHeight(true)`を設定しても高さの拡大縮小で`JTable#doLayout()`が呼び出されない
--- `JScrollPane`に`ComponentListener`を追加して回避
+
+- 以前のサンプルでは`JScrollPane`に以下のような`ComponentListener`を追加して`JTable#revalidate()`を実行することで回避していたが、`JViewport`が縮小された場合は`JTable`のサイズが更新されないため、上記の`JTable#getScrollableTracksViewportHeight()`のオーバーライドに変更
+
+#en{{
+- In a previous version of this example, the following `ComponentListener` was added to the `JScrollPane` to call `JTable#revalidate()`, but because the size of the `JTable` is not updated when the `JViewport` shrinks, it was replaced with the above override of `JTable#getScrollableTracksViewportHeight()`
+}}
+
 #code{{
 scroll.addComponentListener(new ComponentAdapter() {
   @Override public void componentResized(ComponentEvent e) {

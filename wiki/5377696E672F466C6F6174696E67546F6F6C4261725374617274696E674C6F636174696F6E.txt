@@ -2,14 +2,21 @@
 category: swing
 folder: FloatingToolBarStartingLocation
 title: JToolBarが起動時に指定した位置でフローティング状態になるよう設定する
+title-en: Configure a JToolBar to float at a specified position on startup
 tags: [JToolBar, Window]
 author: aterai
 pubdate: 2017-01-23T00:05:35+09:00
 description: アプリケーションを起動した時、JToolBarが指定した位置にフローティング状態で配置されるように設定します。
+summary-ja: アプリケーションを起動した時、JToolBarが指定した位置にフローティング状態で配置されるように設定します。
+summary-en: Configures a JToolBar so that it is placed at a specified position in the floating state when the application starts.
 image: https://drive.google.com/uc?id=1PLQTp9ryyxO5K8UZUj2gL_nn_wp4x66XQA
 ---
 * Summary [#summary]
 アプリケーションを起動した時、`JToolBar`が指定した位置にフローティング状態で配置されるように設定します。
+
+#en{{
+Configures a `JToolBar` so that it is placed at a specified position in the floating state when the application starts.
+}}
 
 #download(https://drive.google.com/uc?id=1PLQTp9ryyxO5K8UZUj2gL_nn_wp4x66XQA)
 
@@ -34,13 +41,24 @@ EventQueue.invokeLater(() -> {
 -- `true`でフローティング状態に移行する場合、引数`Point`は使用されないので何を指定しても無効
 -- このため`JToolBar`をフローティング状態に移行する前に`BasicToolBarUI#setFloatingLocation(...)`でその位置を指定しておく必要がある
 - フローティング状態の`JToolBar`から親`Window`を取得し、直接`Window#setLocation(...)`でその位置を指定する方法もある
+
+#en{{
+In the example above, the `JToolBar` is put into the floating state when the application starts, and its display position is specified.
+
+- The `Point` argument of the `BasicToolBarUI#setFloating(boolean, Point)` method is used only when the `boolean` argument is `false`, to determine whether to dock at the north, south, east, or west of the `BorderLayout`
+    - Reference: [https://stackoverflow.com/questions/41701664/setting-a-specific-location-for-a-floating-jtoolbar java - Setting a specific location for a floating JToolBar - Stack Overflow]
+    - When switching to the floating state with `true`, the `Point` argument is not used, so whatever is specified has no effect
+    - Therefore, the position must be specified with `BasicToolBarUI#setFloatingLocation(...)` before the `JToolBar` is switched to the floating state
+- Another approach is to get the parent `Window` of the floating `JToolBar` and specify its position directly with `Window#setLocation(...)`
+}}
+
 #code{{
-// ドッキング元のメインWindow
+// Main Window from which the JToolBar is undocked
 Window w = (Window) getTopLevelAncestor();
 Point pt = w.getLocation();
-// フローティング状態に移行
+// Switch to the floating state
 ((BasicToolBarUI) toolbar.getUI()).setFloating(true, null);
-// JToolBar(フローティング状態)のWindow
+// Window of the floating JToolBar
 Container c = toolbar.getTopLevelAncestor();
 if (c instanceof Window) {
   ((Window) c).setLocation(pt.x + 120, pt.y + 160);

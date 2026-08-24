@@ -1,0 +1,85 @@
+---
+category: swing
+folder: AngleDial
+title: JSliderやJSpinnerと連動する角度選択ダイヤルを作成する
+title-en: Create an Angle Dial That Stays in Sync with a JSlider and a JSpinner
+tags: [JPanel, BoundedRangeModel, JSlider, JSpinner, MouseListener, MouseMotionListener, Graphics]
+author: aterai
+pubdate: 2026-09-21T00:06:05+09:00
+description: JPanelに描画した0から360°のダイヤルのつまみをマウスでドラッグして角度を選択し、JSliderやJSpinnerと連動するコンポーネントを作成します。
+summary-ja: JPanelに描画した0から360°のダイヤルのつまみをマウスでドラッグして角度を選択し、JSliderやJSpinnerと連動するコンポーネントを作成します。
+summary-en: Creates a 0°-360° angle dial painted on a JPanel. Drag its handle to select an angle and keep the value synchronized with a JSlider and a JSpinner.
+image: https://drive.google.com/uc?id=1mcTxaL3YOVi3HXZy_pfNbXCAOrHCZFUu
+---
+* Summary [#summary]
+`JPanel`に描画した`0`から`360°`のダイヤルのつまみをマウスでドラッグして角度を選択し、`JSlider`や`JSpinner`と連動するコンポーネントを作成します。
+
+#en{{
+Creates a 0°-360° angle dial painted on a `JPanel`. Drag its handle to select an angle and keep the value synchronized with a `JSlider` and a `JSpinner`.
+}}
+
+#download(https://drive.google.com/uc?id=1mcTxaL3YOVi3HXZy_pfNbXCAOrHCZFUu)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+BoundedRangeModel model = new DefaultBoundedRangeModel(90, 0, 0, 360);
+AngleDial dial = new AngleDial(model);
+
+JSlider slider = new JSlider(model);
+slider.setMajorTickSpacing(90);
+slider.setMinorTickSpacing(30);
+slider.setPaintTicks(true);
+slider.setPaintLabels(true);
+
+SpinnerNumberModel spinnerModel = new SpinnerNumberModel(
+    model.getValue(), model.getMinimum(), model.getMaximum(), 1);
+JSpinner spinner = new JSpinner(spinnerModel);
+model.addChangeListener(e -> spinnerModel.setValue(model.getValue()));
+spinnerModel.addChangeListener(e ->
+    model.setValue(spinnerModel.getNumber().intValue()));
+}}
+
+* Description [#description]
+このサンプルでは`JPanel`に`0`から`360°`の目盛りを持つダイヤルを描画し、円周の内側にあるつまみをマウスでドラッグして回転させることで角度を選択するコンポーネントを作成しています。ダイヤルの回転結果は`JSlider`と`JSpinner`にも反映され、逆に`JSlider`や`JSpinner`で値を変更してもダイヤル側に反映されます。
+
+- `AngleDial`(`JPanel`のサブクラス)は角度を`BoundedRangeModel`で保持し、`JSlider`とこのモデルを共有することで追加のリスナーなしで同期する
+-- `JSpinner`は`SpinnerNumberModel`を使用するため、`BoundedRangeModel`との間で`ChangeListener`を使って双方向に値を転送する
+-- 値が変化しない`setValue(...)`はイベントを発生させないため、双方向のリスナーを追加しても無限ループにはならない
+- 左ボタンでつまみの上を`mousePressed`した場合のみドラッグを開始し、`model.setValueIsAdjusting(true)`で調整中であることを`JSlider`などに通知する
+-- つまみの円は描画時とヒットテスト時のどちらも`createHandleShape(...)`で現在のモデル値から生成し、フィールドに保持した図形が古くなることを防ぐ
+-- ダイヤル自身のドラッグ中かどうかは`dragging`で管理し、共有モデルの`valueIsAdjusting`状態によって誤ってドラッグを開始したり終了したりしないようにする
+-- `mousePressed`時にモデル値とマウス位置の角度の差(`dragOffset`)を記録し、`mouseDragged`ではマウス位置の角度にこの差を加えることでつまみがマウスカーソルの位置に飛ばないようにする
+-- 角度は`Math.atan2(x, -y)`で`12`時方向を`0°`、時計回りを正として計算し、`[0, 360)`に正規化してから`model.setValue(...)`で設定する
+- つまみの上にマウスカーソルが乗った場合は枠線の色を変更し、カーソルを`Cursor.HAND_CURSOR`に変更する(ホバー状態が切り替わったときだけカーソルの変更と再描画を行う)
+- `MouseWheelListener`を追加してマウスホイールでも角度を変更可能にし、ドラッグと同様に`normalizeDegrees(...)`で`359°`の次は`0°`、`0°`の前は`359°`と一周するようにする
+- ダークテーマなどに対応するため、パネルの背景色はデフォルトのまま使用し、ラベルと目盛りの色は`UIManager.getColor("Label.foreground")`で取得した色、ダイヤル円は背景色とラベル色の中間色で塗りつぶす
+-- 目盛りはダイヤル円の外側に`30°`間隔でドットとして描画し、`0°`、`90°`、`180°`、`270°`は少し大きなドットにする
+-- つまみはダイヤル円の内側に配置し、円の色を基準に左上を暗く右下を明るくする`LinearGradientPaint`で塗りつぶしてくぼみ風に描画する
+- `0°`、`90°`、`180°`、`270°`のラベルは目盛りドットのさらに外側に描画し、ドットと重ならないようにラベルの向きに応じて文字列の幅、または高さの半分だけ外側にずらす
+
+#en{{
+This demo paints a dial marked from 0° to 360° on a `JPanel` and lets you drag the handle inside its ring to select an angle. The selected angle is reflected immediately in a `JSlider` and a `JSpinner`, and changing the value through either of them updates the dial as well.
+
+- `AngleDial` (a `JPanel` subclass) stores the angle in a `BoundedRangeModel`, and the `JSlider` shares that model, so the dial and slider stay synchronized without any extra listener code.
+    - The `JSpinner` uses a `SpinnerNumberModel`, so a pair of `ChangeListener`s forwards the value between it and the `BoundedRangeModel` in both directions.
+    - Calling `setValue(...)` with an unchanged value does not fire an event, so the two-way listeners never loop.
+- Dragging starts only when the left mouse button is pressed on the handle; `model.setValueIsAdjusting(true)` tells the `JSlider` and other listeners that the value is being adjusted.
+    - The handle circle is rebuilt from the current model value by `createHandleShape(...)` both when painting and when hit-testing, so no stored shape can go stale.
+    - A separate `dragging` flag tracks whether the dial itself is being dragged, so the shared model's `valueIsAdjusting` state cannot accidentally start or end a dial drag.
+    - `mousePressed` records the difference between the model value and the pointer angle (`dragOffset`), and `mouseDragged` adds that offset to the current pointer angle so the handle does not jump to the mouse cursor.
+    - The angle is computed with `Math.atan2(x, -y)` so that 12 o'clock is 0° and clockwise is positive, normalized to `[0, 360)`, and then applied with `model.setValue(...)`.
+- When the mouse hovers over the handle, its border color changes and the cursor switches to `Cursor.HAND_CURSOR`; the cursor and repaint are updated only when the hover state actually changes. A `MouseWheelListener` also lets you change the angle with the mouse wheel; like dragging, it wraps around via `normalizeDegrees(...)`, so `359°` steps to `0°` and `0°` steps back to `359°`.
+- To support dark themes, the panel keeps its default background; the labels and tick marks use the color returned by `UIManager.getColor("Label.foreground")`, and the dial face is filled with a color halfway between the background and that label color.
+    - The tick marks are painted as dots outside the ring every `30°`, with slightly larger dots at `0°`, `90°`, `180°`, and `270°`.
+    - The handle sits inside the ring and is filled with a `LinearGradientPaint` derived from the face color, dark at the top-left and light at the bottom-right, giving it a dimpled look.
+- The `0°`, `90°`, `180°`, and `270°` labels are painted outside the tick dots, offset by half the text width or height along the corresponding radial direction so they never overlap the dots.
+}}
+
+* Reference [#reference]
+- [[JPanelに描画したダイヤルのハンドルをマウスドラッグで回転し時刻を選択する>Swing/DialTimePicker]]
+- [[Mouseで画像を移動、回転>Swing/MouseDrivenImageRotation]]
+- [[JLabelとIconで作成した検索位置表示バーをマウスで操作する>Swing/BoundedRangeModel]]
+
+* Comment [#comment]
+#comment
+#comment

@@ -2,14 +2,21 @@
 category: swing
 folder: HyperlinkHeaderCellRenderer
 title: JTableHeaderをリンク風に表示しセル内余白のクリックを無効にする
+title-en: Display JTableHeader text like a link and disable clicks on the cell margins
 tags: [JTableHeader, JTable, TableCellRenderer]
 author: aterai
 pubdate: 2022-07-25T03:34:19+09:00
 description: JTableHeaderの列文字列をリンク風に表示し、そのリンク以外のセル内余白をクリックしても列ソートを実行しないよう設定します。
+summary-ja: JTableHeaderの列文字列をリンク風に表示し、そのリンク以外のセル内余白をクリックしても列ソートを実行しないよう設定します。
+summary-en: Display the column text of a JTableHeader like a link, and prevent sorting when the cell margins outside the link are clicked.
 image: https://drive.google.com/uc?id=15xkCkHGxacN_pZ9_LxvArcHbHTdXsA1B
 ---
 * Summary [#summary]
 `JTableHeader`の列文字列をリンク風に表示し、そのリンク以外のセル内余白をクリックしても列ソートを実行しないよう設定します。
+
+#en{{
+Display the column text of a `JTableHeader` like a link, and prevent sorting when the cell margins outside the link are clicked.
+}}
 
 #download(https://drive.google.com/uc?id=15xkCkHGxacN_pZ9_LxvArcHbHTdXsA1B)
 
@@ -146,7 +153,7 @@ class HyperlinkHeaderCellRenderer
 
 * Description [#description]
 - `TableCellRenderer#getTableCellRendererComponent(...)`をオーバーライド
--- マウスカーソルが列文字列上に存在する場合は`html`の`<u>`タグで列文字列下線を引く
+-- マウスカーソルが列文字列上に存在する場合は`html`の`<u>`タグで列文字列に下線を引く
 --- [[JTableのセル内でリンクだけHover可能にする>Swing/PointInsidePrefSize]]
 -- ソートキー状態も列文字列の末尾に`<small>▾`などを追加して表示
 --- [[JTableの複数キーを使ったソートをヘッダに表示する>Swing/MultisortHeaderRenderer]]
@@ -157,6 +164,21 @@ class HyperlinkHeaderCellRenderer
 - `SwingUtilities.layoutCompoundLabel(...)`
 -- マウスカーソルが列文字列上に存在するかどうかは`SwingUtilities.layoutCompoundLabel(...)`メソッドで取得した文字列領域を使用して判断する
 -- `DefaultTableCellRenderer`が`JLabel`を継承しているので`SwingUtilities.layoutCompoundLabel(...)`メソッドで文字列領域が取得可能
+
+#en{{
+- Overrides `TableCellRenderer#getTableCellRendererComponent(...)`
+    - When the mouse cursor is over the column text, the text is underlined with the `html` `<u>` tag
+        - [[JTableのセル内でリンクだけHover可能にする>Swing/PointInsidePrefSize]]
+    - The sort key state is also displayed by appending `<small>▾` or similar to the end of the column text
+        - [[JTableの複数キーを使ったソートをヘッダに表示する>Swing/MultisortHeaderRenderer]]
+- Overrides `MouseInputListener#mouseClicked(...)`
+    - Sorting is initially disabled for all columns; only when the column text is clicked is the column made sortable, sorted with `RowSorter#toggleSortOrder(idx)`, and then immediately made unsortable again
+- Overrides `MouseInputListener#mouseMoved(...)`
+    - When the mouse cursor is over the column text, its column index is stored and the column header is repainted
+- `SwingUtilities.layoutCompoundLabel(...)`
+    - Whether the mouse cursor is over the column text is determined using the text area obtained with the `SwingUtilities.layoutCompoundLabel(...)` method
+    - Since `DefaultTableCellRenderer` extends `JLabel`, the text area can be obtained with the `SwingUtilities.layoutCompoundLabel(...)` method
+}}
 
 * Reference [#reference]
 - [[JTableのセルにHyperlinkを表示>Swing/HyperlinkInTableCell]]

@@ -1,56 +1,58 @@
 ---
 category: swing
 folder: TableCellHtmlHighlighter
-title: JTableのセル内文字列をHTMLタグを使用してハイライト
+title: JTableのセル内文字列をHTMLタグでハイライト
+title-en: Highlight text within JTable cells using HTML tags
 tags: [JTable, HTML, JLabel, TableCellRenderer, NimbusLookAndFeel]
 author: aterai
 pubdate: 2017-11-13T15:19:39+09:00
-description: JTableのセル内文字列をHTMLタグを使用して強調表示します。
+description: JTableのセルを検索し、一致した文字列をHTMLタグで強調表示します。
+summary-ja: JTableのセルを検索し、一致した文字列をHTMLタグで強調表示します。
+summary-en: Searches the cells of a JTable and highlights the matching text using HTML tags.
 image: https://drive.google.com/uc?id=1PqzXSbIvazI6-v8INSlkDS2FOv7LtY-u-Q
 ---
 * Summary [#summary]
-`JTable`のセル内文字列を`HTML`タグを使用して強調表示します。
+`JTable`のセルを検索し、一致した文字列を`HTML`タグで強調表示します。
+
+#en{{
+Searches the cells of a `JTable` and highlights the matching text using `HTML` tags.
+}}
 
 #download(https://drive.google.com/uc?id=1PqzXSbIvazI6-v8INSlkDS2FOv7LtY-u-Q)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class HighlightTableCellRenderer extends DefaultTableCellRenderer {
-  private static final String SPAN =
-    "%s<span style='color:#000000; background-color:#FFFF00'>%s</span>";
-  private String pattern = "";
-  private String prev;
+  private Pattern pattern = Pattern.compile("");
 
-  public boolean setPattern(String str) {
-    if (Objects.equals(str, pattern)) {
-      return false;
-    } else {
-      prev = pattern;
-      pattern = str;
-      return true;
-    }
+  public void setPattern(Pattern newPattern) {
+    pattern = newPattern;
   }
 
-  @Override public Component getTableCellRendererComponent(
-      JTable table, Object value, boolean isSelected, boolean hasFocus,
-      int row, int column) {
-    String txt = Objects.toString(value, "");
-    if (pattern != null && !pattern.isEmpty() && !Objects.equals(pattern, prev)) {
-      Matcher matcher = Pattern.compile(pattern).matcher(txt);
-      int pos = 0;
-      StringBuilder buf = new StringBuilder("<html>");
-      while (matcher.find(pos) && !matcher.group().isEmpty()) {
-        int start = matcher.start();
-        int end = matcher.end();
-        buf.append(String.format(
-            SPAN, txt.substring(pos, start), txt.substring(start, end)));
+  @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+    String txt = highlight(Objects.toString(value, ""));
+    return super.getTableCellRendererComponent(table, txt, isSelected, hasFocus, row, column);
+  }
+
+  private String highlight(String txt) {
+    Matcher matcher = pattern.matcher(txt);
+    StringBuilder buf = new StringBuilder(100);
+    buf.append("<html>");
+    int pos = 0;
+    while (matcher.find()) {
+      int start = matcher.start();
+      int end = matcher.end();
+      // Skip empty matches (e.g. "a*"), Matcher#find() advances past them by itself
+      if (end > start) {
+        buf.append(txt, pos, start)
+            .append("<span style='color:#000000; background-color:#FFFF00'>")
+            .append(txt, start, end)
+            .append("</span>");
         pos = end;
       }
-      buf.append(txt.substring(pos));
-      txt = buf.toString();
     }
-    super.getTableCellRendererComponent(table, txt, isSelected, hasFocus, row, column);
-    return this;
+    // Return the original text if there is nothing to highlight
+    return pos > 0 ? buf.append(txt.substring(pos)).toString() : txt;
   }
 }
 }}
@@ -58,10 +60,21 @@ class HighlightTableCellRenderer extends DefaultTableCellRenderer {
 * Description [#description]
 - 行のフィルタリング
 -- [[JTableの検索結果をRowFilterとHighlighterで強調表示する>Swing/TableHighlightRegexFilter]]と同様の`RowFilter.regexFilter(pattern)`で正規表現による絞り込みが可能
+-- 正規表現が不正な場合は検索欄の背景色を変更し、直前の有効なパターンでの絞り込みとハイライトを維持する
 - セル中文字列のハイライト
 -- [[JTableの検索結果をRowFilterとHighlighterで強調表示する>Swing/TableHighlightRegexFilter]]はセルレンダラーとして`JTextField`を使用し`JTextField#getHighlighter()#addHighlight(...)`でハイライト表示しているが、このサンプルでは`JLabel`を継承する`DefaultTableCellRenderer`に`HTML`タグを適用した文字列を生成することでハイライト表示
 --- ハイライトの背景色だけではなく文字色も変更可能なので、`JTable`のセル選択文字色、背景色にデフォルト色が使用可能
 --- 例えば`NimbusLookAndFeel`などのようにセルを選択すると文字色が白抜き反転される`LookAndFeel`で`JTextField#getHighlighter()#addHighlight(...)`を使用する場合、セル文字色を黒に固定してセル選択背景色をハイライト背景色より薄い色に変更するなどの対策が必要
+
+#en{{
+- Row filtering
+    - Rows can be filtered by a regular expression with `RowFilter.regexFilter(pattern)`, as in [[JTableの検索結果をRowFilterとHighlighterで強調表示する>Swing/TableHighlightRegexFilter]]
+    - When the regular expression is invalid, the background color of the search field changes, and the filter and highlights of the last valid pattern are kept
+- Highlighting text in cells
+    - [[JTableの検索結果をRowFilterとHighlighterで強調表示する>Swing/TableHighlightRegexFilter]] uses a `JTextField` as the cell renderer and highlights text with `JTextField#getHighlighter()#addHighlight(...)`, whereas this example highlights text by generating strings with `HTML` tags in a `DefaultTableCellRenderer`, which extends `JLabel`
+        - Since the text color as well as the background color of the highlight can be changed, the default cell selection foreground and background colors of the `JTable` can be used
+        - When `JTextField#getHighlighter()#addHighlight(...)` is used with a `LookAndFeel` such as `NimbusLookAndFeel`, in which the text color is inverted to white when a cell is selected, countermeasures are needed, such as fixing the cell text color to black and changing the cell selection background color to one lighter than the highlight background color
+}}
 
 * Reference [#reference]
 - [[JTableの検索結果をRowFilterとHighlighterで強調表示する>Swing/TableHighlightRegexFilter]]

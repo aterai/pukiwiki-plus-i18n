@@ -2,29 +2,46 @@
 category: swing
 folder: AnalogClock
 title: Timerを使用してJPanelにアナログ時計の針を描画する
+title-en: Use a Timer to draw the hands of an analog clock on a JPanel
 tags: [AffineTransform, JPanel, Animation, Clock]
 author: aterai
 pubdate: 2021-05-10T02:47:21+09:00
-description: javax.swing.Timerを使用して現在時刻の取得し、JPanel上にアナログ時計の針の描画します。
+description: javax.swing.Timerを使用して現在時刻を取得し、JPanel上にアナログ時計の針を描画します。
+summary-ja: javax.swing.Timerを使用して現在時刻を取得し、JPanel上にアナログ時計の針を描画します。
+summary-en: Use javax.swing.Timer to get the current time and draw the hands of an analog clock on a JPanel.
 image: https://drive.google.com/uc?id=1w1gUIi7WDcTNi9JItoyXPOorketpHDJW
 hreflang:
     href: https://java-swing-tips.blogspot.com/2021/05/drawing-analog-clock-hands-in-jpanel.html
     lang: en
 ---
 * Summary [#summary]
-`javax.swing.Timer`を使用して現在時刻の取得し、`JPanel`上にアナログ時計の針の描画します。
+`javax.swing.Timer`を使用して現在時刻を取得し、`JPanel`上にアナログ時計の針を描画します。
+
+#en{{
+Use `javax.swing.Timer` to get the current time and draw the hands of an analog clock on a `JPanel`.
+}}
 
 #download(https://drive.google.com/uc?id=1w1gUIi7WDcTNi9JItoyXPOorketpHDJW)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class AnalogClock extends JPanel {
-  protected LocalTime time = LocalTime.now(ZoneId.systemDefault());
-  protected final Timer timer = new Timer(200, e -> {
-    time = LocalTime.now(ZoneId.systemDefault());
-    repaint();
-  });
+  private static final int MINUTES_PER_HOUR = 60;
+  private static final int MIN_PER_MARKER = 5;
+  private static final double RAD_PER_MIN = 2d * Math.PI / MINUTES_PER_HOUR;
+  private static final double MIN_RADIUS = 1d;
+  private int secondOfDay = -1;
+  private double secondAngle;
+  private double minuteAngle;
+  private double hourAngle;
+  private final Timer timer = new Timer(200, e -> updateTime());
   private transient HierarchyListener listener;
+
+  protected AnalogClock() {
+    super();
+    // Update the hands immediately on start instead of waiting for the first delay
+    timer.setInitialDelay(0);
+  }
 
   @Override public void updateUI() {
     removeHierarchyListener(listener);
@@ -41,76 +58,131 @@ class AnalogClock extends JPanel {
     addHierarchyListener(listener);
   }
 
+  private void updateTime() {
+    int sec = LocalTime.now(ZoneId.systemDefault()).toSecondOfDay();
+    // The hands only move once per second, so skip repainting
+    // if the time has not changed since the previous Timer tick
+    if (sec != secondOfDay) {
+      secondOfDay = sec;
+      // Calculate the angle of rotation
+      secondAngle = sec % 60 * RAD_PER_MIN;
+      minuteAngle = sec / 60 % 60 * RAD_PER_MIN + secondAngle / 60d;
+      hourAngle = sec / 3600 % 12 * Math.PI / 6d + minuteAngle / 12d;
+      repaint();
+    }
+  }
+
   @Override protected void paintComponent(Graphics g) {
     Graphics2D g2 = (Graphics2D) g.create();
-    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    initRenderingHints(g2);
     Rectangle rect = SwingUtilities.calculateInnerArea(this, null);
+    paintBackground(g2, rect);
+    double radius = Math.min(rect.width, rect.height) / 2d - 10d;
+    // Skip drawing the dial if the panel is too small to contain it
+    if (radius >= MIN_RADIUS) {
+      g2.translate(rect.getCenterX(), rect.getCenterY());
+      paintHourMarkers(g2, radius);
+      paintHourHand(g2, radius, hourAngle);
+      paintMinuteHand(g2, radius, minuteAngle);
+      paintSecondHand(g2, radius, secondAngle);
+    }
+
+    g2.dispose();
+  }
+
+  private static void initRenderingHints(Graphics2D g2) {
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setRenderingHint(
+        RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+  }
+
+  private static void paintBackground(Graphics2D g2, Rectangle rect) {
     g2.setColor(Color.BLACK);
     g2.fill(rect);
-    double radius = Math.min(rect.width, rect.height) / 2d - 10d;
-    g2.translate(rect.getCenterX(), rect.getCenterY());
+  }
 
-    // Drawing the hour markers
-    double hourMarkerLen = radius / 6d - 10d;
+  private static void paintHourMarkers(Graphics2D g2, double radius) {
+    // Clamp to zero so that the markers do not stick out of the dial
+    double hourMarkerLen = Math.max(0d, radius / 6d - 10d);
     Shape hourMarker = new Line2D.Double(0d, hourMarkerLen - radius, 0d, -radius);
     Shape minuteMarker = new Line2D.Double(0d, hourMarkerLen / 2d - radius, 0d, -radius);
     AffineTransform at = AffineTransform.getRotateInstance(0d);
     g2.setStroke(new BasicStroke(2f));
     g2.setColor(Color.WHITE);
-    for (int i = 0; i < 60; i++) {
-      if (i % 5 == 0) {
+    for (int i = 0; i < MINUTES_PER_HOUR; i++) {
+      if (i % MIN_PER_MARKER == 0) {
         g2.draw(at.createTransformedShape(hourMarker));
       } else {
         g2.draw(at.createTransformedShape(minuteMarker));
       }
-      at.rotate(Math.PI / 30d);
+      at.rotate(RAD_PER_MIN);
     }
+  }
 
-    // Calculate the angle of rotation
-    double secondRot = time.getSecond() * Math.PI / 30d;
-    double minuteRot = time.getMinute() * Math.PI / 30d + secondRot / 60d;
-    double hourRot = time.getHour() * Math.PI / 6d + minuteRot / 12d;
-
-    // Drawing the hour hand
+  private static void paintHourHand(Graphics2D g2, double radius, double hourAngle) {
     double hourHandLen = radius / 2d;
     Shape hourHand = new Line2D.Double(0d, 0d, 0d, -hourHandLen);
-    g2.setStroke(new BasicStroke(8f));
-    g2.setPaint(Color.LIGHT_GRAY);
-    g2.draw(AffineTransform.getRotateInstance(hourRot).createTransformedShape(hourHand));
+    paintHand(g2, hourHand, 8f, Color.LIGHT_GRAY, hourAngle);
+  }
 
-    // Drawing the minute hand
+  private static void paintMinuteHand(Graphics2D g2, double radius, double minuteAngle) {
     double minuteHandLen = 5d * radius / 6d;
     Shape minuteHand = new Line2D.Double(0d, 0d, 0d, -minuteHandLen);
-    g2.setStroke(new BasicStroke(4f));
-    g2.setPaint(Color.WHITE);
-    g2.draw(AffineTransform.getRotateInstance(minuteRot).createTransformedShape(minuteHand));
+    paintHand(g2, minuteHand, 4f, Color.WHITE, minuteAngle);
+  }
 
-    // Drawing the second hand
+  private static void paintSecondHand(Graphics2D g2, double radius, double secondAngle) {
     double r = radius / 6d;
     double secondHandLen = radius - r;
     Shape secondHand = new Line2D.Double(0d, r, 0d, -secondHandLen);
-    g2.setPaint(Color.RED);
-    g2.setStroke(new BasicStroke(1f));
-    g2.draw(AffineTransform.getRotateInstance(secondRot).createTransformedShape(secondHand));
+    paintHand(g2, secondHand, 1f, Color.RED, secondAngle);
     g2.fill(new Ellipse2D.Double(-r / 4d, -r / 4d, r / 2d, r / 2d));
+  }
 
-    g2.dispose();
+  private static void paintHand(
+      Graphics2D g2, Shape hand, float strokeWidth, Color color, double angle) {
+    g2.setStroke(new BasicStroke(strokeWidth));
+    g2.setPaint(color);
+    g2.draw(AffineTransform.getRotateInstance(angle).createTransformedShape(hand));
   }
 }
 }}
 
 * Description [#description]
 - `javax.swing.Timer`
--- `200`ミリ秒ごとに`LocalTime.now(ZoneId.systemDefault())`で現在時刻を取得し、アナログ時計を描画する`JPanel`を`repaint()`メソッドで再描画
+-- `200`ミリ秒ごとに`LocalTime.now(ZoneId.systemDefault())`で現在時刻を取得し、前回から秒が変化した場合のみ針の回転角度を更新してアナログ時計を描画する`JPanel`を`repaint()`メソッドで再描画
+-- `Timer#setInitialDelay(0)`で初期遅延をなしに設定し、`JPanel`が表示された直後から現在時刻の針を描画
+-- `HierarchyListener`で`JPanel`の表示状態の変化を監視し、非表示になったら`Timer`を停止
 - 秒針(`second hand`)
 -- 時計盤の半径より少し短く太さ`1f`の`Line2D`を使用
--- この図形を`LocalTime#getSecond() * 2d * Math.PI / 60秒`だけ回転して描画
+-- この図形を`秒 * 2d * Math.PI / 60秒`だけ回転して描画
 - 長針(`minute hand`)
 -- 時計盤の半径の`5/6`の長さで太さ`4f`の`Line2D`を使用
--- この図形を`LocalTime#getMinute() * 2d * Math.PI / 60分`と`LocalTime#getSecond() * 2d * Math.PI / 60秒 / 60分`だけ回転して描画
+-- この図形を`分 * 2d * Math.PI / 60分`と`秒 * 2d * Math.PI / (60分 * 60秒)`だけ回転して描画
 - 短針(`hour hand`)
 -- 時計盤の半径の`1/2`の長さで太さ`8f`の`Line2D`を使用
--- この図形を`LocalTime#getHour() * 2d * Math.PI / 12時間`と`LocalTime#getMinute() * 2d * Math.PI / (12時間 * 60分)`だけ回転して描画
+-- この図形を`時 * 2d * Math.PI / 12時間`と`分 * 2d * Math.PI / (12時間 * 60分)`(+秒の分)だけ回転して描画
+- 時刻は`LocalTime#toSecondOfDay()`で取得した`0`時からの経過秒数から時、分、秒を計算
+- `JPanel`が小さすぎて時計盤の半径が`1`未満になる場合は時計盤を描画しない
+
+#en{{
+- `javax.swing.Timer`
+    - Every `200` milliseconds, get the current time with `LocalTime.now(ZoneId.systemDefault())`, and only when the second has changed since the previous tick, update the rotation angles of the hands and call `repaint()` on the `JPanel` that draws the analog clock
+    - Set the initial delay to zero with `Timer#setInitialDelay(0)` so that the hands show the current time as soon as the `JPanel` is displayed
+    - Monitor changes in the showing state of the `JPanel` with a `HierarchyListener` and stop the `Timer` when it is hidden
+- Second hand
+    - Use a `Line2D` with a stroke width of `1f` that is slightly shorter than the radius of the clock face
+    - Draw this shape rotated by `second * 2d * Math.PI / 60 seconds`
+- Minute hand
+    - Use a `Line2D` with a stroke width of `4f` that is `5/6` the length of the radius of the clock face
+    - Draw this shape rotated by `minute * 2d * Math.PI / 60 minutes` plus `second * 2d * Math.PI / (60 minutes * 60 seconds)`
+- Hour hand
+    - Use a `Line2D` with a stroke width of `8f` that is `1/2` the length of the radius of the clock face
+    - Draw this shape rotated by `hour * 2d * Math.PI / 12 hours` plus `minute * 2d * Math.PI / (12 hours * 60 minutes)` (plus the seconds portion)
+- The hour, minute, and second are calculated from the number of seconds since midnight obtained with `LocalTime#toSecondOfDay()`
+- If the `JPanel` is too small and the radius of the clock face is less than `1`, the clock face is not drawn
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/26211683/analog-clock-working-but-seconds-repainting java - Analog Clock working but seconds repainting - Stack Overflow]

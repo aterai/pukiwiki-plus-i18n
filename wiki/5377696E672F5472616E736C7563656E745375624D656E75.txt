@@ -2,14 +2,21 @@
 category: swing
 folder: TranslucentSubMenu
 title: JMenuなどから開くPopupMenuを半透明化
+title-en: Make PopupMenus opened from JMenus translucent
 tags: [JMenu, JMenuItem, JPopupMenu, Translucent]
 author: aterai
 pubdate: 2012-10-22T18:38:06+09:00
 description: JPopupMenuの親のJWindow、JMenuやJMenuItemなどを透明にして、JPopupMenuを半透明にします。
+summary-ja: JPopupMenuの親のJWindow、JMenuやJMenuItemなどを透明にして、JPopupMenuを半透明にします。
+summary-en: Makes a JPopupMenu translucent by making its parent JWindow and its JMenus, JMenuItems, and so on transparent.
 image: https://lh5.googleusercontent.com/-MKRZgWcSrRw/UIT3NRGfX9I/AAAAAAAABUk/fOYdfJmIt4g/s800/TranslucentSubMenu.png
 ---
 * Summary [#summary]
 `JPopupMenu`の親の`JWindow`、`JMenu`や`JMenuItem`などを透明にして、`JPopupMenu`を半透明にします。
+
+#en{{
+Makes a `JPopupMenu` translucent by making its parent `JWindow` and its `JMenu`s, `JMenuItem`s, and so on transparent.
+}}
 
 #download(https://lh5.googleusercontent.com/-MKRZgWcSrRw/UIT3NRGfX9I/AAAAAAAABUk/fOYdfJmIt4g/s800/TranslucentSubMenu.png)
 
@@ -92,6 +99,12 @@ class TransparentMenu extends JMenu {
 
 - [http://today.java.net/pub/a/today/2008/03/18/translucent-and-shaped-swing-windows.html Translucent and Shaped Swing Windows | Java.net] を参考に `PopupFactory#getPopup(...)`をオーバーライドし、常に`JPopupMenu`(半透明)の親に`JWindow`(完全に透明、`Heavy weight`)を使用するように設定
 
+#en{{
+In the example above, `TransparentMenu`, which extends `JMenu`, is created to make the `JMenu` itself and its child `JMenuItem`s transparent. The `JPopupMenu` opened from the `JMenu` is also made translucent using [[JPopupMenuを半透明にする>Swing/TranslucentPopupMenu]].
+
+- Based on [http://today.java.net/pub/a/today/2008/03/18/translucent-and-shaped-swing-windows.html Translucent and Shaped Swing Windows | Java.net], `PopupFactory#getPopup(...)` is overridden so that a `JWindow` (completely transparent, `Heavy weight`) is always used as the parent of the `JPopupMenu` (translucent)
+}}
+
 #code{{
 PopupFactory.setSharedInstance(new TranslucentPopupFactory());
 // ...
@@ -119,6 +132,23 @@ class TranslucentPopupFactory extends PopupFactory {
  javax.swing.JPanel: true
  javax.swing.JLayeredPane: false
  javax.swing.JRootPane: true
+
+#en{{
+- In [[JPopupMenuを半透明にする>Swing/TranslucentPopupMenu]], the `JPopupMenu#show(...)` method is overridden to make the window transparent with `JWindow#setBackground(ALPHA_ZERO)` and so on (the `JPopupMenu` is translucent) only when the popup extends beyond the parent frame and a `Heavy weight` `JWindow` becomes the parent of the `JPopupMenu`
+    - In `1.7.0_06` and earlier, submenus may not become translucent, perhaps because of [https://bugs.openjdk.org/browse/JDK-7156657 Bug ID: 7156657 Version 7 doesn't support translucent popup menus against a translucent window]
+    - This bug has no effect when `PopupFactory.setSharedInstance(new TranslucentPopupFactory())` is used
+    - Apart from this possible bug, when making submenus translucent with [[JPopupMenuを半透明にする>Swing/TranslucentPopupMenu]], note the opacity (`isOpaque()`) of the `ContentPane` and `JRootPane` of the `JWindow` used for the `Heavy weight` `JPopupMenu`
+
+ HeavyWeightWindow: win0, JPopupMenu: base
+ javax.swing.JPanel: false
+ javax.swing.JLayeredPane: false
+ javax.swing.JRootPane: false
+
+ HeavyWeightWindow: win1, JPopupMenu: sub
+ javax.swing.JPanel: true
+ javax.swing.JLayeredPane: false
+ javax.swing.JRootPane: true
+}}
 
 #code{{
 class TranslucentPopupMenu extends JPopupMenu {

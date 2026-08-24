@@ -2,14 +2,21 @@
 category: swing
 folder: FileListFlavor
 title: Fileのドラッグ＆ドロップ
+title-en: File drag and drop
 tags: [DragAndDrop, JTable, DropTargetListener, TransferHandler]
 author: aterai
 pubdate: 2005-06-20T11:06:07+09:00
 description: WindowsなどからファイルをJTableにドラッグ＆ドロップします。
+summary-ja: WindowsなどからファイルをJTableにドラッグ＆ドロップします。
+summary-en: Drag and drop files from Windows or other operating systems into the JTable.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTMhxsIIsI/AAAAAAAAAZU/iZ6Pn8yTFFM/s800/FileListFlavor.png
 ---
 * Summary [#summary]
 `Windows`などからファイルを`JTable`にドラッグ＆ドロップします。
+
+#en{{
+Drag and drop files from Windows or other operating systems into the `JTable`.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTMhxsIIsI/AAAAAAAAAZU/iZ6Pn8yTFFM/s800/FileListFlavor.png)
 
@@ -17,46 +24,66 @@ image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTMhxsIIsI/AAAAAAAAAZU/iZ
 #code(link){{
 FileModel model = new FileModel();
 JTable table = new JTable(model);
-DropTargetListener dtl = new DropTargetAdapter() {
-  @Override public void dragOver(DropTargetDragEvent dtde) {
-    if (dtde.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-      dtde.acceptDrag(DnDConstants.ACTION_COPY);
-      return;
-    }
-    dtde.rejectDrag();
+DropTargetListener dtl = new FileDropTargetAdapter(model);
+new DropTarget(table, DnDConstants.ACTION_COPY, dtl, true);
+// ...
+class FileDropTargetAdapter extends DropTargetAdapter {
+  private final FileModel model;
+
+  protected FileDropTargetAdapter(FileModel model) {
+    super();
+    this.model = model;
   }
 
-  @Override public void drop(DropTargetDropEvent dtde) {
+  @Override public void dragOver(DropTargetDragEvent e) {
+    if (e.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+      e.acceptDrag(DnDConstants.ACTION_COPY);
+    } else {
+      e.rejectDrag();
+    }
+  }
+
+  @Override public void drop(DropTargetDropEvent e) {
     try {
-      if (dtde.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-        dtde.acceptDrop(DnDConstants.ACTION_COPY);
-        Transferable transferable = dtde.getTransferable();
-        List list = (List) transferable.getTransferData(
-            DataFlavor.javaFileListFlavor);
-        for (Object o: list) {
+      if (e.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+        e.acceptDrop(DnDConstants.ACTION_COPY);
+        Transferable t = e.getTransferable();
+        List<?> list = (List<?>) t.getTransferData(DataFlavor.javaFileListFlavor);
+        for (Object o : list) {
           if (o instanceof File) {
-            File file = (File) o;
-            model.addFileName(
-                new FileName(file.getName(), file.getAbsolutePath()));
+            model.addPath(((File) o).toPath());
           }
         }
-        dtde.dropComplete(true);
-        return;
+        e.dropComplete(true);
+      } else {
+        e.rejectDrop();
       }
     } catch (UnsupportedFlavorException | IOException ex) {
-      ex.printStackTrace();
+      // The drop has already been accepted, so report the failure instead of rejecting it
+      e.dropComplete(false);
     }
-    dtde.rejectDrop();
   }
-};
-new DropTarget(table, DnDConstants.ACTION_COPY, dtl, true);
+}
 }}
 
 * Description [#description]
 - `Windows`のファイルエクスプローラなどからファイルを選択(複数選択可)、ドラッグ、`JTable`上にドロップでファイル名などを一覧表示
 - ドロップされた`DataFlavor`が`DataFlavor.javaFileListFlavor`の場合のみ、これをファイルとして処理する`DropTargetListener`を作成
-- `JDK 1.6.0`以降では以下のような`TransferHandler`が使用可能
+- ドロップ受け入れ後にデータの取得に失敗した場合は`rejectDrop()`ではなく`dropComplete(false)`でドロップ失敗を通知
+- `FileModel`の「Name」、「Full Path」列は`getColumnClass()`で`String.class`を返すので、`Path`ではなく文字列に変換して追加
+-- `JTable#setAutoCreateRowSorter(true)`で作成される`TableRowSorter`は`String`型の列を`Collator`で比較するため、`Path`のままではソート時に`ClassCastException`が発生する
+- `JDK 1.6.0`以降では`TransferHandler`を使用してファイルのドロップを処理することも可能
 -- [[JTableでファイルとディレクトリを別々にソート>Swing/FileDirectoryComparator]]に移動
+
+#en{{
+- Select files (multiple selection allowed) in Windows File Explorer or similar, drag them, and drop them onto the `JTable` to list their file names and paths
+- Create a `DropTargetListener` that processes the dropped data as files only when its `DataFlavor` is `DataFlavor.javaFileListFlavor`
+- If retrieving the data fails after the drop has been accepted, notify the failure with `dropComplete(false)` instead of `rejectDrop()`
+- Since `getColumnClass()` of `FileModel` returns `String.class` for the "Name" and "Full Path" columns, the values are added as strings instead of `Path` objects
+    - The `TableRowSorter` created by `JTable#setAutoCreateRowSorter(true)` compares `String` columns with a `Collator`, so leaving them as `Path` objects causes a `ClassCastException` when sorting
+- Since `JDK 1.6.0`, file drops can also be handled with a `TransferHandler`
+    - Moved to [[JTableでファイルとディレクトリを別々にソート>Swing/FileDirectoryComparator]]
+}}
 
 * Reference [#reference]
 - [http://www5.big.or.jp/~tera/Labo/Java2/j2dnd.html Java2: WindowsからのDrag and Drop]

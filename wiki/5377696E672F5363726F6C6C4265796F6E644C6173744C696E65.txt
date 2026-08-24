@@ -2,10 +2,13 @@
 category: swing
 folder: ScrollBeyondLastLine
 title: JTextAreaの最終行を超えてスクロール可能にする
+title-en: Make JTextArea scrollable beyond the last line
 tags: [JScrollPane, JTextArea, JViewport]
 author: aterai
 pubdate: 2019-08-19T00:02:28+09:00
 description: JTextAreaの高さを拡張し、その最終行を超えてスクロール可能になるよう設定します。
+summary-ja: JTextAreaの高さを拡張し、その最終行を超えてスクロール可能になるよう設定します。
+summary-en: This expands the height of the JTextArea so that it can be scrolled beyond its last line.
 image: https://drive.google.com/uc?id=1_1B-E0sbvJ_4AiKUHMQMXYRsmUodk-BB
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/09/make-editable-jtextarea-scrollable.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTextArea`の高さを拡張し、その最終行を超えてスクロール可能になるよう設定します。
+
+#en{{
+This expands the height of the `JTextArea` so that it can be scrolled beyond its last line.
+}}
 
 #download(https://drive.google.com/uc?id=1_1B-E0sbvJ_4AiKUHMQMXYRsmUodk-BB)
 
@@ -29,6 +36,13 @@ JTextArea textArea = new JTextArea() {
     return d;
   }
 };
+
+JCheckBox check = new JCheckBox("editable", true);
+check.addActionListener(e -> {
+  textArea.setEditable(check.isSelected());
+  // setEditable(...) does not revalidate, so recalculate the preferred height here
+  textArea.revalidate();
+});
 }}
 
 * Description [#description]
@@ -36,9 +50,21 @@ JTextArea textArea = new JTextArea() {
 -- メモ帳(`notepad.exe`)などの動作と同じ
 - `JTextArea#getPreferredSize()`メソッドをオーバーライドして`JViewport`の高さから`JTextArea`の一行分を除いた高さまで拡張し、最終行が表示上の先頭行になるまでスクロール可能に設定
 -- 上記のサンプルでは`JTextArea`が編集可能の場合、最終行を超えてスクロール可能に設定している
+-- `JTextArea#setEditable(...)`メソッドは再レイアウトを実行しないため、編集可能状態を切り替えた後で`JTextArea#revalidate()`を呼び出して推奨サイズを再計算する必要がある
 -- `Visual Studio Code`などのエディタのデフォルト？
--- `IntelliJ IDEA`ではエディタの設定から`Show virtual space at file bottom`で変更可能
+-- `IntelliJ IDEA`ではエディタの設定から`Show virtual space at the bottom of the file`で変更可能
 --- [https://stackoverflow.com/questions/36715803/scrolling-past-the-end-in-idea Scrolling past the end in IDEA - Stack Overflow]
+
+#en{{
+- By default, the preferred size of a `JTextArea` is determined by the last line of text, and the scrollable area extends up to that last line.
+    - This behaves the same as Notepad (`notepad.exe`) and similar applications.
+- By overriding the `JTextArea#getPreferredSize()` method, its height is extended to the height of the `JViewport` minus one line of the `JTextArea`, allowing scrolling until the last line appears at the top of the view.
+    - In the sample above, if the `JTextArea` is editable, it is configured to allow scrolling beyond the last line.
+    - Since the `JTextArea#setEditable(...)` method does not trigger a relayout, `JTextArea#revalidate()` must be called after toggling the editable state to recalculate the preferred size.
+    - Is this the default behavior in editors like `Visual Studio Code`?
+    - In `IntelliJ IDEA`, this can be changed via the editor settings under `Show virtual space at the bottom of the file`
+        - [Scrolling past the end in IDEA - Stack Overflow](https://stackoverflow.com/questions/36715803/scrolling-past-the-end-in-idea)
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/32679335/java-jtextarea-allow-scrolling-beyond-end-of-text swing - Java JTextArea allow scrolling beyond end of text - Stack Overflow]

@@ -2,72 +2,191 @@
 category: swing
 folder: OverTypeMode
 title: JTextAreaのキャレットを上書きモード対応にする
+title-en: Enable overwrite mode for the caret in JTextArea
 tags: [JTextArea, Caret]
 author: aterai
 pubdate: 2006-01-16T15:56:38+09:00
 description: JTextAreaにキャレット上の文字を上書きする上書きモードを追加します。
+summary-ja: JTextAreaにキャレット上の文字を上書きする上書きモードを追加します。
+summary-en: This adds an overwrite mode to JTextArea that overwrites the character on the caret.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQtaGO6gI/AAAAAAAAAgA/XPqHe-c_DUo/s800/OverTypeMode.png
 ---
 * Summary [#summary]
 `JTextArea`にキャレット上の文字を上書きする上書きモードを追加します。[https://community.oracle.com/tech/developers/discussion/1385467 JTextPane edit mode (insert or overwrite)???]のソースコードを変更して全角文字対応にしています。
 
+#en{{
+This adds an overwrite mode to `JTextArea` that overwrites the character on the caret. The source code of [https://community.oracle.com/tech/developers/discussion/1385467 JTextPane edit mode (insert or overwrite)???] is modified to support full-width characters.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQtaGO6gI/AAAAAAAAAgA/XPqHe-c_DUo/s800/OverTypeMode.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-// Paint a horizontal line the width of a column and 1 pixel high
-class OvertypeCaret extends DefaultCaret {
-  // The overtype caret will simply be a horizontal line
-  // one pixel high (once we determine where to paint it)
-  @Override public void paint(Graphics g) {
-    if (isVisible()) {
-      try {
-        JTextComponent component = getComponent();
-        TextUI mapper = component.getUI();
-        Rectangle r = mapper.modelToView(component, getDot());
-        g.setColor(component.getCaretColor());
-        int width = g.getFontMetrics().charWidth('w');
-        // 全角などに対応
-        if (isOvertypeMode()) {
-          int pos = getCaretPosition();
-          if (pos < getDocument().getLength()) {
-            if (getSelectedText() != null) {
-              width = 0;
-            } else {
-              String str = getText(pos, 1);
-              width = g.getFontMetrics().stringWidth(str);
-            }
-          }
-        } // ここまで追加
-        int y = r.y + r.height - 2;
-        g.drawLine(r.x, y, r.x + width - 2, y);
-      } catch (BadLocationException e) {}
+class OverTypeTextArea extends JTextArea {
+  private boolean overTypeMode = true;
+  private transient Caret defaultCaret;
+  private transient Caret overTypeCaret;
+
+  @Override public void updateUI() {
+    // The UI only replaces a caret that is null or a UIResource, so restore
+    // the default caret first to avoid keeping the OverTypeCaret as the default one
+    if (getCaret() instanceof OverTypeCaret) {
+      setCaret(defaultCaret);
+    }
+    super.updateUI();
+    // Deferred because this method is called from the super constructor
+    // before the field initializer of overTypeMode is executed
+    EventQueue.invokeLater(() -> {
+      // setCaretColor(Color.RED);
+      defaultCaret = getCaret();
+      overTypeCaret = new OverTypeCaret();
+      overTypeCaret.setBlinkRate(defaultCaret.getBlinkRate());
+      setOverTypeMode(overTypeMode);
+    });
+  }
+
+  public boolean isOverTypeMode() {
+    return overTypeMode;
+  }
+
+  /*
+   * Set the caret to use depending on over-type/insert mode
+   */
+  public void setOverTypeMode(boolean overType) {
+    this.overTypeMode = overType;
+    int pos = getCaretPosition();
+    setCaret(overType ? overTypeCaret : defaultCaret);
+    setCaretPosition(pos);
+  }
+
+  /*
+   * Returns the number of chars of the character at the given position
+   * that can be overwritten: 2 for a surrogate pair, 0 for a line feed
+   * or the end of the document, otherwise 1.
+   */
+  protected int getOverTypeLength(int pos) {
+    int len = Math.min(2, getDocument().getLength() - pos);
+    try {
+      int codePoint = len > 0 ? getText(pos, len).codePointAt(0) : '\n';
+      return codePoint == '\n' ? 0 : Character.charCount(codePoint);
+    } catch (BadLocationException ex) {
+      // should never happen
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+      wrap.initCause(ex);
+      throw wrap;
     }
   }
 
-  // Damage must be overridden whenever the paint method is overridden
-  // (The damaged area is the area the caret is painted in. We must
-  // consider the area for the default caret and this caret)
-  @Override protected synchronized void damage(Rectangle r) {
-    if (r != null) {
-      JTextComponent c = getComponent();
-      x = r.x;
-      y = r.y;
-      // width = c.getFontMetrics(c.getFont()).charWidth('w');
-      // 全角対応
-      width = c.getFontMetrics(c.getFont()).charWidth('あ');
-      height = r.height;
+  /*
+   * Override method from JComponent
+   */
+  @Override public void replaceSelection(String text) {
+    // Implement over-type mode by selecting the character at the current
+    // caret position (line feeds are not overwritten)
+    if (isOverTypeMode() && getSelectionStart() == getSelectionEnd()) {
+      int pos = getCaretPosition();
+      moveCaretPosition(pos + getOverTypeLength(pos));
+    }
+    super.replaceSelection(text);
+  }
+
+  /*
+   * Override method from JComponent
+   */
+  @Override protected void processKeyEvent(KeyEvent e) {
+    super.processKeyEvent(e);
+    // Handle release of Insert key to toggle over-type/insert mode
+    if (e.getID() == KeyEvent.KEY_RELEASED && e.getKeyCode() == KeyEvent.VK_INSERT) {
+      // Clear the selection, otherwise its highlight is left behind
+      // by the uninstalled caret
+      setCaretPosition(getCaretPosition());
+      setOverTypeMode(!isOverTypeMode());
       repaint();
+    }
+  }
+
+  /*
+   * Paint a horizontal line the width of a column and 1 pixel high
+   */
+  private final class OverTypeCaret extends DefaultCaret {
+    /*
+     * The over-type caret will simply be a horizontal line one pixel high
+     * (once we determine where to paint it)
+     */
+    @Override public void paint(Graphics g) {
+      if (isVisible()) {
+        try {
+          JTextComponent c = getComponent();
+          Rectangle r = c.getUI().modelToView(c, getDot());
+          // Java 9:
+          // Rectangle r = c.getUI().modelToView2D(c, getDot(), Position.Bias.Forward).getBounds();
+          g.setColor(c.getCaretColor());
+          int width = getOverTypeCaretWidth(g.getFontMetrics());
+          int y = r.y + r.height - 2;
+          g.drawLine(r.x, y, r.x + width - 2, y);
+        } catch (BadLocationException ex) {
+          // should never happen
+          RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+          wrap.initCause(ex);
+          throw wrap;
+        }
+      }
+    }
+
+    private int getOverTypeCaretWidth(FontMetrics fm) throws BadLocationException {
+      int pos = getDot();
+      int len = getDot() == getMark() ? getOverTypeLength(pos) : 0;
+      // A patch for full width characters and surrogate pairs
+      return len > 0 ? fm.stringWidth(getText(pos, len)) : fm.charWidth('w');
+    }
+
+    /*
+     * Damage must be overridden whenever the paint method is overridden
+     * (The damaged area is the area the caret is painted in. We must
+     * consider the area for the default caret and this caret)
+     */
+    // [UnsynchronizedOverridesSynchronized]
+    // Unsynchronized method damage overrides synchronized method in DefaultCaret
+    @SuppressWarnings("PMD.AvoidSynchronizedAtMethodLevel")
+    @Override protected synchronized void damage(Rectangle r) {
+      if (Objects.nonNull(r)) {
+        JTextComponent c = getComponent();
+        x = r.x;
+        y = r.y;
+        // width = c.getFontMetrics(c.getFont()).charWidth('w');
+        // A full width character is wider than 'w'
+        width = c.getFontMetrics(c.getFont()).charWidth('あ');
+        height = r.height;
+        // Repaint only the caret area instead of the whole component
+        repaint();
+      }
     }
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`DefaultCaret#paint(...)`メソッドなどをオーバーライドした上書きモード用の`Caret`を作成しKBD{Insert}キーでこの`Caret`を表示するモードに切り替えることができます。
+上記のサンプルでは、`DefaultCaret#paint(...)`メソッドなどをオーバーライドした上書きモード用の`Caret`を作成し、KBD{Insert}キーでこの`Caret`を表示する上書きモードと通常の挿入モードを切り替えることができます。
 
 - 上書きモード自体の動作は`JTextArea#replaceSelection(...)`メソッドをオーバーライドすることで実現
--- ここでキー入力を検知したとき次の文字までを選択置換する処理を実行
+-- 文字入力で選択範囲がない場合、キャレット位置の次の文字までを選択してから置換する
+-- 改行文字は上書きせず、サロゲートペアは`2`文字分を選択して`1`文字として上書きする
+- 上書きモード用`Caret`は、キャレット位置の文字の幅の下線として描画
+-- 全角文字の場合は全角文字幅、改行文字や文書末尾の場合は`w`の文字幅で描画する
+- `Look&Feel`変更時は`updateUI()`内で一旦デフォルトの`Caret`に戻してから`super.updateUI()`を呼び出す
+-- `BasicTextUI`は`null`か`UIResource`の`Caret`のみ置き換えるため、上書きモード用`Caret`のままだとそれがデフォルトの`Caret`として保存されてしまう
+
+#en{{
+In the above example, an overwrite mode `Caret` is created by overriding the `DefaultCaret#paint(...)` method and others, and the KBD{Insert} key toggles between the overwrite mode that displays this `Caret` and the normal insert mode.
+
+- The overwrite mode itself is implemented by overriding the `JTextArea#replaceSelection(...)` method
+    - When a character is typed without a selection, the next character at the caret position is selected and then replaced
+    - Line feeds are not overwritten, and a surrogate pair is selected as two chars and overwritten as one character
+- The overwrite mode `Caret` is painted as an underline with the width of the character at the caret position
+    - A full-width character uses its full width, and a line feed or the end of the document uses the width of `w`
+- When the `Look&Feel` is changed, `updateUI()` restores the default `Caret` before calling `super.updateUI()`
+    - Since `BasicTextUI` replaces only a `null` or `UIResource` `Caret`, the overwrite mode `Caret` would otherwise be saved as the default `Caret`
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/tech/developers/discussion/1385467 JTextPane edit mode (insert or overwrite)???]

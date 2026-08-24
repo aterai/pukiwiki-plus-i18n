@@ -2,14 +2,21 @@
 category: swing
 folder: TitledBorderBackground
 title: TitledBorderの背景色を設定する
+title-en: Set the background color of the TitledBorder
 tags: [TitledBorder, OverlayLayout, JLabel]
 author: aterai
 pubdate: 2022-06-13T00:28:07+09:00
-description: TitledBorderを背景色を変更する方法をテストします。
+description: TitledBorderの背景色を変更する方法をテストします。
+summary-ja: TitledBorderの背景色を変更する方法をテストします。
+summary-en: Test several ways to change the background color of the TitledBorder.
 image: https://drive.google.com/uc?id=1zy01CxlpcrOEL_AdTSgJlNpKaq75VB5f
 ---
 * Summary [#summary]
-`TitledBorder`を背景色を変更する方法をテストします。
+`TitledBorder`の背景色を変更する方法をテストします。
+
+#en{{
+Test several ways to change the background color of the `TitledBorder`.
+}}
 
 #download(https://drive.google.com/uc?id=1zy01CxlpcrOEL_AdTSgJlNpKaq75VB5f)
 
@@ -37,8 +44,21 @@ p1.setBorder(BorderFactory.createTitledBorder(title));
 -- `TitledBorder`を設定した`JPanel`の`paintComponent(...)`メソッドをオーバーライドし、`SwingUtilities.calculateInnerArea(...)`で`Border`を除いた領域を白で塗りつぶすよう設定
 -- [https://stackoverflow.com/questions/72578926/how-to-set-background-within-the-titled-border java - How to set background within the titled border? - Stack Overflow]
 
+#en{{
+- `Default TitledBorder`
+    - By default, the `JLabel` used by the `TitledBorder` returns `isOpaque() == true`, so the background color of the parent `JPanel`, not that of the `JPanel` with the `TitledBorder`, is displayed
+- `Transparent TitledBorder`
+    - Override the `paintComponent(...)` method of the `JPanel` with the `TitledBorder` to fill the area excluding the `Border`, obtained by `SwingUtilities.calculateInnerArea(...)`, with white
+    - [https://stackoverflow.com/questions/72578926/how-to-set-background-within-the-titled-border java - How to set background within the titled border? - Stack Overflow]
+}}
+
 - `Paint TitledBorder background`
 -- 上記の`Transparent TitledBorder`とは逆に`Border`を描画する領域のみ`TitledBorder`を設定した`JPanel`の背景を白で塗りつぶすよう設定
+
+#en{{
+- `Paint TitledBorder background`
+    - Contrary to the `Transparent TitledBorder` above, fill only the area where the `Border` is painted with the white background of the `JPanel` with the `TitledBorder`
+}}
 #code{{
 JPanel p2 = new JPanel() {
   @Override protected void paintComponent(Graphics g) {
@@ -55,34 +75,68 @@ JPanel p2 = new JPanel() {
 
 - `Override paintBorder`
 -- `TitledBorder#paintBorder(...)`をオーバーライドして`TitledBorder`の上辺のみ背景を白で塗りつぶすよう設定
+--- 塗りつぶす高さはタイトル文字列の高さを含む`TitledBorder#getBorderInsets(c).top`を使用
 -- `TitledBorder#isBorderOpaque(...)`はオーバーライドしても効果がない
+
+#en{{
+- `Override paintBorder`
+    - Override `TitledBorder#paintBorder(...)` to fill only the background of the top edge of the `TitledBorder` with white
+        - The fill height is `TitledBorder#getBorderInsets(c).top`, which includes the height of the title string
+    - Overriding `TitledBorder#isBorderOpaque(...)` has no effect
+}}
+#code{{
+JPanel p3 = new JPanel(new BorderLayout());
+p3.setBorder(new TitledBorder("Override paintBorder") {
+  @Override public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(Color.WHITE);
+    // The top inset includes the title height, so filling it paints
+    // only the top edge of the border, not the inner area
+    g2.fillRect(x, y, width, getBorderInsets(c).top);
+    g2.dispose();
+    super.paintBorder(c, g, x, y, width, height);
+  }
+
+  @Override public boolean isBorderOpaque() {
+    return false;
+  }
+});
+}}
 
 - `OverlayLayout + JLabel`
 -- `TitledBorder`のタイトルは空にして背景色を白に設定した`JLabel`を`OverlayLayout`で左上に配置
 -- `BorderFactory.createTitledBorder("<html><span style='background:white'>html TitledBorder")`のように`html`タグを使用してタイトルの背景色のみ変更する方法もある
 -- [[Borderの右下にJComponentを配置>Swing/RightAlignComponentBorder]]
 -- [[BorderにJComponentを配置>Swing/ComponentTitledBorder]]
+
+#en{{
+- `OverlayLayout + JLabel`
+    - Set an empty title to the `TitledBorder` and use `OverlayLayout` to place a `JLabel` with a white background in the upper left corner
+    - Alternatively, use `html` tags to change only the background color of the title, as in `BorderFactory.createTitledBorder("<html><span style='background:white'>html TitledBorder")`
+    - [[Borderの右下にJComponentを配置>Swing/RightAlignComponentBorder]]
+    - [[BorderにJComponentを配置>Swing/ComponentTitledBorder]]
+}}
 #code{{
 JLabel label = new JLabel(title, SwingConstants.LEADING);
 label.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
 label.setOpaque(true);
 label.setBackground(Color.WHITE);
-label.setAlignmentX(Component.LEFT_ALIGNMENT);
-label.setAlignmentY(Component.TOP_ALIGNMENT);
+label.setAlignmentX(LEFT_ALIGNMENT);
+label.setAlignmentY(TOP_ALIGNMENT);
 
 Box box = Box.createHorizontalBox();
 box.add(Box.createHorizontalStrut(8));
 box.add(label);
-box.setAlignmentX(Component.LEFT_ALIGNMENT);
-box.setAlignmentY(Component.TOP_ALIGNMENT);
+box.setAlignmentX(LEFT_ALIGNMENT);
+box.setAlignmentY(TOP_ALIGNMENT);
 
 int height = label.getPreferredSize().height / 2;
 Color color = new Color(0x0, true);
 Border b1 = BorderFactory.createMatteBorder(height, 2, 2, 2, color);
 Border b2 = BorderFactory.createTitledBorder("");
 p.setBorder(BorderFactory.createCompoundBorder(b1, b2));
-p.setAlignmentX(Component.LEFT_ALIGNMENT);
-p.setAlignmentY(Component.TOP_ALIGNMENT);
+p.setAlignmentX(LEFT_ALIGNMENT);
+p.setAlignmentY(TOP_ALIGNMENT);
 
 JPanel panel = new JPanel();
 panel.setLayout(new OverlayLayout(panel));

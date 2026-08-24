@@ -1,11 +1,14 @@
 ---
 category: swing
 folder: CalendarViewList
-title: JListで月のカーソルキー移動や、週を跨いた日付を範囲選択が可能なカレンダーを作成する
+title: JListで月のカーソルキー移動や、週を跨いだ日付の範囲選択が可能なカレンダーを作成する
+title-en: Create a calendar using JList that allows moving between months with the cursor keys and selecting a date range that spans across weeks
 tags: [JList, LocalDate, ListModel, Calendar]
 author: aterai
 pubdate: 2018-02-05T15:56:39+09:00
 description: JListを使用してカーソルキーで次の週や月に移動したり、週を跨いだLocalDate日付の範囲選択が可能なカレンダーを作成します。
+summary-ja: JListを使用してカーソルキーで次の週や月に移動したり、週を跨いだLocalDate日付の範囲選択が可能なカレンダーを作成します。
+summary-en: Create a calendar using JList that allows moving to the next week or month with the cursor keys and selecting a range of LocalDate dates that spans across weeks.
 image: https://drive.google.com/uc?id=1_8OMdhND7t1WDGW6aZl-xq9BV3ZUKNtCWQ
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/02/create-range-selectable-calendar-with.html
@@ -14,39 +17,47 @@ hreflang:
 * Summary [#summary]
 `JList`を使用してカーソルキーで次の週や月に移動したり、週を跨いだ`LocalDate`日付の範囲選択が可能なカレンダーを作成します。
 
+#en{{
+Create a calendar using `JList` that allows moving to the next week or month with the cursor keys and selecting a range of `LocalDate` dates that spans across weeks.
+}}
+
 #download(https://drive.google.com/uc?id=1_8OMdhND7t1WDGW6aZl-xq9BV3ZUKNtCWQ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-public final LocalDate realLocalDate = LocalDate.now();
-public LocalDate currentLocalDate;
-public final Dimension size = new Dimension(40, 26);
+class MonthList extends JList<LocalDate> {
+  private final LocalDate realLocalDate = LocalDate.now(ZoneId.systemDefault());
+  private LocalDate currentLocalDate;
 
-// ...
-JLabel yearMonthLabel = new JLabel("", SwingConstants.CENTER);
-JList<LocalDate> monthList = new JList<LocalDate>(new CalendarViewListModel(realLocalDate)) {
+  protected MonthList() {
+    super();
+  }
+
   @Override public void updateUI() {
     setCellRenderer(null);
     super.updateUI();
-    setLayoutOrientation(JList.HORIZONTAL_WRAP);
+    setLayoutOrientation(HORIZONTAL_WRAP);
     setVisibleRowCount(CalendarViewListModel.ROW_COUNT); // ensure 6 rows in the list
-    setFixedCellWidth(size.width);
-    setFixedCellHeight(size.height);
-    setCellRenderer(new CalendarListRenderer<>());
+    setFixedCellWidth(WeekHeaderList.CELL_SIZE.width);
+    setFixedCellHeight(WeekHeaderList.CELL_SIZE.height);
+    setCellRenderer(new CalendarListRenderer());
     getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
   }
-};
 
-// ...
+  // ...
+}
+
 class CalendarViewListModel extends AbstractListModel<LocalDate> {
   public static final int ROW_COUNT = 6;
   private final LocalDate startDate;
-  private final WeekFields weekFields = WeekFields.of(Locale.getDefault());
+
   protected CalendarViewListModel(LocalDate date) {
     super();
     LocalDate firstDayOfMonth = YearMonth.from(date).atDay(1);
-    int dowv = firstDayOfMonth.get(weekFields.dayOfWeek()) - 1;
-    startDate = firstDayOfMonth.minusDays(dowv);
+    WeekFields weekFields = WeekFields.of(Locale.getDefault());
+    // dayOfWeek() is localized: 1 is the first day of the week for this locale
+    int daysFromWeekStart = firstDayOfMonth.get(weekFields.dayOfWeek()) - 1;
+    startDate = firstDayOfMonth.minusDays(daysFromWeekStart);
   }
 
   @Override public int getSize() {
@@ -69,17 +80,34 @@ class CalendarViewListModel extends AbstractListModel<LocalDate> {
 - `HORIZONTAL_WRAP`を指定した`JList`の場合、例えば右カーソルキーで土曜から日曜に移動できないため、デフォルトの`selectNextColumn`アクションではなく、以下のようなアクションを使用するようにマッピングを変更
 -- 現在の月内なら`HORIZONTAL_WRAP`を無視して、単純に次の日付に選択状態を移動
 -- 月表示を変更する必要がある場合は、移動先の月で次の日付に選択状態を移動
+- 上下カーソルキーの`selectPreviousRow`、`selectNextRow`アクションもラップして、先頭行で上キー、最終行で下キーを押した場合は前月、翌月の表示に切り替えて`7`日前、`7`日後の日付を選択
+-- それ以外の場合や選択状態が存在しない場合はデフォルトのアクションを実行
+
+#en{{
+The calendar week and date model is almost the same as [[Applying a LocalDate that takes locale into account to a JTable displays a calendar>Swing/CalendarViewTable]], but since the above sample uses `JList` instead of `JTable` for display, it is possible to move dates across weeks using the left and right cursor keys.
+
+- Set `JList#setLayoutOrientation(JList.HORIZONTAL_WRAP)` to use the "newspaper style" layout, in which cells flow horizontally first and then vertically
+- The cell size is fixed using the `JList#setFixedCellWidth(int)` and `JList#setFixedCellHeight(int)` methods
+- The number of cells before wrapping is specified by setting the number of visible rows with the `JList#setVisibleRowCount(int)` method
+    - A `JList` with `HORIZONTAL_WRAP` cannot wrap at a specified number of columns, so `JList#setVisibleRowCount(6)` is set on a fixed-size calendar of `7` columns and `6` rows so that it always displays `7` days per row
+- In a `JList` with `HORIZONTAL_WRAP`, for example, the right cursor key cannot move from Saturday to the following Sunday, so the key mapping is changed to use the following action instead of the default `selectNextColumn` action
+    - If the next date is within the current month view, ignore `HORIZONTAL_WRAP` and simply move the selection to the next date
+    - If the month view needs to be changed, move the selection to the next date in the destination month
+- The `selectPreviousRow` and `selectNextRow` actions for the up and down cursor keys are also wrapped, so that pressing the up key on the first row or the down key on the last row switches to the previous or next month and selects the date `7` days earlier or later
+    - Otherwise, or if there is no selection, the default action is executed
+}}
+
 #code{{
-monthList.getActionMap().put("selectNextIndex", new AbstractAction() {
+am.put("selectNextIndex", new AbstractAction() {
   @Override public void actionPerformed(ActionEvent e) {
     int index = monthList.getLeadSelectionIndex();
     if (index < monthList.getModel().getSize() - 1) {
       monthList.setSelectedIndex(index + 1);
     } else {
-      LocalDate d = monthList.getModel()
-        .getElementAt(monthList.getModel().getSize() - 1)
-        .plusDays(1);
-      updateMonthView(currentLocalDate.plusMonths(1));
+      int lastIndex = monthList.getModel().getSize() - 1;
+      LocalDate d = monthList.getModel().getElementAt(lastIndex).plusDays(1);
+      updateMonthView(
+          monthList, yearMonthLabel, monthList.getCurrentLocalDate().plusMonths(1));
       monthList.setSelectedValue(d, false);
     }
   }

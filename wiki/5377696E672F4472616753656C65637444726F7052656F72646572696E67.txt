@@ -2,10 +2,13 @@
 category: swing
 folder: DragSelectDropReordering
 title: JListのアイテムをラバーバンドで複数選択、ドラッグ＆ドロップで並べ替え
+title-en: Select multiple items in a JList with a rubber band and rearrange them by drag and drop
 tags: [JList, TransferHandler, DragAndDrop, GlassPane, MouseListener, MouseMotionListener]
 author: aterai
 pubdate: 2008-10-13T16:02:09+09:00
 description: JListのアイテムを、ラバーバンドで複数選択、ドラッグ＆ドロップで並べ替え可能にします。
+summary-ja: JListのアイテムを、ラバーバンドで複数選択、ドラッグ＆ドロップで並べ替え可能にします。
+summary-en: This example allows you to select multiple items in a JList with a rubber band and rearrange them by drag and drop.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTL3XY_VqI/AAAAAAAAAYQ/RFVaD4w5C9w/s800/DragSelectDropReordering.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/10/rubber-band-selection-drag-and-drop.html
@@ -14,29 +17,118 @@ hreflang:
 * Summary [#summary]
 `JList`のアイテムを、ラバーバンドで複数選択、ドラッグ＆ドロップで並べ替え可能にします。
 
+#en{{
+This example allows you to select multiple items in a `JList` with a rubber band and rearrange them by drag and drop.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTL3XY_VqI/AAAAAAAAAYQ/RFVaD4w5C9w/s800/DragSelectDropReordering.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JList list = new JList(model);
-list.setLayoutOrientation(JList.HORIZONTAL_WRAP);
-list.setVisibleRowCount(0);
-list.setFixedCellWidth(62);
-list.setFixedCellHeight(62);
-list.setCellRenderer(new IconListCellRenderer());
-RubberBandingListener rbl = new RubberBandingListener();
-list.addMouseMotionListener(rbl);
-list.addMouseListener(rbl);
-list.getSelectionModel().setSelectionMode(
-    ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-list.setTransferHandler(new ListItemTransferHandler());
-list.setDropMode(DropMode.INSERT);
+class ReorderableList<E extends ListItem> extends JList<E> {
+  private final Path2D rubberBand = new Path2D.Double();
+  private transient MouseInputListener rubberBanding;
+
+  // ...
+  @Override public void updateUI() {
+    setCellRenderer(null);
+    setTransferHandler(null);
+    removeMouseListener(rubberBanding);
+    removeMouseMotionListener(rubberBanding);
+    super.updateUI();
+    setLayoutOrientation(HORIZONTAL_WRAP);
+    setVisibleRowCount(0);
+    setFixedCellWidth(62);
+    setFixedCellHeight(62);
+    setCellRenderer(new ListItemListCellRenderer<>());
+    rubberBanding = new RubberBandingListener();
+    addMouseMotionListener(rubberBanding);
+    addMouseListener(rubberBanding);
+    getSelectionModel().setSelectionMode(
+        ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+    setTransferHandler(new ListItemTransferHandler());
+    setDropMode(DropMode.INSERT);
+  }
+
+  private final class RubberBandingListener extends MouseInputAdapter {
+    private final Point srcPoint = new Point();
+
+    @Override public void mouseDragged(MouseEvent e) {
+      JList<?> l = (JList<?>) e.getComponent();
+      if (!l.getDragEnabled()) {
+        Point dstPoint = e.getPoint();
+        rubberBand.reset();
+        rubberBand.moveTo(srcPoint.x, srcPoint.y);
+        rubberBand.lineTo(dstPoint.x, srcPoint.y);
+        rubberBand.lineTo(dstPoint.x, dstPoint.y);
+        rubberBand.lineTo(srcPoint.x, dstPoint.y);
+        rubberBand.closePath();
+        int[] indices = IntStream.range(0, l.getModel().getSize())
+            .filter(i -> rubberBand.intersects(l.getCellBounds(i, i)))
+            .toArray();
+        l.setSelectedIndices(indices);
+        l.repaint();
+      }
+    }
+
+    @Override public void mouseReleased(MouseEvent e) {
+      JList<?> l = (JList<?>) e.getComponent();
+      l.setFocusable(true);
+      rubberBand.reset();
+      l.setDragEnabled(!l.isSelectionEmpty());
+      l.repaint();
+    }
+
+    @Override public void mousePressed(MouseEvent e) {
+      JList<?> l = (JList<?>) e.getComponent();
+      int index = l.locationToIndex(e.getPoint());
+      Rectangle cell = l.getCellBounds(index, index);
+      if (cell != null && cell.contains(e.getPoint())) {
+        l.setFocusable(true);
+        // Update the selection index only when dragging is disabled
+        if (!l.getDragEnabled()) {
+          l.setSelectedIndex(index);
+        }
+      } else {
+        l.clearSelection();
+        l.getSelectionModel().setAnchorSelectionIndex(-1);
+        l.getSelectionModel().setLeadSelectionIndex(-1);
+        l.setFocusable(false);
+        l.setDragEnabled(false);
+      }
+      srcPoint.setLocation(e.getPoint());
+      l.repaint();
+    }
+  }
+}
+
+// ListItemTransferHandler
+@Override public int getSourceActions(JComponent c) {
+  int action = NONE;
+  if (c instanceof JList && !((JList<?>) c).isSelectionEmpty()) {
+    c.getRootPane().getGlassPane().setCursor(DragSource.DefaultMoveDrop);
+    action = MOVE;
+  }
+  return action;
+}
 }}
 
 * Description [#description]
 上記のサンプルは、[[JListのアイテムを範囲指定で選択>Swing/RubberBanding]]と[[TransferHandlerを使ったJListのドラッグ＆ドロップによる並べ替え>Swing/DnDReorderList]]を使用し、`JList`内のアイテムをラバーバンド範囲選択してドラッグ＆ドロップでそのアイテムの並べ替えを可能にしています。
 
+- アイテム以外の領域でマウスをプレスした場合は選択を解除し、`JList#setDragEnabled(false)`でドラッグ＆ドロップを無効にしてラバーバンドによる範囲選択を開始
+- マウスをリリースした時点でアイテムが選択されていれば`JList#setDragEnabled(true)`でドラッグ＆ドロップを有効化
+- `TransferHandler#getSourceActions(...)`で選択アイテムが存在しない場合は`TransferHandler.NONE`を返してドラッグを開始しないよう制限
 - `javax.swing.TransferHandler.TransferSupport`などを使用しているので`JDK 1.6.0`以上が必要
+
+#en{{
+The above example combines [[Select multiple items in a JList by dragging a rubber band>Swing/RubberBanding]] and [[Reorder JList items by drag and drop using TransferHandler>Swing/DnDReorderList]] so that items in the `JList` can be selected with a rubber band and rearranged by drag and drop.
+
+- When the mouse is pressed outside of any item, the selection is cleared, drag and drop is disabled with `JList#setDragEnabled(false)` and rubber band selection starts
+- When the mouse is released with some items selected, drag and drop is enabled with `JList#setDragEnabled(true)`
+- `TransferHandler#getSourceActions(...)` returns `TransferHandler.NONE` if no item is selected so that a drag does not start
+- Requires `JDK 1.6.0` or later because it uses `javax.swing.TransferHandler.TransferSupport` and so on
+}}
 
 * Reference [#reference]
 - [[TransferHandlerを使ったJListのドラッグ＆ドロップによる並べ替え>Swing/DnDReorderList]]
@@ -46,6 +138,6 @@ list.setDropMode(DropMode.INSERT);
 * Comment [#comment]
 #comment
 - Java勉強中の初心者です。コードの質問したいのですが、文字数がオーバーします・・・ -- &user(java勉強中の初心者); &new{2013-04-23 (火) 11:08:46};
--- コードだけどこか別の場所(`gist.github.com`など)に張り込んでリンクするといいかもしれません。 -- &user(aterai); &new{2013-04-23 (火) 12:15:08};
+-- コードだけどこか別の場所(`gist.github.com`など)に貼り込んでリンクするといいかもしれません。 -- &user(aterai); &new{2013-04-23 (火) 12:15:08};
 
 #comment

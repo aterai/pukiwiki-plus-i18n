@@ -2,15 +2,22 @@
 category: swing
 folder: DisableScrollDueToClickInTrack
 title: JSliderのトラックをクリックしても値の変更が発生しないように設定する
+title-en: Configure a JSlider so that clicking its track does not change its value
 tags: [JSlider, JLayer]
 author: aterai
 pubdate: 2016-10-10T01:47:45+09:00
 description: JSliderのノブのドラッグとカーソルキーでのみ値変更を許可し、トラックのマウスクリックによる値変更を無効にします。
+summary-ja: JSliderのノブのドラッグとカーソルキーでのみ値変更を許可し、トラックのマウスクリックによる値変更を無効にします。
+summary-en: Allows the value of a JSlider to be changed only by dragging its knob or using the cursor keys, and disables value changes caused by clicking its track.
 image: https://drive.google.com/uc?id=1ifIQLyAQgYQFw_5p3MbXRm4Z9j5VB33lSg
 
 ---
 * Summary [#summary]
 `JSlider`のノブのドラッグとカーソルキーでのみ値変更を許可し、トラックのマウスクリックによる値変更を無効にします。
+
+#en{{
+Allows the value of a `JSlider` to be changed only by dragging its knob or using the cursor keys, and disables value changes caused by clicking its track.
+}}
 
 #download(https://drive.google.com/uc?id=1ifIQLyAQgYQFw_5p3MbXRm4Z9j5VB33lSg)
 
@@ -37,6 +44,19 @@ slider.setUI(new MetalSliderUI() {
 -- `UIManager.put("Slider.onlyLeftMouseButtonDrag", false);`を設定し、かつマウスの右ボタンでノブのドラッグを可能に設定して`JLayer`を使用して左ボタンの押下を右ボタンの押下に入れ替える
 -- 参考: [[JSliderのノブをマウスの右ボタンで操作不可に設定する>Swing/OnlyLeftMouseButtonDrag]]
 -- トラックの右クリックは元々無効なので、この入れ替えによりトラックのクリックによる値変更は無効になる
+
+#en{{
+The example above uses the following `2` methods to prevent the value from changing when the track of a `Slider` is clicked with the mouse.
+
+- `Override TrackListener#shouldScroll(...): false`
+    - Overrides the `BasicSliderUI#createTrackListener(...)` method to create a `TrackListener` whose `shouldScroll(...)` method always returns `false`
+    - Even if the `BasicSliderUI#scrollDueToClickInTrack(...)` method is overridden to do nothing, a long press starts a `Timer` for scrolling, which calls methods such as `BasicSliderUI#scrollByBlock(...)` and changes the value
+- `JLayer + Slider.onlyLeftMouseButtonDrag: false`
+    - Sets `UIManager.put("Slider.onlyLeftMouseButtonDrag", false);` so that the knob can also be dragged with the right mouse button, and uses a `JLayer` to replace left button presses with right button presses
+    - Reference: [[JSliderのノブをマウスの右ボタンで操作不可に設定する>Swing/OnlyLeftMouseButtonDrag]]
+    - Right-clicking the track has no effect to begin with, so this replacement disables value changes caused by clicking the track
+}}
+
 #code{{
 class DisableLeftPressedLayerUI extends LayerUI<JSlider> {
   @Override public void installUI(JComponent c) {

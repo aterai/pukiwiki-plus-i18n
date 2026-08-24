@@ -2,14 +2,21 @@
 category: swing
 folder: UserObjectPersistence
 title: JTreeのノードに追加したJCheckBoxのチェック状態の保存と復元
+title-en: Save and restore the check state of JCheckBoxes added to JTree nodes
 tags: [JTree, JCheckBox, XMLEncoder, XMLDecoder]
 author: aterai
 pubdate: 2016-04-25T00:07:44+09:00
-description: JTreeのノードに追加したJCheckBoxのチェック状態など保持するUserObjectを永続化可能になるよう設定し、その保存と復元を行います。
+description: JTreeのノードに追加したJCheckBoxのチェック状態などを保持するUserObjectを永続化可能になるよう設定し、その保存と復元を行います。
+summary-ja: JTreeのノードに追加したJCheckBoxのチェック状態などを保持するUserObjectを永続化可能になるよう設定し、その保存と復元を行います。
+summary-en: Makes the UserObject that holds the check state and other data of a JCheckBox added to a JTree node persistent, and saves and restores it.
 image: https://lh3.googleusercontent.com/-Foeg7fF4Uj4/VxzbvHpNTUI/AAAAAAAAOTY/LnDkJRi6CtQXJcQAGJ2boc27LJrY_lT-QCCo/s800/UserObjectPersistence.png
 ---
 * Summary [#summary]
-`JTree`のノードに追加した`JCheckBox`のチェック状態など保持する`UserObject`を永続化可能になるよう設定し、その保存と復元を行います。
+`JTree`のノードに追加した`JCheckBox`のチェック状態などを保持する`UserObject`を永続化可能になるよう設定し、その保存と復元を行います。
+
+#en{{
+Makes the `UserObject` that holds the check state and other data of a `JCheckBox` added to a `JTree` node persistent, and saves and restores it.
+}}
 
 #download(https://lh3.googleusercontent.com/-Foeg7fF4Uj4/VxzbvHpNTUI/AAAAAAAAOTY/LnDkJRi6CtQXJcQAGJ2boc27LJrY_lT-QCCo/s800/UserObjectPersistence.png)
 
@@ -37,6 +44,16 @@ try {
 - チェック状態を表す`Status`は列挙型(`Enum`)で作成しているため`XMLEncoder`はデフォルトで永続化に対応
 -- `public`なクラスにしておく必要がある
 - 親ノードなどのチェック状態を更新する`TreeModelListener`は永続化していないので`XMLDecoder`で`DefaultTreeModel`を復元後に再度`addTreeModelListener(...)`で設定し直す必要がある
+
+#en{{
+In the example above, the `JTree` with check boxes used in [[JTreeのすべてのノードにJCheckBoxを追加する>Swing/CheckBoxNodeEditor]] and other examples is persisted together with its check states.
+
+- The `DefaultTreeModel` and `DefaultMutableTreeNode` of a `JTree` support `XMLEncoder` by default
+- The `CheckBoxNode` class, which holds the name and check state as the `UserObject`, does not support `XMLEncoder`, so the properties to be written out are specified with a `DefaultPersistenceDelegate`
+- `Status`, which represents the check state, is an enumerated type (`Enum`), so `XMLEncoder` supports persisting it by default
+    - It must be a `public` class
+- The `TreeModelListener` that updates the check state of parent nodes and others is not persisted, so it must be added again with `addTreeModelListener(...)` after the `DefaultTreeModel` is restored with `XMLDecoder`
+}}
 
 * Reference [#reference]
 - [[JTableのSortKeyを永続化し、ソート状態の保存と復元を行う>Swing/SortKeyPersistence]]

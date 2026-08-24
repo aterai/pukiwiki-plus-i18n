@@ -2,14 +2,21 @@
 category: swing
 folder: ComboBoxSelectNextPrevious
 title: JComboBoxの上下矢印キーによる選択移動アクションを変更する
+title-en: Change the selection actions of the up and down arrow keys in a JComboBox
 tags: [JComboBox, LookAndFeel, InputMap]
 author: aterai
 pubdate: 2024-06-24T00:29:41+09:00
 description: JComboBoxの上下矢印キーによる選択上下移動アクションがLookAndFeelごとに異なるのでこれを統一します。
+summary-ja: JComboBoxの上下矢印キーによる選択上下移動アクションがLookAndFeelごとに異なるのでこれを統一します。
+summary-en: Unifies the actions that move the selection up and down with the arrow keys in a JComboBox, because they differ for each LookAndFeel.
 image: https://drive.google.com/uc?id=17ce0OSRkHHvvMyxaQhIwckLzwHYcA5Ll
 ---
 * Summary [#summary]
 `JComboBox`の上下矢印キーによる選択上下移動アクションが`LookAndFeel`ごとに異なるのでこれを統一します。
+
+#en{{
+Unifies the actions that move the selection up and down with the arrow keys in a `JComboBox`, because they differ for each `LookAndFeel`.
+}}
 
 #download(https://drive.google.com/uc?id=17ce0OSRkHHvvMyxaQhIwckLzwHYcA5Ll)
 
@@ -20,9 +27,12 @@ JComboBox<LookAndFeelInfo> combo = new LookAndFeelComboBox(model) {
     super.updateUI();
     String name = getUI().getClass().getName();
     if (name.contains("MetalComboBoxUI") || name.contains("MotifComboBoxUI")) {
+      // The numeric keypad arrow keys are also bound to selectNext/selectPrevious
       InputMap im = getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
       im.put(KeyStroke.getKeyStroke("DOWN"), "selectNext2");
+      im.put(KeyStroke.getKeyStroke("KP_DOWN"), "selectNext2");
       im.put(KeyStroke.getKeyStroke("UP"), "selectPrevious2");
+      im.put(KeyStroke.getKeyStroke("KP_UP"), "selectPrevious2");
     }
   }
 };
@@ -30,14 +40,21 @@ JComboBox<LookAndFeelInfo> combo = new LookAndFeelComboBox(model) {
 
 * Description [#description]
 - `MetalLookAndFeel`、`MotifLookAndFeel`
--- デフォルトはKBD{↓}(`DOWN`)キーに`selectNext`アクション、KBD{↑}(`UP`)キーに`selectPrevious`アクションが割り当てられている
+-- デフォルトはKBD{↓}(`DOWN`、テンキーの`KP_DOWN`)キーに`selectNext`アクション、KBD{↑}(`UP`、`KP_UP`)キーに`selectPrevious`アクションが割り当てられている
 -- `selectNext`アクションはドロップダウンリストが表示されている場合は下のアイテムに選択を移動、非表示の場合はドロップダウンリストを開く(選択状態は変化しない)
 -- [[JComboBoxのドロップダウンリストを上矢印キーでも開くよう設定する>Swing/ShowPopupOnNavigation]]
+
+#en{{
+- `MetalLookAndFeel`, `MotifLookAndFeel`
+    - By default, the `selectNext` action is assigned to the <kbd>Down</kbd> (`DOWN`, numeric keypad `KP_DOWN`) key and the `selectPrevious` action to the <kbd>Up</kbd> (`UP`, `KP_UP`) key
+    - The `selectNext` action moves the selection to the next item if the drop-down list is visible, or opens the drop-down list if it is hidden (the selection does not change)
+    - [[JComboBoxのドロップダウンリストを上矢印キーでも開くよう設定する>Swing/ShowPopupOnNavigation]]
+}}
 
 #code{{
 // @see javax/swing/plaf/basic/BasicComboBoxUI.java
 else if (key == DOWN) {
-  if (comboBox.isShowing() ) {
+  if (comboBox.isShowing()) {
     if (comboBox.isPopupVisible()) {
       if (ui != null) {
         ui.selectNextPossibleValue();
@@ -49,12 +66,25 @@ else if (key == DOWN) {
 }
 }}
 
-- `BasicLookAndFeel`、`WindowsLookAndFeel`、`NimbusLookAndFeel`
--- デフォルトはKBD{↓}(`DOWN`)キーに`selectNext2`アクション、KBD{↑}(`UP`)キーに`selectPrevious2`アクションが割り当てられている
+- `WindowsLookAndFeel`、`NimbusLookAndFeel`
+-- デフォルトはKBD{↓}(`DOWN`、`KP_DOWN`)キーに`selectNext2`アクション、KBD{↑}(`UP`、`KP_UP`)キーに`selectPrevious2`アクションが割り当てられている
 -- `selectNext2`、`selectPrevious2`アクションではドロップダウンリストは開かずに選択アイテム移動が可能
 --- 編集可能な`JComboBox`や`JTable`のセルエディタとなる`JComboBox`の場合は`selectNext2`、`selectPrevious2`アクションでもドロップダウンリストが開く
 -- 上記のサンプル右側の`JComboBox`では`MetalLookAndFeel`、`MotifLookAndFeel`の場合も`InputMap#put(KeyStroke.getKeyStroke("DOWN"), "selectNext2")`などで上下矢印キーで`selectNext2`、`selectPrevious2`アクションを使用するよう変更
+--- テンキーの上下矢印キー(`KP_DOWN`、`KP_UP`)も同様に変更
+--- `JComboBox`自身の`InputMap`に追加したキー割り当ては`LookAndFeel`を変更しても残るが、他の`LookAndFeel`のデフォルトも`selectNext2`、`selectPrevious2`なので問題はない
 --- このため選択された`LookAndFeel`への`UIManager.setLookAndFeel(lookAndFeelName)`での切り替えがドロップダウンリストを開かずに上下矢印キーのみで可能になる
+
+#en{{
+- `WindowsLookAndFeel`, `NimbusLookAndFeel`
+    - By default, the `selectNext2` action is assigned to the <kbd>Down</kbd> (`DOWN`, `KP_DOWN`) key and the `selectPrevious2` action to the <kbd>Up</kbd> (`UP`, `KP_UP`) key
+    - The `selectNext2` and `selectPrevious2` actions move the selected item without opening the drop-down list
+        - For an editable `JComboBox` or a `JComboBox` used as a `JTable` cell editor, the drop-down list opens even with the `selectNext2` and `selectPrevious2` actions
+    - The `JComboBox` on the right side of the example above uses the `selectNext2` and `selectPrevious2` actions for the up and down arrow keys even in `MetalLookAndFeel` and `MotifLookAndFeel`, set with `InputMap#put(KeyStroke.getKeyStroke("DOWN"), "selectNext2")` and so on
+        - The up and down arrow keys on the numeric keypad (`KP_DOWN`, `KP_UP`) are changed in the same way
+        - The key bindings added to the `InputMap` of the `JComboBox` itself remain even after the `LookAndFeel` is changed, but this is not a problem because the other `LookAndFeel`s also use `selectNext2` and `selectPrevious2` by default
+        - This makes it possible to switch to the selected `LookAndFeel` with `UIManager.setLookAndFeel(lookAndFeelName)` using only the up and down arrow keys without opening the drop-down list
+}}
 
 #code{{
 // @see javax/swing/plaf/basic/BasicComboBoxUI.java

@@ -1,0 +1,244 @@
+---
+category: swing
+folder: MultiLevelStickyHeaderTree
+title: JTreeに多段階固定ヘッダを表示する
+title-en: Displays a multi-level sticky header for a JTree
+tags: [JTree, JLayer, TreePath, JScrollPane, JViewport]
+author: aterai
+pubdate: 2026-07-06T00:43:08+09:00
+description: JTreeの展開済み祖先ノードを固定ヘッダとしてJLayer上に重ねて描画します。
+summary-ja: JTreeの展開済み祖先ノードを固定ヘッダとしてJLayer上に重ねて描画します。
+summary-en: Render the expanded ancestor nodes of the JTree as a sticky header, overlaid on a JLayer.
+image: https://drive.google.com/uc?id=1PuWdKvhA6sdOpZZln-M24_5zvxspK6AH
+---
+* Summary [#summary]
+`JTree`の展開済み祖先ノードを固定ヘッダとして`JLayer`上に重ねて描画します。
+
+#en{{
+Render the expanded ancestor nodes of the JTree as a sticky header, overlaid on a JLayer.
+}}
+
+#download(https://drive.google.com/uc?id=1PuWdKvhA6sdOpZZln-M24_5zvxspK6AH)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class StickyHeaderTreeLayerUI extends LayerUI<JScrollPane> {
+  private static final int HEADER_HEIGHT = 24;
+  private static final int SHADOW_HEIGHT = 6;
+  private static final Color SHADOW_COLOR = new Color(0x40_00_00_00, true);
+  private static final Color TRANSPARENT = new Color(0x0, true);
+  private static final int DEPTH = 4;
+  private final List<TreePath> stickyPaths = new ArrayList<>();
+  private final List<Integer> pushOffsets = new ArrayList<>();
+  // Y-coordinate in the viewport of the nearest "next expanded sibling" of the
+  // sticky headers, or Integer.MAX_VALUE if there is none.
+  private int pushLimit = Integer.MAX_VALUE;
+
+  private void updateHeader(JTree tree) {
+    stickyPaths.clear();
+    pushOffsets.clear();
+    pushLimit = Integer.MAX_VALUE;
+
+    if (tree == null) {
+      return;
+    }
+
+    Rectangle viewRect = tree.getVisibleRect();
+    int topY = viewRect.y;
+    int topRow = tree.getClosestRowForLocation(viewRect.x, topY);
+    if (topRow < 0) {
+      return;
+    }
+
+    TreePath topPath = tree.getPathForRow(topRow);
+    if (topPath == null) {
+      return;
+    }
+
+    collectStickyPaths(tree, topPath);
+
+    if (!stickyPaths.isEmpty()) {
+      calculatePushOffsets(tree, viewRect.y);
+    }
+  }
+
+  private void collectStickyPaths(JTree tree, TreePath topPath) {
+    TreeModel model = tree.getModel();
+    TreePath current = topPath;
+    while (current != null) {
+      Object node = current.getLastPathComponent();
+      if (current.getParentPath() != null &&
+          !model.isLeaf(node) && tree.isExpanded(current)) {
+        stickyPaths.add(0, current);
+      }
+      current = current.getParentPath();
+    }
+  }
+
+  private void calculatePushOffsets(JTree tree, int topY) {
+    // The top of the nearest "next expanded sibling" of this header and of its
+    // ancestors: the next sibling of an ancestor also ends the subtree of this
+    // header, so it must push this header up as well.
+    int limit = Integer.MAX_VALUE;
+    for (int i = 0; i < stickyPaths.size(); i++) {
+      limit = Math.min(limit, getNextSiblingTop(tree, stickyPaths.get(i), topY));
+      // The amount that the sibling encroaches on the current header area.
+      int overlap = (i + 1) * HEADER_HEIGHT - limit;
+      pushOffsets.add(Math.min(Math.max(overlap, 0), HEADER_HEIGHT));
+    }
+    pushLimit = limit;
+  }
+
+  // Returns the Y-coordinate in the viewport of the "next expanded sibling"
+  // of the specified TreePath, or Integer.MAX_VALUE if there is none.
+  private static int getNextSiblingTop(JTree tree, TreePath path, int topY) {
+    return Optional.ofNullable(findNextExpandedSibling(tree, path))
+        .map(nextSibling -> tree.getRowBounds(tree.getRowForPath(nextSibling)))
+        .map(nr -> nr.y - topY)
+        .orElse(Integer.MAX_VALUE);
+  }
+
+  private static TreePath findNextExpandedSibling(JTree tree, TreePath path) {
+    TreePath parentPath = path.getParentPath();
+    if (parentPath == null) {
+      return null;
+    }
+    Object parent = parentPath.getLastPathComponent();
+    Object current = path.getLastPathComponent();
+    TreeModel model = tree.getModel();
+    int childCount = model.getChildCount(parent);
+    boolean found = false;
+    for (int i = 0; i < childCount; i++) {
+      Object child = model.getChild(parent, i);
+      if (found) {
+        TreePath siblingPath = parentPath.pathByAddingChild(child);
+        if (!model.isLeaf(child) && tree.isExpanded(siblingPath)) {
+          return siblingPath;
+        }
+      }
+      if (Objects.equals(child, current)) {
+        found = true;
+      }
+    }
+    return null;
+  }
+
+  @Override public void paint(Graphics g, JComponent c) {
+    super.paint(g, c);
+
+    JTree tree = getTree(c);
+    if (tree == null) {
+      return;
+    }
+
+    updateHeader(tree);
+
+    if (stickyPaths.isEmpty()) {
+      return;
+    }
+
+    Graphics2D g2 = (Graphics2D) g.create();
+    Toolkit toolkit = Toolkit.getDefaultToolkit();
+    Object hints = toolkit.getDesktopProperty("awt.font.desktophints");
+    if (hints instanceof Map) {
+      g2.addRenderingHints((Map<?, ?>) hints);
+    }
+
+    JScrollPane scroll = (JScrollPane) ((JLayer<?>) c).getView();
+    Rectangle viewport = scroll.getViewport().getBounds();
+    g2.clip(viewport);
+    int n = stickyPaths.size();
+
+    // The innermost header is always the lowest one, even while it is pushed up.
+    // The rows from the pushing sibling downwards are the JTree's own rows,
+    // so the sticky header area must end at the top of that sibling.
+    int bottom = Math.min(n * HEADER_HEIGHT - pushOffsets.get(n - 1), pushLimit);
+
+    Graphics2D g3 = (Graphics2D) g2.create();
+    g3.clipRect(viewport.x, viewport.y, viewport.width, bottom);
+    Rectangle r = new Rectangle(
+        viewport.x, viewport.y, viewport.width, HEADER_HEIGHT);
+    for (int i = n - 1; i >= 0; i--) {
+      TreePath path = stickyPaths.get(i);
+      r.y = viewport.y + i * HEADER_HEIGHT - pushOffsets.get(i);
+      paintStickyHeader(g3, tree, path, r, depthIndex(path));
+    }
+    g3.dispose();
+
+    paintShadow(g2, viewport, viewport.y + bottom);
+    g2.dispose();
+  }
+
+  // Draw one fixed header with the same background as the JTree
+  public static void paintStickyHeader(
+      Graphics2D g, JTree tree, TreePath path, Rectangle r, int depthIdx) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.clip(r);
+    g2.setPaint(tree.getBackground());
+    g2.fill(r);
+
+    // Get icon and text via TreeCellRenderer
+    Component c = getTreeCellRendererComponent(tree, path);
+
+    if (c instanceof JLabel) {
+      JLabel label = cloneLabel((JLabel) c, tree);
+      int leftChildIndent = UIManager.getInt("Tree.leftChildIndent");
+      int rightChildIndent = UIManager.getInt("Tree.rightChildIndent");
+      int indent = depthIdx * (leftChildIndent + rightChildIndent);
+      label.setSize(r.width - indent, r.height);
+      Rectangle rect = new Rectangle(r.x + indent, r.y, r.width - indent, r.height);
+      SwingUtilities.paintComponent(g2, label, new JPanel(), rect);
+    }
+    g2.dispose();
+  }
+
+  // Draw a gradient shadow below the sticky headers instead of border lines.
+  private static void paintShadow(Graphics2D g, Rectangle area, int y) {
+    g.setPaint(new GradientPaint(
+        0f, y, SHADOW_COLOR, 0f, y + SHADOW_HEIGHT, TRANSPARENT));
+    g.fillRect(area.x, y, area.width, SHADOW_HEIGHT);
+  }
+// ...
+}
+}}
+
+* Description [#description]
+- `JTree`に多段階固定ヘッダを表示する`LayerUI`を設定
+-- [[JListに固定ヘッダを実装する>Swing/StickyHeaderList]]
+-- `JViewport`に表示される最上行の`TreePath`から祖先を辿り、展開済みの祖先ノードをすべて固定ヘッダとして重ねて表示
+-- 各ヘッダは、自身または祖先と同じ深さの次の兄弟展開ノードが近づいたとき押し上げ効果を受ける
+- 上記の押し上げ効果は`stickyPaths`に集めた固定ヘッダ`TreePath`ごとに外側から順に以下の処理を行うことで表現する
+-- 1. 同じ`TreePath`の親の下にある次の展開済み兄弟`nextSibling`要素を探す
+-- 2. ここまでに見つかった`nextSibling`(祖先のものを含む)のビューポート内`y`座標の最小値を保持する
+--- 祖先の次の兄弟は内側のヘッダの部分木の終端でもあるため、内側のヘッダも同じ兄弟に押し上げられる
+-- 3. その`y`座標がヘッダの下端`(i + 1) * HEADER_HEIGHT`より上に来たら食い込み量を計算し、`pushOffsets.get(i)`として記録して`stickyPaths.get(i)`を上方向にずらす
+-- 4. 固定ヘッダの描画はその`y`座標でクリップし、次の兄弟ノードとそれより下の行は`JTree`自身の描画をそのまま表示する
+- 固定ヘッダの外観:
+-- 背景色は`JTree#getBackground()`と同じ色で塗りつぶし、ヘッダごとの境界線は描画しない
+-- 代わりに固定ヘッダ領域の直下へ半透明の黒から透明に変化する`GradientPaint`で影を描画して固定ヘッダが浮き上がっているように表示する([[JTextPaneにSticky Scrollのような固定行を表示する>Swing/StickyLinesTextPane]])
+--- 影の位置は「最も内側のヘッダの下端」と「次の兄弟ノードの上端」のうち小さい方で、スクロールに合わせて連続的に移動する
+
+#en{{
+- Set up a `LayerUI` that displays a multi-level sticky header on a `JTree`
+    - [Implement fixed headers in Jlist](StickyHeaderList.html)
+    - Traces ancestors from the top row's `TreePath` visible in the `JViewport`, overlaying all expanded ancestor nodes as sticky headers
+    - Each header receives a push-up effect when the next expanded sibling node of the same depth, or of one of its ancestors, approaches
+- The above push-up effect is achieved by performing the following process, from the outermost, for each sticky header `TreePath` collected in `stickyPaths`:
+    - 1. Find the next expanded sibling element `nextSibling` under the parent of the same `TreePath`
+    - 2. Keep the smallest `y` coordinate within the viewport of the `nextSibling` elements found so far, those of the ancestors included
+        - The next sibling of an ancestor also ends the subtree of an inner header, so the inner header is pushed up by the same sibling
+    - 3. If that `y` coordinate rises above the bottom of the header, `(i + 1) * HEADER_HEIGHT`, calculate the overlap amount, record it as `pushOffsets.get(i)`, and shift `stickyPaths.get(i)` upwards
+    - 4. The sticky headers are clipped at that `y` coordinate, so the next sibling node and the rows below it are shown as painted by the `JTree` itself
+- Appearance of the sticky headers:
+    - They are filled with the same color as `JTree#getBackground()`, and no border line is drawn for each header
+    - Instead, a shadow is drawn just below the sticky header area with a `GradientPaint` that changes from translucent black to transparent, so the sticky headers look raised ([Display sticky lines like Sticky Scroll in a JTextPane](StickyLinesTextPane.html))
+        - The shadow is at the smaller of the bottom of the innermost header and the top of the next sibling node, and moves continuously with scrolling
+}}
+
+* Reference [#reference]
+- [[JListに固定ヘッダを実装する>Swing/StickyHeaderList]]
+- [[JTreeのノードインデントを変更する>Swing/TreeChildIndent]]
+
+* Comment [#comment]
+#comment
+#comment

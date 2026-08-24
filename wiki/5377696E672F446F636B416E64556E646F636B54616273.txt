@@ -2,14 +2,21 @@
 category: swing
 folder: DockAndUndockTabs
 title: JTabbedPaneのタブのドラッグアウトで新規JFrameの作成と空JFrameの破棄を実行する
+title-en: Create a new JFrame and dispose of an empty JFrame by dragging tabs out of a JTabbedPane
 tags: [JTabbedPane, TransferHandler, DragAndDrop, JFrame]
 author: aterai
 pubdate: 2024-06-03T01:53:27+09:00
 description: JTabbedPaneのタブをJFrame外にドラッグアウトした場合はそのタブを含む新規JFrameを作成し、ドラッグ元のJTabbedPaneが空になる場合はその親JFrameごと破棄を実行します。
+summary-ja: JTabbedPaneのタブをJFrame外にドラッグアウトした場合はそのタブを含む新規JFrameを作成し、ドラッグ元のJTabbedPaneが空になる場合はその親JFrameごと破棄を実行します。
+summary-en: When a tab of a JTabbedPane is dragged out of the JFrame, creates a new JFrame containing that tab, and when the source JTabbedPane becomes empty, disposes of it together with its parent JFrame.
 image: https://drive.google.com/uc?id=16s-3Bs9AtEpgEPhbzapN4qIiwyGjH3K4
 ---
 * Summary [#summary]
 `JTabbedPane`のタブを`JFrame`外にドラッグアウトした場合はそのタブを含む新規`JFrame`を作成し、ドラッグ元の`JTabbedPane`が空になる場合はその親`JFrame`ごと破棄を実行します。
+
+#en{{
+When a tab of a `JTabbedPane` is dragged out of the `JFrame`, creates a new `JFrame` containing that tab, and when the source `JTabbedPane` becomes empty, disposes of it together with its parent `JFrame`.
+}}
 
 #download(https://drive.google.com/uc?id=16s-3Bs9AtEpgEPhbzapN4qIiwyGjH3K4)
 
@@ -17,35 +24,44 @@ image: https://drive.google.com/uc?id=16s-3Bs9AtEpgEPhbzapN4qIiwyGjH3K4
 #code(link){{
 protected TabTransferHandler() {
   super();
-  dialog.add(label);
-  dialog.setOpacity(.5f);
+  // The default DragSource is shared with other drags (e.g. text in a JTextArea),
+  // so update the location only while a tab is being dragged.
   DragSource.getDefaultDragSource().addDragSourceMotionListener(e -> {
-    Point pt = e.getLocation();
-    pt.translate(5, 5); // offset
-    dialog.setLocation(pt);
-    source.pointOnScreen.setLocation(pt);
+    if (isTabDragging() && source != null) {
+      Point pt = e.getLocation();
+      pt.translate(5, 5); // offset
+      window.setLocation(pt);
+      source.getPointOnScreen().setLocation(pt);
+    }
   });
+}
+
+private boolean isTabDragging() {
+  // The drag image window is displayable only between getSourceActions() and exportDone().
+  return window != null && window.isDisplayable();
 }
 
 @Override protected void exportDone(
     JComponent c, Transferable data, int action) {
   DnDTabbedPane src = (DnDTabbedPane) c;
-  if (src.pointOnScreen.x > 0) {
-    createNewFrame(src);
+  // exportDone(c, null, NONE) is also called when the drag does not start,
+  // in which case the drag image window has not been created.
+  if (isTabDragging()) {
+    if (src.isDraggedOut()) {
+      createNewFrame(src);
+    }
+    window.dispose();
   }
-  src.updateTabDropLocation(null, false);
-  src.repaint();
   if (src.getTabCount() == 0) {
     Optional.ofNullable(SwingUtilities.getWindowAncestor(src))
         .ifPresent(Window::dispose);
   }
-  if (mode == DragImageMode.HEAVYWEIGHT && dialog != null) {
-    dialog.dispose();
-  }
+  src.updateTabDropLocation(null, false);
+  src.repaint();
 }
 
 private static void createNewFrame(DnDTabbedPane src) {
-  int index = src.dragTabIndex;
+  int index = src.getDragTabIndex();
   final Component cmp = src.getComponentAt(index);
   // final Component tab = src.getTabComponentAt(index);
   final String title = src.getTitleAt(index);
@@ -62,7 +78,7 @@ private static void createNewFrame(DnDTabbedPane src) {
   try {
     tabs.getDropTarget().addDropTargetListener(listener);
   } catch (TooManyListenersException ex) {
-    ex.printStackTrace();
+    Logger.getGlobal().severe(ex::getMessage);
     UIManager.getLookAndFeel().provideErrorFeedback(tabs);
   }
   JFrame frame = new JFrame();
@@ -70,7 +86,8 @@ private static void createNewFrame(DnDTabbedPane src) {
   frame.getContentPane().add(
       new JLayer<>(tabs, new DropLocationLayerUI()));
   frame.setSize(320, 240);
-  frame.setLocation(src.pointOnScreen);
+  frame.setLocation(src.getPointOnScreen());
+  src.getPointOnScreen().setLocation(-1, -1);
   frame.setVisible(true);
   EventQueue.invokeLater(frame::toFront);
 }
@@ -80,13 +97,34 @@ private static void createNewFrame(DnDTabbedPane src) {
 - `JFrame`外へのタブドラッグアウトで新規`JFrame`作成と`JFrame`間でのタブ移動
 -- [[JTabbedPaneのタブがフレーム外にドロップされたら新規JFrameを作成する>Swing/DragDropEndNewFrame]]と同様に、タブドロップで空ファイルリストを`JFrame`外にコピーすることで新規`JFrame`と`JTabbedPane`を生成し、タブの移動を実行
 -- [[JLayerを使ってJTabbedPaneのタブの挿入位置を描画する>Swing/DnDLayerTabbedPane]]と同様に、`TransferHandler`を使用して異なる`JFrame`に配置された`JTabbedPane`間でのタブ移動を実行しているため、[[JTabbedPaneのタブがフレーム外にドロップされたら新規JFrameを作成する>Swing/DragDropEndNewFrame]]のように`DragSourceListener#dragDropEnd(DragSourceDropEvent e)`でドロップ終了時の位置をチェックするのではなく`DragSource.getDefaultDragSource().addDragSourceMotionListener(e-> ...)`でドラッグ中の画面でのカーソル位置を記録して`TransferHandler#exportDone(...)`実行時に新規`JFrame`を作成するかや、その座標に利用している
+-- タブが`JTabbedPane`にインポートされた場合は記録したカーソル位置を`(-1, -1)`にリセットし、`exportDone(...)`ではこの値かどうかで新規`JFrame`を作成するかを判断する
+--- マルチモニタ環境ではスクリーン座標が`0`や負の値になる場合があるため、`x > 0`のような判定は使用しない
+-- `DragSource.getDefaultDragSource()`は`JTextArea`のテキストドラッグなどでも共有されるため、ドラッグアイコン表示用の`JWindow`が表示中、すなわちタブのドラッグ中のみカーソル位置を記録する
 - 異なる`JFrame`間でのタブ移動
 -- ドロップ先の`JFrame`が前面にくるよう`Window#toFront()`を実行
 -- 異なる`JFrame`間でドラッグアイコンを表示するための`JWindow`を`JWindow#setVisible(...)`で表示・非表示するとすべての`JFrame`(`JFrame#setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE)`を設定)を閉じてもアプリケーションを終了することができなくなるので、ドラッグ開始時に`new JWindow()`で生成、終了時に`JWindow#dispose()`で破棄するよう変更
+-- ドラッグが開始されなかった場合も`exportDone(c, null, NONE)`が実行されるので、`JWindow`が表示中かをチェックしてから新規`JFrame`の作成や`JWindow`の破棄を実行する
 - 空`JFrame`の破棄
 -- `TransferHandler#exportDone(...)`実行時、ドラッグ元の`JTabbedPane`のタブ数が`0`になるかどうかをチェックして親`JFrame`と`JTabbedPane`の破棄を実行
 -- [[JLayerを使ってJTabbedPaneのタブの挿入位置を描画する>Swing/DnDLayerTabbedPane]]などとは異なり、ドラッグ元の`JTabbedPane`のタブ数が`1`でもドラッグ開始可能に変更している
 -- タブ内に配置したクローズボタンをクリックして`JTabbedPane`のタブ数が`0`になる場合の親`JFrame`破棄には対応していない
+
+#en{{
+- Creating a new `JFrame` by dragging a tab out of the `JFrame`, and moving tabs between `JFrame`s
+    - As in [[JTabbedPaneのタブがフレーム外にドロップされたら新規JFrameを作成する>Swing/DragDropEndNewFrame]], dropping a tab copies an empty file list outside the `JFrame`, which creates a new `JFrame` and `JTabbedPane` and moves the tab
+    - As in [[JLayerを使ってJTabbedPaneのタブの挿入位置を描画する>Swing/DnDLayerTabbedPane]], a `TransferHandler` is used to move tabs between `JTabbedPane`s placed in different `JFrame`s; therefore, instead of checking the drop location in `DragSourceListener#dragDropEnd(DragSourceDropEvent e)` as in [[JTabbedPaneのタブがフレーム外にドロップされたら新規JFrameを作成する>Swing/DragDropEndNewFrame]], the cursor location on the screen during the drag is recorded with `DragSource.getDefaultDragSource().addDragSourceMotionListener(e-> ...)` and used in `TransferHandler#exportDone(...)` to decide whether to create a new `JFrame` and to determine its location
+    - When the tab is imported into a `JTabbedPane`, the recorded cursor location is reset to `(-1, -1)`, and `exportDone(...)` decides whether to create a new `JFrame` by checking whether the location has this value
+        - Since screen coordinates can be `0` or negative in a multi-monitor environment, a check such as `x > 0` is not used
+    - Since `DragSource.getDefaultDragSource()` is also shared by other drags, such as dragging text in a `JTextArea`, the cursor location is recorded only while the `JWindow` that displays the drag icon is shown, that is, only while a tab is being dragged
+- Moving tabs between different `JFrame`s
+    - Call `Window#toFront()` so that the drop target `JFrame` comes to the front
+    - Showing and hiding the `JWindow` that displays the drag icon across different `JFrame`s with `JWindow#setVisible(...)` prevents the application from exiting even after all `JFrame`s (with `JFrame#setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE)` set) are closed, so the `JWindow` is created with `new JWindow()` when dragging starts and disposed of with `JWindow#dispose()` when it ends
+    - Since `exportDone(c, null, NONE)` is also called when the drag does not start, check whether the `JWindow` is shown before creating a new `JFrame` and disposing of the `JWindow`
+- Disposing of an empty `JFrame`
+    - In `TransferHandler#exportDone(...)`, check whether the number of tabs in the source `JTabbedPane` has become `0`, and if so, dispose of the parent `JFrame` and the `JTabbedPane`
+    - Unlike [[JLayerを使ってJTabbedPaneのタブの挿入位置を描画する>Swing/DnDLayerTabbedPane]] and others, dragging can start even if the source `JTabbedPane` has only `1` tab
+    - Disposing of the parent `JFrame` when the number of tabs becomes `0` by clicking the close button in a tab is not supported
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブがフレーム外にドロップされたら新規JFrameを作成する>Swing/DragDropEndNewFrame]]

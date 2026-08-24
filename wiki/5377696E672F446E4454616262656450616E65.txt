@@ -2,10 +2,13 @@
 category: swing
 folder: DnDTabbedPane
 title: JTabbedPaneのタブをドラッグ＆ドロップ
+title-en: Drag and drop tabs in a JTabbedPane
 tags: [JTabbedPane, DragAndDrop, GlassPane, DragGestureListener]
 author: aterai
 pubdate: 2004-09-27T11:54:33+09:00
 description: JTabbedPaneのタブをDrag&Dropで移動します。
+summary-ja: JTabbedPaneのタブをDrag&Dropで移動します。
+summary-en: Move the tabs of a JTabbedPane by dragging and dropping them.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTLjYzYe0I/AAAAAAAAAXw/nr90t9LvfMI/s800/DnDTabbedPane.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/04/drag-and-drop-tabs-in-jtabbedpane.html
@@ -14,71 +17,56 @@ hreflang:
 * Summary [#summary]
 `JTabbedPane`のタブを`Drag&Drop`で移動します。
 
+#en{{
+The tabs of a `JTabbedPane` can be moved by dragging and dropping them.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTLjYzYe0I/AAAAAAAAAXw/nr90t9LvfMI/s800/DnDTabbedPane.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 protected int getTargetTabIndex(Point glassPt) {
-  int count = getTabCount();
-  if (count == 0) {
-    return -1;
-  }
-
   Point tabPt = SwingUtilities.convertPoint(glassPane, glassPt, this);
-  boolean isHorizontal = isTopBottomTabPlacement(getTabPlacement());
-  for (int i = 0; i < count; ++i) {
-    Rectangle r = getBoundsAt(i);
-
-    // First half.
-    if (isHorizontal) {
-      r.width = r.width / 2 + 1;
-    } else {
-      r.height = r.height / 2 + 1;
-    }
-    if (r.contains(tabPt)) {
-      return i;
-    }
-
-    // Second half.
-    if (isHorizontal) {
-      r.x += r.width;
-    } else {
-      r.y += r.height;
-    }
-    if (r.contains(tabPt)) {
-      return i + 1;
-    }
-  }
-  Rectangle r = getBoundsAt(getTabCount() - 1);
-  r.translate(r.width * d.x / 2, r.height * d.y / 2);
-  return r.contains(tabPt) ? getTabCount() : -1;
+  int count = getTabCount();
+  // findFirst() is short-circuiting, so map(...) is evaluated
+  // only for the first tab that contains the point.
+  return IntStream.range(0, count)
+      .filter(i -> getBoundsAt(i).contains(tabPt))
+      .map(i -> isFirstHalf(getBoundsAt(i), tabPt) ? i : i + 1)
+      .findFirst()
+      .orElse(count == 0 ? -1 : count);
 }
 
-private void convertTab(int prev, int next) {
-  if (next < 0 || prev == next) {
-    return;
-  }
-  Component cmp = getComponentAt(prev);
-  Component tab = getTabComponentAt(prev);
-  String str    = getTitleAt(prev);
-  Icon icon     = getIconAt(prev);
-  String tip    = getToolTipTextAt(prev);
-  boolean flg   = isEnabledAt(prev);
-  int tgtindex  = prev > next ? next : next - 1;
-  remove(prev);
-  insertTab(str, icon, cmp, tip, tgtindex);
-  setEnabledAt(tgtindex, flg);
+// Test whether the point is in the first half of the tab:
+// the left half for TOP/BOTTOM, the upper half for LEFT/RIGHT.
+private boolean isFirstHalf(Rectangle r, Point pt) {
+  return isTopBottomTabPlacement(getTabPlacement())
+      ? pt.getX() <= r.getCenterX()
+      : pt.getY() <= r.getCenterY();
+}
 
-  // When you drag'n'drop a disabled tab, it finishes enabled and selected.
-  // pointed out by dlorde
-  if (flg) {
-    setSelectedIndex(tgtindex);
+protected void convertTab(int prev, int next) {
+  if (next >= 0 && prev != next) {
+    final Component cmp = getComponentAt(prev);
+    final Component tab = getTabComponentAt(prev);
+    final String title = getTitleAt(prev);
+    final Icon icon = getIconAt(prev);
+    final String tip = getToolTipTextAt(prev);
+    final boolean isEnabled = isEnabledAt(prev);
+    int tgtIndex = prev > next ? next : next - 1;
+    remove(prev);
+    insertTab(title, icon, cmp, tip, tgtIndex);
+    setEnabledAt(tgtIndex, isEnabled);
+    // When you drag and drop a disabled tab, it finishes enabled and selected.
+    // pointed out by dlorde
+    if (isEnabled) {
+      setSelectedIndex(tgtIndex);
+    }
+    // I have a component in all tabs (JLabel with an X to close the tab)
+    // and when I move a tab the component disappear.
+    // pointed out by Daniel Dario Morales Salas
+    setTabComponentAt(tgtIndex, tab);
   }
-
-  // I have a component in all tabs (jlabel with an X to close the tab)
-  // and when i move a tab the component disappear.
-  // pointed out by Daniel Dario Morales Salas
-  setTabComponentAt(tgtindex, tab);
 }
 }}
 
@@ -89,8 +77,23 @@ private void convertTab(int prev, int next) {
 - タブ領域以外にドロップしようとするとカーソルが変化
 - `JTabbedPane`のタブが二段以上になる場合は未検証
 - `MouseMotionListener`と`MouseListener`ではなく、`DragGestureListener`、`DragSourceListener`、`DropTargetListener`を使用する方法に変更
+- `getTargetTabIndex(...)`はドロップ位置を含むタブを検索し、そのタブの中心線より前半かどうかで挿入インデックスを決定
+-- どのタブにも含まれない位置の場合はタブ数(末尾に挿入)を返す
 - [https://github.com/aterai/java-swing-tips/pull/24#event-11907600220 DnDTabbedPane. Idx for insertion selection fix. by AndreiKud · Pull Request #24 · aterai/java-swing-tips]
 -- 短いタブの前後にドロップする場合にバグがあったので、AndreiKudさんのプルリクをコミット
+
+#en{{
+In the sample above, dragging a tab of a `JTabbedPane` changes the mouse cursor and draws a blue line at the position where the tab can be dropped.
+
+- Whether the translucent tab ghost is shown while dragging can be toggled
+- The cursor changes when you try to drop outside of the tab area
+- The case where the tabs of a `JTabbedPane` form two or more tab runs has not been tested
+- `DragGestureListener`, `DragSourceListener` and `DropTargetListener` are used instead of `MouseMotionListener` and `MouseListener`
+- `getTargetTabIndex(...)` searches for the tab that contains the drop point and decides the insertion index from whether the point is before or after the center line of that tab
+-- If the point is not inside any tab, the tab count is returned, which inserts the tab at the end
+- [https://github.com/aterai/java-swing-tips/pull/24#event-11907600220 DnDTabbedPane. Idx for insertion selection fix. by AndreiKud · Pull Request #24 · aterai/java-swing-tips]
+-- Dropping just before or after a short tab was buggy, so the pull request from AndreiKud was committed
+}}
 
 * Reference [#reference]
 - [https://www.oreilly.co.jp/books/4873112788/ Java Swing Hacks #63 半透明のドラッグ＆ドロップ]
@@ -112,6 +115,6 @@ private void convertTab(int prev, int next) {
 - タブのドラッグ中、`JTable`上などで`Cursor`が点滅するのを修正。 -- &user(aterai); &new{2009-05-19 (火) 17:16:44};
 - 参考にさせていただきました．ありがとうございます． -- &user(M.U); &new{2009-12-20 (日) 20:27:37};
 -- どういたしまして。 -- &user(aterai); &new{2009-12-21 (月) 00:43:51};
-- `WRAP_TAB_LAYOUT`でタブランの回転が発生した場合、目的外のタブがドラッグされるバグを修正(Arjenさんからの指摘) -- &user(aterai); &new{2019-11-06 (水) 21:16:49}; 
+- `WRAP_TAB_LAYOUT`でタブランの回転が発生した場合、目的外のタブがドラッグされるバグを修正(Arjenさんからの指摘) -- &user(aterai); &new{2019-11-06 (水) 21:16:49};
 
 #comment

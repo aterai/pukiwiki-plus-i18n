@@ -2,10 +2,13 @@
 category: swing
 folder: TranslucentScrollBar
 title: JScrollBarを半透明にする
+title-en: Make a JScrollBar translucent
 tags: [JScrollBar, JViewport, JScrollPane, Translucent, LayoutManager]
 author: aterai
 pubdate: 2013-05-20T17:18:43+09:00
 description: 半透明のJScrollBarを作成して、JViewport内部に配置します。
+summary-ja: 半透明のJScrollBarを作成して、JViewport内部に配置します。
+summary-en: Creates a translucent JScrollBar and places it inside a JViewport.
 image: https://lh3.googleusercontent.com/-X8o390yxqhI/UZjhjkgUrkI/AAAAAAAABsY/Aajtim-5-uE/s800/TranslucentScrollBar.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2015/03/create-translucent-jscrollbar.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 半透明の`JScrollBar`を作成して、`JViewport`内部に配置します。
+
+#en{{
+Creates a translucent `JScrollBar` and places it inside a `JViewport`.
+}}
 
 #download(https://lh3.googleusercontent.com/-X8o390yxqhI/UZjhjkgUrkI/AAAAAAAABsY/Aajtim-5-uE/s800/TranslucentScrollBar.png)
 
@@ -123,6 +130,21 @@ public JComponent makeTranslucentScrollBar(JComponent c) {
 - つまみ描画のチラつき防止のため`JScrollPane#isOptimizedDrawingEnabled()`が`false`を返すようにオーバーライド
 -- このサンプルでは横スクロールバーの表示、カラムヘッダの表示に未対応
 --- [[JScrollBarをJTable上に重ねて表示するJScrollPaneを作成する>Swing/OverlappedScrollBar]]
+
+#en{{
+In the example above, the increase and decrease buttons of the `JScrollBar` are hidden, its track is made transparent and its thumb translucent, and it is placed inside the `JViewport`.
+
+- Overrides `ScrollPaneLayout#layoutContainer(...)` to place the `JScrollBar` so that it overlaps the inside of the `JViewport`
+    - Changes the `Z` order of the `JScrollBar` and the `JViewport` with `scrollPane.setComponentZOrder(...)`
+- Overrides `BasicScrollBarUI#createDecreaseButton()` and `BasicScrollBarUI#createIncreaseButton()` to set the size of the increase and decrease buttons to `0`
+    - [[JScrollBarのArrowButtonを非表示にする>Swing/ArrowButtonlessScrollBar]]
+- Overrides `BasicScrollBarUI#paintTrack()` to hide the track
+    - Since afterimages of the thumb remain on the track, `BasicScrollBarUI#setThumbBounds` is overridden to repaint the entire `JScrollBar`
+- Overrides `BasicScrollBarUI#paintThumb()` to draw a translucent thumb
+- Overrides `JScrollPane#isOptimizedDrawingEnabled()` to return `false` to prevent the thumb from flickering
+    - This example does not support displaying a horizontal scroll bar or column header
+        - [[JScrollBarをJTable上に重ねて表示するJScrollPaneを作成する>Swing/OverlappedScrollBar]]
+}}
 
 * Reference [#reference]
 - [http://www.oracle.com/technetwork/java/painting-140037.html "Optimized" Drawing - Painting in AWT and Swing]

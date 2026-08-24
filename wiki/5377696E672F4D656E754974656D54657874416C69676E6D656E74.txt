@@ -2,14 +2,21 @@
 category: swing
 folder: MenuItemTextAlignment
 title: JMenuに追加したJMenuItemなどのテキスト位置を揃える
+title-en: Align the text of JMenuItems and other components added to a JMenu
 tags: [JMenuBar, JMenu, JMenuItem, LookAndFeel]
 author: aterai
 pubdate: 2016-07-18T01:53:49+09:00
 description: JMenuに追加したJMenuItemやJLabelなどのコンポーネントのテキスト位置を揃えて表示します。
+summary-ja: JMenuに追加したJMenuItemやJLabelなどのコンポーネントのテキスト位置を揃えて表示します。
+summary-en: Aligns the text positions of components such as JMenuItem and JLabel added to a JMenu.
 image: https://lh3.googleusercontent.com/-S49YgtIvzc8/V4upKl0JAFI/AAAAAAAAOd4/9vWtFW4DvY4xR0bL0sM9iGRBvHz_u7AcQCCo/s800/MenuItemTextAlignment.png
 ---
 * Summary [#summary]
 `JMenu`に追加した`JMenuItem`や`JLabel`などのコンポーネントのテキスト位置を揃えて表示します。
+
+#en{{
+Aligns the text positions of components such as `JMenuItem` and `JLabel` added to a `JMenu`.
+}}
 
 #download(https://lh3.googleusercontent.com/-S49YgtIvzc8/V4upKl0JAFI/AAAAAAAAOd4/9vWtFW4DvY4xR0bL0sM9iGRBvHz_u7AcQCCo/s800/MenuItemTextAlignment.png)
 
@@ -47,9 +54,29 @@ item3.add(new JMenuItem("JMenuItem(disabled) with JMenuItem", HSTRUT) {
 - `MetalLookAndFeel`の場合、文字列もアイコンも存在しない`JMenuItem`は他の`JMenuItem`と高さが異なる(幅ゼロ空白文字`\u200B`で回避)
 - `NimbusLookAndFeel`の`JPanel`は、デフォルトでは背景が不透明
 
+#en{{
+When a `JLabel` is added to a `JMenu` or `JPopupMenu` instead of a `JMenuItem` as a non-clickable item, the start positions of the text do not line up if `WindowsLookAndFeel` is used or if other `JMenuItem`s have icons. The following methods are tested to avoid this.
+
+- `JMenuItem.setEnabled(false);`
+    - Uses `JMenuItem.setEnabled(false);` and `UIManager.put("MenuItem.disabledForeground", Color.BLACK);`
+    - Whether `MenuItem.disabledForeground` is used depends on the `LookAndFeel`
+- `JLabel + EmptyBorder`
+    - Uses a `JLabel` with a margin
+    - The width of the margin depends on the `LookAndFeel` (there seems to be no way to get the `LookAndFeel`-dependent width)
+- `JPanel with JMenuItem`
+    - Adds a `JMenuItem` whose `JComponent#contains()` method is overridden to ignore mouse clicks to a transparent `JPanel`, which is not a `MenuElement`
+- `JMenuItem(disabled) with JMenuItem`
+    - Adds a `JMenuItem` whose `JComponent#contains()` method is overridden to ignore mouse clicks to an empty `JMenuItem` with `JMenuItem.setEnabled(false);` set
+
+- In a `LookAndFeel` such as `MetalLookAndFeel`, where a `JMenu` has no space reserved for icons, an icon that has only a width must be set if there is a `JMenuItem` with an icon
+- In `MetalLookAndFeel`, a `JMenuItem` with neither text nor an icon has a different height from other `JMenuItem`s (avoided with the zero-width space `\u200B`)
+- In `NimbusLookAndFeel`, the background of a `JPanel` is opaque by default
+}}
+
 * Reference [#reference]
 - [https://stackoverflow.com/questions/38360595/jlabel-with-icon-in-jpopupmenu-doesnt-follow-other-jmenuitem-alignment java - JLabel with icon in JPopupMenu doesn't follow other JMenuItem alignment - Stack Overflow]
-- [https://bugs.openjdk.org/browse/JDK-8152981 JDK-8152981 Double icons with JMenuItem setHorizontalTextPosition on Win 10 - Java Bug System]
+- [https://bugs.openjdk.org/browse/JDK-8152981 &#91;JDK-8152981&#93; Double icons with JMenuItem setHorizontalTextPosition on Win 10 - Java Bug System]
+- [https://bugs.openjdk.org/browse/JDK-8370465 &#91;JDK-8370465&#93; Right to Left Orientation Issues with MenuItem Component. - Java Bug System]
 - [[JCheckBoxMenuItemのチェックアイコンの位置を調整する>Swing/AfterCheckIconGap]]
 -- `Java 8`から`CheckBoxMenuItem.afterCheckIconGap`や`CheckBoxMenuItem.minimumTextOffset`などが追加されているため、揃えやすくなった
 

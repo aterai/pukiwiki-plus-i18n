@@ -2,62 +2,73 @@
 category: swing
 folder: AccordionPanel
 title: JPanelをアコーディオン風に展開
+title-en: Expand and collapse JPanels like an accordion
 tags: [JPanel, BorderLayout]
 author: aterai
 pubdate: 2004-11-08T01:08:01+09:00
 description: JPanelの展開、折り畳みをアコーディオン風に行います。
+summary-ja: JPanelの展開、折り畳みをアコーディオン風に行います。
+summary-en: Expand and collapse JPanels in an accordion-like manner.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTHVHwFBII/AAAAAAAAARA/QX4AmSbPoHs/s800/AccordionPanel.png
 ---
 * Summary [#summary]
 `JPanel`の展開、折り畳みをアコーディオン風に行います。
 
+#en{{
+Expand and collapse `JPanel`s in an accordion-like manner.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTHVHwFBII/AAAAAAAAARA/QX4AmSbPoHs/s800/AccordionPanel.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-abstract class AbstractExpansionPanel extends JPanel {
+final class AccordionSectionPanel extends JPanel {
   private final String title;
-  private final JLabel label;
-  private final JPanel panel;
-  public abstract JPanel makePanel();
-  public AbstractExpansionPanel(String title) {
+  private final JLabel headerLabel;
+  private final JComponent contentPanel;
+
+  // The content is passed in instead of being created by an abstract factory
+  // method called from a field initializer, which would run before the
+  // subclass fields are initialized.
+  /* default */ AccordionSectionPanel(String title, JComponent contentPanel) {
     super(new BorderLayout());
     this.title = title;
-    label = new JLabel("\u25BC " + title) {
+    this.contentPanel = contentPanel;
+    headerLabel = new JLabel("▼ " + title) {
+      private final Color bgc = new Color(0xC8_C8_FF);
+
       @Override protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
-        // Insets ins = getInsets();
-        g2.setPaint(new GradientPaint(
-            50, 0, Color.WHITE, getWidth(), getHeight(),
-            new Color(200, 200, 255)));
-        g2.fillRect(0, 0, getWidth(), getHeight());
+        int w = getWidth();
+        int h = getHeight();
+        g2.setPaint(new GradientPaint(50f, 0f, Color.WHITE, w, h, bgc));
+        g2.fillRect(0, 0, w, h);
         g2.dispose();
         super.paintComponent(g);
       }
     };
-    label.addMouseListener(new MouseAdapter() {
+    headerLabel.addMouseListener(new MouseAdapter() {
       @Override public void mousePressed(MouseEvent e) {
-        initPanel();
+        toggleExpansion();
       }
     });
-    label.setForeground(Color.BLUE);
-    label.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 2));
-    add(label, BorderLayout.NORTH);
-    panel = makePanel();
-    panel.setVisible(false);
-    panel.setOpaque(true);
-    panel.setBackground(new Color(240, 240, 255));
+    headerLabel.setForeground(Color.BLUE);
+    headerLabel.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 2));
+    add(headerLabel, BorderLayout.NORTH);
+
+    contentPanel.setVisible(false);
+    contentPanel.setOpaque(true);
+    contentPanel.setBackground(new Color(0xF0_F0_FF));
     Border outside = BorderFactory.createMatteBorder(0, 2, 2, 2, Color.WHITE);
     Border inside = BorderFactory.createEmptyBorder(10, 10, 10, 10);
-    Border border = BorderFactory.createCompoundBorder(outside, inside);
-    panel.setBorder(border);
-    add(panel);
+    contentPanel.setBorder(BorderFactory.createCompoundBorder(outside, inside));
+    add(contentPanel);
   }
 
   @Override public Dimension getPreferredSize() {
-    Dimension d = label.getPreferredSize();
-    if (panel.isVisible()) {
-      d.height += panel.getPreferredSize().height;
+    Dimension d = headerLabel.getPreferredSize();
+    if (contentPanel.isVisible()) {
+      d.height += contentPanel.getPreferredSize().height;
     }
     return d;
   }
@@ -68,29 +79,46 @@ abstract class AbstractExpansionPanel extends JPanel {
     return d;
   }
 
-  protected void initPanel() {
-    panel.setVisible(!panel.isVisible());
-    label.setText(String.format(
-        "%s %s", panel.isVisible() ? "\u25B3" : "\u25BC", title));
+  private void toggleExpansion() {
+    boolean visible = !contentPanel.isVisible();
+    contentPanel.setVisible(visible);
+    headerLabel.setText(String.format("%s %s", visible ? "△" : "▼", title));
     revalidate();
-    // fireExpansionEvent();
-    EventQueue.invokeLater(new Runnable() {
-      @Override public void run() {
-        panel.scrollRectToVisible(panel.getBounds());
-      }
-    });
+    if (visible) {
+      // scrollRectToVisible() takes a rectangle in the component's own coordinate
+      // space, so getBounds() (relative to the parent) would scroll too far
+      EventQueue.invokeLater(() -> {
+        contentPanel.scrollRectToVisible(new Rectangle(contentPanel.getSize()));
+      });
+    }
   }
 }
 }}
 
 * Description [#description]
-- 各パネルに配置されたタイトルラベルがクリックされた場合、`JPanel#setVisible(boolean)`メソッドを使用してパネルの表示・非表示を切り替え
+- 各セクションの上部に配置したタイトルラベルがクリックされた場合、`JComponent#setVisible(boolean)`メソッドを使用して内容パネルの表示・非表示を切り替え
+-- 内容パネルは抽象メソッドで生成せずコンストラクタの引数で受け取るよう変更
+-- フィールド初期化子からオーバーライド可能なメソッドを呼び出すと、サブクラスのフィールドが初期化される前に実行されてしまうため
 - パネルを非表示にするだけではその高さが更新されないので以下のように`JPanel#getPreferredSize()`メソッドもオーバーライド
+-- 最大幅は`Short.MAX_VALUE`、最大高さは推奨高さとなるよう`JPanel#getMaximumSize()`をオーバーライドして`BoxLayout`で縦に並べる
+- 展開後は`JComponent#scrollRectToVisible(Rectangle)`で内容パネル全体が見えるようスクロール
+-- 引数の`Rectangle`は内容パネル自身の座標系で指定する必要があるので、親基準の`getBounds()`ではなく`new Rectangle(contentPanel.getSize())`を使用
+
+#en{{
+- When the title label at the top of each section is clicked, the visibility of the content panel is toggled using the `JComponent#setVisible(boolean)` method
+    - The content panel is passed as a constructor argument instead of being created by an abstract method
+    - Calling an overridable method from a field initializer runs it before the subclass fields are initialized
+- Simply hiding the panel does not update its height, so the `JPanel#getPreferredSize()` method is also overridden as shown below
+    - `JPanel#getMaximumSize()` is overridden so that the maximum width is `Short.MAX_VALUE` and the maximum height is the preferred height, and the sections are stacked vertically with `BoxLayout`
+- After expanding, `JComponent#scrollRectToVisible(Rectangle)` scrolls so that the entire content panel is visible
+    - The `Rectangle` argument must be in the content panel's own coordinate space, so `new Rectangle(contentPanel.getSize())` is used instead of `getBounds()`, which is relative to the parent
+}}
+
 #code{{
 @Override public Dimension getPreferredSize() {
-  Dimension d = label.getPreferredSize();
-  if (panel.isVisible()) {
-    d.height += panel.getPreferredSize().height;
+  Dimension d = headerLabel.getPreferredSize();
+  if (contentPanel.isVisible()) {
+    d.height += contentPanel.getPreferredSize().height;
   }
   return d;
 }
@@ -104,6 +132,7 @@ abstract class AbstractExpansionPanel extends JPanel {
 -- ソースも公開されているので`com.l2fprod.common.swing.JCollapsiblePane`などが参考になる
 - [[JTreeのノードを検索する>Swing/SearchBox]]
 -- 展開アニメーションのサンプル
+- [[JToggleButtonに回転アニメーション付き展開・折り畳みIconを設定する>Swing/RotatingAnimationToggleIcon]]
 
 * Comment [#comment]
 #comment

@@ -2,10 +2,13 @@
 category: swing
 folder: TableCellProgressBar
 title: JTableのセルにJProgressBarを表示
+title-en: Display a JProgressBar in a JTable cell
 tags: [JTable, JProgressBar, TableCellRenderer, SwingWorker]
 author: aterai
 pubdate: 2007-10-01T16:23:32+09:00
 description: JTableのセルにJProgressBarを使用して進捗を表示します。
+summary-ja: JTableのセルにJProgressBarを使用して進捗を表示します。
+summary-en: Use a JProgressBar in a JTable cell to display the progress.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTUYeEtfWI/AAAAAAAAAl8/47mUyOKeiQY/s800/TableCellProgressBar.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/03/jprogressbar-in-jtable-cell.html
@@ -14,83 +17,103 @@ hreflang:
 * Summary [#summary]
 `JTable`のセルに`JProgressBar`を使用して進捗を表示します。
 
+#en{{
+Use a `JProgressBar` in a `JTable` cell to display the progress.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTUYeEtfWI/AAAAAAAAAl8/47mUyOKeiQY/s800/TableCellProgressBar.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ProgressRenderer extends DefaultTableCellRenderer {
-  private final JProgressBar b = new JProgressBar(0, 100);
-  public ProgressRenderer() {
+  private final JProgressBar progressBar = new JProgressBar();
+
+  protected ProgressRenderer() {
     super();
-    setOpaque(true);
-    b.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
+    progressBar.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
   }
 
   @Override public Component getTableCellRendererComponent(
       JTable table, Object value,
       boolean isSelected, boolean hasFocus, int row, int column) {
-    Integer i = (Integer) value;
-    String text = "Done";
-    if (i < 0) {
-      text = "Canceled";
-    } else if (i < 100) {
-      b.setValue(i);
-      return b;
+    Component c;
+    if (value instanceof Integer) {
+      int progress = (int) value;
+      if (0 <= progress && progress < progressBar.getMaximum()) { // < 100
+        progressBar.setValue(progress);
+        c = progressBar;
+      } else {
+        String text = progress < 0 ? "Canceled" : "Done(0ms)";
+        c = super.getTableCellRendererComponent(
+            table, text, isSelected, hasFocus, row, column);
+      }
+    } else {
+      c = super.getTableCellRendererComponent(
+          table, Objects.toString(value), isSelected, hasFocus, row, column);
     }
-    super.getTableCellRendererComponent(
-      table, text, isSelected, hasFocus, row, column);
-    return this;
+    return c;
   }
 }
 
-private final Executor executor = Executors.newCachedThreadPool();
 // ...
-int rowNumber = model.getRowCount();
-SwingWorker<Integer, Integer> worker = new SwingWorker<Integer, Integer>() {
-  private int rndSleep = new Random().nextInt(100) + 1;
-  private int lengthOfTask = 120;
-  @Override protected Integer doInBackground() {
-    int current = 0;
-    while (current < lengthOfTask && !isCancelled()) {
-      current++;
-      try {
-        Thread.sleep(rndSleep);
-      } catch (InterruptedException ie) {
-        publish(-1);
-        break;
-      }
-      publish(100 * current / lengthOfTask);
-    }
-    return rndSleep * lengthOfTask;
-  }
+// The SwingWorker is stored in the hidden WORKER_COLUMN of its own row
+private void addProgressRow(String name, Integer progress, SwingWorker<?, ?> worker) {
+  Object[] rowData = {rowNumber, name, progress, worker};
+  model.addRow(rowData);
+  rowNumber++;
+}
 
+private void addActionPerformed() {
+  SwingWorker<?, ?> worker = new ProgressWorker();
+  addProgressRow("example", 0, worker);
+  worker.execute();
+}
+
+// Search the model for the row that holds the specified task, or return -1
+// if that row no longer exists
+private int rowIndexOf(SwingWorker<?, ?> worker) {
+  return IntStream.range(0, model.getRowCount())
+      .filter(i -> Objects.equals(model.getValueAt(i, WORKER_COLUMN), worker))
+      .findFirst()
+      .orElse(-1);
+}
+
+private void setProgressValue(SwingWorker<?, ?> worker, Object value) {
+  int modelRow = rowIndexOf(worker);
+  if (modelRow >= 0) {
+    model.setValueAt(value, modelRow, PROGRESS_COLUMN);
+  }
+}
+
+private final class ProgressWorker extends BackgroundTask {
   @Override protected void process(List<Integer> chunks) {
-    for (Integer value: chunks) {
-      model.setValueAt(value, rowNumber, 2);
+    if (isDisplayable() && !isCancelled()) {
+      chunks.forEach(v -> setProgressValue(this, v));
+    } else {
+      cancel(true);
     }
-    // model.fireTableCellUpdated(rowNumber, 2);
   }
 
   @Override protected void done() {
-    String text = null;
-    int i = -1;
-    if (isCancelled()) {
-      text = "Canceled";
-    } else {
-      try {
-        i = get();
-        text = "Done";
-      } catch (Exception ignore) {
-        ignore.printStackTrace();
-        text = ignore.getMessage();
-      }
-    }
-    System.out.println(rowNumber + ":" + text + "(" + i + "ms)");
+    String text = isCancelled() ? "Cancelled" : getResultMessage();
+    setProgressValue(this, text);
   }
-};
-model.addTest(new Test("example", 0), worker);
-executor.execute(worker); // 1.6.0_18
-// worker.execute(); //1.6.0_21
+}
+
+// ...
+private void deleteActionPerformed() {
+  // Remove the rows in descending order, because removing a row shifts
+  // the model index of every row that follows it
+  int[] modelRows = Arrays.stream(table.getSelectedRows())
+      .map(table::convertRowIndexToModel)
+      .sorted()
+      .toArray();
+  for (int i = modelRows.length - 1; i >= 0; i--) {
+    cancelWorker(modelRows[i]);
+    model.removeRow(modelRows[i]);
+  }
+  table.clearSelection();
+}
 }}
 
 * Description [#description]
@@ -98,11 +121,34 @@ executor.execute(worker); // 1.6.0_18
 
 - `ProgressRenderer`は`JProgressBar`を一つ持ち、仮タスクが動いている間はその`JProgressBar`に値を設定して描画用のコンポーネントとして返す
 - タスクが終了(またはキャンセル)されたら`JLabel`(自分自身、`DefaultTableCellRenderer`)に文字列を設定して返す
-- このサンプルでは、行番号をキーにしているため、例えばモデルから行を削除するときに実行中のタスクが手前の行などに存在する場合はエラーが発生する
--- これを回避するため、実際には行の削除を実行せず、フィルタを使って行を非表示に設定する
--- 参考: [[RowFilterでJTableの行をフィルタリング>Swing/RowFilter]]
+- %%このサンプルでは、行番号をキーにしているため、例えばモデルから行を削除するときに実行中のタスクが手前の行などに存在する場合はエラーが発生する%%
+-- %%これを回避するため、実際には行の削除を実行せず、フィルタを使って行を非表示に設定する%%
+-- %%参考: [[RowFilterでJTableの行をフィルタリング>Swing/RowFilter]]%%
+- タスク開始時の行番号をキーにすると、モデルから行を削除した場合にその後ろの行番号がすべてずれてしまうため、実行中のタスクが別の行のセルを更新するなどのエラーが発生する
+-- これを回避するため、このサンプルでは非表示列に格納した`SwingWorker`自身をキーにして、進捗状況を更新する直前に対象セルの行番号を`MainPanel#rowIndexOf(SwingWorker)`で検索している
+-- 行番号をその都度検索するので、`DefaultTableModel#removeRow(...)`で実際に行を削除しても実行中の他のタスクには影響しない
+-- 削除済みの行に対応するタスクは検索に失敗(`-1`)するため、セルの更新は行われない
+-- 複数行をまとめて削除する場合のみ、行番号のずれを避けるために選択行を後ろから削除する必要がある
 - `SwingWorker`スレッドの同時実行上限は`10`で固定
 -- [https://community.oracle.com/thread/1364600 Swing - Maximum number of SwingWorker objects in a Swing app?]
+
+#en{{
+In the above example, clicking the `add` button starts a random dummy task that uses `SwingWorker`, and its progress is displayed with a `JProgressBar` in the cell of column `2`.
+
+- `ProgressRenderer` owns a single `JProgressBar` and, while the dummy task is running, sets the progress value to that `JProgressBar` and returns it as the rendering component
+- When the task has finished (or has been cancelled), it sets a status text to the `JLabel`(itself, `DefaultTableCellRenderer`) and returns that instead
+- %%This example uses the row index as the key of a task, so an error occurs if a row is removed from the model while a running task exists in a preceding row%%
+    - %%To avoid this, rows are never actually removed: a `RowFilter` is used to hide them instead%%
+    - %%Reference: [[Filtering JTable rows with RowFilter>Swing/RowFilter]]%%
+- If the row index fixed when a task starts is used as its key, removing a row from the model shifts the index of every following row, and a running task ends up updating the cell of a wrong row
+    - To avoid this, this example uses the `SwingWorker` itself, stored in the hidden column, as the key and looks the row index of the target cell up with `MainPanel#rowIndexOf(SwingWorker)` just before every update
+    - Since the row index is searched for each time, rows can actually be removed with `DefaultTableModel#removeRow(...)` without affecting the other running tasks
+    - The lookup of a task whose row has already been deleted fails(`-1`), so no cell is updated
+    - Only when several rows are deleted at once, they must be removed in descending order to avoid the index shift
+- The maximum number of `SwingWorker` threads that run concurrently is fixed at `10`
+    - [https://community.oracle.com/thread/1364600 Swing - Maximum number of SwingWorker objects in a Swing app?]
+}}
+
 #code{{
 public abstract class SwingWorker<T, V> implements RunnableFuture<T> {
   /**

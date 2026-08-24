@@ -2,10 +2,13 @@
 category: swing
 folder: TableColumnReorderingIcon
 title: TableColumnのドラッグによる順序変更が可能な領域を制限する
+title-en: Restricting the area where TableColumns can be reordered by dragging
 tags: [JTableHeader, TableColumn, JLayer, JScrollPane]
 author: aterai
 pubdate: 2024-12-02T05:51:25+09:00
 description: JTableHeaderの列順序変更ドラッグが開始可能な領域をTableColumnの上半分に限定し、マウスカーソルの変更とドラッグハンドルアイコンの描画をJLayer上で実行します。
+summary-ja: JTableHeaderの列順序変更ドラッグが開始可能な領域をTableColumnの上半分に限定し、マウスカーソルの変更とドラッグハンドルアイコンの描画をJLayer上で実行します。
+summary-en: Limits the area where a column reordering drag can start in a JTableHeader to the upper half of each TableColumn, and changes the mouse cursor and paints a drag handle icon on a JLayer.
 image: https://drive.google.com/uc?id=1ZSFDxmNan-Z-rsR76tSbYhy5Iz05r6-T
 hreflang:
     href: https://java-swing-tips.blogspot.com/2025/01/limit-area-where-tablecolumns-can-be.html
@@ -14,12 +17,17 @@ hreflang:
 * Summary [#summary]
 `JTableHeader`の列順序変更ドラッグが開始可能な領域を`TableColumn`の上半分に限定し、マウスカーソルの変更とドラッグハンドルアイコンの描画を`JLayer`上で実行します。
 
+#en{{
+Limits the area where a column reordering drag can start in a `JTableHeader` to the upper half of each `TableColumn`, and changes the mouse cursor and paints a drag handle icon on a `JLayer`.
+}}
+
 #download(https://drive.google.com/uc?id=1ZSFDxmNan-Z-rsR76tSbYhy5Iz05r6-T)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ColumnDragLayerUI extends LayerUI<JScrollPane> {
   private final Rectangle draggableRect = new Rectangle();
+  private final Icon dragAreaIcon = new DragAreaIcon();
 
   @Override public void installUI(JComponent c) {
     super.installUI(c);
@@ -39,13 +47,10 @@ class ColumnDragLayerUI extends LayerUI<JScrollPane> {
   @Override public void paint(Graphics g, JComponent c) {
     super.paint(g, c);
     if (!draggableRect.isEmpty()) {
-      Graphics2D g2 = (Graphics2D) g.create();
-      // g2.fill(draggableRect);
-      Icon icon = new DragAreaIcon();
-      int x = (int) (draggableRect.getCenterX() - icon.getIconWidth() / 2d);
+      int iw = dragAreaIcon.getIconWidth();
+      int x = draggableRect.x + (draggableRect.width - iw) / 2;
       int y = draggableRect.y + 1;
-      icon.paintIcon(c, g2, x, y);
-      g2.dispose();
+      dragAreaIcon.paintIcon(c, g, x, y);
     }
   }
 
@@ -55,12 +60,16 @@ class ColumnDragLayerUI extends LayerUI<JScrollPane> {
     Component c = e.getComponent();
     if (c instanceof JTableHeader) {
       JTableHeader header = (JTableHeader) c;
-      if (e.getID() == MouseEvent.MOUSE_PRESSED) {
-        Point pt = e.getPoint();
-        updateIconAndCursor(header, pt, l);
-      } else if (e.getID() == MouseEvent.MOUSE_RELEASED) {
+      int id = e.getID();
+      if (id == MouseEvent.MOUSE_PRESSED) {
+        updateIconAndCursor(header, e.getPoint(), l);
+      } else if (id == MouseEvent.MOUSE_RELEASED) {
         header.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
-        draggableRect.setSize(0, 0);
+        clearDraggableRect(header);
+      } else if (id == MouseEvent.MOUSE_EXITED && !isMouseButtonDown(e)) {
+        // Hide the drag handle icon when the cursor leaves the header,
+        // but keep it while dragging a column outside the header
+        clearDraggableRect(header);
       }
     }
   }
@@ -71,30 +80,35 @@ class ColumnDragLayerUI extends LayerUI<JScrollPane> {
     if (c instanceof JTableHeader) {
       JTableHeader header = (JTableHeader) c;
       if (e.getID() == MouseEvent.MOUSE_DRAGGED) {
-        TableColumn draggedColumn = header.getDraggedColumn();
-        if (!draggableRect.isEmpty() && draggedColumn != null) {
-          EventQueue.invokeLater(() -> {
-            int modelIndex = draggedColumn.getModelIndex();
-            int viewIndex = header
-                .getTable()
-                .convertColumnIndexToView(modelIndex);
-            Rectangle rect = header.getHeaderRect(viewIndex);
-            rect.x += header.getDraggedDistance();
-            draggableRect.setRect(
-                SwingUtilities.convertRectangle(header, rect, l));
-            header.repaint(rect);
-          });
-        } else {
-          e.consume(); // Refuse to start drag
-        }
+        mouseDragged(e, l, header);
       } else if (e.getID() == MouseEvent.MOUSE_MOVED) {
-        Point pt = e.getPoint();
-        updateIconAndCursor(header, pt, l);
+        updateIconAndCursor(header, e.getPoint(), l);
         header.repaint();
       }
+    }
+  }
+
+  private void mouseDragged(
+      MouseEvent e, JLayer<? extends JScrollPane> l, JTableHeader header) {
+    TableColumn draggedColumn = header.getDraggedColumn();
+    if (!draggableRect.isEmpty() && draggedColumn != null) {
+      // The dragged distance is updated by BasicTableHeaderUI after this
+      // event is processed, so read it later on the EDT
+      EventQueue.invokeLater(() -> {
+        // Using columnAtPoint(...) would make the rectangle jump at the moment
+        // the columns are swapped, so convert the model index of the dragged column
+        int modelIndex = draggedColumn.getModelIndex();
+        int viewIndex = header
+            .getTable()
+            .convertColumnIndexToView(modelIndex);
+        Rectangle rect = header.getHeaderRect(viewIndex);
+        rect.x += header.getDraggedDistance();
+        draggableRect.setBounds(
+            SwingUtilities.convertRectangle(header, rect, l));
+        header.repaint(rect);
+      });
     } else {
-      c.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
-      draggableRect.setSize(0, 0);
+      e.consume(); // Refuse to start drag
     }
   }
 
@@ -104,28 +118,66 @@ class ColumnDragLayerUI extends LayerUI<JScrollPane> {
     r.height /= 2;
     if (r.contains(pt)) {
       header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-      draggableRect.setRect(SwingUtilities.convertRectangle(header, r, l));
+      draggableRect.setBounds(SwingUtilities.convertRectangle(header, r, l));
     } else {
       header.setCursor(
           Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
       draggableRect.setSize(0, 0);
     }
   }
+
+  private void clearDraggableRect(JTableHeader header) {
+    if (!draggableRect.isEmpty()) {
+      draggableRect.setSize(0, 0);
+      header.repaint();
+    }
+  }
+
+  private static boolean isMouseButtonDown(MouseEvent e) {
+    int mask = InputEvent.BUTTON1_DOWN_MASK
+        | InputEvent.BUTTON2_DOWN_MASK
+        | InputEvent.BUTTON3_DOWN_MASK;
+    return (e.getModifiersEx() & mask) != 0;
+  }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`JTableHeader`に直接ではなく親`JScrollPane`に`JLayer`を設定してマウスカーソルの変更、ドラッグハンドルアイコンの描画、ドラッグ開始可能領域`draggableRect`かの判断を実行しています。
+上記のサンプルでは、`JTableHeader`に直接ではなく親`JScrollPane`に`JLayer`を設定して、マウスカーソルの変更、ドラッグハンドルアイコンの描画、ドラッグ開始可能領域`draggableRect`内かどうかの判断を実行しています。
 
 - `LayerUI#processMouseEvent(...)`をオーバーライド
--- マウスクリックしたポイントが`JTableHeader#getHeaderRect(JTableHeader#columnAtPoint(Point))`で取得した領域の上半分に含まれる場合マウスカーソルを`Cursor.HAND_CURSOR`に変更してその領域を`draggableRect`に記憶、下半分の場合は`Cursor.DEFAULT_CURSOR`に戻して`draggableRect`を空にリセット
+-- マウスクリックしたポイントが`JTableHeader#getHeaderRect(JTableHeader#columnAtPoint(Point))`で取得した領域の上半分に含まれる場合はマウスカーソルを`Cursor.HAND_CURSOR`に変更してその領域を`draggableRect`に記憶、下半分の場合は`Cursor.DEFAULT_CURSOR`に戻して`draggableRect`を空にリセット
 -- マウスリリースの場合は下半分の場合と同じく`Cursor.DEFAULT_CURSOR`に戻して`draggableRect`を空にリセット
-- `LayerUI#processMouseEvent(...)`をオーバーライド
+-- マウスボタンが押されていない状態でマウスカーソルが`JTableHeader`の外に出た場合も`draggableRect`を空にリセットしてドラッグハンドルアイコンを非表示にする
+--- 列のドラッグ中は`JTableHeader`の外にマウスカーソルが出てもリセットしない
+- `LayerUI#processMouseMotionEvent(...)`をオーバーライド
+-- マウス移動の場合はマウスクリックの場合と同様にマウスカーソルと`draggableRect`を更新
 -- マウスドラッグしたとき`JTableHeader#getDraggedColumn()`で取得した`TableColumn`が`null`ではない、かつマウスクリック、マウス移動などで記憶した`draggableRect`が空ではない場合、移動中の`TableColumn`の位置を`JTableHeader#getDraggedDistance()`で取得して`draggableRect`を更新
+--- ドラッグ距離はこのマウスイベントの処理後に`BasicTableHeaderUI`で更新されるため、`EventQueue.invokeLater(...)`で取得を遅延する
 --- 移動中の`TableColumn`のインデックスは`JTableHeader#columnAtPoint(Point)`で取得すると列順序の入れ替えが発生する瞬間に領域が飛んでしまう場合があるため、`TableColumn#getModelIndex()`で取得したモデルインデックスを`JTable#convertColumnIndexToView(modelIndex)`でビューインデックスに変換して使用する必要がある
+-- `draggableRect`が空の場合はマウスドラッグイベントを`MouseEvent#consume()`で消費して列順序変更ドラッグの開始を拒否する
 - `LayerUI#paint(...)`をオーバーライド
--- `draggableRect`が空ではない場合、その領域の中央にドラッグハンドルアイコンを描画
+-- `draggableRect`が空ではない場合、その領域の上端中央にドラッグハンドルアイコンを描画
 -- `TableCellRenderer`ではなく`JLayer`でドラッグハンドルアイコンを描画するため、`JLabel#setIcon(...)`を使用するソートアイコンとは競合しないが`LookAndFeel`依存の描画位置は重なる場合がある
+
+#en{{
+The sample above sets a `JLayer` on the parent `JScrollPane` instead of directly on the `JTableHeader`, and uses it to change the mouse cursor, paint the drag handle icon, and determine whether the mouse is inside the draggable area `draggableRect`.
+
+- Override `LayerUI#processMouseEvent(...)`
+    - If the pressed point is in the upper half of the area obtained by `JTableHeader#getHeaderRect(JTableHeader#columnAtPoint(Point))`, change the mouse cursor to `Cursor.HAND_CURSOR` and store that area in `draggableRect`; if it is in the lower half, restore `Cursor.DEFAULT_CURSOR` and reset `draggableRect` to empty.
+    - On mouse release, restore `Cursor.DEFAULT_CURSOR` and reset `draggableRect` to empty, as in the lower half case.
+    - When the mouse cursor leaves the `JTableHeader` with no mouse button pressed, also reset `draggableRect` to empty to hide the drag handle icon.
+        - While a column is being dragged, it is not reset even if the mouse cursor leaves the `JTableHeader`.
+- Override `LayerUI#processMouseMotionEvent(...)`
+    - On mouse move, update the mouse cursor and `draggableRect` in the same way as on mouse press.
+    - On mouse drag, if the `TableColumn` obtained by `JTableHeader#getDraggedColumn()` is not `null` and the `draggableRect` stored on mouse press or mouse move is not empty, get the position of the moving `TableColumn` with `JTableHeader#getDraggedDistance()` and update `draggableRect`.
+        - The dragged distance is updated by `BasicTableHeaderUI` after this mouse event is processed, so it is read later with `EventQueue.invokeLater(...)`.
+        - If the index of the moving `TableColumn` is obtained with `JTableHeader#columnAtPoint(Point)`, the area may jump at the moment the columns are swapped, so the model index from `TableColumn#getModelIndex()` must be converted to a view index with `JTable#convertColumnIndexToView(modelIndex)`.
+    - If `draggableRect` is empty, the mouse drag event is consumed with `MouseEvent#consume()` to refuse to start a column reordering drag.
+- Override `LayerUI#paint(...)`
+    - If `draggableRect` is not empty, paint the drag handle icon at the top center of that area.
+    - Since the drag handle icon is painted by the `JLayer` rather than by a `TableCellRenderer`, it does not conflict with the sort icon set by `JLabel#setIcon(...)`, but the two may overlap depending on the `LookAndFeel`-specific painting position.
+}}
 
 * Reference [#reference]
 - [https://techcommunity.microsoft.com/blog/excelblog/modernized-excel-grid/4176473 Drag & drop to rearrange elements | Modernized Excel Grid | Microsoft Community Hub]

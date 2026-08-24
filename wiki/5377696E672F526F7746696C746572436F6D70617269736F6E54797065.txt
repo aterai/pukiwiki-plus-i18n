@@ -2,21 +2,28 @@
 category: swing
 folder: RowFilterComparisonType
 title: JTableの行フィルタリングをRowFilter.ComparisonTypeで指定した比較方法で実行する
+title-en: Filter JTable rows with the comparison specified by RowFilter.ComparisonType
 tags: [JTable, RowFilter, TableRowSorter]
 author: aterai
 pubdate: 2025-03-17T01:55:27+09:00
 description: JTableの行フィルタリングをRowFilter.ComparisonTypeで指定した不等号、等号比較で実行するよう設定します。
+summary-ja: JTableの行フィルタリングをRowFilter.ComparisonTypeで指定した不等号、等号比較で実行するよう設定します。
+summary-en: Filters JTable rows using the inequality or equality comparison specified by RowFilter.ComparisonType.
 image: https://drive.google.com/uc?id=12CHq0T1SxA92camk4aI-2b-mjBkLqsby
 ---
 * Summary [#summary]
 `JTable`の行フィルタリングを`RowFilter.ComparisonType`で指定した不等号、等号比較で実行するよう設定します。
 
+#en{{
+Filters `JTable` rows using the inequality or equality comparison specified by `RowFilter.ComparisonType`.
+}}
+
 #download(https://drive.google.com/uc?id=12CHq0T1SxA92camk4aI-2b-mjBkLqsby)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private void setFilter(TableRowSorter<?> sorter, RowFilter.ComparisonType type) {
-  int num = model.getNumber().intValue();
+private void setFilter(TableRowSorter<?> sorter, ComparisonType type) {
+  Number num = numberModel.getNumber();
   sorter.setRowFilter(RowFilter.numberFilter(type, num));
 }
 }}
@@ -31,17 +38,37 @@ private void setFilter(TableRowSorter<?> sorter, RowFilter.ComparisonType type) 
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/RowFilter.ComparisonType.html#NOT_EQUAL RowFilter.ComparisonType.NOT_EQUAL]
 -- `JTable`の行の数値が指定した数値と等しくない場合その行を表示するフィルタになる
 
+#en{{
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/RowFilter.ComparisonType.html#AFTER RowFilter.ComparisonType.AFTER]
+    - For example, a `RowFilter` created with `RowFilter.numberFilter(RowFilter.ComparisonType.AFTER, 10)` shows the rows of the `JTable` whose value satisfies `10 < num`, and filters out (hides) the rows where `10 >= num`
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/RowFilter.ComparisonType.html#BEFORE RowFilter.ComparisonType.BEFORE]
+    - For example, a `RowFilter` created with `RowFilter.numberFilter(RowFilter.ComparisonType.BEFORE, 10)` shows the rows of the `JTable` whose value satisfies `10 > num`, and filters out (hides) the rows where `10 <= num`
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/RowFilter.ComparisonType.html#EQUAL RowFilter.ComparisonType.EQUAL]
+    - A filter that shows a row of the `JTable` if its value equals the specified number
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/RowFilter.ComparisonType.html#NOT_EQUAL RowFilter.ComparisonType.NOT_EQUAL]
+    - A filter that shows a row of the `JTable` if its value does not equal the specified number
+}}
+
 ----
-- 空の行(値が`null`など)は比較対象にならず、どの`RowFilter.ComparisonType`を設定したフィルタでも常に非表示になる
-- 等号付き不等号の`ComparisonType`は用意されていないが、`RowFilter.orFilter(...)`でフィルタを組み合わせて使用するなどで代用が可能
+- 空の行(値が`null`など、`Number`以外の行)は比較対象にならず、どの`RowFilter.ComparisonType`を設定したフィルタでも常に非表示になる
+- 等号付き不等号の`ComparisonType`は用意されていないが、`RowFilter.orFilter(...)`で`ComparisonType.EQUAL`のフィルタと組み合わせることで代用が可能
 -- [https://stackoverflow.com/questions/67789446/jtable-row-filtering-based-on-values-of-two-different-columns-that-have-same-dat java - JTable row filtering based on values of two different columns that Have same data - Stack Overflow]
 
+#en{{
+- Empty rows (whose value is not a `Number`, such as `null`) are not compared and are always hidden, regardless of the `RowFilter.ComparisonType` set on the filter
+- There is no `ComparisonType` for inequalities that include equality, but the same result can be achieved by combining the filter with a `ComparisonType.EQUAL` filter using `RowFilter.orFilter(...)`
+    - [https://stackoverflow.com/questions/67789446/jtable-row-filtering-based-on-values-of-two-different-columns-that-have-same-dat java - JTable row filtering based on values of two different columns that Have same data - Stack Overflow]
+}}
+
 #code{{
+// To include rows equal to the specified number:
 if (type == ComparisonType.AFTER || type == ComparisonType.BEFORE) {
   RowFilter<TableModel, Integer> f1 = RowFilter.numberFilter(type, num);
   ComparisonType eq = ComparisonType.EQUAL;
   RowFilter<TableModel, Integer> f2 = RowFilter.numberFilter(eq, num);
   sorter.setRowFilter(RowFilter.orFilter(Arrays.asList(f1, f2)));
+} else {
+  sorter.setRowFilter(RowFilter.numberFilter(type, num));
 }
 }}
 

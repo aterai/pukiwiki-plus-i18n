@@ -2,17 +2,24 @@
 category: swing
 folder: ListMouseSelection
 title: JListをマウスクリックのみで複数選択する
+title-en: Select multiple items in a JList with mouse clicks only
 tags: [JList, MouseListener]
 author: aterai
 pubdate: 2011-07-18T17:21:18+09:00
-description: JListをアイテムをマウスクリックだけで複数選択できるように設定します。
+description: JListのアイテムをマウスクリックだけで複数選択できるように設定します。
+summary-ja: JListのアイテムをマウスクリックだけで複数選択できるように設定します。
+summary-en: Allows multiple items in a JList to be selected with mouse clicks only.
 image: https://lh6.googleusercontent.com/-wj2xm8BlBbA/TiPrjr1sQ5I/AAAAAAAAA_c/NiXO891B5fs/s800/ListMouseSelection.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2012/04/select-multiple-items-in-jlist-by.html
     lang: en
 ---
 * Summary [#summary]
-`JList`をアイテムをマウスクリックだけで複数選択できるように設定します。
+`JList`のアイテムをマウスクリックだけで複数選択できるように設定します。
+
+#en{{
+Allows multiple items in a `JList` to be selected with mouse clicks only.
+}}
 
 #download(https://lh6.googleusercontent.com/-wj2xm8BlBbA/TiPrjr1sQ5I/AAAAAAAAA_c/NiXO891B5fs/s800/ListMouseSelection.png)
 
@@ -47,6 +54,17 @@ JList list = new JList(model) {
 -- マウスでアイテムをドラッグしても選択状態は変化しない
 -- `JList`の空白部分をクリックした場合、アイテムの選択状態は変更せず(`MouseEvent#consume()`)フォーカスだけ`JList`に移動
 -- 参考: [https://community.oracle.com/thread/1351452 Swing - JList where mouse click acts like ctrl-mouse click]
+
+#en{{
+- Left: `Default`
+    - Multiple list items can be selected by clicking while holding down the KBD{Ctrl} key
+- Center: `MouseEvent`
+    - Overrides `JList#processMouseEvent` and `JList#processMouseMotionEvent` so that the KBD{Ctrl} key is always treated as pressed
+    - Dragging items with the mouse does not change the selection state
+    - Clicking an empty area of the `JList` does not change the selection state of the items (`MouseEvent#consume()`) and only moves the focus to the `JList`
+    - Reference: [https://community.oracle.com/thread/1351452 Swing - JList where mouse click acts like ctrl-mouse click]
+}}
+
 #code{{
 JList list = new JList(model) {
   @Override protected void processMouseMotionEvent(MouseEvent e) {
@@ -89,6 +107,16 @@ JList list = new JList(model) {
 --- [https://community.oracle.com/thread/1351452#5694413 Swing - Re: JList where mouse click acts like ctrl-mouse click]
 -- `JList`の空白部分をクリックした場合、アイテムの選択状態をすべてクリア
 --- [[JListの選択を解除>Swing/ClearSelection]]
+
+#en{{
+- Right: `SelectionInterval`
+    - Overrides `JList#setSelectionInterval` to use `JList#addSelectionInterval` and `JList#removeSelectionInterval` when the cell of a single item is selected
+    - Dragging over items with the mouse selects them
+    - Dragging within the cell of a single item does not change the selection state
+        - [https://community.oracle.com/thread/1351452#5694413 Swing - Re: JList where mouse click acts like ctrl-mouse click]
+    - Clicking an empty area of the `JList` clears the selection of all items
+        - [[JListの選択を解除>Swing/ClearSelection]]
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1351452 Swing - JList where mouse click acts like ctrl-mouse click]

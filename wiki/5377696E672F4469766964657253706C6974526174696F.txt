@@ -2,14 +2,21 @@
 category: swing
 folder: DividerSplitRatio
 title: JSplitPaneのDividerの位置を最大化後に変更する
+title-en: Change the Divider position of a JSplitPane after maximizing
 tags: [JSplitPane, JFrame, Divider]
 author: aterai
 pubdate: 2011-11-14T11:39:46+09:00
 description: JFrameを最大化した後でJSplitPaneのDividerの位置を変更する場合のテストをします。
+summary-ja: JFrameを最大化した後でJSplitPaneのDividerの位置を変更する場合のテストをします。
+summary-en: Tests changing the position of the Divider of a JSplitPane after maximizing the JFrame.
 image: https://lh3.googleusercontent.com/-w5-YQDwojUs/TsB7EdoVlLI/AAAAAAAABEw/p_PcxHKKeRk/s800/DividerSplitRatio.png
 ---
 * Summary [#summary]
 `JFrame`を最大化した後で`JSplitPane`の`Divider`の位置を変更する場合のテストをします。
+
+#en{{
+Tests changing the position of the `Divider` of a `JSplitPane` after maximizing the `JFrame`.
+}}
 
 #download(https://lh3.googleusercontent.com/-w5-YQDwojUs/TsB7EdoVlLI/AAAAAAAABEw/p_PcxHKKeRk/s800/DividerSplitRatio.png)
 
@@ -59,6 +66,17 @@ class SplitPaneWrapper extends JPanel {
 -- デフォルト(`MAXIMIZED_BOTH: keep the same splitting ratio`チェックボックスのチェックを外している状態):
 --- 例えば、最大化後にディバイダをすこし上に移動して`JFrame`を元に戻す(縮小)と上コンポーネントの方が下コンポーネントより高くなる
 -- `JSplitPane#setDividerLocation(double)`は内部で`JSplitPane#setDividerLocation(int)`を呼び出しているがその変換の際に値を切り捨てているので、このサンプルでは最大化、元に戻す(縮小)を行なっても同じ値になるように四捨五入するよう変更している
+
+#en{{
+- When `MAXIMIZED_BOTH: keep the same splitting ratio` is not selected:
+    - `JSplitPane#setResizeWeight(0d)` is set, so the height of the top component is maintained even if the `JFrame` is resized with the mouse
+- When `MAXIMIZED_BOTH: keep the same splitting ratio` is selected:
+    - Overrides the `doLayout()` method of the `JPanel` that wraps the `JSplitPane` to maintain the ratio of the heights of the top and bottom components before and after maximizing and restoring
+    - Adjusts the divider position later with `JSplitPane#setDividerLocation(int)` using `EventQueue.invokeLater(...)`
+    - Default (when the `MAXIMIZED_BOTH: keep the same splitting ratio` check box is cleared):
+        - For example, if the divider is moved up slightly after maximizing and the `JFrame` is then restored (made smaller), the top component becomes taller than the bottom component
+    - `JSplitPane#setDividerLocation(double)` calls `JSplitPane#setDividerLocation(int)` internally and truncates the value in the conversion, so this example rounds it instead to keep the same value after maximizing and restoring
+}}
 
 * Reference [#reference]
 - [[JSplitPaneを等分割する>Swing/DividerLocation]]

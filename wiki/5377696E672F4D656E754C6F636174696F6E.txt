@@ -2,29 +2,39 @@
 category: swing
 folder: MenuLocation
 title: JMenuから開くJPopupMenuの位置を変更する
+title-en: Change the position of the JPopupMenu opened from a JMenu
 tags: [JMenu, JPopupMenu, JMenuBar]
 author: aterai
 pubdate: 2021-03-29T01:29:30+09:00
 description: JMenuを選択して開くJPopupMenuが親ウィンドウ内に表示されるよう位置を変更します。
+summary-ja: JMenuを選択して開くJPopupMenuが親ウィンドウ内に表示されるよう位置を変更します。
+summary-en: Change the position of the JPopupMenu opened by selecting a JMenu so that it is displayed within the parent window.
 image: https://drive.google.com/uc?id=1Q6GqbhFRGHceMYa29cpE4fGNEfOwcA05
 ---
 * Summary [#summary]
 `JMenu`を選択して開く`JPopupMenu`が親ウィンドウ内に表示されるよう位置を変更します。
 
+#en{{
+Change the position of the `JPopupMenu` opened by selecting a `JMenu` so that it is displayed within the parent window.
+}}
+
 #download(https://drive.google.com/uc?id=1Q6GqbhFRGHceMYa29cpE4fGNEfOwcA05)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JMenu menu = new JMenu(key) {
+JMenu menu = new JMenu(title) {
   @Override public void setPopupMenuVisible(boolean b) {
-    if (isTopLevelMenu()) {
+    if (b && isTopLevelMenu()) {
       Point p = getLocation();
       Rectangle r = getRootPane().getBounds();
-      Dimension d1 = getPopupMenu().getPreferredSize();
-      if (p.x + d1.width > r.width) {
-        Dimension d2 = getPreferredSize();
-        setMenuLocation(d2.width - d1.width, d2.height);
-      }
+      Dimension popupSize = getPopupMenu().getPreferredSize();
+      Dimension menuSize = getSize();
+      // The custom menu location cannot be cleared once it is set,
+      // so it must also be reset to the default position (left-aligned)
+      // when the JPopupMenu fits within the parent window.
+      boolean overflow = p.x + popupSize.width > r.width;
+      int x = overflow ? menuSize.width - popupSize.width : 0;
+      setMenuLocation(x, menuSize.height);
     }
     super.setPopupMenuVisible(b);
   }
@@ -33,15 +43,35 @@ JMenu menu = new JMenu(key) {
 
 * Description [#description]
 - `JMenu`が`JMenuBar`に配置された`TopLevelMenu`で`JMenu`を選択して表示される`JPopupMenu`が親`Window`領域外に配置される場合、オーバーライドした`JMenu#setPopupMenuVisible(...)`内で`JMenu#setMenuLocation(...)`を使用して親`Window`領域内に収まるよう`JPopupMenu`の位置を変更
+-- `JMenu#setMenuLocation(...)`で一度設定した位置は`null`に戻して解除できないため、親`Window`領域内に収まる場合も既定の位置(左揃え)を明示的に設定し直している
 -- `JMenu#setPopupMenuVisible(...)`ではなく[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/event/MenuListener.html#menuSelected-javax.swing.event.MenuEvent- MenuListener#menuSelected(...)]をオーバーライドする方法もある
 - `TopLevelMenu`の場合の`JPopupMenu`の表示位置オフセットは`UIManager.put("Menu.menuPopupOffsetX", offset)`、`UIManager.put("Menu.menuPopupOffsetY", offset)`で変更可能
 - `TopLevelMenu`ではない場合の`JPopupMenu`の表示位置オフセットは`UIManager.put("Menu.submenuPopupOffsetX", offset)`、`UIManager.put("Menu.submenuPopupOffsetY", offset)`で変更可能
 - `JMenu`が`TopLevelMenu`ではなくサブメニューの場合、同じくオーバーライドした`JMenu#setPopupMenuVisible(...)`内で`JMenu#setMenuLocation(...)`を使用して親`JPopupMenu`と同じ位置に同じサイズで`JPopupMenu`を表示するよう位置を変更
--- `WindowsLookAndFeel`の場合親`JPopupMenu`のハイライトが手前に残る場合がある？
+-- 軽量の`JPopupMenu`は再描画時に`JPopupMenu#alwaysOnTop()`(パッケージプライベート)が`true`になり、`JLayeredPane`での重なりの判定が省略される
+-- このため`WindowsLookAndFeel`の場合`JMenu`を押したときのマウス退出イベントで親`JPopupMenu`のハイライトが再描画され、同じ位置に重ねて表示した子`JPopupMenu`の手前に残像が残る
+-- `JPopupMenu#setLightWeightPopupEnabled(false)`で子`JPopupMenu`を重量級ポップアップにして、親`JPopupMenu`の再描画で上書きされないよう回避している
 -- テストとして`JMenu`内にカーソルが入ったときではなくクリックイベントで`JPopupMenu`を開閉するよう`JMenu#setDelay(...)`に`100`秒の遅延時間を設定しているがおそらく修正が必要になりそう
 
+#en{{
+- When the `JMenu` is a `TopLevelMenu` placed in a `JMenuBar` and the `JPopupMenu` displayed by selecting it would be placed outside the parent `Window`, its position is changed to fit within the parent `Window` using `JMenu#setMenuLocation(...)` in the overridden `JMenu#setPopupMenuVisible(...)`
+    - Since a location once set with `JMenu#setMenuLocation(...)` cannot be cleared back to `null`, the default (left-aligned) position is explicitly set again when the `JPopupMenu` fits within the parent `Window`
+    - Instead of `JMenu#setPopupMenuVisible(...)`, [https://docs.oracle.com/javase/8/docs/api/javax/swing/event/MenuListener.html#menuSelected-javax.swing.event.MenuEvent- MenuListener#menuSelected(...)] can also be overridden
+- The display offset of the `JPopupMenu` for a `TopLevelMenu` can be changed with `UIManager.put("Menu.menuPopupOffsetX", offset)` and `UIManager.put("Menu.menuPopupOffsetY", offset)`
+- The display offset of the `JPopupMenu` for a menu other than a `TopLevelMenu` can be changed with `UIManager.put("Menu.submenuPopupOffsetX", offset)` and `UIManager.put("Menu.submenuPopupOffsetY", offset)`
+- When the `JMenu` is a submenu rather than a `TopLevelMenu`, `JMenu#setMenuLocation(...)` is likewise used in the overridden `JMenu#setPopupMenuVisible(...)` to display the `JPopupMenu` at the same position and size as the parent `JPopupMenu`
+    - A lightweight `JPopupMenu` returns `true` from the package-private `JPopupMenu#alwaysOnTop()` when repainting, so the overlap check in the `JLayeredPane` is skipped
+    - In `WindowsLookAndFeel`, the mouse exit event fired when the `JMenu` is pressed repaints the highlight in the parent `JPopupMenu`, leaving an afterimage in front of the child `JPopupMenu` displayed at the same position
+    - To avoid this, the child `JPopupMenu` is made a heavyweight popup with `JPopupMenu#setLightWeightPopupEnabled(false)` so that it is not overdrawn when the parent `JPopupMenu` is repainted
+    - As a test, a delay of `100` seconds is set with `JMenu#setDelay(...)` so that the `JPopupMenu` is opened and closed by a click event rather than when the cursor enters the `JMenu`, but this will probably need to be revised
+}}
+
 #code{{
-JMenu menu = new JMenu(title) {
+class TitledMenu extends JMenu {
+  protected TitledMenu(String title) {
+    super(title);
+  }
+
   @Override public void setPopupMenuVisible(boolean b) {
     JPopupMenu popup = getPopupMenu();
     popup.setPopupSize(getParent().getPreferredSize());
@@ -54,7 +84,7 @@ JMenu menu = new JMenu(title) {
     item.setMaximumSize(new Dimension(Short.MAX_VALUE, item.getPreferredSize().height));
     return super.add(item);
   }
-};
+}
 }}
 
 * Reference [#reference]

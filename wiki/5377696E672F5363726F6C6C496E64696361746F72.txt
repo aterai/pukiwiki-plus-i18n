@@ -1,0 +1,112 @@
+---
+category: swing
+folder: ScrollIndicator
+title: JProgressBarでページのスクロールした距離を表示する
+title-en: Show page scroll distance with JProgressBar
+tags: [JProgressBar, JScrollPane, JScrollBar, BoundedRangeModel, JTextComponent]
+author: aterai
+pubdate: 2025-11-24T00:34:21+09:00
+description: JProgressBarでページのスクロールした距離を表示する進捗インジケーターを作成し、JScrollPaneのヘッダに追加します。
+summary-ja: JProgressBarでページのスクロールした距離を表示する進捗インジケーターを作成し、JScrollPaneのヘッダに追加します。
+summary-en: Create a progress indicator using JProgressBar to show the distance the page has been scrolled, and add it to the header of a JScrollPane.
+image: https://drive.google.com/uc?id=1J4ecRD48qgfVz3znudq0kz4_YfXU3IVg
+---
+* Summary [#summary]
+`JProgressBar`でページのスクロールした距離を表示する進捗インジケーターを作成し、`JScrollPane`のヘッダに追加します。
+
+#en{{
+Create a progress indicator using JProgressBar to show the distance the page has been scrolled, and add it to the header of a JScrollPane.
+}}
+
+#download(https://drive.google.com/uc?id=1J4ecRD48qgfVz3znudq0kz4_YfXU3IVg)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+JScrollPane scroll = new JScrollPane(new JTextArea(buf.toString()));
+BoundedRangeModel model = scroll.getVerticalScrollBar().getModel();
+JProgressBar progress = new ScrollIndicator(model);
+scroll.setColumnHeaderView(progress);
+// ...
+
+class ScrollIndicator extends JProgressBar {
+  protected ScrollIndicator(BoundedRangeModel model) {
+    super(model);
+  }
+
+  @Override public void updateUI() {
+    super.updateUI();
+    setUI(new ScrollIndicatorUI());
+    setBorder(BorderFactory.createEmptyBorder());
+  }
+
+  @Override public double getPercentComplete() {
+    BoundedRangeModel m = getModel();
+    int max = m.getMaximum();
+    int min = m.getMinimum();
+    double maxExtent = Math.max(max - m.getExtent() - min, 0d);
+    return (m.getValue() - min) / maxExtent;
+  }
+
+  @Override public Dimension getPreferredSize() {
+    Dimension d = super.getPreferredSize();
+    if (getOrientation() == HORIZONTAL) {
+      d.height = 4;
+    } else {
+      d.width = 4;
+    }
+    return d;
+  }
+}
+
+class ScrollIndicatorUI extends BasicProgressBarUI {
+  @Override public void paintDeterminate(Graphics g, JComponent c) {
+    Insets b = progressBar.getInsets();
+    Rectangle r = SwingUtilities.calculateInnerArea(progressBar, null);
+    if (!r.isEmpty()) {
+      int amountFull = getAmountFull(b, r.width, r.height); // + extent;
+      Graphics2D g2 = (Graphics2D) g.create();
+      g2.setColor(UIManager.getColor("ProgressBar.foreground"));
+      if (progressBar.getOrientation() == SwingConstants.HORIZONTAL) {
+        g2.fillRect(r.x, r.y, amountFull, r.height);
+      } else { // VERTICAL
+        // Draw progress from top to bottom
+        g2.fillRect(r.x, r.y, r.width, amountFull);
+        // Draw progress from bottom to top
+        // g2.fillRect(r.x, r.y + r.height - amountFull, r.width, amountFull);
+      }
+      // Deal with possible text painting
+      if (progressBar.isStringPainted()) {
+        paintString(g2, r.x, r.y, r.width, r.height, amountFull, b);
+      }
+      g2.dispose();
+    }
+  }
+}
+}}
+
+* Description [#description]
+- `JScrollPane#getVerticalScrollBar()`で縦`JScrollBar`を取得し、その`BoundedRangeModel`を共有する`JProgressBar`を作成
+-- `JScrollPane#setColumnHeaderView(...)`で`JScrollPane`のカラムヘッダに配置
+- 縦`JScrollBar`の表示領域(`JViewport`の高さ)がその`BoundedRangeModel`のノブの高さ(`extent`)となるが、`JProgressBar`の`BoundedRangeModel`は進捗の描画に`extent`は使用しない(常に`0`)ので、進捗が`100%`になっても`JProgressBar`の右端に`extent`分の塗り残しが発生する
+-- このサンプルではこれを解消するため、以下のような調整を行っている
+-- 進捗状況の描画領域サイズを計算する`BasicProgressBarUI#getAmountFull(...)`が内部で`JProgressBar#getPercentComplete()`を使用するので、`JProgressBar#getPercentComplete()`を以下のようにオーバーライド %%し、縦`JScrollBar`のノブの下辺の位置が`JProgressBar`の現在値となるよう、`BoundedRangeModel#getValue()`ではなく`BoundedRangeModel#getValue() + BoundedRangeModel#getExtent()`の値で進捗のパーセントを求めるよう変更%%
+-- 縦`JScrollBar`の実際の可動域は最大値からノブの高さ(`Extent`)を引いた位置になるので、これを分母にして最上端では`m.getValue() == 0`で`0%`、最下端では`m.getValue() == m.getMaximum() - m.getExtent()`で`100%`の進捗パーセントが返るよう変更
+
+#en{{
+- Obtain a vertical `JScrollBar` using `JScrollPane#getVerticalScrollBar()` and create a `JProgressBar` that shares its `BoundedRangeModel`.
+    - Place it in the column header of the `JScrollPane` using `JScrollPane#setColumnHeaderView(...)`.
+- The display area of ​​the vertical `JScrollBar` (the height of the `JViewport`) becomes the `extent` (knob height) of its `BoundedRangeModel`. However, the `BoundedRangeModel` of `JProgressBar` does not use `extent` for drawing progress (it is always `0`), so even when the progress reaches `100%`, a gap equivalent to the `extent` remains unpainted at the right edge of the `JProgressBar`.
+    - This sample makes the following adjustments to resolve this issue.
+    - The `BasicProgressBarUI#getAmountFull(...)` method, which calculates the size of the progress display area, internally uses `JProgressBar#getPercentComplete()`. Therefore, override `JProgressBar#getPercentComplete()` as follows: Change the progress percentage to be calculated using the value of `BoundedRangeModel#getValue() + BoundedRangeModel#getExtent()` instead of `BoundedRangeModel#getValue()`, so that the position of the bottom edge of the vertical `JScrollBar`'s knob becomes the current value of the `JProgressBar`.
+    - The actual movable range of the vertical `JScrollBar` is the maximum value minus the width of the knob (`Extent`). Use this as the denominator so that at the top, `m.getValue() == 0` returns `0%`, and at the bottom, `m.getValue() == m.getMaximum() - m.getExtent()` returns `100%`.
+}}
+
+* Reference [#reference]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JProgressBar.html#setModel-javax.swing.BoundedRangeModel- JProgressBar#setModel(BoundedRangeModel) (Java Platform SE 8)]
+- [[JEditorPaneのミニマップを表示する>Swing/MiniMap]]
+- [[JEditorPaneのスクロールに連動してJTreeのノードを選択する>Swing/Scrollspy]]
+- [[JTextFieldの表示領域をJScrollBarでスクロールする>Swing/HorizontalVisibility]]
+
+* Comment [#comment]
+#comment
+#comment

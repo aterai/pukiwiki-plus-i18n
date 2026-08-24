@@ -2,14 +2,21 @@
 category: swing
 folder: EmptiesLastTableRowSorter
 title: JTableのソートで空文字列を常に末尾にする
+title-en: Always place empty strings last when sorting a JTable
 tags: [JTable, TableRowSorter, Comparator]
 author: aterai
 pubdate: 2020-02-17T15:39:55+09:00
 description: JTableの空文字列を昇順・降順のどちらでソートしても常に末尾になるようなComparatorを設定します。
+summary-ja: JTableの空文字列を昇順・降順のどちらでソートしても常に末尾になるようなComparatorを設定します。
+summary-en: Set a Comparator that always places empty strings last in a JTable, whether it is sorted in ascending or descending order.
 image: https://drive.google.com/uc?id=1l9euW_QP9-mgRVSkxLocJ5XBOWphL8a8
 ---
 * Summary [#summary]
 `JTable`の空文字列を昇順・降順のどちらでソートしても常に末尾になるような`Comparator`を設定します。
+
+#en{{
+Set a `Comparator` that always places empty strings last in a `JTable`, whether it is sorted in ascending or descending order.
+}}
 
 #download(https://drive.google.com/uc?id=1l9euW_QP9-mgRVSkxLocJ5XBOWphL8a8)
 
@@ -46,11 +53,19 @@ class RowComparator implements Comparator<String> {
 }}
 
 * Description [#description]
-- `Comparator<String>#compare(...)`をオーバーライドして昇順の場合は「空文字列 < 文字列」、降順の場合は「空文字列 > 文字列」として常に空文字列以外が優先される`Comparator`を作成
+- `Comparator<String>#compare(...)`をオーバーライドして昇順の場合は「空文字列 > 文字列」、降順の場合は「空文字列 < 文字列」として常に空文字列以外が優先される`Comparator`を作成
 -- この`Comparator`を`TableRowSorter#setComparator(...)`ですべての列に設定
 -- `JTable`のソートでは`null`は内部でふるい落とされてしまうため、[https://docs.oracle.com/javase/jp/8/docs/api/java/util/Comparator.html#nullsFirst-java.util.Comparator- Comparator#nullsFirst(...)]などは使用しても無意味
 --- `@Override public int compare(String a, String b)`の引数`a`、`b`が`null`になることはない
--- 空文字列ではなく`null`が設定されている場合、表示上は同一だが降順ソートすると`null`が先頭にきてしまう
+-- 空文字列ではなく`null`が設定されている場合、表示上は同一だが昇順ソートすると`null`が先頭にきてしまう
+
+#en{{
+- `Comparator<String>#compare(...)` is overridden to create a `Comparator` that treats an empty string as greater than other strings in ascending order and less than other strings in descending order, so that non-empty strings always come first
+    - This `Comparator` is set on all columns with `TableRowSorter#setComparator(...)`
+    - `null` is filtered out internally when a `JTable` is sorted, so using [https://docs.oracle.com/javase/8/docs/api/java/util/Comparator.html#nullsFirst-java.util.Comparator- Comparator#nullsFirst(...)] or similar is pointless
+        - The arguments `a` and `b` of `@Override public int compare(String a, String b)` are never `null`
+    - When `null` is set instead of an empty string, it looks the same, but `null` comes first when sorted in ascending order
+}}
 
 * Reference [#reference]
 - [[JTableでファイルとディレクトリを別々にソート>Swing/FileDirectoryComparator]]

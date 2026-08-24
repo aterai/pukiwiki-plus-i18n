@@ -2,14 +2,21 @@
 category: swing
 folder: ComputeTitleWidth
 title: JInternalFrameのタイトル文字列幅を取得し、その値でJDesktopIconの幅を調整する
+title-en: Get the width of the JInternalFrame title string and adjust the JDesktopIcon width accordingly
 tags: [JInternalFrame, JDesktopIcon, DesktopManager, NimbusLookAndFeel]
 author: aterai
 pubdate: 2017-08-21T16:35:32+09:00
 description: JInternalFrameのタイトル文字列幅を取得し、その値をアイコン化した場合のJDesktopIconの幅として適用します。
+summary-ja: JInternalFrameのタイトル文字列幅を取得し、その値をアイコン化した場合のJDesktopIconの幅として適用します。
+summary-en: Gets the width of the title string of a JInternalFrame and applies it as the width of the JDesktopIcon shown when the frame is iconified.
 image: https://drive.google.com/uc?id=1cfeEsnoOvSxcwzNqjqckcWIhkgDaGxzfRA
 ---
 * Summary [#summary]
 `JInternalFrame`のタイトル文字列幅を取得し、その値をアイコン化した場合の`JDesktopIcon`の幅として適用します。
+
+#en{{
+Gets the width of the title string of a `JInternalFrame` and applies it as the width of the `JDesktopIcon` shown when the frame is iconified.
+}}
 
 #download(https://drive.google.com/uc?id=1cfeEsnoOvSxcwzNqjqckcWIhkgDaGxzfRA)
 
@@ -85,6 +92,20 @@ f.setDesktopIcon(new JInternalFrame.JDesktopIcon(f) {
 --- `super.getPreferredSize()`の値が初回とそれ以降で変化するため、このサンプルでは高さに固定値を使用
 - `DefaultDesktopManager#iconifyFrame(JInternalFrame)`メソッドをオーバーライドして`JInternalFrame`をアイコン化した場合の実サイズを変更
 - このサンプルは`NimbusLookAndFeel`のみ対応で`WindowsLookAndFeel`などには未対応
+
+#en{{
+- Overrides the `JInternalFrame.JDesktopIcon#getPreferredSize()` method to change the preferred size used when the `JInternalFrame` is iconified
+    - [[JInternalFrameをアイコン化した場合のサイズを変更する>Swing/DesktopIconSize]]
+    - Gets the title string of the `JInternalFrame` and calculates its width with `SwingUtilities.computeStringWidth(...)`
+        - The default `JInternalFrame` takes into account cases such as truncated titles, using methods such as `SwingUtilities2.stringWidth(...)`, but this example ignores them
+    - Calculates the total width of the `ClosableButton`, `MaximizableButton`, `IconifiableButton`, and so on
+        - The values are taken from the `Handler#minimumLayoutSize(Container)` method in `javax/swing/plaf/basic/BasicInternalFrameTitlePane.java` (`22` + `19` + `19` + `19`)
+        - Summing `getPreferredSize().width` of each `JButton` seems to give a different value
+    - Adds the insets and returns the preferred size
+        - The value of `super.getPreferredSize()` differs between the first call and later calls, so this example uses a fixed value for the height
+- Overrides the `DefaultDesktopManager#iconifyFrame(JInternalFrame)` method to change the actual size of the iconified `JInternalFrame`
+- This example supports only `NimbusLookAndFeel`, not `WindowsLookAndFeel` or others
+}}
 
 * Reference [#reference]
 - [[JInternalFrameをアイコン化した場合のサイズを変更する>Swing/DesktopIconSize]]

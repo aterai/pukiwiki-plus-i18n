@@ -2,63 +2,77 @@
 category: swing
 folder: TriStateCheckBox
 title: JCheckBoxに不定状態のアイコンを追加する
+title-en: Add an indeterminate state icon to a JCheckBox
 tags: [JCheckBox, Icon, UIManager, JTableHeader, JTable]
 author: aterai
 pubdate: 2011-12-12T15:00:11+09:00
 description: JCheckBoxの選択状態、非選択状態に加えて不定状態を表すアイコンを追加します。
+summary-ja: JCheckBoxの選択状態、非選択状態に加えて不定状態を表すアイコンを追加します。
+summary-en: Adds an icon representing an indeterminate state to a JCheckBox, in addition to its selected and deselected states.
 image: https://lh6.googleusercontent.com/-Rs-vnlD35Cg/TuTNCuEvU_I/AAAAAAAABF4/IzDezx4Rq8M/s800/TriStateCheckBox.png
 ---
 * Summary [#summary]
 `JCheckBox`の選択状態、非選択状態に加えて不定状態を表すアイコンを追加します。
+
+#en{{
+Adds an icon representing an indeterminate state to a `JCheckBox`, in addition to its selected and deselected states.
+}}
 
 #download(https://lh6.googleusercontent.com/-Rs-vnlD35Cg/TuTNCuEvU_I/AAAAAAAABF4/IzDezx4Rq8M/s800/TriStateCheckBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class TriStateCheckBox extends JCheckBox {
-  private transient TriStateActionListener listener;
-  private transient Icon icon;
+  private transient ActionListener listener;
+  private transient Icon indeterminateIcon;
+  private boolean indeterminate;
 
   protected TriStateCheckBox(String title) {
     super(title);
   }
 
-  public void updateStatus(Status s) {
-    switch (s) {
-      case SELECTED:
-        setSelected(true);
-        setIcon(null);
-        break;
-      case DESELECTED:
-        setSelected(false);
-        setIcon(null);
-        break;
-      case INDETERMINATE:
-        setSelected(false);
-        setIcon(icon);
-        break;
-      default:
-        throw new AssertionError("Unknown Status");
-    }
-  }
-
   @Override public void updateUI() {
-    setIcon(null);
     removeActionListener(listener);
     super.updateUI();
-    listener = new TriStateActionListener();
-    icon = new IndeterminateIcon();
-    listener.setIcon(icon);
+    // The indeterminate icon depends on the CheckBox.icon of the current LookAndFeel
+    indeterminateIcon = new IndeterminateIcon();
+    setIcon(indeterminate ? indeterminateIcon : null);
+    // Cycle: DESELECTED -> SELECTED -> INDETERMINATE -> DESELECTED
+    // The selection state of the button model has already been toggled here
+    listener = e -> setStatus(getNextStatus());
     addActionListener(listener);
-    if (Objects.nonNull(getIcon())) {
-      setIcon(icon);
+  }
+
+  private Status getNextStatus() {
+    Status next;
+    if (indeterminate) {
+      next = Status.DESELECTED;
+    } else if (isSelected()) {
+      next = Status.SELECTED;
+    } else {
+      next = Status.INDETERMINATE;
     }
+    return next;
+  }
+
+  public Status getStatus() {
+    Status status;
+    if (indeterminate) {
+      status = Status.INDETERMINATE;
+    } else {
+      status = isSelected() ? Status.SELECTED : Status.DESELECTED;
+    }
+    return status;
+  }
+
+  public void setStatus(Status status) {
+    indeterminate = status == Status.INDETERMINATE;
+    setSelected(status == Status.SELECTED);
+    setIcon(indeterminate ? indeterminateIcon : null);
   }
 }
 
 class IndeterminateIcon implements Icon {
-  // private  FOREGROUND = UIManager.getColor("CheckBox.foreground");
-  private static final Color FOREGROUND = Color.BLACK;
   private static final int MARGIN = 4;
   private static final int HEIGHT = 2;
   private final Icon icon = UIManager.getIcon("CheckBox.icon");
@@ -67,12 +81,10 @@ class IndeterminateIcon implements Icon {
     Graphics2D g2 = (Graphics2D) g.create();
     g2.translate(x, y);
     icon.paintIcon(c, g2, 0, 0);
-    g2.setPaint(FOREGROUND);
-    g2.fillRect(
-      MARGIN,
-      (getIconHeight() - HEIGHT) / 2,
-      getIconWidth() - MARGIN - MARGIN,
-      HEIGHT);
+    g2.setPaint(c.getForeground());
+    int iw = getIconWidth();
+    int ih = getIconHeight();
+    g2.fillRect(MARGIN, (ih - HEIGHT) / 2, iw - MARGIN - MARGIN, HEIGHT);
     g2.dispose();
   }
 
@@ -92,13 +104,35 @@ enum Status {
 
 * Description [#description]
 - `UIManager.getIcon("CheckBox.icon")`で取得した非選択状態のチェックボックスアイコンの上に一本の横棒を引いて不定状態のアイコンを作成
-- `JCheckBox#getIcon()`が`null`の場合、チェックボックスは不定状態であると判定して上記の不定状態のアイコンを表示
-- 横棒の色は`UIManager.getColor("CheckBox.foreground")`を使用しているが`LookAndFeel`によっては無意味
-- [[JTableHeaderにJCheckBoxを追加してセルの値を切り替える>Swing/TableHeaderCheckBox]]で使用すると`NimbusLookAndFeel`でアイコンと文字列のベースラインがずれる？
--- 文字列も`ImageIcon`にして回避
+-- 横棒の色は`JCheckBox#getForeground()`で取得した文字色を使用
+-- `CheckBox.icon`は`LookAndFeel`ごとに異なるため、`updateUI()`で不定状態アイコンを再作成する
+- 不定状態かどうかは`boolean`型のフィールドで保持し、不定状態の場合のみ`JCheckBox#setIcon(...)`で上記の不定状態アイコンを設定、それ以外は`setIcon(null)`で`LookAndFeel`デフォルトのチェックボックスアイコンを表示する
+-- 以前は`JCheckBox#getIcon()`が`null`かどうかで不定状態を判定していたが、`updateUI()`内で`setIcon(null)`を実行した後に判定していたため、`LookAndFeel`を変更すると不定状態が解除される不具合があった
+- `ActionListener`でクリックごとに非選択状態、選択状態、不定状態、非選択状態の順で状態を切り替える
+-- `ActionListener`が呼ばれた時点で`ButtonModel`の選択状態はすでに反転しているので、その値と不定状態フィールドから次の状態を決定する
+- `getStatus()`、`setStatus(Status)`メソッドで状態を取得、設定する
+- [[JTableHeaderにJCheckBoxを追加してセルの値を切り替える>Swing/TableHeaderCheckBox]]と同様の方法で`JTableHeader`に`TriStateCheckBox`を表示するサンプルを追加
+-- `NimbusLookAndFeel`でアイコンと文字列のベースラインがずれる？ため、文字列も`JLabel`ごとアイコン化して回避
+-- セルの値の変更、行の追加、削除などのたびに列全体の値を調査してヘッダの状態を更新する
 - `NimbusLookAndFeel`で不定状態アイコンのフォーカスやロールオーバーが表示されない
 
+#en{{
+- The indeterminate icon is created by drawing a single horizontal bar over the unselected checkbox icon obtained with `UIManager.getIcon("CheckBox.icon")`.
+    - The bar is painted with the text color returned by `JCheckBox#getForeground()`.
+    - Because `CheckBox.icon` differs between `LookAndFeel`s, the indeterminate icon is recreated in `updateUI()`.
+- Whether the checkbox is indeterminate is held in a `boolean` field. Only in the indeterminate state is the icon above set with `JCheckBox#setIcon(...)`; otherwise `setIcon(null)` restores the default checkbox icon of the `LookAndFeel`.
+    - Previously, the indeterminate state was determined by whether `JCheckBox#getIcon()` was `null`, but the check ran after `setIcon(null)` in `updateUI()`, so changing the `LookAndFeel` cleared the indeterminate state.
+- An `ActionListener` cycles the state on each click in the order deselected, selected, indeterminate, deselected.
+    - When the `ActionListener` is called, the selection state of the `ButtonModel` has already been toggled, so the next state is determined from that value and the indeterminate field.
+- The `getStatus()` and `setStatus(Status)` methods get and set the state.
+- The demo also displays a `TriStateCheckBox` in a `JTableHeader`, in the same way as [[JTableHeaderにJCheckBoxを追加してセルの値を切り替える>Swing/TableHeaderCheckBox]].
+    - In `NimbusLookAndFeel`, the baselines of the icon and the text seemed misaligned, so the text is also turned into an icon together with a `JLabel` as a workaround.
+    - The header state is updated by examining the values of the whole column each time a cell value is changed or rows are added or removed.
+- In `NimbusLookAndFeel`, focus and rollover effects are not displayed for the indeterminate icon.
+}}
+
 * Reference [#reference]
+- [[JTableHeaderにJCheckBoxを追加してセルの値を切り替える>Swing/TableHeaderCheckBox]]
 - [https://stackoverflow.com/questions/1263323/tristate-checkboxes-in-java swing - Tristate Checkboxes in Java - Stack Overflow]
 
 * Comment [#comment]

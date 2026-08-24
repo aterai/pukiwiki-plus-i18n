@@ -2,14 +2,21 @@
 category: swing
 folder: TableNextMatchKeyHandler
 title: JTableで先頭文字のキー入力による検索を行う
+title-en: Search JTable rows by typing their first characters
 tags: [JTable, KeyListener]
 author: aterai
 pubdate: 2012-04-16T15:22:21+09:00
 description: JTableにフォーカスがある状態でキー入力をした場合、先頭文字が一致する行を検索して選択状態にします。
+summary-ja: JTableにフォーカスがある状態でキー入力をした場合、先頭文字が一致する行を検索して選択状態にします。
+summary-en: When a key is typed while the JTable has focus, search for the row whose leading characters match the typed text and select it.
 image: https://lh4.googleusercontent.com/-UATkJ0JfmBQ/T4u5j_rhkGI/AAAAAAAABLc/1rVNsbM9D98/s800/TableNextMatchKeyHandler.png
 ---
 * Summary [#summary]
 `JTable`にフォーカスがある状態でキー入力をした場合、先頭文字が一致する行を検索して選択状態にします。
+
+#en{{
+When a key is typed while the `JTable` has focus, search for the row whose leading characters match the typed text and select it.
+}}
 
 #download(https://lh4.googleusercontent.com/-UATkJ0JfmBQ/T4u5j_rhkGI/AAAAAAAABLc/1rVNsbM9D98/s800/TableNextMatchKeyHandler.png)
 
@@ -18,24 +25,18 @@ image: https://lh4.googleusercontent.com/-UATkJ0JfmBQ/T4u5j_rhkGI/AAAAAAAABLc/1r
 // @see javax/swing/plaf/basic/BasicListUI.Handler
 // @see javax/swing/plaf/basic/BasicTreeUI.Handler
 class TableNextMatchKeyHandler extends KeyAdapter {
+  // model column index of the search target, independent of column reordering
   private static final int TARGET_COLUMN = 0;
+  private static final long TIME_FACTOR = 500L;
   private String prefix = "";
   private String typedString = "";
-  private long lastTime = 0L;
-  private long timeFactor;
-  public TableNextMatchKeyHandler() {
-    // Long l = (Long) UIManager.get("List.timeFactor");
-    timeFactor = 500L; // (l != null) ? l.longValue() : 1000L;
-  }
+  private long lastTime;
 
-  private boolean isNavigationKey(KeyEvent e) {
-    JTable t = (JTable) e.getSource();
-    InputMap im = t.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+  private static boolean isNavigationKey(KeyEvent e) {
+    JTable table = (JTable) e.getComponent();
+    InputMap im = table.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
     KeyStroke key = KeyStroke.getKeyStrokeForEvent(e);
-    if (im != null && im.get(key) != null) {
-      return true;
-    }
-    return false;
+    return Objects.nonNull(im) && Objects.nonNull(im.get(key));
   }
 
   @Override public void keyPressed(KeyEvent e) {
@@ -47,90 +48,109 @@ class TableNextMatchKeyHandler extends KeyAdapter {
   }
 
   @Override public void keyTyped(KeyEvent e) {
-    JTable src = (JTable) e.getSource();
-    int max = src.getRowCount();
-    if (max == 0 || e.isAltDown() || isNavigationKey(e)) {
-      // Nothing to select
-      return;
+    JTable table = (JTable) e.getComponent();
+    if (table.getRowCount() > 0 && isPrefixKey(e)) {
+      boolean backward = e.isShiftDown();
+      int startRow = updatePrefix(e.getKeyChar(), e.getWhen(), table.getSelectedRow(), backward);
+      selectNextMatch(table, startRow, backward);
     }
-    boolean startingFromSelection = true;
-    char c = e.getKeyChar();
-    int increment = e.isShiftDown() ? -1 : 1;
-    long time = e.getWhen();
-    int startIndex = src.getSelectedRow();
-    if (time - lastTime < timeFactor) {
+  }
+
+  private static boolean isPrefixKey(KeyEvent e) {
+    boolean modified = e.isAltDown() || e.isControlDown() || e.isMetaDown();
+    // Skip control characters such as Enter, Tab, Backspace or Escape
+    return !modified && !Character.isISOControl(e.getKeyChar()) && !isNavigationKey(e);
+  }
+
+  private int updatePrefix(char c, long time, int selectedRow, boolean backward) {
+    int startRow = selectedRow;
+    if (time - lastTime < TIME_FACTOR) {
       typedString += c;
-      if ((prefix.length() == 1) && (c == prefix.charAt(0))) {
+      if (prefix.length() == 1 && c == prefix.charAt(0)) {
         // Subsequent same key presses move the keyboard focus to the next
         // object that starts with the same letter.
-        startIndex += increment;
+        startRow += backward ? -1 : 1;
       } else {
         prefix = typedString;
       }
     } else {
-      startIndex += increment;
-      typedString = "" + c;
+      startRow += backward ? -1 : 1;
+      typedString = String.valueOf(c);
       prefix = typedString;
     }
     lastTime = time;
+    return startRow;
+  }
 
-    if (startIndex < 0 || startIndex >= max) {
-      if (e.isShiftDown()) {
-        startIndex = max - 1;
-      } else {
-        startingFromSelection = false;
-        startIndex = 0;
-      }
+  private void selectNextMatch(JTable table, int startRow, boolean backward) {
+    int rowCount = table.getRowCount();
+    int start = startRow;
+    if (start < 0 || start >= rowCount) {
+      start = backward ? rowCount - 1 : 0;
     }
-    Position.Bias bias = e.isShiftDown() ? Position.Bias.Backward
-                         : Position.Bias.Forward;
-    int index = getNextMatch(src, prefix, startIndex, bias);
-    if (index >= 0) {
-      src.getSelectionModel().setSelectionInterval(index, index);
-      src.scrollRectToVisible(src.getCellRect(index, TARGET_COLUMN, true));
-    } else if (startingFromSelection) { // wrap
-      index = getNextMatch(src, prefix, 0, bias);
-      if (index >= 0) {
-        src.getSelectionModel().setSelectionInterval(index, index);
-        src.scrollRectToVisible(src.getCellRect(index, TARGET_COLUMN, true));
-      }
+    Position.Bias bias = backward ? Position.Bias.Backward : Position.Bias.Forward;
+    // getNextMatch(...) searches all rows cyclically, so no extra wrap search is needed
+    int row = getNextMatch(table, prefix, start, bias);
+    if (row >= 0) {
+      int column = Math.max(0, table.convertColumnIndexToView(TARGET_COLUMN));
+      // JTable#changeSelection(...) also scrolls the cell to visible if autoscrolls is true
+      table.changeSelection(row, column, false, false);
     }
   }
-  // @see JList#getNextMatch(String prefix, int startIndex, Position.Bias bias)
-  // @see JTree#getNextMatch(String prefix, int startIndex, Position.Bias bias)
-  public static int getNextMatch(
-    JTable table, String prefix, int startingRow, Position.Bias bias) {
-    int max = table.getRowCount();
-    if (prefix == null) {
-      throw new IllegalArgumentException();
+
+  // @see javax/swing/JList#getNextMatch(String prefix, int startIndex, Position.Bias bias)
+  // @see javax/swing/JTree#getNextMatch(String prefix, int startIndex, Position.Bias bias)
+  public static int getNextMatch(JTable table, String prefix, int startRow, Position.Bias bias) {
+    Objects.requireNonNull(prefix, "Must supply non-null prefix");
+    int rowCount = table.getRowCount();
+    if (startRow < 0 || startRow >= rowCount) {
+      throw new IllegalArgumentException("(0 <= startRow < rowCount) is false");
     }
-    if (startingRow < 0 || startingRow >= max) {
-      throw new IllegalArgumentException();
-    }
-    String uprefix = prefix.toUpperCase(Locale.ENGLISH);
-    // start search from the next/previous element froom the
+    String upperPrefix = prefix.toUpperCase(Locale.ENGLISH);
+    TableModel model = table.getModel();
+    // start search from the next/previous element from the
     // selected element
-    int increment = (bias == Position.Bias.Forward) ? 1 : -1;
-    int row = startingRow;
-    do {
-      Object value = table.getValueAt(row, TARGET_COLUMN);
-      String text = Objects.toString(value, "");
-      if (text.toUpperCase(Locale.ENGLISH).startsWith(uprefix)) {
-        return row;
-      }
-      row = (row + increment + max) % max;
-    } while (row != startingRow);
-    return -1;
+    int increment = Position.Bias.Forward.equals(bias) ? 1 : -1;
+    return IntStream.iterate(startRow, row -> (row + increment + rowCount) % rowCount)
+        .limit(rowCount)
+        .filter(row -> {
+          // the row index is a view index, convert it for the sorted table
+          Object value = model.getValueAt(table.convertRowIndexToModel(row), TARGET_COLUMN);
+          String text = Objects.toString(value, "");
+          return text.toUpperCase(Locale.ENGLISH).startsWith(upperPrefix);
+        })
+        .findFirst()
+        .orElse(-1);
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、キー入力で`0`列目の文字列の先頭文字が一致(大文字小文字は無視)する行を検索、選択し、その行位置までスクロールします。
+上記のサンプルでは、キー入力で`0`列目(モデルのインデックス)の文字列の先頭文字が一致(大文字小文字は無視)する行を検索、選択し、その行位置までスクロールします。
 
 - 検索方法は`JList`の`BasicListUI.Handler`、`JList#getNextMatch(...)`や`JTree`の`BasicTreeUI.Handler`、`JTree#getNextMatch(...)`とほぼ同等
 -- ともにKBD{Shift}キーを同時に押すと逆検索
-- ただし`JList`などとは異なりデフォルトの`JTable`はキー入力でセルエディタが起動するため、このキー入力による検索を実行するためには`table.putClientProperty("JTable.autoStartsEdit", Boolean.FALSE);`としてキー入力による編集開始を無効(マウスクリック、KBD{F2}キーでの編集は可能)にする必要がある
+-- `500`ミリ秒以内に続けてキー入力した文字列を前方一致で検索し、同じ文字を続けて入力した場合はその文字で始まる次の行を検索する
+-- KBD{Alt}、KBD{Ctrl}キーとの同時押しや、KBD{Enter}などの制御文字、`InputMap`にキーが登録されたナビゲーションキーは検索対象外で、ナビゲーションキーで入力文字列をリセット
+- `getNextMatch(...)`は開始行から全行を循環して検索するため、末尾(逆検索では先頭)に達した場合の折り返し検索は不要
+- `JTable#setAutoCreateRowSorter(true)`でソート可能なため、行インデックスは`JTable#convertRowIndexToModel(...)`でモデルのインデックスに変換して値を取得する
+-- 列の入れ替えにも対応するため、値は`TableModel#getValueAt(...)`から取得し、選択する列は`JTable#convertColumnIndexToView(...)`でビューのインデックスに変換する
+- 行の選択は`JTable#changeSelection(...)`で行い、`autoscrolls`が有効なのでセルが表示されるまで自動スクロールする
+- ただし`JList`などとは異なりデフォルトの`JTable`はキー入力でセルエディタが起動するため、このキー入力による検索を実行するためには`table.putClientProperty("JTable.autoStartsEdit", false);`としてキー入力による編集開始を無効(マウスクリック、KBD{F2}キーでの編集は可能)にする必要がある
+
+#en{{
+The sample above searches for the row whose string in column `0` (model index) starts with the typed characters (case-insensitive), selects it, and scrolls to that row.
+
+- The search works almost the same as `BasicListUI.Handler` and `JList#getNextMatch(...)` of `JList`, or `BasicTreeUI.Handler` and `JTree#getNextMatch(...)` of `JTree`.
+    - In both cases, holding down the KBD{Shift} key searches backward.
+    - Characters typed in succession within `500` milliseconds are searched as a prefix, and typing the same character repeatedly searches for the next row that starts with that character.
+    - Key presses combined with KBD{Alt} or KBD{Ctrl}, control characters such as KBD{Enter}, and navigation keys registered in the `InputMap` are not searched, and a navigation key resets the typed string.
+- `getNextMatch(...)` searches all rows cyclically from the start row, so no extra wrap-around search is needed when the last row (or the first row for a backward search) is reached.
+- Because the table is sortable with `JTable#setAutoCreateRowSorter(true)`, the row index is converted to the model index with `JTable#convertRowIndexToModel(...)` before getting the value.
+    - To support column reordering, the value is taken from `TableModel#getValueAt(...)`, and the column to select is converted to the view index with `JTable#convertColumnIndexToView(...)`.
+- The row is selected with `JTable#changeSelection(...)`, which automatically scrolls the cell into view since `autoscrolls` is enabled.
+- However, unlike `JList`, a default `JTable` starts the cell editor on key input, so to perform this search the key-triggered editing must be disabled with `table.putClientProperty("JTable.autoStartsEdit", false);` (editing by mouse click or the KBD{F2} key is still possible).
+}}
 
 * Reference [#reference]
 - [[JListの先頭文字キー入力による検索選択を無効にする>Swing/DisablePrefixMatchSelection]]

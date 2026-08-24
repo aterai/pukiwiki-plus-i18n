@@ -2,14 +2,21 @@
 category: swing
 folder: VerticalProgressBarRotateText
 title: JProgressBarが垂直配置の場合その進捗文字列を回転するかを変更する
+title-en: Change whether the progress string rotates when the JProgressBar is vertically oriented
 tags: [JProgressBar, UIManager, UIDefaults, NimbusLookAndFeel]
 author: aterai
 pubdate: 2023-01-23T06:28:18+09:00
 description: NimbusLookAndFeelを設定したJProgressBarが垂直配置の場合その進捗文字列を回転して表示するかを変更します。
+summary-ja: NimbusLookAndFeelを設定したJProgressBarが垂直配置の場合その進捗文字列を回転して表示するかを変更します。
+summary-en: This example changes whether the progress string is rotated when a JProgressBar with NimbusLookAndFeel configured is vertically oriented.
 image: https://drive.google.com/uc?id=1y_mjj8GE5DxLoNwhPdxPpaNEN5h4965I
 ---
 * Summary [#summary]
 `NimbusLookAndFeel`を設定した`JProgressBar`が垂直配置の場合その進捗文字列を回転して表示するかを変更します。
+
+#en{{
+This example changes whether the progress string is rotated when a `JProgressBar` with `NimbusLookAndFeel` configured is vertically oriented.
+}}
 
 #download(https://drive.google.com/uc?id=1y_mjj8GE5DxLoNwhPdxPpaNEN5h4965I)
 
@@ -21,13 +28,13 @@ progressBar1.setStringPainted(true);
 
 JProgressBar progressBar2 = new JProgressBar(SwingConstants.VERTICAL);
 progressBar2.setStringPainted(true);
-UIDefaults d = new UIDefaults();
-d.put("ProgressBar.rotateText", Boolean.FALSE);
+UIDefaults overrides = new UIDefaults();
+overrides.put("ProgressBar.rotateText", false);
 // NimbusDefaults has a typo in a L&F property - Java Bug System
 // https://bugs.openjdk.org/browse/JDK-8285962
-// d.put("ProgressBar.vertictalSize", new Dimension(50, 150));
-d.put("ProgressBar.verticalSize", new Dimension(50, 150));
-progressBar2.putClientProperty("Nimbus.Overrides", d);
+// overrides.put("ProgressBar.vertictalSize", new Dimension(50, 150));
+overrides.put("ProgressBar.verticalSize", new Dimension(50, 150));
+progressBar2.putClientProperty("Nimbus.Overrides", overrides);
 progressBar2.putClientProperty("Nimbus.Overrides.InheritDefaults", true);
 }}
 
@@ -37,7 +44,7 @@ progressBar2.putClientProperty("Nimbus.Overrides.InheritDefaults", true);
 -- `NimbusLookAndFeel`でのデフォルト
 -- 水平`JProgressBar`ではこの設定は無効
 -- `MetalLookAndFeel`、`WindowsLookAndFeel`などではこの設定は無効
---- [[JProgressBarの文字列をJLayerを使って表示する>Swing/ProgressStringLayer]]
+--- [[JProgressBarの進捗文字列をJLayer上に描画する>Swing/ProgressStringLayer]]
 -- 垂直`JProgressBar`の推奨幅は進捗文字列が回転して横長になってもデフォルトのまま変化しないので見切れる場合がある
 -- 垂直`JProgressBar`の推奨サイズは`typo`があって`d.put("ProgressBar.vertictalSize", new DimensionUIResource(19, 150))`は使用されず、`BasicLookAndFeel`の`"ProgressBar.verticalSize", new DimensionUIResource(12, 146)`が適用されて水平`JProgressBar`と比較すると若干細くなる
 --- [https://bugs.openjdk.org/browse/JDK-8285962 &#91;JDK-8285962&#93; NimbusDefaults has a typo in a L&F property - Java Bug System]で`JDK 19`では修正済
@@ -45,9 +52,27 @@ progressBar2.putClientProperty("Nimbus.Overrides.InheritDefaults", true);
 -- 進捗文字列は回転せず横組のまま表示
 -- `SynthProgressBarUI`のデフォルト
 -- 垂直`JProgressBar`の推奨幅は進捗文字列幅とは同期しないので、`UIManager.put("ProgressBar.verticalSize", new Dimension(50, 150))`などで推奨サイズを調節する必要がある
+-- このサンプルでは`UIDefaults`に`ProgressBar.rotateText`と`ProgressBar.verticalSize`を設定し、`JProgressBar#putClientProperty("Nimbus.Overrides", overrides)`で右の`JProgressBar`のみに適用している
+
+#en{{
+- `ProgressBar.rotateText`: `Boolean.TRUE`
+    - Rotates the progress string by `-90` degrees
+    - Default value in `NimbusLookAndFeel`
+    - This setting has no effect on a horizontal `JProgressBar`
+    - This setting has no effect in `MetalLookAndFeel`, `WindowsLookAndFeel`, etc.
+        - Drawing the progress text of a JProgressBar on a JLayer
+    - The preferred width of a vertical `JProgressBar` stays at its default even when the rotated progress string becomes longer, so the string may be clipped
+    - Because of a `typo`, the preferred size `d.put("ProgressBar.vertictalSize", new DimensionUIResource(19, 150))` of a vertical `JProgressBar` is not used; instead `"ProgressBar.verticalSize", new DimensionUIResource(12, 146)` of `BasicLookAndFeel` is applied, making it slightly thinner than a horizontal `JProgressBar`
+        - Fixed in `JDK 19`: [https://bugs.openjdk.org/browse/JDK-8285962 &#91;JDK-8285962&#93; NimbusDefaults has a typo in a L&F property - Java Bug System]
+- `ProgressBar.rotateText`: `Boolean.FALSE`
+    - The progress string is displayed horizontally without rotation
+    - Default value of `SynthProgressBarUI`
+    - The preferred width of a vertical `JProgressBar` is not synchronized with the width of the progress string, so the preferred size must be adjusted with something like `UIManager.put("ProgressBar.verticalSize", new Dimension(50, 150))`
+    - In this example, `ProgressBar.rotateText` and `ProgressBar.verticalSize` are set in a `UIDefaults` and applied only to the right `JProgressBar` via `JProgressBar#putClientProperty("Nimbus.Overrides", overrides)`
+}}
 
 * Reference [#reference]
-- [[JProgressBarの文字列をJLayerを使って表示する>Swing/ProgressStringLayer]]
+- [[JProgressBarの進捗文字列をJLayer上に描画する>Swing/ProgressStringLayer]]
 - [https://bugs.openjdk.org/browse/JDK-8285962 &#91;JDK-8285962&#93; NimbusDefaults has a typo in a L&F property - Java Bug System]
 
 * Comment [#comment]

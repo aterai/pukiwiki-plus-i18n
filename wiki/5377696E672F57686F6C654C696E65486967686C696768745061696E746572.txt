@@ -2,10 +2,13 @@
 category: swing
 folder: WholeLineHighlightPainter
 title: JEditorPaneで選択ハイライトの描画範囲を変更する
+title-en: Change the drawing area of the selection highlight in JEditorPane
 tags: [JEditorPane, DefaultCaret, StyledEditorKit, HighlightPainter]
 author: aterai
 pubdate: 2019-09-16T01:29:20+09:00
 description: JEditorPaneのCaretを変更して改行のみのパラグラフ上でも選択ハイライトが描画されるよう変更します。
+summary-ja: JEditorPaneのCaretを変更して改行のみのパラグラフ上でも選択ハイライトが描画されるよう変更します。
+summary-en: This changes the Caret of a JEditorPane so that the selection highlight is also painted on paragraphs that contain only a line break.
 image: https://drive.google.com/uc?id=1bwJ-w1zk4C_2cpxyF6t0Ky6K3Grn1Z8T
 hreflang:
     href: https://java-swing-tips.blogspot.com/2019/09/change-drawing-area-of-selected.html
@@ -26,12 +29,15 @@ class ParagraphMarkHighlightPainter extends DefaultHighlightPainter {
   @Override public Shape paintLayer(
       Graphics g, int offs0, int offs1,
       Shape bounds, JTextComponent c, View view) {
-    Shape s = super.paintLayer(g, offs0, offs1, bounds, c, view);
-    Rectangle r = s.getBounds();
-    if (r.width - 1 <= 0) {
-      g.fillRect(r.x + r.width, r.y, r.width + r.height / 2, r.height);
+    Rectangle rect = bounds.getBounds();
+    // A view that contains only a line break has a width of at most 1px
+    boolean lineBreakOnly = rect.width <= 1;
+    if (lineBreakOnly) {
+      // Widen the highlight by half the line height
+      // so that the selection is visible
+      rect.width += rect.height / 2;
     }
-    return s;
+    return super.paintLayer(g, offs0, offs1, rect, c, view);
   }
 }
 
@@ -43,8 +49,11 @@ class WholeLineHighlightPainter extends DefaultHighlightPainter {
   @Override public Shape paintLayer(
       Graphics g, int offs0, int offs1,
       Shape bounds, JTextComponent c, View view) {
+    // Extend the view bounds to the right edge of the text component
+    // so that the highlight of a selection that continues
+    // past the line break fills the whole line
     Rectangle rect = bounds.getBounds();
-    rect.width = c.getSize().width;
+    rect.width = c.getWidth() - c.getInsets().right - rect.x;
     return super.paintLayer(g, offs0, offs1, rect, c, view);
   }
 }
@@ -52,13 +61,32 @@ class WholeLineHighlightPainter extends DefaultHighlightPainter {
 
 * Description [#description]
 - `DefaultHighlightPainter`
--- デフォルトの選択ハイライトは改行マークのみのパラグラフは幅`1px`だけ描画する
+-- デフォルトの選択ハイライトは改行マークのみのパラグラフでは幅`1px`だけ描画する
 - `ParagraphMarkHighlightPainter`
--- 改行マークのみのパラグラフ上にも選択ハイライトを行の高さの半分描画する
+-- 改行マークのみのパラグラフ(`View`の幅が`1px`以下)の場合は、描画領域の幅を行の高さの半分だけ広げてから`DefaultHighlightPainter#paintLayer(...)`を実行して選択ハイライトを描画する
+-- 広げた矩形が`paintLayer(...)`の戻り値になるので、選択解除時の再描画範囲にも拡張した領域が含まれる
 - `WholeLineHighlightPainter`
--- 文字列選択が改行以降も継続する場合は行全体を選択ハイライト描画する
+-- 描画領域の幅を`JTextComponent`の右端(右`Insets`を除く)まで広げてから`DefaultHighlightPainter#paintLayer(...)`を実行することで、文字列選択が改行以降も継続する場合は行全体を選択ハイライト描画する
 -- `JEditorPane`ではなく、`JTextArea`の場合は`DefaultHighlighter#setDrawsLayeredHighlights(false)`が使用可能
 --- [[DefaultHighlighterの描画方法を変更する>Swing/DrawsLayeredHighlights]]
+- `FocusCaret`
+-- `DefaultCaret#getSelectionPainter()`をオーバーライドしてフォーカスの有無で使用する`HighlightPainter`を切り替え、フォーカスがない場合も選択ハイライトを表示する
+--- [[JTextAreaでのCaretによる選択状態表示を維持する>Swing/CaretSelectionHighlight]]
+
+#en{{
+- `DefaultHighlightPainter`
+    - The default selection highlight paints only a `1px` wide area on a paragraph that contains only a line break mark
+- `ParagraphMarkHighlightPainter`
+    - If the paragraph contains only a line break mark (the width of the `View` is `1px` or less), the width of the painting area is widened by half the line height before `DefaultHighlightPainter#paintLayer(...)` paints the selection highlight
+    - The widened rectangle is also the return value of `paintLayer(...)`, so the extended area is included in the repaint region when the selection is cleared
+- `WholeLineHighlightPainter`
+    - The width of the painting area is extended to the right edge of the `JTextComponent` (excluding the right `Insets`) before `DefaultHighlightPainter#paintLayer(...)` is called, so that the whole line is highlighted when the selection continues past the line break
+    - For a `JTextArea` instead of a `JEditorPane`, `DefaultHighlighter#setDrawsLayeredHighlights(false)` can be used
+        - [Change the rendering method of DefaultHighlighter](DrawsLayeredHighlights.html)
+- `FocusCaret`
+    - Overrides `DefaultCaret#getSelectionPainter()` to switch the `HighlightPainter` depending on whether the component has focus, so that the selection highlight remains visible even when it does not have focus
+        - [Maintaining the display of selected state using the Caret in JTextArea](CaretSelectionHighlight.html)
+}}
 
 * Reference [#reference]
 - [[JTextComponentの選択ハイライトを変更>Swing/SelectionHighlightPainter]]

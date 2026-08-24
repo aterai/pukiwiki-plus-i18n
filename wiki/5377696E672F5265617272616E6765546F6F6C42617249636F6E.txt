@@ -2,171 +2,195 @@
 category: swing
 folder: RearrangeToolBarIcon
 title: JToolBarに配置したアイコンをドラッグして並べ替える
-tags: [JToolBar, JLabel, Icon, DragAndDrop, MouseListener, MouseMotionListener, JWindow]
+title-en: Drag and rearrange the icons placed in the JToolBar
+tags: [JToolBar, JButton, Icon, DragAndDrop, JLayer, LayerUI, ButtonModel]
 author: aterai
 pubdate: 2013-04-08T01:18:50+09:00
-description: JToolBarに配置したアイコンをドラッグ＆ドロップで並べ替えます。
+description: JToolBarに配置したアイコン付きのJButtonを、クリックによるActionEventの実行を維持したままドラッグ＆ドロップで並べ替えます。
+summary-ja: JToolBarに配置したアイコン付きのJButtonを、クリックによるActionEventの実行を維持したままドラッグ＆ドロップで並べ替えます。
+summary-en: Rearranges the JButtons with icons placed in a JToolBar by dragging and dropping them, while keeping the ActionEvent fired by a click.
 image: https://lh6.googleusercontent.com/-bxLoJ6g9K_I/UWBOghG3kxI/AAAAAAAABpQ/tvVELkL1RV0/s800/RearrangeToolBarIcon.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2013/04/rearrange-jtoolbar-icon-by-drag-and-drop.html
     lang: en
 ---
 * Summary [#summary]
-`JToolBar`に配置したアイコンをドラッグ＆ドロップで並べ替えます。
+`JToolBar`に配置したアイコン付きの`JButton`を、クリックによる`ActionEvent`の実行を維持したままドラッグ＆ドロップで並べ替えます。
+
+#en{{
+Rearranges the `JButton`s with icons placed in a `JToolBar` by dragging and dropping them, while keeping the `ActionEvent` fired by a click.
+}}
 
 #download(https://lh6.googleusercontent.com/-bxLoJ6g9K_I/UWBOghG3kxI/AAAAAAAABpQ/tvVELkL1RV0/s800/RearrangeToolBarIcon.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class DragHandler extends MouseAdapter {
-  private final JWindow window = new JWindow();
-  private Component draggingComponent = null;
-  private int index = -1;
-  private Component gap = Box.createHorizontalStrut(24);
-  private Point startPt = null;
-  private int gestureMotionThreshold = DragSource.getDragThreshold();
-  public DragHandler() {
-    window.setBackground(new Color(0x0, true));
-  }
+class ReorderingLayerUI<V extends Container> extends LayerUI<V> {
+  private final Point startPt = new Point();
+  private final Point dragOffset = new Point();
+  private final Point ghostPt = new Point();
+  private final int dragThreshold = DragSource.getDragThreshold();
+  private Component draggingComponent;
+  private boolean isDragging;
 
-  @Override public void mousePressed(MouseEvent e) {
-    JComponent parent = (JComponent) e.getComponent();
-    if (parent.getComponentCount() <= 1) {
-      startPt = null;
-      return;
+  @Override public void installUI(JComponent c) {
+    super.installUI(c);
+    if (c instanceof JLayer) {
+      ((JLayer<?>) c).setLayerEventMask(
+          AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
     }
-    startPt = e.getPoint();
   }
 
-  @Override public void mouseDragged(MouseEvent e) {
-    Point pt = e.getPoint();
-    JComponent parent = (JComponent) e.getComponent();
-    if (startPt != null && startPt.distance(pt) > gestureMotionThreshold) {
-      startPt = null;
-      Component c = parent.getComponentAt(pt);
-      index = parent.getComponentZOrder(c);
-      if (c == parent || index < 0) {
-        return;
+  @Override public void uninstallUI(JComponent c) {
+    if (c instanceof JLayer) {
+      ((JLayer<?>) c).setLayerEventMask(0);
+    }
+    super.uninstallUI(c);
+  }
+
+  @Override public void paint(Graphics g, JComponent c) {
+    super.paint(g, c);
+    if (isDragging) {
+      Component dc = draggingComponent;
+      Container parent = dc.getParent();
+      Graphics2D g2 = (Graphics2D) g.create();
+      // Hide the original button to make it look like a gap
+      Rectangle r = SwingUtilities.convertRectangle(parent, dc.getBounds(), c);
+      g2.setPaint(parent.getBackground());
+      g2.fill(r);
+      // Paint the ghost of the dragging button
+      g2.translate(ghostPt.x, ghostPt.y);
+      g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .5f));
+      dc.paint(g2);
+      g2.dispose();
+    }
+  }
+
+  @Override protected void processMouseEvent(MouseEvent e, JLayer<? extends V> l) {
+    Container parent = l.getView();
+    Component c = e.getComponent();
+    int id = e.getID();
+    if (id == MouseEvent.MOUSE_PRESSED) {
+      boolean isChild = c != null && Objects.equals(c.getParent(), parent);
+      if (SwingUtilities.isLeftMouseButton(e) && isChild) {
+        // The candidate for dragging; the drag starts when the threshold is exceeded
+        draggingComponent = c;
+        dragOffset.setLocation(e.getPoint());
+        startPt.setLocation(SwingUtilities.convertPoint(c, e.getPoint(), parent));
       }
-      draggingComponent = c;
-
-      parent.remove(draggingComponent);
-      parent.add(gap, index);
-      parent.revalidate();
-      parent.repaint();
-
-      window.add(draggingComponent);
-      window.pack();
-
-      Dimension d = draggingComponent.getPreferredSize();
-      Point p = new Point(pt.x - d.width / 2, pt.y - d.height / 2);
-      SwingUtilities.convertPointToScreen(p, parent);
-      window.setLocation(p);
-      window.setVisible(true);
-
-      return;
+    } else if (id == MouseEvent.MOUSE_RELEASED && isDragging) {
+      isDragging = false;
+      l.repaint();
     }
-    if (!window.isVisible() || draggingComponent == null) {
-      return;
+  }
+
+  @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends V> l) {
+    Component c = e.getComponent();
+    boolean isLeftDragged = e.getID() == MouseEvent.MOUSE_DRAGGED
+        && SwingUtilities.isLeftMouseButton(e);
+    // The dragged events are dispatched to the component that received the press
+    if (isLeftDragged && Objects.equals(c, draggingComponent)) {
+      Container parent = l.getView();
+      Point pt = SwingUtilities.convertPoint(c, e.getPoint(), parent);
+      if (!isDragging && startPt.distance(pt) > dragThreshold) {
+        startDragging(c);
+      }
+      if (isDragging) {
+        rearrange(parent, pt);
+        Point p = new Point(pt.x - dragOffset.x, pt.y - dragOffset.y);
+        ghostPt.setLocation(SwingUtilities.convertPoint(parent, p, l));
+        l.repaint();
+      }
     }
+  }
 
-    Dimension d = draggingComponent.getPreferredSize();
-    Point p = new Point(pt.x - d.width / 2, pt.y - d.height / 2);
-    SwingUtilities.convertPointToScreen(p, parent);
-    window.setLocation(p);
+  private void startDragging(Component c) {
+    isDragging = true;
+    if (c instanceof AbstractButton) {
+      // Cancel the click: DefaultButtonModel#setPressed(false) fires an ActionEvent
+      // if the model is still armed, so the armed state must be cleared first.
+      ButtonModel m = ((AbstractButton) c).getModel();
+      m.setArmed(false);
+      m.setPressed(false);
+      m.setRollover(false);
+    }
+  }
 
+  private void rearrange(Container parent, Point pt) {
+    Component dc = draggingComponent;
+    int cur = parent.getComponentZOrder(dc);
     for (int i = 0; i < parent.getComponentCount(); i++) {
       Component c = parent.getComponent(i);
       Rectangle r = c.getBounds();
-      Rectangle r1 = new Rectangle(r.x, r.y, r.width / 2, r.height);
-      Rectangle r2 = new Rectangle(r.x + r.width / 2, r.y, r.width / 2, r.height);
-      if (r1.contains(pt)) {
-        if (c == gap) {
-          return;
+      if (!Objects.equals(c, dc) && r.x <= pt.x && pt.x < r.x + r.width) {
+        // Swap when the cursor passes the center of the adjacent component
+        boolean isPrevArea = pt.x < r.x + r.width / 2;
+        if (isPrevArea ? cur > i : cur < i) {
+          // Container#setComponentZOrder(...) does not call removeNotify(),
+          // so the button keeps receiving the mouse dragged events.
+          parent.setComponentZOrder(dc, i);
+          parent.revalidate();
         }
-        int n = i - 1 >= 0 ? i : 0;
-        parent.remove(gap);
-        parent.add(gap, n);
-        parent.revalidate();
-        parent.repaint();
-        return;
-      } else if (r2.contains(pt)) {
-        if (c == gap) {
-          return;
-        }
-        parent.remove(gap);
-        parent.add(gap, i);
-        parent.revalidate();
-        parent.repaint();
-        return;
+        break;
       }
     }
-    parent.remove(gap);
-    parent.revalidate();
-    parent.repaint();
-  }
-
-  @Override public void mouseReleased(MouseEvent e) {
-    startPt = null;
-    if (!window.isVisible() || draggingComponent == null) {
-      return;
-    }
-    Point pt = e.getPoint();
-    JComponent parent = (JComponent) e.getComponent();
-
-    Component cmp = draggingComponent;
-    draggingComponent = null;
-    window.setVisible(false);
-
-    for (int i = 0; i < parent.getComponentCount(); i++) {
-      Component c = parent.getComponent(i);
-      Rectangle r = c.getBounds();
-      Rectangle r1 = new Rectangle(r.x, r.y, r.width / 2, r.height);
-      Rectangle r2 = new Rectangle(r.x + r.width / 2, r.y, r.width / 2, r.height);
-      if (r1.contains(pt)) {
-        int n = i - 1 >= 0 ? i : 0;
-        parent.remove(gap);
-        parent.add(cmp, n);
-        parent.revalidate();
-        parent.repaint();
-        return;
-      } else if (r2.contains(pt)) {
-        parent.remove(gap);
-        parent.add(cmp, i);
-        parent.revalidate();
-        parent.repaint();
-        return;
-      }
-    }
-    if (parent.getBounds().contains(pt)) {
-      parent.remove(gap);
-      parent.add(cmp);
-    } else {
-      parent.remove(gap);
-      parent.add(cmp, index);
-    }
-    parent.revalidate();
-    parent.repaint();
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`JToolBar`に`MouseListener`と`MouseMotionListener`を追加して、`JLabel`に配置したアイコンを並べ替えています。
+上記のサンプルでは、`JToolBar`を`JLayer`でラップし、その`LayerUI`で子の`JButton`宛てのマウスイベントを取得してボタンを並べ替えています。
 
-- ドラッグされて移動対象になった`JLabel`(アイコン)は親`JToolBar`から削除され、透明な別`JWindow`に移動
--- `JWindow`なので元のフレームの外側でも表示可能
-- ドロップする位置に`JWindow`が移動してきた場合、`JToolBar`に`Box.createHorizontalStrut(24);`で作成したアイコンと同じ幅の間隔維持用の仮`Box`を配置
-- `JLabel`がドロップされると上記の仮`Box`は削除され`JLabel`と入れ替わる
--- `JWindow`は非表示に設定
--- `JToolBar`以外の場所にドロップされた場合はドラッグ前の位置に`JLabel`を戻す
+- `JButton`は`BasicButtonListener`を`MouseListener`として持つため、`JLabel`の場合とは異なりマウスイベントが親の`JToolBar`まで届かない
+-- このため`JToolBar`に`MouseListener`を追加する方法は使用できず、`JLayer#setLayerEventMask(...)`で`AWTEvent.MOUSE_EVENT_MASK`と`AWTEvent.MOUSE_MOTION_EVENT_MASK`を設定して`LayerUI`でイベントを取得する
+-- `LayerUI`内で`MouseEvent#consume()`を実行しても`JButton`側のリスナーは実行されるので、クリックの取り消しは`ButtonModel`の操作で実行する必要がある
+- ボタンのクリックとドラッグ開始の切り分け
+-- マウスプレスの位置からの移動量が`DragSource.getDragThreshold()`以下のままマウスリリースされた場合は通常のクリックとして`ActionEvent`が実行される
+-- 移動量が`DragSource.getDragThreshold()`を超えた場合はドラッグ開始とし、`ButtonModel#setArmed(false)`、`ButtonModel#setPressed(false)`の順で`ButtonModel`の状態を戻してクリックを取り消す
+-- `DefaultButtonModel#setPressed(false)`は`armed`状態が`true`のままの場合`ActionEvent`を実行するので、先に`armed`状態を解除する必要がある
+-- `pressed`状態が残っているとドラッグ中の`mouseEntered`で再度`armed`状態になるので`pressed`状態も解除する
+- ドラッグ中の`JButton`は`JToolBar`から削除せず、`Container#setComponentZOrder(...)`で`JToolBar`内の位置のみ変更する
+-- マウスプレスされたコンポーネントを元のフレームの階層から削除すると、以降の`mouseDragged`、`mouseReleased`イベントがそのコンポーネントに配送されなくなる
+-- 同一コンテナ内の`Container#setComponentZOrder(...)`は`removeNotify()`を実行しないので、ドラッグ中のイベント配送が維持される
+-- マウスカーソルが隣のボタンの中央を越えた時点で位置を入れ替える
+- ドラッグ中の描画は`LayerUI#paint(...)`をオーバーライドして実行
+-- ドラッグ中の`JButton`の元の位置は`JToolBar`の背景色で塗りつぶして隙間のように表示
+-- マウスカーソルの位置に半透明のドラッグ中の`JButton`を描画
+
+#en{{
+In this sample, the `JToolBar` is wrapped in a `JLayer`, and its `LayerUI` receives the mouse events targeted at the child `JButton`s in order to rearrange them.
+
+- Since a `JButton` has a `BasicButtonListener` as its `MouseListener`, the mouse events do not reach the parent `JToolBar`, unlike a `JLabel`
+    - Therefore, adding a `MouseListener` to the `JToolBar` does not work, so `AWTEvent.MOUSE_EVENT_MASK` and `AWTEvent.MOUSE_MOTION_EVENT_MASK` are set with `JLayer#setLayerEventMask(...)` and the events are received in the `LayerUI`
+    - Even if `MouseEvent#consume()` is called in the `LayerUI`, the listeners of the `JButton` are still executed, so the click must be canceled by changing the state of the `ButtonModel`
+- Distinguishing a button click from the start of a drag
+    - If the mouse is released while the distance from the pressed point is within `DragSource.getDragThreshold()`, the `ActionEvent` is fired as a normal click
+    - If the distance exceeds `DragSource.getDragThreshold()`, the drag starts, and the click is canceled by resetting the `ButtonModel` in the order of `ButtonModel#setArmed(false)` and `ButtonModel#setPressed(false)`
+    - `DefaultButtonModel#setPressed(false)` fires an `ActionEvent` if the model is still armed, so the armed state must be cleared first
+    - If the pressed state remains, the model is armed again by `mouseEntered` during the drag, so the pressed state is also cleared
+- The dragged `JButton` is not removed from the `JToolBar`; only its position in the `JToolBar` is changed with `Container#setComponentZOrder(...)`
+    - If the component that received the mouse press is removed from the hierarchy of the original frame, the subsequent `mouseDragged` and `mouseReleased` events are no longer dispatched to it
+    - `Container#setComponentZOrder(...)` within the same container does not call `removeNotify()`, so the event dispatching during the drag is maintained
+    - The position is swapped when the mouse cursor passes the center of the adjacent button
+- The painting during the drag is done by overriding `LayerUI#paint(...)`
+    - The original position of the dragged `JButton` is filled with the background color of the `JToolBar` to make it look like a gap
+    - A translucent image of the dragged `JButton` is painted at the position of the mouse cursor
+}}
 
 ----
 - 制限
--- `JToolBar#setFloatable(false);`にしないとアイコンを移動できない
--- `JButton`などを移動できない
--- 非表示のコンポーネント(`Box.createGlue()`など)がドラッグできてしまう
--- `Ubuntu`などで移動の描画がチラつく
+-- ドラッグ中の`JButton`は`JLayer`の領域内にのみ描画され、元のフレームの外側には表示されない
+-- 並べ替えの判定は水平方向のみで、垂直方向の`JToolBar`には未対応
+-- 隙間は`JToolBar`の背景色で塗りつぶしているだけなので、背景が単色ではない`LookAndFeel`では隙間の表示が背景と一致しない場合がある
+-- マウスリスナーを持たないコンポーネント(`JLabel`や`Box.createGlue()`など)は、マウスイベントが`JToolBar`宛てになるのでドラッグの対象にならない
+
+#en{{
+- Limitations
+    - The dragged `JButton` is painted only within the bounds of the `JLayer` and is not displayed outside the original frame
+    - The rearrangement is determined only in the horizontal direction, and a vertical `JToolBar` is not supported
+    - Since the gap is simply filled with the background color of the `JToolBar`, it may not match the background in a `LookAndFeel` whose background is not a solid color
+    - Components without mouse listeners (such as a `JLabel` or `Box.createGlue()`) cannot be dragged, because their mouse events are targeted at the `JToolBar`
+}}
 
 * Reference [#reference]
 - [[JFrameの外側でもドラッグアイコンを表示する>Swing/DragSourceMotionListener]]

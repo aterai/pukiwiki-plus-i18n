@@ -2,14 +2,21 @@
 category: swing
 folder: FocusBeforePopup
 title: JPopupMenuを開く前に対象となるJTextFieldにFocusを移動する
+title-en: Move the focus to the target JTextField before opening a JPopupMenu
 tags: [JPopupMenu, JTextField, Focus, JTextComponent]
 author: aterai
 pubdate: 2017-11-06T15:23:38+09:00
-description: JTextFieldなどに設定したJPopupMenuをマウスの右クリックで開くとき、そのにFocusを移動し文字列を全選択します。
+description: JTextFieldなどに設定したJPopupMenuをマウスの右クリックで開くとき、そのJTextComponentにFocusを移動し文字列を全選択します。
+summary-ja: JTextFieldなどに設定したJPopupMenuをマウスの右クリックで開くとき、そのJTextComponentにFocusを移動し文字列を全選択します。
+summary-en: When a JPopupMenu set on a JTextField or similar component is opened by right-clicking, moves the Focus to that JTextComponent and selects all of its text.
 image: https://drive.google.com/uc?id=1DYqevQ-Nj2i5IptiAWC7KPYVKcbmuL9sMA
 ---
 * Summary [#summary]
 `JTextField`などに設定した`JPopupMenu`をマウスの右クリックで開くとき、その`JTextComponent`に`Focus`を移動し文字列を全選択します。
+
+#en{{
+When a `JPopupMenu` set on a `JTextField` or similar component is opened by right-clicking, moves the `Focus` to that `JTextComponent` and selects all of its text.
+}}
 
 #download(https://drive.google.com/uc?id=1DYqevQ-Nj2i5IptiAWC7KPYVKcbmuL9sMA)
 
@@ -49,7 +56,7 @@ class TextComponentPopupMenu extends JPopupMenu {
 - `Default setComponentPopupMenu`
 -- `JTextField#setComponentPopupMenu(...)`で`JTextField`に`JPopupMenu`を設定
 -- 別の`JTextComponent`にフォーカスがある状態でこの`JTextField`内を右クリックして`JPopupMenu`を表示してもフォーカスは前の`JTextComponent`に残る
--- `new DefaultEditorKit.PasteAction()`で生成した貼り込みアクションなどはフォーカスのある`JTextComponent`に対して実行されるので、前の`JTextComponent`に文字列が張り込まれる
+-- `new DefaultEditorKit.PasteAction()`で生成した貼り込みアクションなどはフォーカスのある`JTextComponent`に対して実行されるので、前の`JTextComponent`に文字列が貼り込まれる
 - `Override JPopupMenu#show(...)`
 -- `JTextField#setComponentPopupMenu(...)`で`JTextField`に`JPopupMenu`を設定
 -- `JPopupMenu#show(...)`をオーバーライドして`JPopupMenu`を開く前に`Component#requestFocusInWindow()`メソッドを実行し、この`JTextField`にフォーカスを移動する
@@ -62,6 +69,25 @@ class TextComponentPopupMenu extends JPopupMenu {
 -- [https://bugs.openjdk.org/browse/JDK-8044493 JDK-8044493 Clicking on an editable JComboBox leaves JPopupMenus and other menus open - Java Bug System]
 -- [https://explodingpixels.wordpress.com/2008/11/10/prevent-popup-menu-dismissal/ Prevent popup menu dismissal | Exploding Pixels]
 --- `textField.putClientProperty("doNotCancelPopup", null);`で回避可能だが、エディタをマウスでクリックすると`JComboBox`のドロップダウンリストも閉じるようになる
+
+#en{{
+- `Default setComponentPopupMenu`
+    - Sets a `JPopupMenu` on a `JTextField` with `JTextField#setComponentPopupMenu(...)`
+    - When another `JTextComponent` has the focus, right-clicking inside this `JTextField` to show the `JPopupMenu` leaves the focus on the previous `JTextComponent`
+    - Actions such as the paste action created with `new DefaultEditorKit.PasteAction()` are performed on the focused `JTextComponent`, so the text is pasted into the previous `JTextComponent`
+- `Override JPopupMenu#show(...)`
+    - Sets a `JPopupMenu` on a `JTextField` with `JTextField#setComponentPopupMenu(...)`
+    - Overrides `JPopupMenu#show(...)` to call `Component#requestFocusInWindow()` before the `JPopupMenu` opens, moving the focus to this `JTextField`
+        - Overriding `PopupMenuListener#popupMenuWillBecomeVisible(...)` or `MouseListener#mousePressed(...)` also works
+    - In addition to moving the focus, all the text is selected when the `JPopupMenu` is opened by right-clicking inside the `JTextField`
+
+- `JPopupMenu does not open???`
+    - There is a bug (or is it by design?) in which the `JPopupMenu` of another component stays open even when the focus is moved to the `JTextField` of an editable `JComboBox` by a mouse click, so the `JPopupMenu` added with `JTextField#setComponentPopupMenu(...)` cannot be opened
+    - [https://bugs.openjdk.org/browse/JDK-8044493 JDK-8044493 Clicking on an editable JComboBox leaves JPopupMenus and other menus open - Java Bug System]
+    - [https://explodingpixels.wordpress.com/2008/11/10/prevent-popup-menu-dismissal/ Prevent popup menu dismissal | Exploding Pixels]
+        - This can be worked around with `textField.putClientProperty("doNotCancelPopup", null);`, but then clicking the editor with the mouse also closes the dropdown list of the `JComboBox`
+}}
+
 #code{{
 JComboBox<String> combo5 = new JComboBox<>(new String[] {"000", "111", "222"});
 combo5.setEditable(true);
@@ -74,6 +100,13 @@ textField5.putClientProperty("doNotCancelPopup", null);
 -- 編集可能に設定した`JComboBox`の`JTextField`に`MouseListener`を追加し、マウスでクリックされたら一旦すべての`JPopupMenu`を閉じるよう設定
 --- ただし、自身の親の`JComboBox`が開いたドロップダウンリストは除外する
 --- 参考: [[MenuSelectionManagerですべてのJPopupMenuを取得する>Swing/GetAllPopupMenus]]
+
+#en{{
+- `addMouseListener`
+    - Adds a `MouseListener` to the `JTextField` of an editable `JComboBox` so that all open `JPopupMenu`s are closed when it is clicked with the mouse
+        - However, the dropdown list opened by its own parent `JComboBox` is excluded
+        - Reference: [[MenuSelectionManagerですべてのJPopupMenuを取得する>Swing/GetAllPopupMenus]]
+}}
 
 #code{{
 JComboBox<String> combo4 = new JComboBox<>(new String[] {"addMouseListener", "111", "222"});

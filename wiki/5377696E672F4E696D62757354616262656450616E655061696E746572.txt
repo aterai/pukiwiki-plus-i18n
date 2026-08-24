@@ -2,14 +2,21 @@
 category: swing
 folder: NimbusTabbedPanePainter
 title: JTabbedPaneのNimbusLookAndFeelにおけるスタイルを変更する
+title-en: Change the style of a JTabbedPane in NimbusLookAndFeel
 tags: [JTabbedPane, Painter, NimbusLookAndFeel]
 author: aterai
 pubdate: 2016-03-28T02:33:36+09:00
 description: NimbusLookAndFeelにおけるJTabbedPaneのタブ、タブエリアなどのスタイルを変更します。
+summary-ja: NimbusLookAndFeelにおけるJTabbedPaneのタブ、タブエリアなどのスタイルを変更します。
+summary-en: Changes the style of the tabs, tab area, and other parts of a JTabbedPane in NimbusLookAndFeel.
 image: https://lh3.googleusercontent.com/-TJwPLjNC_3w/VvgUy3r36LI/AAAAAAAAORk/izF9EpBGdeEZ4exmIEiNN0elbLCjGQVOACCo/s800-Ic42/NimbusTabbedPanePainter.png
 ---
 * Summary [#summary]
 `NimbusLookAndFeel`における`JTabbedPane`のタブ、タブエリアなどのスタイルを変更します。
+
+#en{{
+Changes the style of the tabs, tab area, and other parts of a `JTabbedPane` in `NimbusLookAndFeel`.
+}}
 
 #download(https://lh3.googleusercontent.com/-TJwPLjNC_3w/VvgUy3r36LI/AAAAAAAAORk/izF9EpBGdeEZ4exmIEiNN0elbLCjGQVOACCo/s800-Ic42/NimbusTabbedPanePainter.png)
 
@@ -106,7 +113,7 @@ private static class TabAreaPainter implements Painter<JComponent> {
       h - STROKE_SIZE,
       ARC, ARC);
 
-    g2.setPaint(Color.WHITE);
+    g2.setPaint(Color.CYAN);
     g2.fill(r);
     g2.setColor(Color.RED);
     g2.setStroke(new BasicStroke(STROKE_SIZE));
@@ -155,6 +162,26 @@ private static class TabContentPainter implements Painter<JComponent> {
 -- タブを描画する`Painter`を設定
 -- 選択されたタブを描画する場合はクリップ領域の高さを`OVERPAINT`だけ拡大(タブエリアの下部を上書き)
 --- 縁に影を設定しタブエリアの下部にはみ出す部分は`Color.GREEN`の矩形で塗り潰している
+
+#en{{
+The example above tests setting custom `Painter`s in the `UIDefaults` of `NimbusLookAndFeel` that draw the borders and backgrounds of the tabs, tab area, content area, and so on. For example, if the `Color.GREEN` of the selected tab and the `Color.CYAN` of the tab area are changed to `Color.WHITE`, the same as the content area, the selected tab and the content area appear as a single piece.
+
+- `TabbedPaneTabArea`
+    - The area where the tabs are placed
+    - In this example, a `Painter` that draws the lower background in `Color.CYAN` and the lower border in `Color.RED` is set
+        - The height of the lower area is `OVERPAINT`, the same as the `bottom` of `TabbedPane:TabbedPaneTabArea.contentMargins`
+        - The `RoundRectangle2D` is clipped so that only the top edge of the border appears rounded
+    - It is drawn first
+- `TabbedPaneContent`
+    - The area where the content is placed
+    - In this example, a `Painter` that draws the background in `Color.WHITE` and the border in `Color.ORANGE` is set
+        - The `RoundRectangle2D` is clipped so that only the bottom edge of the border appears rounded
+    - It is drawn last
+- `TabbedPaneTab`
+    - A `Painter` that draws the tabs is set
+    - When the selected tab is drawn, the height of the clip area is increased by `OVERPAINT` (overpainting the lower part of the tab area)
+        - A shadow is added to the border, and the part that extends into the lower part of the tab area is filled with a `Color.GREEN` rectangle
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/35622718/how-to-achieve-four-side-shadow-effect-for-tabbedpane-in-java-swing How to achieve four side shadow effect for TabbedPane in Java swing? - Stack Overflow]

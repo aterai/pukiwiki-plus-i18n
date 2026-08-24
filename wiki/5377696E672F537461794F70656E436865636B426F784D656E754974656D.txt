@@ -2,10 +2,13 @@
 category: swing
 folder: StayOpenCheckBoxMenuItem
 title: JCheckBoxMenuItemをクリックしてもJPopupMenuを閉じないように設定する
+title-en: Keep a JPopupMenu open when a JCheckBoxMenuItem is clicked
 tags: [JCheckBoxMenuItem, JCheckBox, JPopupMenu]
 author: aterai
 pubdate: 2016-02-01T01:14:27+09:00
 description: JPopupMenuにクリックしてもポップアップが開いたままの状態を維持するように設定したJCheckBoxMenuItemやJCheckBoxを追加します。
+summary-ja: JPopupMenuにクリックしてもポップアップが開いたままの状態を維持するように設定したJCheckBoxMenuItemやJCheckBoxを追加します。
+summary-en: Adds JCheckBoxMenuItems and JCheckBoxes to a JPopupMenu that are configured to keep the popup open even when they are clicked.
 image: https://lh3.googleusercontent.com/-hje86Y7xU8k/Vq4umT64DuI/AAAAAAAAOMs/N6gysnrA3e4/s800-Ic42/StayOpenCheckBoxMenuItem.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2016/05/keep-visible-jpopupmenu-while-clicking.html
@@ -14,6 +17,10 @@ hreflang:
 * Summary [#summary]
 `JPopupMenu`にクリックしてもポップアップが開いたままの状態を維持するように設定した`JCheckBoxMenuItem`や`JCheckBox`を追加します。
 
+#en{{
+Adds `JCheckBoxMenuItem`s and `JCheckBox`es to a `JPopupMenu` that are configured to keep the popup open even when they are clicked.
+}}
+
 #download(https://lh3.googleusercontent.com/-hje86Y7xU8k/Vq4umT64DuI/AAAAAAAAOMs/N6gysnrA3e4/s800-Ic42/StayOpenCheckBoxMenuItem.png)
 
 * Source Code Examples [#sourcecode]
@@ -21,7 +28,7 @@ hreflang:
 JMenuItem mi = new JMenuItem(" ");
 mi.setLayout(new BorderLayout());
 mi.add(new JCheckBox(title) {
-  private transient MouseAdapter handler;
+  private transient MouseInputListener handler;
   @Override public void updateUI() {
     removeMouseListener(handler);
     removeMouseMotionListener(handler);
@@ -35,13 +42,46 @@ mi.add(new JCheckBox(title) {
 });
 popup.add(mi);
 
+class DispatchParentHandler extends MouseInputAdapter {
+  private void dispatchEvent(MouseEvent e) {
+    Component src = e.getComponent();
+    Container parent = SwingUtilities.getUnwrappedParent(src);
+    parent.dispatchEvent(SwingUtilities.convertMouseEvent(src, e, parent));
+  }
+
+  @Override public void mouseEntered(MouseEvent e) {
+    dispatchEvent(e);
+  }
+
+  @Override public void mouseExited(MouseEvent e) {
+    dispatchEvent(e);
+  }
+
+  @Override public void mouseMoved(MouseEvent e) {
+    dispatchEvent(e);
+  }
+
+  @Override public void mouseDragged(MouseEvent e) {
+    dispatchEvent(e);
+  }
+}
+
+popup.add(new JCheckBoxMenuItem("keeping open #1")).addActionListener(e -> {
+  // Reopen the JPopupMenu that was closed by the click
+  Component src = (Component) e.getSource();
+  Container popupMenu = SwingUtilities.getAncestorOfClass(JPopupMenu.class, src);
+  if (popupMenu != null) {
+    popupMenu.setVisible(true);
+  }
+});
+
 popup.add(new JCheckBoxMenuItem("keeping open #2") {
   @Override public void updateUI() {
     super.updateUI();
     setUI(new BasicCheckBoxMenuItemUI() {
       @Override protected void doClick(MenuSelectionManager msm) {
-        // super.doClick(msm);
-        System.out.println("MenuSelectionManager: doClick");
+        // Do not call super.doClick(msm), which clears the selected path
+        // and closes the JPopupMenu, and only toggle the check state
         menuItem.doClick(0);
       }
     });
@@ -52,6 +92,7 @@ popup.add(new JCheckBoxMenuItem("keeping open #2") {
 * Description [#description]
 - `JCheckBox`
 -- `JPopupMenu`に`JCheckBox`を追加
+-- `JCheckBox#getMaximumSize()`をオーバーライドして幅を`JPopupMenu`の幅まで拡張し、文字列右側の余白をクリックしてもチェック状態が切り替わるよう設定
 -- クリックしてもポップアップは閉じないが、マウスカーソルが乗ってもハイライト表示されない
 - `JMenuItem + JCheckBox`
 -- `JCheckBox`を配置したタイトルが空の`JMenuItem`を作成して`JPopupMenu`に追加
@@ -60,17 +101,41 @@ popup.add(new JCheckBoxMenuItem("keeping open #2") {
 - `JCheckBoxMenuItem`
 -- デフォルトの`JCheckBoxMenuItem`をクリックするとポップアップは閉じる
 - `keeping open #1`
--- `JCheckBoxMenuItem`に`Action`を追加してクリック後にポップアップを再度開くように設定
+-- `JCheckBoxMenuItem`に`ActionListener`を追加してクリック後にポップアップを再度開くように設定
 -- `JPopupMenu`が`JFrame`の外に表示される場合はポップアップが一瞬消える
 - `keeping open #2`
 -- `JCheckBoxMenuItem`に`BasicCheckBoxMenuItemUI#doClick(MenuSelectionManager)`メソッドをオーバーライドした`CheckBoxMenuItemUI`を設定
---- このイベントでクリック後にポップアップを閉じない代わりに`menuItem.doClick(0);`でチェック状態のみ変更する
+--- `super.doClick(msm)`を呼び出さないことでクリック後にポップアップを閉じず、代わりに`menuItem.doClick(0);`でチェック状態のみ変更する
 --- 参考: [https://stackoverflow.com/questions/3759379/how-to-prevent-jpopupmenu-disappearing-when-checking-checkboxes-in-it swing - How to prevent JPopUpMenu disappearing when checking checkboxes in it? - Stack Overflow]
 
 ----
 - `Java 9`では、%%`menuItem.putClientProperty("CheckBoxMenuItem.closeOnMouseClick", false);`%% `menuItem.putClientProperty("CheckBoxMenuItem.doNotCloseOnMouseClick", true);`などと設定することで、対象の`JCheckBoxMenuItem`をクリックしても親の`JPopupMenu`は閉じなくなる
 -- `UIManager.put("CheckBoxMenuItem.doNotCloseOnMouseClick", true)`で全体の`JCheckBoxMenuItem`に適用可能
 -- 参考: [https://bugs.openjdk.org/browse/JDK-8165234 JDK-8165234 Provide a way to not close toggle menu items on mouse click on component level - Java Bug System]
+
+#en{{
+- `JCheckBox`
+    - Adds a `JCheckBox` to the `JPopupMenu`
+    - Overrides `JCheckBox#getMaximumSize()` to stretch it to the width of the `JPopupMenu` so that clicking the blank area to the right of the text also toggles the check state
+    - Clicking it does not close the popup, but it is not highlighted when the mouse cursor is over it
+- `JMenuItem + JCheckBox`
+    - Creates a `JMenuItem` with an empty title that contains a `JCheckBox` and adds it to the `JPopupMenu`
+    - Forwards mouse events on the `JCheckBox` (`MOUSE_DRAGGED`, `MOUSE_ENTERED`, `MOUSE_EXITED`, `MOUSE_MOVED`) to the parent `JMenuItem` to draw the highlight
+    - Blocks mouse click events on the `JCheckBox` (`MOUSE_CLICKED`, `MOUSE_PRESSED`, `MOUSE_RELEASED`, and so on) so that the popup does not close
+- `JCheckBoxMenuItem`
+    - Clicking a default `JCheckBoxMenuItem` closes the popup
+- `keeping open #1`
+    - Adds an `ActionListener` to the `JCheckBoxMenuItem` that reopens the popup after a click
+    - If the `JPopupMenu` is displayed outside the `JFrame`, the popup disappears for a moment
+- `keeping open #2`
+    - Sets a `CheckBoxMenuItemUI` that overrides the `BasicCheckBoxMenuItemUI#doClick(MenuSelectionManager)` method on the `JCheckBoxMenuItem`
+        - It does not call `super.doClick(msm)`, so the popup is not closed after a click, and instead only changes the check state with `menuItem.doClick(0);`
+        - Reference: [https://stackoverflow.com/questions/3759379/how-to-prevent-jpopupmenu-disappearing-when-checking-checkboxes-in-it swing - How to prevent JPopUpMenu disappearing when checking checkboxes in it? - Stack Overflow]
+
+- In `Java 9`, setting %%`menuItem.putClientProperty("CheckBoxMenuItem.closeOnMouseClick", false);`%% `menuItem.putClientProperty("CheckBoxMenuItem.doNotCloseOnMouseClick", true);` keeps the parent `JPopupMenu` open when the target `JCheckBoxMenuItem` is clicked
+    - `UIManager.put("CheckBoxMenuItem.doNotCloseOnMouseClick", true)` applies this to every `JCheckBoxMenuItem`
+    - Reference: [https://bugs.openjdk.org/browse/JDK-8165234 JDK-8165234 Provide a way to not close toggle menu items on mouse click on component level - Java Bug System]
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/3759379/how-to-prevent-jpopupmenu-disappearing-when-checking-checkboxes-in-it swing - How to prevent JPopUpMenu disappearing when checking checkboxes in it? - Stack Overflow]

@@ -2,14 +2,21 @@
 category: swing
 folder: NimbusTreeLinesStyle
 title: NimbusLookAndFeelで、JTreeのノード接続線のスタイルを変更する
+title-en: Change the style of JTree node connection lines in NimbusLookAndFeel
 tags: [JTree, NimbusLookAndFeel, LookAndFeel]
 author: aterai
 pubdate: 2017-06-26T14:46:25+09:00
 description: NimbusLookAndFeelでのJTreeのノード間の接続線を表示し、そのスタイルを点線に変更します。
+summary-ja: NimbusLookAndFeelでのJTreeのノード間の接続線を表示し、そのスタイルを点線に変更します。
+summary-en: Displays the connection lines between JTree nodes in NimbusLookAndFeel and changes their style to dashed lines.
 image: https://drive.google.com/uc?id=1u-SlKhxho10TFLrR_OwXc4RJ39aWzk4hkg
 ---
 * Summary [#summary]
 `NimbusLookAndFeel`での`JTree`のノード間の接続線を表示し、そのスタイルを点線に変更します。
+
+#en{{
+Displays the connection lines between `JTree` nodes in `NimbusLookAndFeel` and changes their style to dashed lines.
+}}
 
 #download(https://drive.google.com/uc?id=1u-SlKhxho10TFLrR_OwXc4RJ39aWzk4hkg)
 
@@ -39,6 +46,20 @@ tree.putClientProperty("Nimbus.Overrides", d);
 --- `JTree`の生成のタイミングで変更に失敗したり`UIManager.put("Tree.drawHorizontalLines", true);`は問題ない場合もあって原因不明
 --- `UIManager.getBoolean("Tree.paintLines")`が更新されていない？
 -- `BasicLookAndFeel`、`MetalLookAndFeel`、`WindowsLookAndFeel`などは`Tree.linesStyle`の設定は効果がないが`Tree.lineTypeDashed`が使用可能
+
+#en{{
+- Left: `Default`
+    - In `NimbusLookAndFeel`, both the horizontal and vertical node connection lines of a `JTree` are hidden by default
+- Right: `linesStyle: dashed`
+    - Uses `UIDefaults` to set `Tree.drawVerticalLines` and `Tree.drawHorizontalLines` to `true`, and `Tree.linesStyle` to `dashed`
+        - Only `solid` and `dashed` seem to be supported as style values (setting `none` or `dotted` gives the same line style as `solid`)
+    - In some cases, the change fails with `UIManager.put("Tree.drawVerticalLines", true)` but seems to succeed with `UIManager.getLookAndFeelDefaults().put("Tree.drawVerticalLines", true)`
+        - [https://stackoverflow.com/questions/44655203/nimbus-jtree-presentation-error-under-java-version-1-8 swing - Nimbus JTree presentation error under java version 1.8 - Stack Overflow]
+        - The change may fail depending on when the `JTree` is created, while `UIManager.put("Tree.drawHorizontalLines", true);` sometimes works without problems; the cause is unknown
+        - `UIManager.getBoolean("Tree.paintLines")` may not be updated
+    - In `BasicLookAndFeel`, `MetalLookAndFeel`, `WindowsLookAndFeel`, and others, the `Tree.linesStyle` setting has no effect, but `Tree.lineTypeDashed` can be used
+}}
+
 #code{{
 UIManager.put("Tree.paintLines", true);
 UIManager.put("Tree.lineTypeDashed", true);

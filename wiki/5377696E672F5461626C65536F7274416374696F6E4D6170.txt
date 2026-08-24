@@ -2,43 +2,49 @@
 category: swing
 folder: TableSortActionMap
 title: JTableのソートをキー入力で実行する
+title-en: Sort a JTable by keyboard input
 tags: [JTable, JTableHeader, TableRowSorter, ActionMap, InputMap]
 author: aterai
 pubdate: 2025-01-20T02:05:16+09:00
 description: JTableやJTableHeaderにフォーカスが存在する場合、マウスクリックではなくキー入力でソート可能になるよう設定します。
+summary-ja: JTableやJTableHeaderにフォーカスが存在する場合、マウスクリックではなくキー入力でソート可能になるよう設定します。
+summary-en: Enables sorting by keyboard input instead of mouse clicks when a JTable or JTableHeader has focus.
 image: https://drive.google.com/uc?id=1kqcmLvCkScEmE0J8tuGG14Kasonb3XOZ
 ---
 * Summary [#summary]
 `JTable`や`JTableHeader`にフォーカスが存在する場合、マウスクリックではなくキー入力でソート可能になるよう設定します。
 
+#en{{
+Enables sorting by keyboard input instead of mouse clicks when a `JTable` or `JTableHeader` has focus.
+}}
+
 #download(https://drive.google.com/uc?id=1kqcmLvCkScEmE0J8tuGG14Kasonb3XOZ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private void initMap(JTable table, String key, String ks, SortOrder order) {
-  Action a = new AbstractAction() {
+private static void addSortAction(
+    JTable table, String key, String ks, SortOrder order) {
+  Action action = new AbstractAction() {
     @Override public void actionPerformed(ActionEvent e) {
-      columnSort(e, order);
+      sortSelectedColumn(e, order);
     }
   };
-  table.getActionMap().put(key, a);
-  InputMap im1 = table.getInputMap(WHEN_FOCUSED);
-  im1.put(KeyStroke.getKeyStroke(ks), key);
-  JTableHeader header = table.getTableHeader();
-  header.getActionMap().put(key, a);
-  InputMap im2 = header.getInputMap(WHEN_FOCUSED);
-  im2.put(KeyStroke.getKeyStroke(ks), key);
+  KeyStroke keyStroke = KeyStroke.getKeyStroke(ks);
+  for (JComponent c : Arrays.asList(table, table.getTableHeader())) {
+    c.getActionMap().put(key, action);
+    c.getInputMap(WHEN_FOCUSED).put(keyStroke, key);
+  }
 }
 
-private static void columnSort(ActionEvent e, SortOrder order) {
+private static void sortSelectedColumn(ActionEvent e, SortOrder order) {
   Object o = e.getSource();
   if (o instanceof JTable) {
     JTable table = (JTable) o;
     JTableHeader header = table.getTableHeader();
     if (header != null) {
+      // Synchronize the selected column of the header with the table
       table.getActionMap().get("focusHeader").actionPerformed(e);
-      int col = table.getSelectedColumn();
-      sort(table, col, order);
+      sort(table, table.getSelectedColumn(), order);
       int id = ActionEvent.ACTION_PERFORMED;
       String cmd = "focusTable";
       ActionEvent ae = new ActionEvent(header, id, cmd);
@@ -46,20 +52,22 @@ private static void columnSort(ActionEvent e, SortOrder order) {
     }
   } else if (o instanceof JTableHeader) {
     JTableHeader header = (JTableHeader) o;
-    JTable table = header.getTable();
-    int col = getSelectedColumnIndex(header);
-    sort(table, col, order);
+    sort(header.getTable(), getSelectedColumnIndex(header), order);
   }
 }
 
-private static void sort(JTable table, int col, SortOrder order) {
-  if (col >= 0) {
-    RowSorter.SortKey sortKey = new RowSorter.SortKey(col, order);
-    table.getRowSorter().setSortKeys(Collections.singletonList(sortKey));
+private static void sort(JTable table, int viewColumn, SortOrder order) {
+  RowSorter<? extends TableModel> sorter = table.getRowSorter();
+  if (sorter != null && viewColumn >= 0) {
+    // SortKey requires a model index, which differs from the view index
+    // after the columns have been reordered
+    int modelColumn = table.convertColumnIndexToModel(viewColumn);
+    RowSorter.SortKey sortKey = new RowSorter.SortKey(modelColumn, order);
+    sorter.setSortKeys(Collections.singletonList(sortKey));
   }
 }
 
-private int getSelectedColumnIndex(JTableHeader header) {
+private static int getSelectedColumnIndex(JTableHeader header) {
   int col = -1;
   TableColumnModel cm = header.getColumnModel();
   for (int i = 0; i < cm.getColumnCount(); i++) {
@@ -76,16 +84,31 @@ private int getSelectedColumnIndex(JTableHeader header) {
 }}
 
 * Description [#description]
-- `JTableHeader`にフォーカスが存在する場合KBD{SPACE}キーで`toggleSortOrder`アクションが実行されてソートが可能だが、方向指定したソートは不可能
+- `JTableHeader`にフォーカスが存在する場合、KBD{SPACE}キーで`toggleSortOrder`アクションが実行されてソートが可能だが、方向指定したソートは不可能
 -- `JTable`にフォーカスが存在する場合は、KBD{F8}キーで`focusHeader`アクションを実行して`JTableHeader`にフォーカス移動してから`toggleSortOrder`アクションを実行する必要がある
 - `JTable`と`JTableHeader`の`ActionMap`、`InputMap`にそれぞれ以下のソート`Action`と`KeyStroke`を追加
--- `ascendant`アクション、KBD{ctrl+↑}キー(`KeyStroke.getKeyStroke("ctrl UP")`)
--- `descendant`アクション、KBD{ctrl+↓}キー(`KeyStroke.getKeyStroke("ctrl DOWN")`)
+-- `ascending`アクション、KBD{ctrl+↑}キー(`KeyStroke.getKeyStroke("ctrl UP")`)
+-- `descending`アクション、KBD{ctrl+↓}キー(`KeyStroke.getKeyStroke("ctrl DOWN")`)
 -- `unsorted`アクション、KBD{F9}キー(`KeyStroke.getKeyStroke("F9")`)
 - ソート`Action`はソート方向を保持し`JTable`、`JTableHeader`のどちらでイベントが実行されたかを判断してソートを実行する
 -- `JTable`にフォーカスが存在する状態の場合、`focusHeader`アクションを実行して`JTableHeader`にフォーカス移動してから`JTable#getSelectedColumn()`で取得した列でソートし、その後`JTableHeader`から`focusTable`アクションを取得、実行して`JTable`にフォーカスを戻す
 -- `JTableHeader`にフォーカスが存在する状態の場合、現在選択されている列を取得する必要があるが`BasicTableHeaderUI#getSelectedColumnIndex()`メソッドは`private`で使用不可能のため、フォーカスが存在する`TableColumn`のインデックスを保持するだけの`TableCellRenderer`を`TableColumn#setHeaderRenderer(...)`ですべての列に設定
---- `TableCellRenderer#getTableCellRendererComponent(...)`以下のようにフォーカスが存在する場合の列インデックスを保持する(選択状態`isSelected`は列選択モデルでは常に`-1`で使用不可能)
+--- `TableCellRenderer#getTableCellRendererComponent(...)`で以下のようにフォーカスが存在する場合の列インデックスを保持する(`JTableHeader`の描画時、引数の`isSelected`は常に`false`になるため列の選択状態の判断には使用不可能)
+-- `RowSorter.SortKey`にはモデルの列インデックスを指定する必要があるため、取得したビューの列インデックスを`JTable#convertColumnIndexToModel(...)`で変換してからソートを実行することで、列の入れ替え後も選択されている列でソート可能
+
+#en{{
+- When the `JTableHeader` has focus, the KBD{SPACE} key executes the `toggleSortOrder` action and sorts the table, but sorting in a specified direction is not possible
+    - When the `JTable` has focus, you must first press the KBD{F8} key to execute the `focusHeader` action and move the focus to the `JTableHeader`, and then execute the `toggleSortOrder` action
+- The following sort `Action`s and `KeyStroke`s are added to the `ActionMap` and `InputMap` of both the `JTable` and the `JTableHeader`
+    - `ascending` action, KBD{ctrl+↑} key (`KeyStroke.getKeyStroke("ctrl UP")`)
+    - `descending` action, KBD{ctrl+↓} key (`KeyStroke.getKeyStroke("ctrl DOWN")`)
+    - `unsorted` action, KBD{F9} key (`KeyStroke.getKeyStroke("F9")`)
+- The sort `Action` holds the sort direction, determines whether the event was fired on the `JTable` or the `JTableHeader`, and sorts accordingly
+    - When the `JTable` has focus, it executes the `focusHeader` action to move the focus to the `JTableHeader`, sorts by the column obtained with `JTable#getSelectedColumn()`, and then gets the `focusTable` action from the `JTableHeader` and executes it to return the focus to the `JTable`
+    - When the `JTableHeader` has focus, the currently selected column must be obtained, but the `BasicTableHeaderUI#getSelectedColumnIndex()` method is `private` and cannot be used, so a `TableCellRenderer` that only holds the index of the focused `TableColumn` is set on every column with `TableColumn#setHeaderRenderer(...)`
+        - `TableCellRenderer#getTableCellRendererComponent(...)` holds the index of the focused column as shown below (the `isSelected` argument cannot be used to determine the selected column because it is always `false` when the `JTableHeader` is painted)
+    - `RowSorter.SortKey` requires a model column index, so the obtained view column index is converted with `JTable#convertColumnIndexToModel(...)` before sorting, which ensures that the selected column is sorted even after the columns have been reordered
+}}
 
 #code{{
 class ColumnHeaderRenderer implements TableCellRenderer {

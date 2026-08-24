@@ -2,10 +2,13 @@
 category: swing
 folder: TranslucentTree
 title: JTreeを透明にし、選択状態を半透明にする
+title-en: Make the JTree transparent and the selected state semi-transparent
 tags: [JTree, Translucent, Transparent, TreeCellRenderer, UIDefaults]
 author: aterai
 pubdate: 2013-01-14T00:01:16+09:00
 description: JTreeの背景を透明にし、ノードの選択色を半透明にします。
+summary-ja: JTreeの背景を透明にし、ノードの選択色を半透明にします。
+summary-en: This makes the background of the JTree transparent and the selected node color semi-transparent.
 image: https://lh4.googleusercontent.com/-HxmekrVRX6M/UPLEn6O6-VI/AAAAAAAABbM/XJoGyl2khVM/s800/TranslucentTree.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2014/11/make-transparent-jtree-and-translucent.html
@@ -14,22 +17,32 @@ hreflang:
 * Summary [#summary]
 `JTree`の背景を透明にし、ノードの選択色を半透明にします。
 
+#en{{
+This makes the background of the `JTree` transparent and the selected node color semi-transparent.
+}}
+
 #download(https://lh4.googleusercontent.com/-HxmekrVRX6M/UPLEn6O6-VI/AAAAAAAABbM/XJoGyl2khVM/s800/TranslucentTree.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class TransparentTreeCellRenderer extends DefaultTreeCellRenderer {
-  private final Color ALPHA_OF_ZERO = new Color(0x0, true);
+  private static final Color ALPHA_OF_ZERO = new Color(0x0, true);
+
   @Override public Component getTreeCellRendererComponent(
-          JTree tree, Object value, boolean isSelected, boolean expanded,
-          boolean leaf, int row, boolean hasFocus) {
-    JComponent c = (JComponent) super.getTreeCellRendererComponent(
-          tree, value, isSelected, expanded, leaf, row, hasFocus);
-    c.setOpaque(false);
+      JTree tree, Object value, boolean selected, boolean expanded,
+      boolean leaf, int row, boolean hasFocus) {
+    // Pass false as hasFocus to hide the focus border of the node
+    Component c = super.getTreeCellRendererComponent(
+        tree, value, selected, expanded, leaf, row, false);
+    if (c instanceof JComponent) {
+      ((JComponent) c).setOpaque(false);
+    }
     return c;
   }
 
   @Override public Color getBackgroundNonSelectionColor() {
+    // Do not delegate to getBackgroundSelectionColor(), as a subclass may
+    // override it to paint the selected nodes with a translucent color.
     return ALPHA_OF_ZERO;
   }
 
@@ -39,29 +52,54 @@ class TransparentTreeCellRenderer extends DefaultTreeCellRenderer {
 }
 
 class TranslucentTreeCellRenderer extends TransparentTreeCellRenderer {
-  private final Color backgroundSelectionColor = new Color(100, 100, 255, 100);
+  private static final Color SELECTION_COLOR = new Color(0x64_64_64_FF, true);
+
   @Override public Color getBackgroundSelectionColor() {
-    return backgroundSelectionColor;
+    return SELECTION_COLOR;
   }
 }
 }}
 
 * Description [#description]
-- 左: `TreeCellRenderer`を半透明化
--- `setOpaque(false)`で`JTree`と`JScrollPane`を透明化
--- `DefaultTreeCellRenderer#getBackgroundNonSelectionColor(...)`をオーバーライドしてノードの背景色を透明化
--- `DefaultTreeCellRenderer#getBackgroundSelectionColor(...)`をオーバーライドしてノードの選択色を半透明化
+- 左: `TreeCellRenderer`の選択色を半透明化
+-- `setOpaque(false)`で`JTree`、`JScrollPane`、`JViewport`を透明化
+-- `DefaultTreeCellRenderer#getBackgroundNonSelectionColor()`をオーバーライドしてノードの背景色を透明化
+-- `DefaultTreeCellRenderer#getBackgroundSelectionColor()`をオーバーライドしてノードの選択色を半透明化
+-- `DefaultTreeCellRenderer#getTreeCellRendererComponent(...)`の`hasFocus`引数に`false`を渡してノードのフォーカス枠を非表示化
 
-- 右: `TreeCellRenderer`を透明化
--- `JTree#setOpaque(false);`として`JTree`や`JScrollPane`などを透明化
--- `DefaultTreeCellRenderer#getBackgroundNonSelectionColor(...)`をオーバーライドしてノードの背景色を透明化
--- `DefaultTreeCellRenderer#getBackgroundSelectionColor(...)`をオーバーライドしてノードの選択色を透明化
--- `JTree#paintComponent(...)`をオーバーライドして半透明の選択色で`JTree`に直接選択状態を描画
+- 右: `TreeCellRenderer`の選択色を透明化し、`JTree`に直接選択状態を描画
+-- `setOpaque(false)`で`JTree`、`JScrollPane`、`JViewport`を透明化
+-- `DefaultTreeCellRenderer#getBackgroundNonSelectionColor()`をオーバーライドしてノードの背景色を透明化
+-- `DefaultTreeCellRenderer#getBackgroundSelectionColor()`をオーバーライドしてノードの選択色を透明化
+-- `JTree#paintComponent(...)`をオーバーライドして半透明の選択色で`JTree`に直接行全体の選択状態とリード行の枠を描画
 --- 参考: [[JTreeを行クリックで選択し、行全体を選択状態の背景色で描画>Swing/TreeRowSelection]]
+-- `TreeUI`はノード領域のみ再描画するため、`TreeSelectionListener`、リード選択パスの`PropertyChangeListener`、`FocusListener`を追加して変更された行全体を再描画
+--- グローバルな`UIManager.put("Tree.repaintWholeRow", true)`はキー入力でリード選択パスが変化した場合のみ有効で、マウスでの選択やフォーカスの変化には効果がないため使用しない
+
+#en{{
+- Left: Make the selection color of the `TreeCellRenderer` semi-transparent
+    - Make the `JTree`, `JScrollPane`, and `JViewport` transparent with `setOpaque(false)`
+    - Override `DefaultTreeCellRenderer#getBackgroundNonSelectionColor()` to make the node background color transparent
+    - Override `DefaultTreeCellRenderer#getBackgroundSelectionColor()` to make the node selection color semi-transparent
+    - Pass `false` as the `hasFocus` argument of `DefaultTreeCellRenderer#getTreeCellRendererComponent(...)` to hide the focus border of the node
+- Right: Make the selection color of the `TreeCellRenderer` transparent and paint the selection state directly on the `JTree`
+    - Make the `JTree`, `JScrollPane`, and `JViewport` transparent with `setOpaque(false)`
+    - Override `DefaultTreeCellRenderer#getBackgroundNonSelectionColor()` to make the node background color transparent
+    - Override `DefaultTreeCellRenderer#getBackgroundSelectionColor()` to make the node selection color transparent
+    - Override `JTree#paintComponent(...)` to paint the selection state of the whole row and the border of the lead row directly on the `JTree` with a semi-transparent selection color
+        - Reference: [[JTreeを行クリックで選択し、行全体を選択状態の背景色で描画>Swing/TreeRowSelection]]
+    - Since the `TreeUI` repaints only the node area, add a `TreeSelectionListener`, a `PropertyChangeListener` for the lead selection path, and a `FocusListener` to repaint the whole of the changed rows
+        - The global `UIManager.put("Tree.repaintWholeRow", true)` setting is not used, since it takes effect only when the lead selection path is changed by the keyboard and has no effect on mouse selection or focus changes
+}}
 
 ----
 - `SynthLookAndFeel`系の`NimbusLookAndFeel`の場合、以下のような何も描画しない`Painter`をノード選択に使用することでその選択色は半透明になる
 -- ただし同じ`SynthLookAndFeel`系でも`GTKLookAndFeel`の場合は[[SynthでJInternalFrameを半透明にする>Swing/TranslucentFrame]]のように`SynthStyle#isOpaque(...)`が`Region.TREE_CELL`の時は`false`になるように設定する必要がある
+
+#en{{
+- With the `NimbusLookAndFeel`, which is based on the `SynthLookAndFeel`, the selection color becomes semi-transparent by using a `Painter` that paints nothing for the node selection, as shown below
+    - However, with the `GTKLookAndFeel`, which is also based on the `SynthLookAndFeel`, the `SynthStyle#isOpaque(...)` must be set to return `false` for `Region.TREE_CELL`, as in [[SynthでJInternalFrameを半透明にする>Swing/TranslucentFrame]]
+}}
 
 #code{{
 // NimbusLookAndFeel(SynthLookAndFeel) JDK 1.7.0

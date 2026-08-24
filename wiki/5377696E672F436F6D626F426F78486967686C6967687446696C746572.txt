@@ -2,22 +2,33 @@
 category: swing
 folder: ComboBoxHighlightFilter
 title: JComboBoxのリストアイテムをHighlighterで強調表示する
+title-en: Highlight JComboBox list items using a Highlighter
 tags: [JComboBox, ListCellRenderer, Highlighter, TableCellRenderer, JTextField, Pattern, Matcher]
 author: aterai
 pubdate: 2021-02-01T01:11:16+09:00
 description: JComboBoxのセルレンダラーにJTextFieldを使用して、エディタで入力中の文字列とマッチするリストアイテム内の文字列をハイライト表示します。
+summary-ja: JComboBoxのセルレンダラーにJTextFieldを使用して、エディタで入力中の文字列とマッチするリストアイテム内の文字列をハイライト表示します。
+summary-en: Use a JTextField as the cell renderer of a JComboBox to highlight the text in the list items that matches the string being entered in the editor.
 image: https://drive.google.com/uc?id=1FjuhJPu1Jn_OKtfkldsPN1t5ElhgLJot
 ---
 * Summary [#summary]
 `JComboBox`のセルレンダラーに`JTextField`を使用して、エディタで入力中の文字列とマッチするリストアイテム内の文字列をハイライト表示します。
 
+#en{{
+Use a `JTextField` as the cell renderer of a `JComboBox` to highlight the text in the list items that matches the string being entered in the editor.
+}}
+
 #download(https://drive.google.com/uc?id=1FjuhJPu1Jn_OKtfkldsPN1t5ElhgLJot)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-Highlighter.HighlightPainter highlightPainter =
-    new DefaultHighlighter.DefaultHighlightPainter(Color.YELLOW);
-JComboBox<String> combo = new JComboBox<String>(model) {
+class HighlightComboBox extends JComboBox<String> {
+  private final HighlightPainter highlightPainter = new DefaultHighlightPainter(Color.YELLOW);
+
+  protected HighlightComboBox(ComboBoxModel<String> model) {
+    super(model);
+  }
+
   @Override public void updateUI() {
     super.updateUI();
     JTextField field = new JTextField(" ");
@@ -25,47 +36,52 @@ JComboBox<String> combo = new JComboBox<String>(model) {
     field.setBorder(BorderFactory.createEmptyBorder());
     ListCellRenderer<? super String> renderer = getRenderer();
     setRenderer((list, value, index, isSelected, cellHasFocus) -> {
-      String pattern = ((JTextField) getEditor().getEditorComponent()).getText();
-      if (index >= 0 && !pattern.isEmpty()) {
-        Highlighter highlighter = field.getHighlighter();
-        highlighter.removeAllHighlights();
-        String txt = Objects.toString(value, "");
-        field.setText(txt);
-        addHighlight(highlighter, Pattern.compile(pattern).matcher(txt));
-        field.setBackground(isSelected ? new Color(0xAA_64_AA_FF, true)
-                                       : Color.WHITE);
-        return field;
-      }
-      return renderer.getListCellRendererComponent(
-          list, value, index, isSelected, cellHasFocus);
+      Component c = getEditor().getEditorComponent();
+      String text = c instanceof JTextField ? ((JTextField) c).getText() : "";
+      return index >= 0 && !text.isEmpty()
+          ? updateHighlight(value, field, text, isSelected)
+          : renderer.getListCellRendererComponent(
+              list, value, index, isSelected, cellHasFocus);
     });
   }
 
-  private void addHighlight(Highlighter highlighter, Matcher matcher) {
-    int pos = 0;
+  private Component updateHighlight(String v, JTextField field, String text, boolean sel) {
+    Highlighter highlighter = field.getHighlighter();
+    highlighter.removeAllHighlights();
+    String txt = Objects.toString(v, "");
+    field.setText(txt);
+    // The items are filtered with String#contains(...), so search for the literal text as well
+    Matcher matcher = Pattern.compile(text, Pattern.LITERAL).matcher(txt);
     try {
-      while (matcher.find(pos) && !matcher.group().isEmpty()) {
-        int start = matcher.start();
-        int end = matcher.end();
-        highlighter.addHighlight(start, end, highlightPainter);
-        pos = end;
+      while (matcher.find()) {
+        highlighter.addHighlight(matcher.start(), matcher.end(), highlightPainter);
       }
     } catch (BadLocationException ex) {
       // should never happen
-      RuntimeException wrap = new StringIndexOutOfBoundsException(
-          ex.offsetRequested());
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
       wrap.initCause(ex);
       throw wrap;
     }
+    field.setBackground(sel ? new Color(0xAA_64_AA_FF, true) : Color.WHITE);
+    return field;
   }
-};
+}
 }}
 
 * Description [#description]
 - `JComboBox`を編集可能に設定し、そのエディタで入力中の文字列から`Pattern`を生成
+-- リストアイテムは`String#contains(...)`で絞り込むため、`Pattern.LITERAL`を指定して入力文字列を正規表現ではなくそのままの文字列として検索する
 - `ListCellRenderer`でリストアイテム文字列を上記のパターンで検索
--- 一致する場合は`JTextField#getHighlighter().addHighlight(...)`でハイライトを追加した`JTextField`をセルレンダラーコンポーネントとして返す
--- 一致しない場合はデフォルトの`JLabel`をセルレンダラーコンポーネントとして返す
+-- エディタに文字列が入力されている場合は、一致した箇所に`JTextField#getHighlighter().addHighlight(...)`でハイライトを追加して`JTextField`をセルレンダラーコンポーネントとして返す
+-- エディタが空の場合やドロップダウンリストを閉じた状態の表示では、デフォルトのレンダラーが生成するコンポーネントをセルレンダラーコンポーネントとして返す
+
+#en{{
+- The `JComboBox` is made editable, and a `Pattern` is created from the string being entered in its editor
+    - Since the list items are filtered with `String#contains(...)`, `Pattern.LITERAL` is specified to search for the input as literal text rather than as a regular expression
+- The `ListCellRenderer` searches the list item text with the above pattern
+    - If text is entered in the editor, highlights are added to the matching parts using `JTextField#getHighlighter().addHighlight(...)` and the `JTextField` is returned as the cell renderer component
+    - If the editor is empty, or when rendering the closed combo box, the component created by the default renderer is returned as the cell renderer component
+}}
 
 * Reference [#reference]
 - [[JTableの検索結果をRowFilterとHighlighterで強調表示する>Swing/TableHighlightRegexFilter]]

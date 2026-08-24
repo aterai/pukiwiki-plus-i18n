@@ -2,10 +2,13 @@
 category: swing
 folder: DropdownTableComboBox
 title: JComboBoxのドロップダウンリストとしてJTableを使用する
+title-en: Use a JTable as the dropdown list of a JComboBox
 tags: [JComboBox , JTable, BasicComboPopup]
 author: aterai
 pubdate: 2018-04-02T17:25:49+09:00
 description: JComboBoxのドロップダウンリストとしてJListの代わりにJTableを使用します。
+summary-ja: JComboBoxのドロップダウンリストとしてJListの代わりにJTableを使用します。
+summary-en: Use a JTable instead of a JList as the dropdown list of a JComboBox.
 image: https://drive.google.com/uc?id=170XdYlh7LDQaucke8xUxSSN1qlcPWcrGrw
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/05/use-jtable-instead-of-jlist-as-drop.html
@@ -14,68 +17,86 @@ hreflang:
 * Summary [#summary]
 `JComboBox`のドロップダウンリストとして`JList`の代わりに`JTable`を使用します。
 
+#en{{
+Use a `JTable` instead of a `JList` as the dropdown list of a `JComboBox`.
+}}
+
 #download(https://drive.google.com/uc?id=170XdYlh7LDQaucke8xUxSSN1qlcPWcrGrw)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class DropdownTableComboBox<E extends List<Object>> extends JComboBox<E> {
-  protected final transient HighlightListener highlighter =
-    new HighlightListener();
+class DropdownTableComboBox extends JComboBox<PaperSize> {
+  private final JTable table = new DropdownTable();
 
-  protected final JTable table = new JTable() {
-    @Override public Component prepareRenderer(
-          TableCellRenderer renderer, int row, int column) {
-      Component c = super.prepareRenderer(renderer, row, column);
-      if (highlighter.isHighlightTableRow(row)) {
-        c.setForeground(
-          UIManager.getColor("Table.selectionForeground"));
-        c.setBackground(
-          UIManager.getColor("Table.selectionBackground").brighter());
-      } else if (isRowSelected(row)) {
-        c.setForeground(
-          UIManager.getColor("Table.selectionForeground"));
-        c.setBackground(
-          UIManager.getColor("Table.selectionBackground"));
-      } else {
-        c.setForeground(UIManager.getColor("Table.foreground"));
-        c.setBackground(UIManager.getColor("Table.background"));
-      }
-      return c;
-    }
-
-    @Override public void updateUI() {
-      removeMouseListener(highlighter);
-      removeMouseMotionListener(highlighter);
-      super.updateUI();
-      addMouseListener(highlighter);
-      addMouseMotionListener(highlighter);
-      getTableHeader().setReorderingAllowed(false);
-    }
-  };
-  protected final List<E> list;
-
-  protected DropdownTableComboBox(List<E> list, DefaultTableModel model) {
-    super();
-    this.list = list;
-    table.setModel(model);
-    list.forEach(this::addItem);
-    // list.forEach(model::addRow);
-    list.forEach(v -> model.addRow(v.toArray(new Object[0])));
+  protected DropdownTableComboBox(PaperSize[] paperSizes, TableModel tableModel) {
+    super(paperSizes);
+    table.setModel(tableModel);
   }
 
   @Override public void updateUI() {
     super.updateUI();
     EventQueue.invokeLater(() -> {
+      SwingUtilities.updateComponentTreeUI(table);
+      SwingUtilities.updateComponentTreeUI(table.getTableHeader());
       setUI(new MetalComboBoxUI() {
         @Override protected ComboPopup createPopup() {
           return new ComboTablePopup(comboBox, table);
         }
       });
-      setEditable(false);
     });
   }
-  public List<Object> getSelectedRow() {
-    return list.get(getSelectedIndex());
+}
+
+class DropdownTable extends JTable {
+  private transient RowHighlightListener highlighter;
+
+  @Override public Component prepareRenderer(
+        TableCellRenderer renderer, int row, int column) {
+    Component c = super.prepareRenderer(renderer, row, column);
+    if (highlighter != null && highlighter.isHighlightedRow(row)) {
+      c.setForeground(getSelectionForeground());
+      c.setBackground(blend(getSelectionBackground(), getBackground()));
+    } else if (isRowSelected(row)) {
+      c.setForeground(getSelectionForeground());
+      c.setBackground(getSelectionBackground());
+    } else {
+      c.setForeground(getForeground());
+      c.setBackground(getBackground());
+    }
+    return c;
+  }
+
+  // Color#brighter() turns a light selection color (such as the one of
+  // MetalLookAndFeel: 184, 207, 229) into white, which is the same as the background
+  private static Color blend(Color c1, Color c2) {
+    return new Color(
+        (c1.getRed() + c2.getRed()) / 2,
+        (c1.getGreen() + c2.getGreen()) / 2,
+        (c1.getBlue() + c2.getBlue()) / 2);
+  }
+
+  @Override public void updateUI() {
+    // Changing to Nimbus LAF and back doesn't reset look and feel of JTable completely
+    // https://bugs.openjdk.org/browse/JDK-6788475
+    // Set a temporary ColorUIResource to avoid this issue
+    setSelectionForeground(new ColorUIResource(Color.RED));
+    setSelectionBackground(new ColorUIResource(Color.RED));
+    removeMouseListener(highlighter);
+    removeMouseMotionListener(highlighter);
+    super.updateUI();
+    // SynthTableUI#uninstallDefaults() restores the default renderers that were
+    // replaced when it was installed, after JTable#updateUI() has updated the UI
+    // of the current default renderers, so update them again here.
+    for (Object renderer : defaultRenderersByColumnClass.values()) {
+      if (renderer instanceof JComponent) {
+        ((JComponent) renderer).updateUI();
+      }
+    }
+    highlighter = new RowHighlightListener();
+    addMouseListener(highlighter);
+    addMouseMotionListener(highlighter);
+    setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    getTableHeader().setReorderingAllowed(false);
   }
 }
 }}
@@ -84,59 +105,107 @@ class DropdownTableComboBox<E extends List<Object>> extends JComboBox<E> {
 - `JList`ではなく`JTable`を使用する`BasicComboPopup`を作成
 -- `JTable`なのでヘッダや複数列の設定などが可能
 - `MetalComboBoxUI#createPopup()`メソッドをオーバーライドして`JComboBox`のドロップダウンリストとして設定
+-- `JComboBox`のコンストラクタ内で`updateUI()`が呼び出される時点では`table`フィールドが未初期化のため、`EventQueue.invokeLater(...)`で`setUI(...)`を遅延実行している
+- `JPopupMenu#setVisible(boolean)`をオーバーライドし、ドロップダウンリストが開く直前に`JList`の代わりに`JTable`を配置した`JScrollPane`を追加
+-- マウスクリックで開く`BasicComboPopup#togglePopup()`とキーボード(KBD{Alt+↓}、KBD{F4}など)で開く`BasicComboPopup#show()`はどちらも`setVisible(true)`を経由するため、どちらの操作でも`JTable`が表示される
+--- 以前の`BasicComboPopup#togglePopup()`をオーバーライドする方法では、初回にキーボードでドロップダウンリストを開くとその幅がデフォルトのままになるバグがあった
 -- ドロップダウンリストの幅は`240px`固定
 --- [[JComboBoxのドロップダウンリスト幅を指定値以上に保つ>Swing/ComboPopupWidth]]
+- `JComboBox`の選択アイテムが変更されたら`ItemListener`で`JTable`の選択行を同期し、`JTable`の行をクリックしたら`MouseListener`で`JComboBox`の選択アイテムを変更してドロップダウンリストを閉じる
+-- `ComboTablePopup`が生成される前に選択されていたアイテム(`JComboBox`のコンストラクタで設定される初期選択アイテムなど)は`ItemListener`に通知されないため、ドロップダウンリストが開く直前の`setVisible(true)`でも`JTable`の選択行を同期する
+-- `JTable`は`JComboBox`が所有し、`LookAndFeel`が変更されるたびに`ComboTablePopup`が再生成されるので、追加したリスナーは`BasicComboPopup#uninstallingUI()`で削除する
+-- ドロップダウンリストが閉じている間`JTable`はコンポーネント階層に含まれず`SwingUtilities#updateComponentTreeUI(...)`で更新されないため、`JComboBox#updateUI()`内で`JTable`の`LookAndFeel`も更新している
+--- `JTable#updateUI()`は`JTableHeader`に親がない場合のみヘッダを更新するが、ヘッダは以前の`ComboTablePopup`の`JScrollPane`に配置されたままなので、`JTableHeader`も個別に更新する必要がある
+-- `NimbusLookAndFeel`は`JTable`の選択背景色、選択文字色に`UIResource`ではない`DerivedColor`を設定するため、ほかの`LookAndFeel`に切り替えてもユーザー設定の色とみなされて更新されず、ハイライトや選択行が`NimbusLookAndFeel`の選択背景色のまま描画される([https://bugs.openjdk.org/browse/JDK-6788475 JDK-6788475])
+--- `JTable#updateUI()`内で`super.updateUI()`の前に一時的な`ColorUIResource`を選択背景色、選択文字色に設定して、`LookAndFeel`の切り替え時に必ず更新されるよう修正
+-- `SynthTableUI#uninstallDefaults()`はインストール時に退避した`Object`、`Number`、`Boolean`などのデフォルトセルレンダラーを`JTable#updateUI()`によるUI更新の後で元に戻すため、`NimbusLookAndFeel`からほかの`LookAndFeel`に切り替えると戻されたセルレンダラーに`SynthLabelUI`などが残ってしまう
+--- `super.updateUI()`の後で`JTable#defaultRenderersByColumnClass`に登録されたデフォルトセルレンダラーの`JComponent#updateUI()`を再度実行して回避
+- マウスカーソルが乗っている`JTable`の行は、`RowHighlightListener`で行インデックスを保持し`JTable#prepareRenderer(...)`で選択背景色と背景色を混ぜた色でハイライト表示
+-- `Color#brighter()`で選択背景色を明るくすると、`MetalLookAndFeel`の明るい選択背景色(`184, 207, 229`)は白になって背景色と区別できなくなるため、各色成分の平均値を使用
+
+#en{{
+- Create a `BasicComboPopup` that uses a `JTable` instead of a `JList`
+    - Since it is a `JTable`, a header and multiple columns can be configured
+- Override `MetalComboBoxUI#createPopup()` to install it as the dropdown list of the `JComboBox`
+    - Because `updateUI()` is called from the `JComboBox` constructor before the `table` field is initialized, `setUI(...)` is deferred with `EventQueue.invokeLater(...)`
+- Override `JPopupMenu#setVisible(boolean)` to add a `JScrollPane` containing the `JTable`, instead of the `JList`, just before the dropdown list opens
+    - Both `BasicComboPopup#togglePopup()` (opened by a mouse click) and `BasicComboPopup#show()` (opened by the keyboard: <kbd>Alt+Down</kbd>, <kbd>F4</kbd>, etc.) go through `setVisible(true)`, so the `JTable` is shown either way
+    - The dropdown list width is fixed at `240px`
+        - [[Keep the JComboBox dropdown list width at or above a specified value>Swing/ComboPopupWidth]]
+- When the selected item of the `JComboBox` changes, an `ItemListener` synchronizes the selected row of the `JTable`; when a row of the `JTable` is clicked, a `MouseListener` changes the selected item of the `JComboBox` and closes the dropdown list
+    - The `ItemListener` is not notified of the item selected before the `ComboTablePopup` was created (such as the initial item set in the `JComboBox` constructor), so the selected row of the `JTable` is also synchronized in `setVisible(true)` just before the dropdown list opens
+    - The `JTable` is owned by the `JComboBox` and the `ComboTablePopup` is recreated whenever the `LookAndFeel` changes, so the listeners added to them are removed in `BasicComboPopup#uninstallingUI()`
+    - While the dropdown list is hidden, the `JTable` is not in the component hierarchy and is not updated by `SwingUtilities#updateComponentTreeUI(...)`, so the `LookAndFeel` of the `JTable` is also updated in `JComboBox#updateUI()`
+        - `JTable#updateUI()` updates the `JTableHeader` only when the header has no parent, but the header is still placed in the `JScrollPane` of the previous `ComboTablePopup`, so the `JTableHeader` must also be updated separately
+    - `NimbusLookAndFeel` sets the selection background and foreground colors of a `JTable` to `DerivedColor`s that are not `UIResource`, so they are treated as user-defined colors and are not updated after switching to another `LookAndFeel`, and the highlighted and selected rows are still painted in the selection background color of `NimbusLookAndFeel` ([https://bugs.openjdk.org/browse/JDK-6788475 JDK-6788475])
+        - In `JTable#updateUI()`, temporary `ColorUIResource`s are set as the selection background and foreground colors before `super.updateUI()` so that they are always updated when the `LookAndFeel` changes
+    - `SynthTableUI#uninstallDefaults()` restores the default cell renderers for `Object`, `Number`, `Boolean`, and others that it replaced at installation after `JTable#updateUI()` has updated their UI, so after switching from `NimbusLookAndFeel` to another `LookAndFeel`, the restored cell renderers keep `SynthLabelUI` and others
+        - This is avoided by calling `JComponent#updateUI()` again on the default cell renderers registered in `JTable#defaultRenderersByColumnClass` after `super.updateUI()`
+- The `JTable` row under the mouse cursor is highlighted in `JTable#prepareRenderer(...)` with a blend of the selection background and the background colors, using the row index tracked by a `RowHighlightListener`
+    - Brightening the selection background color with `Color#brighter()` turns the light selection background color of `MetalLookAndFeel` (`184, 207, 229`) into white, which cannot be distinguished from the background, so the average of each color component is used instead
+}}
 
 #code{{
 class ComboTablePopup extends BasicComboPopup {
+  private static final int POPUP_WIDTH = 240;
   private final JTable table;
   private final JScrollPane scroll;
+  private final transient ItemListener itemListener;
+  private final transient MouseListener mouseListener;
 
   protected ComboTablePopup(JComboBox<?> combo, JTable table) {
     super(combo);
     this.table = table;
+    this.scroll = new JScrollPane(table);
 
-    ListSelectionModel sm = table.getSelectionModel();
-    sm.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    sm.addListSelectionListener(e -> {
-      combo.setSelectedIndex(table.getSelectedRow());
-    });
-
-    combo.addItemListener(e -> {
+    itemListener = e -> {
       if (e.getStateChange() == ItemEvent.SELECTED) {
         setRowSelection(combo.getSelectedIndex());
       }
-    });
+    };
+    combo.addItemListener(itemListener);
 
-    table.addMouseListener(new MouseAdapter() {
+    mouseListener = new MouseAdapter() {
       @Override public void mousePressed(MouseEvent e) {
-        combo.setSelectedIndex(table.rowAtPoint(e.getPoint()));
-        setVisible(false);
+        int row = table.rowAtPoint(e.getPoint());
+        if (row >= 0) {
+          combo.setSelectedIndex(row);
+          setVisible(false);
+        }
       }
-    });
-
-    scroll = new JScrollPane(table);
-    setBorder(BorderFactory.createEmptyBorder());
+    };
+    table.addMouseListener(mouseListener);
   }
 
-  @Override public void show() {
-    if (isEnabled()) {
-      Insets ins = scroll.getInsets();
-      int tableh = table.getPreferredSize().height;
-      int headerh = table.getTableHeader().getPreferredSize().height;
-      scroll.setPreferredSize(new Dimension(
-          240, tableh + headerh + ins.top + ins.bottom));
-      super.removeAll();
-      super.add(scroll);
+  @Override public void uninstallingUI() {
+    comboBox.removeItemListener(itemListener);
+    table.removeMouseListener(mouseListener);
+    super.uninstallingUI();
+  }
+
+  // JPopupMenu#setVisible(true) is called from both BasicComboPopup#show()
+  // (keyboard: Alt+Down, F4, ...) and #togglePopup() (mouse click)
+  @Override public void setVisible(boolean visible) {
+    if (visible) {
       setRowSelection(comboBox.getSelectedIndex());
-      super.show(comboBox, 0, comboBox.getBounds().height);
+      Insets ins = scroll.getInsets();
+      int tableHeight = table.getPreferredSize().height;
+      int headerHeight = table.getTableHeader().getPreferredSize().height;
+      int scrollHeight = tableHeight + headerHeight + ins.top + ins.bottom;
+      scroll.setPreferredSize(new Dimension(POPUP_WIDTH, scrollHeight));
+      removeAll();
+      add(scroll);
+      setBorderPainted(false);
     }
+    super.setVisible(visible);
   }
 
   private void setRowSelection(int index) {
-    if (index != -1) {
+    if (index >= 0) {
       table.setRowSelectionInterval(index, index);
       table.scrollRectToVisible(table.getCellRect(index, 0, true));
+    } else {
+      table.clearSelection();
     }
   }
 }

@@ -1,0 +1,92 @@
+---
+category: swing
+folder: CheckBoxForMultipleSelectionsInListCell
+title: JListのセルにJCheckBoxを追加しマウス操作のみでの複数選択を可能にする
+title-en: Add a JCheckBox to JList cells to enable multiple selection with only the mouse
+tags: [JList, JCheckBox]
+author: aterai
+pubdate: 2025-09-29T01:26:58+09:00
+description: JListのセルにJCheckBoxを追加し、これをマウスでクリックするとセルの選択・解除が可能になるよう設定します。
+summary-ja: JListのセルにJCheckBoxを追加し、これをマウスでクリックするとセルの選択・解除が可能になるよう設定します。
+summary-en: Adds a JCheckBox to each JList cell so that clicking it with the mouse selects or deselects the cell.
+image: https://drive.google.com/uc?id=16ajpRoiXha8UyLtOVhkZiLdq5w1LKnsA
+---
+* Summary [#summary]
+`JList`のセルに`JCheckBox`を追加し、これをマウスでクリックするとセルの選択・解除が可能になるよう設定します。
+
+#en{{
+Adds a `JCheckBox` to each `JList` cell so that clicking it with the mouse selects or deselects the cell.
+}}
+
+#download(https://drive.google.com/uc?id=16ajpRoiXha8UyLtOVhkZiLdq5w1LKnsA)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+@Override protected void processMouseEvent(MouseEvent e) {
+  // The MouseListener of the ListUI is notified before ItemCheckBoxesListener
+  // and calls setSelectionInterval(...), so the index of the pressed check box
+  // must be updated before any MouseListener is notified.
+  if (e.getID() == MouseEvent.MOUSE_PRESSED) {
+    checkIndex = getCheckBoxIndexAt(e);
+  }
+  super.processMouseEvent(e);
+}
+
+private int getCheckBoxIndexAt(MouseEvent e) {
+  boolean modifierDown = e.isShiftDown() || e.isControlDown() || e.isAltDown();
+  Point pt = e.getPoint();
+  int index = getCellIndexAt(pt);
+  boolean hit = !modifierDown && index >= 0 && isCheckBoxAt(index, pt);
+  return hit ? index : -1;
+}
+
+private boolean isCheckBoxAt(int index, Point pt) {
+  E value = getModel().getElementAt(index);
+  ListCellRenderer<? super E> cr = getCellRenderer();
+  Component c = cr.getListCellRendererComponent(this, value, index, false, false);
+  Rectangle r = getCellBounds(index, index);
+  c.setBounds(r);
+  c.validate(); // lay out the JCheckBox or Box.Filler swapped by the cell renderer
+  Component deepest = SwingUtilities.getDeepestComponentAt(c, pt.x - r.x, pt.y - r.y);
+  // The cell renderer uses a Box.Filler instead of a hidden JCheckBox
+  return deepest instanceof JCheckBox || deepest instanceof Box.Filler;
+}
+
+private void cellPressed(MouseEvent e, int index) {
+  if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() > 1) {
+    ListItem item = getModel().getElementAt(index);
+    JOptionPane.showMessageDialog(getRootPane(), item.getTitle());
+  } else if (checkIndex == index) {
+    if (isSelectedIndex(index)) {
+      removeSelectionInterval(index, index);
+    } else {
+      setSelectionInterval(index, index);
+    }
+  }
+}
+}}
+
+* Description [#description]
+- 左: デフォルトの`JList`で複数選択する場合はKBD{Ctrl+クリック}のようにキーボードとマウス操作を組み合わせて使用する必要がある
+- 右: セル選択とセル選択解除を実行する機能は[[JListのセルに項目選択チェックボックスを追加する>Swing/ListCellItemCheckBoxes]]で使用した`MouseListener`とほぼ同じ
+-- 範囲選択機能などは除去している
+-- セルがクリックされたときその位置に存在するコンポーネントを検索する方法も同様に`SwingUtilities.getDeepestComponentAt(...)`メソッドを使用しているが、こちらのサンプルでは`JCheckBox`を非表示にする場合は代わりに`Box.Filler`を追加してセルとラベルの間隔を維持するセルレンダラーを作成しているため、クリック位置の最深部のコンポーネントが`Box.Filler`の場合も`JCheckBox`がクリックされたと判断している
+-- `JList`のデフォルト`MouseListener`(`ListUI`が追加)は独自の`MouseListener`より先に実行されて`setSelectionInterval(...)`を呼び出すため、`JList#processMouseEvent(...)`をオーバーライドしてマウスリスナーへイベントが通知される前にチェックボックスがクリックされたかどうかを判定している
+--- リスナー内で判定すると`ListUI`側では直前のクリックの判定結果を参照することになり、ラベル部分をクリックした直後にチェックボックスをクリックすると他のセルの選択が解除される場合がある
+
+#en{{
+- Left: In the default `JList`, multiple selection requires combining keyboard and mouse operations such as KBD{Ctrl+Click}
+- Right: The cell selection and deselection feature is almost the same as the `MouseListener` used in [[JListのセルに項目選択チェックボックスを追加する>Swing/ListCellItemCheckBoxes]]
+    - Range selection and similar features have been removed
+    - The component at the clicked position is also searched for with `SwingUtilities.getDeepestComponentAt(...)`, but this example uses a cell renderer that adds a `Box.Filler` instead of a hidden `JCheckBox` to keep the gap between the cell edge and the label, so the `JCheckBox` is also considered clicked when the deepest component at the click position is a `Box.Filler`
+    - The default `MouseListener` of the `JList` (added by the `ListUI`) is notified before the custom `MouseListener` and calls `setSelectionInterval(...)`, so `JList#processMouseEvent(...)` is overridden to determine whether the check box was clicked before the event is dispatched to the mouse listeners
+        - If this is determined in the listener, the `ListUI` refers to the result of the previous click, and clicking a check box right after clicking a label may deselect the other cells
+}}
+
+* Reference [#reference]
+- [[JListをマウスクリックのみで複数選択する>Swing/ListMouseSelection]]
+- [[JListのセルに項目選択チェックボックスを追加する>Swing/ListCellItemCheckBoxes]]
+
+* Comment [#comment]
+#comment
+#comment

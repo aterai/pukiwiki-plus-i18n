@@ -2,10 +2,13 @@
 category: swing
 folder: CurveLayout
 title: LayoutManagerを拡張して曲線上にコンポーネントを配置
+title-en: Extend a LayoutManager to place components along a curve
 tags: [LayoutManager, FlowLayout, JPanel]
 author: aterai
 pubdate: 2011-06-27T14:12:48+09:00
 description: LayoutManagerを拡張して曲線上にコンポーネントを配置します。
+summary-ja: LayoutManagerを拡張して曲線上にコンポーネントを配置します。
+summary-en: Extends a LayoutManager to place components along a curve.
 image: https://lh4.googleusercontent.com/-Rww2mulIVEI/TggO-rFh_2I/AAAAAAAAA98/R3ZVsfyu3IU/s800/CurveLayout.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2012/05/creating-custom-layout-manager.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `LayoutManager`を拡張して曲線上にコンポーネントを配置します。
+
+#en{{
+Extends a `LayoutManager` to place components along a curve.
+}}
 
 #download(https://lh4.googleusercontent.com/-Rww2mulIVEI/TggO-rFh_2I/AAAAAAAAA98/R3ZVsfyu3IU/s800/CurveLayout.png)
 
@@ -22,16 +29,16 @@ final double A2 = 4.0;
 panel2.setLayout(new FlowLayout() {
   @Override public void layoutContainer(Container target) {
     synchronized(target.getTreeLock()) {
-      Insets i = target.getInsets();
+      Insets insets = target.getInsets();
       int nmembers  = target.getComponentCount();
       if (nmembers <= 0) {
         return;
       }
       int vgap = getVgap();
       int hgap = getHgap();
-      int rowh = (target.getHeight() - (i.top + i.bottom + vgap * 2)) / nmembers;
-      int x = i.left + hgap;
-      int y = i.top  + vgap;
+      int rowh = (target.getHeight() - (insets.top + insets.bottom + vgap * 2)) / nmembers;
+      int x = insets.left + hgap;
+      int y = insets.top + vgap;
       for (int i = 0; i < nmembers; i++) {
         Component m = target.getComponent(i);
         if (m.isVisible()) {
@@ -52,6 +59,13 @@ panel2.setLayout(new FlowLayout() {
 -- `new FlowLayout(FlowLayout.LEFT)`を設定した`JPanel`にコンポーネントを配置
 - 右: `y=Math.pow(x/4.0, 2.0)`
 -- `FlowLayout#layoutContainer(...)`をオーバーライドして二次曲線の上にコンポーネントを配置するレイアウトを作成して`JPanel`に設定
+
+#en{{
+- Left: `FlowLayout(LEFT)`
+    - Places components in a `JPanel` with `new FlowLayout(FlowLayout.LEFT)` set
+- Right: `y=Math.pow(x/4.0, 2.0)`
+    - Overrides `FlowLayout#layoutContainer(...)` to create a layout that places components along a quadratic curve, and sets it on a `JPanel`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/FlowLayout.html#layoutContainer-java.awt.Container- FlowLayout#layoutContainer(Container) (Java Platform SE 8)]

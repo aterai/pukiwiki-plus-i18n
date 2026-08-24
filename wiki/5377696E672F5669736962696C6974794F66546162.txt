@@ -2,14 +2,21 @@
 category: swing
 folder: VisibilityOfTab
 title: JTabbedPaneのスクロールレイアウトポリシーですべてのタブが非表示にならないよう設定する
+title-en: Prevent all tabs of a JTabbedPane from being hidden with the scroll tab layout policy
 tags: [JTabbedPane, JViewport]
 author: aterai
 pubdate: 2019-02-04T15:52:56+09:00
 description: JTabbedPaneをスクロールタブレイアウトポリシーにしたとき、すべてのタブが非表示になる状態を回避するための方法をテストしています。
+summary-ja: JTabbedPaneをスクロールタブレイアウトポリシーにしたとき、すべてのタブが非表示になる状態を回避するための方法をテストしています。
+summary-en: Test ways to avoid a state in which all tabs are hidden when a JTabbedPane uses the scroll tab layout policy.
 image: https://drive.google.com/uc?id=1nbZldZvy1sewRvGKvkWQ79-msQqacTj9Iw
 ---
 * Summary [#summary]
 `JTabbedPane`をスクロールタブレイアウトポリシーにしたとき、すべてのタブが非表示になる状態を回避するための方法をテストしています。
+
+#en{{
+Test ways to avoid a state in which all tabs are hidden when a `JTabbedPane` uses the scroll tab layout policy.
+}}
 
 #download(https://drive.google.com/uc?id=1nbZldZvy1sewRvGKvkWQ79-msQqacTj9Iw)
 
@@ -57,14 +64,34 @@ tabs.setSelectedIndex(tabs.getTabCount() - 1);
 --- ただしその後に`tabs.setSelectedIndex(tabs.getTabCount() - 1)`で末尾のタブを選択すると`9`のタブのみが表示状態になる
 -- `9`のタブのみが表示されている状態でその末尾の`9`のタブを削除すると、すべてのタブが非表示状態になる
 - 中段
--- `JTabbedPane#removeTabAt(...)`をオーバーライドし、タブの削除前に一旦先頭タブを選択、タブ削除、末尾タブを選択するとこで上記のようなすべてのタブが非表示状態になることを回避
---- 非表示状態のタブを`TabbedPane.setSelectedIndex(...)`で選択しても表示状態にならない？
+-- `JTabbedPane#removeTabAt(...)`をオーバーライドし、タブの削除前に一旦先頭タブを選択、タブ削除、末尾タブを選択することで上記のようなすべてのタブが非表示状態になることを回避
+--- 非表示状態のタブを`JTabbedPane#setSelectedIndex(...)`で選択しても表示状態にならない？
 -- `WindowsLookAndFeel`で末尾タブが選択されると上記のスクリーンショットのようにタブ右端がスクロールボタンに掛かって途切れたような表示になる場合がある
 --- `MetalLookAndFeel`などでは発生しない
 - 下段
--- `JTabbedPane#removeTabAt(...)`をオーバーライドし、タブの削除前に一旦先頭タブまでスクロール、タブ削除、末尾タブまでスクロールするとこで上記のようなすべてのタブが非表示状態になることを回避
+-- `JTabbedPane#removeTabAt(...)`をオーバーライドし、タブの削除前に一旦先頭タブまでスクロール、タブ削除、末尾タブまでスクロールすることで上記のようなすべてのタブが非表示状態になることを回避
 -- スクロールしているだけなので、タブの選択状態は変化しない
 -- スクロールは、コンポーネント名が`TabbedPane.scrollableViewport(...)`の`JViewport`を取得して`JComponent#scrollRectToVisible(...)`メソッドを使用
+
+#en{{
+- Top
+    - `JTabbedPane` with `JTabbedPane.SCROLL_TAB_LAYOUT` set
+    - The last tab is selected before the `JTabbedPane` is placed in a visible parent component, so only tab `9` is displayed in this example
+        - This can be avoided by calling `JTabbedPane#setSelectedIndex(...)` after the pane has been placed in an already visible parent component, for example with `EventQueue.invokeLater(...)`
+        - In that case, tabs `5` to `9` are displayed
+    - If the policy is changed with `JTabbedPane#setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT)` after the tabs are added, tabs `0` to `4` are displayed
+        - However, if the last tab is then selected with `tabs.setSelectedIndex(tabs.getTabCount() - 1)`, only tab `9` is displayed
+    - If the last tab `9` is removed while only tab `9` is displayed, all tabs become hidden
+- Middle
+    - Overrides `JTabbedPane#removeTabAt(...)` to select the first tab before removing a tab, remove the tab, and then select the last tab, which avoids the state described above in which all tabs are hidden
+        - Selecting a hidden tab with `JTabbedPane#setSelectedIndex(...)` does not seem to make it visible
+    - When the last tab is selected in `WindowsLookAndFeel`, the right edge of the tab may overlap the scroll button and appear cut off, as in the screenshot above
+        - This does not occur in `MetalLookAndFeel` and others
+- Bottom
+    - Overrides `JTabbedPane#removeTabAt(...)` to scroll to the first tab before removing a tab, remove the tab, and then scroll to the last tab, which avoids the state described above in which all tabs are hidden
+    - The tabs are only scrolled, so the selection state does not change
+    - Scrolling is performed by getting the `JViewport` whose component name is `TabbedPane.scrollableViewport(...)` and using the `JComponent#scrollRectToVisible(...)` method
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのTabAreaをスクロール>Swing/ScrollTabToVisible]]

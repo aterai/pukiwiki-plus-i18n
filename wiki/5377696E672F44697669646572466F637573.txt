@@ -2,14 +2,21 @@
 category: swing
 folder: DividerFocus
 title: JSplitPaneのDividerをマウスクリックで選択状態にする
+title-en: Select the JSplitPane divider with a mouse click
 tags: [JSplitPane, Divider]
 author: aterai
 pubdate: 2020-05-11T17:50:27+09:00
 description: JSplitPaneのDividerをマウスでクリックしたとき選択状態になるよう設定します。
+summary-ja: JSplitPaneのDividerをマウスでクリックしたとき選択状態になるよう設定します。
+summary-en: Make the Divider of a JSplitPane selected when it is clicked with the mouse.
 image: https://drive.google.com/uc?id=1KMTrAVDblIUSfTjTvu0s_fBYMckaaF9Z
 ---
 * Summary [#summary]
 `JSplitPane`の`Divider`をマウスでクリックしたとき選択状態になるよう設定します。
+
+#en{{
+Make the `Divider` of a `JSplitPane` selected when it is clicked with the mouse.
+}}
 
 #download(https://drive.google.com/uc?id=1KMTrAVDblIUSfTjTvu0s_fBYMckaaF9Z)
 
@@ -45,6 +52,23 @@ divider.addMouseListener(new MouseAdapter() {
 -- `BasicSplitPaneUI.KEYBOARD_DIVIDER_MOVE_OFFSET`が定義されているがどこからも使用されていない？
 -- `BasicSplitPaneUI#getKeyboardMoveIncrement()`メソッドが存在してマジックナンバーで`3`が返される
 --- これをオーバーライドして移動量を変更したいが、パッケージプライベートなので利用しづらい
+
+#en{{
+- `Default`
+    - In the default `JSplitPane`, clicking the `Divider` does not move the focus
+    - The `Divider` is not selected and cannot be moved with the cursor keys unless the KBD{F8} key is pressed to execute the `startResize` action
+    - When the `JSplitPane` and all of its child components are not focusable, the `Divider` cannot be selected
+        - If `JSplitPane#setFocusable(true)` is set, the `Divider` can be selected with the KBD{Tab} key or similar
+- `Divider.addMouseListener`
+    - Sets a `MouseListener` on the `Divider` obtained with `BasicSplitPaneUI#getDivider()`, and selects the `Divider` by moving the focus to the parent `JSplitPane` when it is clicked
+    - `requestFocusInWindow()` can be executed on the `Divider`, which is a `Container`, but this does not select the `Divider`
+        - The `Divider` can be selected even when the `JSplitPane` and all of its child components are not focusable
+
+- Note: changing the distance the `Divider` is moved with the cursor keys
+    - `BasicSplitPaneUI.KEYBOARD_DIVIDER_MOVE_OFFSET` is defined, but it does not seem to be used anywhere
+    - There is a `BasicSplitPaneUI#getKeyboardMoveIncrement()` method, which returns the magic number `3`
+        - It would be useful to override this method to change the distance, but it is package-private and therefore difficult to use
+}}
 
 * Reference [#reference]
 - [[JSplitPaneのDividerをマウスで移動できないように設定する>Swing/FixedDividerSplitPane]]

@@ -2,14 +2,21 @@
 category: swing
 folder: OneTouchButton
 title: JSplitPaneのDividerを展開収納するOneTouchButtonのサイズ、色などを変更
+title-en: Change the size, color, and so on of the OneTouchButton that expands and collapses a JSplitPane Divider
 tags: [JSplitPane, SplitPaneDivider, JButton, LookAndFeel]
 author: aterai
 pubdate: 2014-09-08T00:05:45+09:00
 description: JSplitPaneのDividerをワンクリックで展開・収納するためのOneTouchButtonのサイズ、オフセット、背景色などを変更します。
+summary-ja: JSplitPaneのDividerをワンクリックで展開・収納するためのOneTouchButtonのサイズ、オフセット、背景色などを変更します。
+summary-en: Changes the size, offset, background color, and so on of the OneTouchButton that expands and collapses the Divider of a JSplitPane with one click.
 image: https://lh4.googleusercontent.com/-_zdaiM8x6a4/VAxzwh3xxFI/AAAAAAAACM0/hBR-P4Nn56A/s800/OneTouchButton.png
 ---
 * Summary [#summary]
 `JSplitPane`の`Divider`をワンクリックで展開・収納するための`OneTouchButton`のサイズ、オフセット、背景色などを変更します。
+
+#en{{
+Changes the size, offset, background color, and so on of the `OneTouchButton` that expands and collapses the `Divider` of a `JSplitPane` with one click.
+}}
 
 #download(https://lh4.googleusercontent.com/-_zdaiM8x6a4/VAxzwh3xxFI/AAAAAAAACM0/hBR-P4Nn56A/s800/OneTouchButton.png)
 
@@ -40,7 +47,7 @@ for (Component c: divider.getComponents()) {
 -- `MetalLookAndFeel`では無効
 -- `NimbusLookAndFeel`では無効で`Divider`のサイズに依存？
 - `OneTouchButton`のオフセット指定
--- `UIManager.put("oneTouchButtonOffset", 50);`
+-- `UIManager.put("SplitPane.oneTouchButtonOffset", 50);`
 -- `JSplitPane.VERTICAL_SPLIT`の場合`Divider`の左端から`LeftOneTouchButton`までの距離が設定可能
 -- `NimbusLookAndFeel`のデフォルトは`30`になっているため`JSplitPane.HORIZONTAL_SPLIT`で`Divider`の高さがそれ以下の場合は`OneTouchButton`が表示できない
 - `OneTouchButton`の背景色
@@ -53,6 +60,29 @@ for (Component c: divider.getComponents()) {
 -- [[JSplitPaneの展開・収納ボタンをDividerサイズの中央に配置する>Swing/CenterOneTouchButtons]]
 - `Divider`の`Border`と`OneTouchButton`
 -- `divider.setBorder(BorderFactory.createMatteBorder(20, 0, 5, 0, Color.RED));`などを設定すると`OneTouchButton`が`Border`にめり込んでしまう？
+
+#en{{
+In the example above, the size, offset, background color, and so on of the `OneTouchButton` (the `JButton` that expands and collapses the `Divider` of a `JSplitPane` with one click) are changed.
+
+- Specifying the size of the `OneTouchButton`
+    - `UIManager.put("SplitPane.oneTouchButtonSize", 32);`
+    - Has no effect in `MetalLookAndFeel`
+    - Has no effect in `NimbusLookAndFeel`, where the size seems to depend on the size of the `Divider`
+- Specifying the offset of the `OneTouchButton`
+    - `UIManager.put("SplitPane.oneTouchButtonOffset", 50);`
+    - With `JSplitPane.VERTICAL_SPLIT`, this sets the distance from the left edge of the `Divider` to the `LeftOneTouchButton`
+    - The default in `NimbusLookAndFeel` is `30`, so with `JSplitPane.HORIZONTAL_SPLIT` the `OneTouchButton` cannot be displayed if the height of the `Divider` is less than that
+- Background color of the `OneTouchButton`
+    - `JButton#paint(...)` is overridden to fill the button with the color of `oneTouchButton.getBackground()` (so making it transparent with `oneTouchButton.setOpaque(false)` has no effect); therefore, the same color as the background of the `Divider` is set with `setBackground()`
+        - The color and shape of the `OneTouchButton` are drawn directly in `JButton#paint(...)` (fixed to `Color.BLACK`), so they are difficult to change (`BasicSplitPaneUI` and `BasicSplitPaneDivider` must be overridden)
+    - Has no effect in `MetalLookAndFeel` and `NimbusLookAndFeel`
+- Centering the `OneTouchButton`
+    - `UIManager.put("SplitPane.centerOneTouchButtons", true);`
+    - Has no effect in %%`MetalLookAndFeel`, `MotifLookAndFeel`, `WindowsLookAndFeel`,%% `NimbusLookAndFeel`, where the button is always centered
+    - [[JSplitPaneの展開・収納ボタンをDividerサイズの中央に配置する>Swing/CenterOneTouchButtons]]
+- `Border` of the `Divider` and the `OneTouchButton`
+    - Setting, for example, `divider.setBorder(BorderFactory.createMatteBorder(20, 0, 5, 0, Color.RED));` seems to make the `OneTouchButton` overlap the `Border`
+}}
 
 * Reference [#reference]
 - [[JSplitPaneのディバイダを展開、収納する>Swing/OneTouchExpandable]]

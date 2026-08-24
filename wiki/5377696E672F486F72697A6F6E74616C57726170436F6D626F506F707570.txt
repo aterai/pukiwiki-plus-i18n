@@ -2,41 +2,59 @@
 category: swing
 folder: HorizontalWrapComboPopup
 title: JComboBoxのドロップダウンリストでセル配置をニュースペーパー・スタイルに設定する
+title-en: Set the cell layout of the JComboBox dropdown list to a newspaper style
 tags: [JComboBox, JList, ComboPopup]
 author: aterai
 pubdate: 2020-03-23T18:45:14+09:00
 description: JComboBoxのドロップダウンリストに配置されるJListのセルレイアウト方法をニュースペーパー・スタイルに変更します。
+summary-ja: JComboBoxのドロップダウンリストに配置されるJListのセルレイアウト方法をニュースペーパー・スタイルに変更します。
+summary-en: Change the cell layout of the JList placed in the JComboBox dropdown list to a newspaper style.
 image: https://drive.google.com/uc?id=1LMv0w83y7RJ0-0V28KBL2DIppbJ9EM1P
 ---
 * Summary [#summary]
 `JComboBox`のドロップダウンリストに配置される`JList`のセルレイアウト方法をニュースペーパー・スタイルに変更します。
 
+#en{{
+Change the cell layout of the `JList` placed in the `JComboBox` dropdown list to a newspaper style.
+}}
+
 #download(https://drive.google.com/uc?id=1LMv0w83y7RJ0-0V28KBL2DIppbJ9EM1P)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static JComboBox<Icon> makeComboBox1(ComboBoxModel<Icon> model, Icon proto) {
-  return new JComboBox<Icon>(model) {
-    @Override public Dimension getPreferredSize() {
-      Insets i = getInsets();
-      int w = proto.getIconWidth();
-      int h = proto.getIconHeight();
-      return new Dimension(w * 3 + i.left + i.right, h + i.top + i.bottom);
-    }
+class IconComboBox extends JComboBox<Icon> {
+  protected static final Icon PROTOTYPE = new ColorIcon(Color.DARK_GRAY);
+  protected static final int ROW_COUNT = 3;
 
-    @Override public void updateUI() {
-      super.updateUI();
-      setMaximumRowCount(3);
-      setPrototypeDisplayValue(proto);
+  protected IconComboBox(ComboBoxModel<Icon> model) {
+    super(model);
+  }
 
-      ComboPopup popup = (ComboPopup) getAccessibleContext().getAccessibleChild(0);
-      JList<?> list = popup.getList();
+  @Override public Dimension getPreferredSize() {
+    Insets i = getInsets();
+    int w = PROTOTYPE.getIconWidth() * getColumnCount(getItemCount(), ROW_COUNT);
+    int h = PROTOTYPE.getIconHeight();
+    return new Dimension(w + i.left + i.right, h + i.top + i.bottom);
+  }
+
+  @Override public void updateUI() {
+    super.updateUI();
+    setMaximumRowCount(ROW_COUNT);
+    setPrototypeDisplayValue(PROTOTYPE);
+    Accessible o = getAccessibleContext().getAccessibleChild(0);
+    if (o instanceof ComboPopup) {
+      JList<?> list = ((ComboPopup) o).getList();
       list.setLayoutOrientation(JList.HORIZONTAL_WRAP);
-      list.setVisibleRowCount(3);
-      list.setFixedCellWidth(proto.getIconWidth());
-      list.setFixedCellHeight(proto.getIconHeight());
+      list.setVisibleRowCount(ROW_COUNT);
+      list.setFixedCellWidth(PROTOTYPE.getIconWidth());
+      list.setFixedCellHeight(PROTOTYPE.getIconHeight());
     }
-  };
+  }
+
+  // Number of columns needed to lay out itemCount cells in rowCount rows
+  public static int getColumnCount(int itemCount, int rowCount) {
+    return (itemCount + rowCount - 1) / rowCount;
+  }
 }
 }}
 
@@ -56,71 +74,96 @@ private static JComboBox<Icon> makeComboBox1(ComboBoxModel<Icon> model, Icon pro
 -- `JList`の下側に余計な余白が生成されてしまうことを防ぐため以下のように`ListCellRenderer`を変更
 --- デフォルトセルレンダラーの`Border`余白の合計分(`(top:1 + bottom:1) * 行:3 = 6px`)だけ高くなることが原因だった
 
+#en{{
+- `PreferredSize`
+    - Override `JComboBox#getPreferredSize()` so that the width of the `JComboBox` becomes three times the cell size
+    - Get the `JList` placed in the dropdown list with `ComboPopup#getList()` and change its cell layout to `HORIZONTAL_WRAP`
+        - %%An extra margin is generated below the `JList`?%%
+    - Use `JComboBox#setMaximumRowCount(3)` and `JList#setVisibleRowCount(3)` to display three rows of cells
+        - Setting only one of them may cause a scroll bar to appear or an extra margin to be generated
+    - Change the cell size with `JComboBox#setPrototypeDisplayValue(...)`, `JList#setFixedCellWidth(...)`, and `JList#setFixedCellHeight(...)`
+        - If only `JComboBox#setPrototypeDisplayValue(...)` is specified, an extra margin is generated to the right of the cells?
+- `PopupMenuListener`
+    - Override `JComboBox#getPreferredSize()` so that the width of the `JComboBox` becomes the sum of the cell size and the arrow button width
+        - The arrow button width used in this sample is fixed at `20px`
+    - Add a `PopupMenuListener` to widen the `JComboBox` to three times the cell size only just before the dropdown list opens
+    - Change the `ListCellRenderer` as follows to prevent an extra margin from being generated below the `JList`
+        - The cause was that the list became taller by the total `Border` margin of the default cell renderer (`(top:1 + bottom:1) * 3 rows = 6px`)
+}}
+
 #code{{
-private static JComboBox<Icon> makeComboBox2(ComboBoxModel<Icon> model, Icon proto) {
-  JComboBox<Icon> combo = new JComboBox<Icon>(model) {
-    @Override public Dimension getPreferredSize() {
-      Insets i = getInsets();
-      int w = proto.getIconWidth();
-      int h = proto.getIconHeight();
-      return new Dimension(20 + w + i.left + i.right, h + i.top + i.bottom);
-    }
+class IconWrapComboBox extends IconComboBox {
+  private transient PopupMenuListener listener;
 
-    @Override public void updateUI() {
-      setRenderer(null);
-      super.updateUI();
-      setMaximumRowCount(3);
-      setPrototypeDisplayValue(proto);
-      ListCellRenderer<? super Icon> r = getRenderer();
-      setRenderer((list, value, index, isSelected, cellHasFocus) -> {
-        Component c = r.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-        if (c instanceof JLabel) {
-          JLabel l = (JLabel) c;
-          l.setIcon(value);
-          l.setBorder(BorderFactory.createEmptyBorder());
-        }
-        return c;
-      });
+  protected IconWrapComboBox(ComboBoxModel<Icon> model) {
+    super(model);
+  }
 
-      ComboPopup popup = (ComboPopup) getAccessibleContext().getAccessibleChild(0);
-      JList<?> list = popup.getList();
-      list.setLayoutOrientation(JList.HORIZONTAL_WRAP);
-      list.setVisibleRowCount(3);
-      list.setFixedCellWidth(proto.getIconWidth());
-      list.setFixedCellHeight(proto.getIconHeight());
-    }
-  };
-  combo.addPopupMenuListener(new PopupMenuListener() {
-    private boolean adjusting;
+  @Override public Dimension getPreferredSize() {
+    Insets i = getInsets();
+    int w = PROTOTYPE.getIconWidth();
+    int h = PROTOTYPE.getIconHeight();
+    int buttonWidth = 20; // ???
+    return new Dimension(buttonWidth + w + i.left + i.right, h + i.top + i.bottom);
+  }
 
-    @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
-      JComboBox<?> combo = (JComboBox<?>) e.getSource();
-
-      Insets i = combo.getInsets();
-      int popupWidth = proto.getIconWidth() * 3 + i.left + i.right;
-
-      Dimension size = combo.getSize();
-      if (size.width >= popupWidth) {
-        return;
+  @Override public void updateUI() {
+    setRenderer(null);
+    removePopupMenuListener(listener);
+    super.updateUI();
+    ListCellRenderer<? super Icon> r = getRenderer();
+    setRenderer((list, value, index, isSelected, cellHasFocus) -> {
+      Component c = r.getListCellRendererComponent(
+          list, value, index, isSelected, cellHasFocus);
+      if (c instanceof JLabel) {
+        JLabel l = (JLabel) c;
+        l.setIcon(value);
+        l.setBorder(BorderFactory.createEmptyBorder());
       }
-      if (!adjusting) {
-        adjusting = true;
-        combo.setSize(popupWidth, size.height);
-        combo.showPopup();
-      }
-      combo.setSize(size);
-      adjusting = false;
-    }
+      return c;
+    });
+    listener = new WidePopupMenuListener(ROW_COUNT, PROTOTYPE);
+    addPopupMenuListener(listener);
+  }
+}
 
-    @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-      /* not needed */
-    }
+class WidePopupMenuListener implements PopupMenuListener {
+  private final int rowCount;
+  private final Icon prototype;
 
-    @Override public void popupMenuCanceled(PopupMenuEvent e) {
-      /* not needed */
+  protected WidePopupMenuListener(int rowCount, Icon prototype) {
+    this.rowCount = rowCount;
+    this.prototype = prototype;
+  }
+
+  @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+    JComboBox<?> combo = (JComboBox<?>) e.getSource();
+    Insets i = combo.getInsets();
+    int columnCount = IconComboBox.getColumnCount(combo.getItemCount(), rowCount);
+    int popupWidth = prototype.getIconWidth() * columnCount + i.left + i.right;
+    Dimension size = combo.getSize();
+    if (size.width < popupWidth) {
+      // Temporarily widen the combo box so that BasicComboPopup#getPopupLocation()
+      // sizes the popup from the widened bounds. The nested showPopup() fires this
+      // listener again, but the width check above prevents infinite recursion.
+      combo.setSize(popupWidth, size.height);
+      combo.showPopup();
+      // // Java 8
+      // combo.setSize(size);
+      // Java 21: the outer BasicComboPopup#show() still calls getPopupLocation()
+      // after this listener returns, so restoring the size synchronously would
+      // shrink the already visible popup back to the combo box width.
+      EventQueue.invokeLater(() -> combo.setSize(size));
     }
-  });
-  return combo;
+  }
+
+  @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+    /* not needed */
+  }
+
+  @Override public void popupMenuCanceled(PopupMenuEvent e) {
+    /* not needed */
+  }
 }
 }}
 

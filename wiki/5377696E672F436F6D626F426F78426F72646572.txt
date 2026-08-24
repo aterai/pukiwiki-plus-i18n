@@ -2,14 +2,21 @@
 category: swing
 folder: ComboBoxBorder
 title: JComboBoxのBorderを変更する
+title-en: Change the Border of a JComboBox
 tags: [JComboBox, UIManager, Border, ArrowButton, MouseListener, BasicComboPopup]
 author: aterai
 pubdate: 2012-02-20T16:53:02+09:00
 description: JComboBoxの表示部分、矢印ボタン、ドロップダウンリストのBorderや色を変更します。
+summary-ja: JComboBoxの表示部分、矢印ボタン、ドロップダウンリストのBorderや色を変更します。
+summary-en: Changes the Borders and colors of the display area, arrow button, and dropdown list of a JComboBox.
 image: https://lh3.googleusercontent.com/-jHpgdiBwt6s/T0H3deyce_I/AAAAAAAABJY/_3k6-paq4lM/s800/ComboBoxBorder.png
 ---
 * Summary [#summary]
 `JComboBox`の表示部分、矢印ボタン、ドロップダウンリストの`Border`や色を変更します。
+
+#en{{
+Changes the `Border`s and colors of the display area, arrow button, and dropdown list of a `JComboBox`.
+}}
 
 #download(https://lh3.googleusercontent.com/-jHpgdiBwt6s/T0H3deyce_I/AAAAAAAABJY/_3k6-paq4lM/s800/ComboBoxBorder.png)
 
@@ -45,6 +52,17 @@ Object o = combo.getAccessibleContext().getAccessibleChild(0);
 -- `BasicComboBoxUI#createArrowButton()`をオーバーライドして独自のアイコンをもつ`JButton`を使用するように変更
 -- `JComboBox`に`MouseListener`を追加してマウスカーソルが`JComboBox`内にある場合、`ArrowButton`が`Hover`表示されるように設定
 
+#en{{
+- Top: `MetalComboBoxUI`
+    - Changes the `Border` with `UIManager.put("ComboBox.border", border)` and so on, but the `UI` separately draws its own margin
+    - To remove the margin specific to `MetalComboBoxUI`, either the `MetalTheme` must be changed so that `MetalLookAndFeel.getControlShadow()` returns the same color, or `MetalComboBoxUI#paintCurrentValueBackground(...)` must be overridden
+- Center: `BasicComboBoxUI`
+    - The margin found in `MetalComboBoxUI` can be removed, but `ComboBox.buttonDarkShadow` is used for both the triangle of the `ArrowButton` and the button shadow, so both cannot be hidden at once
+- Bottom: `BasicComboBoxUI#createArrowButton()`
+    - Overrides `BasicComboBoxUI#createArrowButton()` to use a `JButton` with a custom icon
+    - Adds a `MouseListener` to the `JComboBox` so that the `ArrowButton` is displayed in the `Hover` state when the mouse cursor is inside the `JComboBox`
+}}
+
 #code{{
 combo.addMouseListener(new MouseAdapter() {
   private ButtonModel getButtonModel(MouseEvent e) {
@@ -74,6 +92,10 @@ combo.addMouseListener(new MouseAdapter() {
 ----
 [https://stackoverflow.com/questions/9322903/how-do-you-change-border-of-the-pop-up-section-of-a-jcombobox java - How do you change border of the pop up section of a JComboBox? - Stack Overflow] を参考に、`JComboBox`から以下のように`BasicComboPopup`を取得して`MatteBorder`を設定
 
+#en{{
+Based on [https://stackoverflow.com/questions/9322903/how-do-you-change-border-of-the-pop-up-section-of-a-jcombobox java - How do you change border of the pop up section of a JComboBox? - Stack Overflow], the `BasicComboPopup` is obtained from the `JComboBox` and a `MatteBorder` is set on it as follows.
+}}
+
 #code{{
 Object o = combo.getAccessibleContext().getAccessibleChild(0);
 ((JComponent) o).setBorder(BorderFactory.createMatteBorder(0, 1, 1, 1, Color.WHITE));
@@ -81,6 +103,10 @@ Object o = combo.getAccessibleContext().getAccessibleChild(0);
 
 ----
 `MetalComboBoxUI#paintCurrentValueBackground(...)`をオーバーライドして`MetalComboBoxUI`独自の余白を描画しないようにするテスト
+
+#en{{
+A test that overrides `MetalComboBoxUI#paintCurrentValueBackground(...)` so that the margin specific to `MetalComboBoxUI` is not drawn
+}}
 
 #code{{
 import java.awt.*;

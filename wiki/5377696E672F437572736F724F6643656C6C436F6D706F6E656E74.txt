@@ -2,14 +2,21 @@
 category: swing
 folder: CursorOfCellComponent
 title: JListのセル中に配置したコンポーネント毎にカーソルを変更する
+title-en: Change the cursor for each component placed in a JList cell
 tags: [JList, Cursor, ListCellRenderer]
 author: aterai
 pubdate: 2013-10-21T00:16:35+09:00
 description: JListのセルに配置されているコンポーネントをマウスの座標から検索し、それに設定されたカーソルをJListに適用します。
+summary-ja: JListのセルに配置されているコンポーネントをマウスの座標から検索し、それに設定されたカーソルをJListに適用します。
+summary-en: Finds the component in a JList cell from the mouse coordinates and applies the cursor set on it to the JList.
 image: https://lh3.googleusercontent.com/-v3ugRz81Y0Q/UmPxM3SwOYI/AAAAAAAAB4Y/PqZaNMCPgN0/s800/CursorOfCellComponent.png
 ---
 * Summary [#summary]
 `JList`のセルに配置されているコンポーネントをマウスの座標から検索し、それに設定されたカーソルを`JList`に適用します。
+
+#en{{
+Finds the component in a `JList` cell from the mouse coordinates and applies the cursor set on it to the `JList`.
+}}
 
 #download(https://lh3.googleusercontent.com/-v3ugRz81Y0Q/UmPxM3SwOYI/AAAAAAAAB4Y/PqZaNMCPgN0/s800/CursorOfCellComponent.png)
 
@@ -68,8 +75,24 @@ class LinkCellList<E> extends JList<E> {
 - `SwingUtilities.getDeepestComponentAt(...)`メソッドで描画用コンポーネントから変更した座標の直下にある子コンポーネントを取得
 - 取得した子コンポーネントのカーソルを`JList`のカーソルとして設定
 
+#en{{
+In the example above, the cursor is changed according to the component in the cell renderer, which does not receive events, with the following steps.
+
+- Gets the row under the cursor when the mouse cursor is moved over the `JList`
+- Passes the row index, text, and other values to the cell renderer to get the component used for drawing
+- Changes the position and size of the drawing component to the cell area obtained with `JList#getCellBounds()`
+    - Changing the position and size of the drawing component with `Component#setBounds(...)` does not update the layout of its child components
+- Updates the layout with `Component#doLayout()`
+    - With the `FlowLayout` used in this example, the length of the text set on the `JLabel` changes the positions of the subsequent components, so `Component#doLayout()` must be called to update the layout
+    - However, for the same row, the drawing component should be the same as the previous one, so the layout does not need to be updated
+    - The layout also does not need to be updated when all rows have the same layout (it does not change with the content), as in [[JListのセル内にJButtonを配置する>Swing/ButtonsInListCell]]
+- Converts the cursor position from the coordinates of the `JList` to those of the drawing component
+- Gets the child component directly under the converted coordinates from the drawing component with the `SwingUtilities.getDeepestComponentAt(...)` method
+- Sets the cursor of that child component as the cursor of the `JList`
+}}
+
 * Reference [#reference]
-[[JListのセルレンダラーとして設定したJEditorPaneからHyperlinkEventを取得する>Swing/ListCellHyperlinkListener]]
+- [[JListのセルレンダラーとして設定したJEditorPaneからHyperlinkEventを取得する>Swing/ListCellHyperlinkListener]]
 
 * Comment [#comment]
 #comment

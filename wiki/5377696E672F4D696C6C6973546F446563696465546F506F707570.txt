@@ -2,37 +2,78 @@
 category: swing
 folder: MillisToDecideToPopup
 title: ProgressMonitorがダイアログを表示するまでの待ち時間
+title-en: Waiting time before ProgressMonitor displays a dialog
 tags: [ProgressMonitor, SwingWorker, JProgressBar]
 author: aterai
 pubdate: 2013-04-15T03:02:27+09:00
 description: ProgressMonitorのダイアログが表示されるまでの待ち時間を設定します。
+summary-ja: ProgressMonitorのダイアログが表示されるまでの待ち時間を設定します。
+summary-en: Sets the waiting time before the ProgressMonitor dialog is displayed.
 image: https://lh6.googleusercontent.com/-R5-8dJERlmk/UWrm3iXBukI/AAAAAAAABpk/i7YjNRcIkpM/s800/MillisToDecideToPopup.png
 ---
 * Summary [#summary]
 `ProgressMonitor`のダイアログが表示されるまでの待ち時間を設定します。
 
+#en{{
+Sets the waiting time before the `ProgressMonitor` dialog is displayed.
+}}
+
 #download(https://lh6.googleusercontent.com/-R5-8dJERlmk/UWrm3iXBukI/AAAAAAAABpk/i7YjNRcIkpM/s800/MillisToDecideToPopup.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-ProgressMonitor monitor = new ProgressMonitor(frame, "message", "note", 0, 100);
-monitor.setMillisToDecideToPopup((int) millisToDecideToPopup.getValue());
-monitor.setMillisToPopup((int) millisToPopup.getValue());
+// The default values are only available from a ProgressMonitor instance,
+// so create a temporary one that is never shown.
+ProgressMonitor defaults = new ProgressMonitor(null, "message", "note", 0, 100);
+int decideMillis = defaults.getMillisToDecideToPopup();
+SpinnerNumberModel decideModel = new SpinnerNumberModel(decideMillis, 0, 5000, 100);
+
+int popupMillis = defaults.getMillisToPopup();
+SpinnerNumberModel popupModel = new SpinnerNumberModel(popupMillis, 0, 5000, 100);
+
+JButton runButton = new JButton("run");
+runButton.addActionListener(e -> {
+  Window w = SwingUtilities.getWindowAncestor(runButton);
+  ProgressMonitor monitor = new ProgressMonitor(w, "message", "note", 0, 100);
+  monitor.setMillisToDecideToPopup(decideModel.getNumber().intValue());
+  monitor.setMillisToPopup(popupModel.getNumber().intValue());
+  runButton.setEnabled(false);
+  executeWorker(monitor, runButton, area);
+});
 }}
 
 * Description [#description]
-- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/ProgressMonitor.html#getMillisToDecideToPopup-- ProgressMonitor#setMillisToDecideToPopup(int)]
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/ProgressMonitor.html#setMillisToDecideToPopup-int- ProgressMonitor#setMillisToDecideToPopup(int)]
 -- `ProgressMonitor`のダイアログを表示するかどうかを決めるまでの待ち時間を設定
 -- デフォルト: `500ms`
 -- この待ち時間が経過するまで`ProgressMonitor`のダイアログは表示されない
 --- `ProgressMonitor`で使用する`JProgressBar`が`null`でない(`ProgressMonitor`を使い回しして`ProgressMonitor#close()`されていないなど)場合はこの待ち時間を無視してダイアログが表示されることがある
-- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/ProgressMonitor.html#getMillisToPopup-- ProgressMonitor#setMillisToPopup(int)]
+--- このサンプルでは毎回新しい`ProgressMonitor`を生成し、`SwingWorker#done()`で必ず`ProgressMonitor#close()`を実行している
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/ProgressMonitor.html#setMillisToPopup-int- ProgressMonitor#setMillisToPopup(int)]
 -- `ProgressMonitor`のダイアログが表示されるまでの待ち時間を設定
 -- デフォルト: `2000ms`
 -- 予想残り時間がこの時間より短い場合ダイアログは表示されない
 --- 予想残り時間は`JProgressBar`の進捗状況(パーセント)と処理開始からの時間で計算される
 -- `ProgressMonitor#getMillisToDecideToPopup()`からの待ち時間ではなく独立している(処理開始からの待ち時間になる)
 --- `ProgressMonitor#getMillisToDecideToPopup()`以下の場合はその直後にダイアログが表示される
+- デフォルト値は`ProgressMonitor`のインスタンスからのみ取得可能なので、このサンプルでは表示しない一時的な`ProgressMonitor`を生成して`JSpinner`の初期値を取得している
+
+#en{{
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/ProgressMonitor.html#setMillisToDecideToPopup-int- ProgressMonitor#setMillisToDecideToPopup(int)]
+    - Sets the amount of time to wait before deciding whether to pop up the `ProgressMonitor` dialog
+    - Default: `500ms`
+    - The `ProgressMonitor` dialog is not displayed until this waiting time has elapsed
+        - If the `JProgressBar` used by the `ProgressMonitor` is not `null` (for example, when a `ProgressMonitor` is reused without calling `ProgressMonitor#close()`), the dialog may be displayed ignoring this waiting time
+        - In this sample, a new `ProgressMonitor` is created each time, and `ProgressMonitor#close()` is always called in `SwingWorker#done()`
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/ProgressMonitor.html#setMillisToPopup-int- ProgressMonitor#setMillisToPopup(int)]
+    - Sets the amount of time it will take for the `ProgressMonitor` dialog to pop up
+    - Default: `2000ms`
+    - The dialog is not displayed if the estimated remaining time is shorter than this time
+        - The estimated remaining time is calculated from the progress (percentage) of the `JProgressBar` and the time elapsed since the task started
+    - This is not a waiting time measured from `ProgressMonitor#getMillisToDecideToPopup()`, but is independent of it (it is measured from the start of the task)
+        - If it is less than or equal to `ProgressMonitor#getMillisToDecideToPopup()`, the dialog is displayed immediately after that time
+- Since the default values are only available from a `ProgressMonitor` instance, this sample creates a temporary `ProgressMonitor` that is never shown to obtain the initial values for the `JSpinner`s
+}}
 
 * Reference [#reference]
 - [[ProgressMonitorで処理の進捗を表示>Swing/ProgressMonitor]]

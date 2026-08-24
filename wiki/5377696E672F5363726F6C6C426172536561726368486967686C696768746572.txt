@@ -2,10 +2,13 @@
 category: swing
 folder: ScrollBarSearchHighlighter
 title: JScrollBarに検索結果をハイライト表示
+title-en: Highlight search results in a JScrollBar
 tags: [JScrollBar, JScrollPane, JTextArea, JTextComponent, JViewport, Icon, Highlighter, Pattern, Matcher, MatteBorder]
 author: aterai
 pubdate: 2013-01-28T02:11:33+09:00
 description: JScrollBarなどにJTextAreaの文字列検索の結果をハイライト表示します。
+summary-ja: JScrollBarなどにJTextAreaの文字列検索の結果をハイライト表示します。
+summary-en: Highlight the results of a string search in a JTextArea on the JScrollBar and the row header.
 image: https://lh4.googleusercontent.com/-69jv_2q3f8g/UQT6FH3HXbI/AAAAAAAABcY/FmYcY3aLr6w/s800/ScrollBarSearchHighlighter.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2013/01/jscrollbar-search-highlighter.html
@@ -14,109 +17,140 @@ hreflang:
 * Summary [#summary]
 `JScrollBar`などに`JTextArea`の文字列検索の結果をハイライト表示します。
 
+#en{{
+Highlight the results of a string search in a `JTextArea` on the `JScrollBar` and the row header.
+}}
+
 #download(https://lh4.googleusercontent.com/-69jv_2q3f8g/UQT6FH3HXbI/AAAAAAAABcY/FmYcY3aLr6w/s800/ScrollBarSearchHighlighter.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-scrollbar.setUI(new WindowsScrollBarUI() {
-  @Override protected void paintTrack(
-      Graphics g, JComponent c, Rectangle trackBounds) {
-    super.paintTrack(g, c, trackBounds);
+final class HighlightMarkPainter {
+  private static final int MARK_HEIGHT = 2;
 
-    Rectangle rect = textArea.getBounds();
-    double sy = trackBounds.getHeight() / rect.getHeight();
-    AffineTransform at = AffineTransform.getScaleInstance(1d, sy);
-    Highlighter highlighter = textArea.getHighlighter();
-    g.setColor(Color.YELLOW);
+  private HighlightMarkPainter() {
+    /* Singleton */
+  }
+
+  public static int scale(int value, int trackHeight, int viewHeight) {
+    return viewHeight <= 0 ? 0 : (int) (value * trackHeight / (double) viewHeight);
+  }
+
+  public static void paintMarks(
+      Graphics g, JTextComponent textArea, int width, int trackHeight, int viewHeight) {
     try {
-      for (Highlighter.Highlight hh: highlighter.getHighlights()) {
-        Rectangle r = textArea.modelToView(hh.getStartOffset());
-        Rectangle s = at.createTransformedShape(r).getBounds();
-        int h = 2; // Math.max(2, s.height - 2);
-        g.fillRect(trackBounds.x, trackBounds.y + s.y, trackBounds.width, h);
+      for (Highlighter.Highlight h : textArea.getHighlighter().getHighlights()) {
+        Rectangle r = textArea.modelToView2D(h.getStartOffset()).getBounds();
+        g.fillRect(0, scale(r.y, trackHeight, viewHeight), width, MARK_HEIGHT);
       }
-    } catch (BadLocationException e) {
-      e.printStackTrace();
+    } catch (BadLocationException ex) {
+      // should never happen
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+      wrap.initCause(ex);
+      throw wrap;
     }
   }
-});
+
+  public static void paintTrackMarks(Graphics g, JComponent c, Rectangle trackBounds) {
+    Container scroll = SwingUtilities.getAncestorOfClass(JScrollPane.class, c);
+    if (scroll instanceof JScrollPane) {
+      Component view = ((JScrollPane) scroll).getViewport().getView();
+      if (view instanceof JTextComponent) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.translate(trackBounds.x, trackBounds.y);
+        g2.setPaint(Color.YELLOW);
+        JTextComponent tc = (JTextComponent) view;
+        paintMarks(g2, tc, trackBounds.width, trackBounds.height, tc.getHeight());
+        g2.dispose();
+      }
+    }
+  }
+}
+
+class WindowsHighlightScrollBarUI extends WindowsScrollBarUI {
+  @Override protected void paintTrack(Graphics g, JComponent c, Rectangle trackBounds) {
+    super.paintTrack(g, c, trackBounds);
+    HighlightMarkPainter.paintTrackMarks(g, c, trackBounds);
+  }
+}
 }}
 
 * Description [#description]
 上記のサンプルでは、`ScrollBarUI#paintTrack(...)`メソッドをオーバーライドして、`JTextArea`内の文字列の検索結果を縦の`JScrollBar`内部に描画しています。
 
 - `1`行分のハイライトの高さは`2px`で固定
-- 検索結果の位置は`JTextComponent#modelToView(Matcher#start());`を利用しているため、ハイライト対象の文字列が折り返しで`2`行になってもハイライトされるのは開始位置のある`1`行目のみ
+- 検索結果の`y`座標は`JTextComponent#modelToView2D(Highlight#getStartOffset())`で取得し、`JTextArea`の高さとトラックの高さの比率でトラック内の位置に変換
+-- ハイライト対象の文字列が折り返しで`2`行になってもハイライトされるのは開始位置のある`1`行目のみ
+- `WindowsScrollBarUI`と`MetalScrollBarUI`のどちらを継承する場合でも描画処理は同じなので、`HighlightMarkPainter#paintTrackMarks(...)`にまとめて`paintTrack(...)`から呼び出す
 - 以下のような`Icon`を設定した`JLabel`を`JScrollPane#setRowHeaderView(...)`で追加する方法もある
 -- 縦`JScrollBar`に直接ハイライトを描画しないので上下の増減ボタンサイズは考慮しない
+-- トラックの高さの代わりに`JViewport`の高さ、`JTextArea`の高さの代わりに縦`JScrollBar`の`BoundedRangeModel`の`getMaximum() - getMinimum()`を使用して座標を変換
 -- ノブの代わりに現在表示位置を示す領域を半透明で描画
 
+#en{{
+In the above example, the `ScrollBarUI#paintTrack(...)` method is overridden to paint the results of a string search in the `JTextArea` inside the vertical `JScrollBar`.
+
+- The height of a highlight mark for one line is fixed at `2px`
+- The `y` coordinate of a search result is obtained with `JTextComponent#modelToView2D(Highlight#getStartOffset())` and converted to a position in the track using the ratio of the track height to the `JTextArea` height
+    - Even if the highlighted string is wrapped over `2` lines, only the first line that contains the start position is marked
+- Since the painting is the same whether `WindowsScrollBarUI` or `MetalScrollBarUI` is extended, it is gathered in `HighlightMarkPainter#paintTrackMarks(...)` and called from `paintTrack(...)`
+- Another way is to add a `JLabel` with an `Icon` like the following using `JScrollPane#setRowHeaderView(...)`
+    - Since the highlights are not painted directly in the vertical `JScrollBar`, the sizes of the increment and decrement buttons are not taken into account
+    - The coordinates are converted using the `JViewport` height instead of the track height, and `getMaximum() - getMinimum()` of the `BoundedRangeModel` of the vertical `JScrollBar` instead of the `JTextArea` height
+    - Instead of a thumb, the currently visible area is painted translucently
+}}
+
 #code{{
-JLabel label = new JLabel(new Icon() {
-  private final Color THUMB_COLOR = new Color(0, 0, 255, 50);
-  private final Rectangle thumbRect = new Rectangle();
+class HighlightIcon implements Icon {
+  private static final Color THUMB_COLOR = new Color(0x32_00_00_FF, true);
   private final JTextComponent textArea;
   private final JScrollBar scrollbar;
-  public HighlightIcon(JTextComponent textArea, JScrollBar scrollbar) {
+
+  protected HighlightIcon(JTextComponent textArea, JScrollBar scrollbar) {
     this.textArea = textArea;
     this.scrollbar = scrollbar;
   }
+
   @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-    // Rectangle rect   = textArea.getBounds();
-    // Dimension sbSize = scrollbar.getSize();
-    // Insets sbInsets  = scrollbar.getInsets();
-    // double sy = (sbSize.height - sbInsets.top - sbInsets.bottom) / rect.getHeight();
-    int itop = scrollbar.getInsets().top;
     BoundedRangeModel range = scrollbar.getModel();
-    double sy = range.getExtent() / (double) (range.getMaximum() - range.getMinimum());
-    AffineTransform at = AffineTransform.getScaleInstance(1.0, sy);
-    Highlighter highlighter = textArea.getHighlighter();
-
-    // paint Highlight
-    g.setColor(Color.RED);
-    try {
-      for (Highlighter.Highlight hh: highlighter.getHighlights()) {
-        Rectangle r = textArea.modelToView(hh.getStartOffset());
-        Rectangle s = at.createTransformedShape(r).getBounds();
-        int h = 2; // Math.max(2, s.height - 2);
-        g.fillRect(x, y + itop + s.y, getIconWidth(), h);
-      }
-    } catch (BadLocationException e) {
-      e.printStackTrace();
-    }
-
-    // paint Thumb
+    int trackHeight = getIconHeight();
+    int viewHeight = range.getMaximum() - range.getMinimum();
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.translate(x, y + scrollbar.getInsets().top);
+    g2.setPaint(Color.RED);
+    HighlightMarkPainter.paintMarks(g2, textArea, getIconWidth(), trackHeight, viewHeight);
     if (scrollbar.isVisible()) {
-      // JViewport vport = Objects.requireNonNull(
-      //   (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, textArea));
-      // Rectangle thumbRect = vport.getBounds();
-      thumbRect.height = range.getExtent();
-      thumbRect.y = range.getValue(); // vport.getViewPosition().y;
-      g.setColor(THUMB_COLOR);
-      Rectangle s = at.createTransformedShape(thumbRect).getBounds();
-      g.fillRect(x, y + itop + s.y, getIconWidth(), s.height);
+      g2.setPaint(THUMB_COLOR);
+      int thumbY = HighlightMarkPainter.scale(range.getValue(), trackHeight, viewHeight);
+      int thumbHeight = HighlightMarkPainter.scale(range.getExtent(), trackHeight, viewHeight);
+      g2.fillRect(0, thumbY, getIconWidth(), thumbHeight);
     }
+    g2.dispose();
   }
 
   @Override public int getIconWidth() {
-    return 8;
+    return 4;
   }
 
   @Override public int getIconHeight() {
-    JViewport vport = Objects.requireNonNull(
-      (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, textArea));
-    return vport.getHeight();
+    Container viewport = SwingUtilities.getAncestorOfClass(JViewport.class, textArea);
+    return viewport == null ? scrollbar.getHeight() : viewport.getHeight();
   }
-});
+}
 
-scroll.setVerticalScrollBar(scrollbar);
-/*
-// Fixed Versions: 7 (b134)
+JScrollPane scroll = new JScrollPane(textArea);
+scroll.setVerticalScrollBar(new HighlightScrollBar());
+JLabel label = new JLabel(new HighlightIcon(textArea, scroll.getVerticalScrollBar()));
 scroll.setRowHeaderView(label);
-/*/
-// 6826074 JScrollPane does not revalidate the component hierarchy after scrolling
-// https://bugs.openjdk.org/browse/JDK-6826074
-// Affected Versions: 6u12,6u16,7
+}}
+
+- `Java 6`では[https://bugs.openjdk.org/browse/JDK-6826074 JDK-6826074 JScrollPane does not revalidate the component hierarchy after scrolling]の影響で行ヘッダが正しく再描画されないため、`JViewport#setViewPosition(...)`をオーバーライドして`revalidate()`を実行する必要がある
+
+#en{{
+- In `Java 6`, the row header is not repainted correctly due to [JDK-6826074 JScrollPane does not revalidate the component hierarchy after scrolling](https://bugs.openjdk.org/browse/JDK-6826074), so `JViewport#setViewPosition(...)` needs to be overridden to call `revalidate()`
+}}
+
+#code{{
 JViewport vp = new JViewport() {
   @Override public void setViewPosition(Point p) {
     super.setViewPosition(p);
@@ -129,6 +163,10 @@ scroll.setRowHeader(vp);
 
 ----
 - 縦`JScrollBar`の中ではなく左横などにハイライト位置用の`Icon`を表示したい場合は、`MatteBorder`を利用する方法がある
+
+#en{{
+- If you want to display the highlight position `Icon` next to the vertical `JScrollBar` rather than inside it, one way is to use a `MatteBorder`
+}}
 
 #code{{
 JScrollBar scrollBar = new JScrollBar(Adjustable.VERTICAL) {
@@ -159,7 +197,8 @@ scroll.setVerticalScrollBar(scrollBar);
 }}
 
 * Reference [#reference]
-- [[JLabelとIconで作成した検索位置表示バーをマウスで操作する>Swing/ScrollBarSearchHighlighter]]
+- [[JLabelとIconで作成した検索位置表示バーをマウスで操作する>Swing/BoundedRangeModel]]
+- [https://bugs.openjdk.org/browse/JDK-6826074 JDK-6826074 JScrollPane does not revalidate the component hierarchy after scrolling]
 
 * Comment [#comment]
 #comment

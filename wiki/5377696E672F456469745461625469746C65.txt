@@ -2,10 +2,13 @@
 category: swing
 folder: EditTabTitle
 title: JTabbedPaneのタブタイトルを変更
+title-en: Change the tab title in JTabbedPane
 tags: [JTabbedPane, GlassPane, JTextField]
 author: aterai
 pubdate: 2006-03-27T01:01:49+09:00
 description: JTabbedPaneのタブタイトルを直接編集します。
+summary-ja: JTabbedPaneのタブタイトルを直接編集します。
+summary-en: Edit the tab titles in JTabbedPane directly.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMGR-jIQI/AAAAAAAAAYo/g3tGLp5zrdY/s800/EditTabTitle.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/09/double-click-on-each-tab-and-change-its.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTabbedPane`のタブタイトルを直接編集します。
+
+#en{{
+Edit the tab titles in `JTabbedPane` directly.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTMGR-jIQI/AAAAAAAAAYo/g3tGLp5zrdY/s800/EditTabTitle.png)
 
@@ -23,19 +30,10 @@ class EditableTabbedPane extends JTabbedPane {
   private final JTextField editor = new JTextField();
   private final Action startEditing = new AbstractAction() {
     @Override public void actionPerformed(ActionEvent e) {
-      getRootPane().setGlassPane(glassPane);
-      Rectangle rect = getBoundsAt(getSelectedIndex());
-      Point p = SwingUtilities.convertPoint(
-          EditableTabbedPane.this, rect.getLocation(), glassPane);
-      // rect.setBounds(p.x + 2, p.y + 2, rect.width - 4, rect.height - 4);
-      rect.setLocation(p);
-      rect.grow(-2, -2);
-      editor.setBounds(rect);
-      editor.setText(getTitleAt(getSelectedIndex()));
-      editor.selectAll();
-      glassPane.add(editor);
-      glassPane.setVisible(true);
-      editor.requestFocusInWindow();
+      int idx = getSelectedIndex();
+      if (idx >= 0) {
+        startEditingAt(idx);
+      }
     }
   };
   private final Action cancelEditing = new AbstractAction() {
@@ -45,14 +43,11 @@ class EditableTabbedPane extends JTabbedPane {
   };
   private final Action renameTab = new AbstractAction() {
     @Override public void actionPerformed(ActionEvent e) {
-      if (!editor.getText().trim().isEmpty()) {
-        setTitleAt(getSelectedIndex(), editor.getText());
-        //java 1.6.0 ---->
-        Component c = getTabComponentAt(getSelectedIndex());
-        if (c instanceof JComponent) {
-          ((JComponent) c).revalidate();
-        }
-        //<----
+      String title = editor.getText().trim();
+      if (!title.isEmpty()) {
+        setTitleAt(getSelectedIndex(), title);
+        Optional.ofNullable(getTabComponentAt(getSelectedIndex()))
+            .ifPresent(Component::revalidate);
       }
       glassPane.setVisible(false);
     }
@@ -70,7 +65,9 @@ class EditableTabbedPane extends JTabbedPane {
 
     addMouseListener(new MouseAdapter() {
       @Override public void mouseClicked(MouseEvent e) {
-        if (e.getClickCount() == 2) {
+        // Ignore a double-click on the empty area of the tab strip
+        int idx = indexAtLocation(e.getX(), e.getY());
+        if (e.getClickCount() >= 2 && idx >= 0 && idx == getSelectedIndex()) {
           startEditing.actionPerformed(
             new ActionEvent(e.getComponent(), ActionEvent.ACTION_PERFORMED, ""));
         }
@@ -79,6 +76,21 @@ class EditableTabbedPane extends JTabbedPane {
     getInputMap(JComponent.WHEN_FOCUSED).put(
         KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "start-editing");
     getActionMap().put("start-editing", startEditing);
+  }
+
+  protected void startEditingAt(int index) {
+    getRootPane().setGlassPane(glassPane);
+    Rectangle rect = getBoundsAt(index);
+    Point p = SwingUtilities.convertPoint(this, rect.getLocation(), glassPane);
+    // rect.setBounds(p.x + 2, p.y + 2, rect.width - 4, rect.height - 4);
+    rect.setLocation(p);
+    rect.grow(-2, -2);
+    editor.setBounds(rect);
+    editor.setText(getTitleAt(index));
+    editor.selectAll();
+    glassPane.add(editor);
+    glassPane.setVisible(true);
+    editor.requestFocusInWindow();
   }
 
   private class EditorGlassPane extends JComponent {
@@ -122,6 +134,19 @@ class EditableTabbedPane extends JTabbedPane {
 -- KBD{Esc}キーで編集をキャンセル
 -- `0`文字で確定した場合もキャンセル扱い
 
+#en{{
+The above sample configures a `JTabbedPane` so that its tab titles can be edited in place, as in `Excel` and similar applications.
+
+When editing starts, a `GlassPane` holding a `JTextField` laid out over the target tab is shown. A `FocusTraversalPolicy` and related settings are installed on this `GlassPane` so that no focus traversal occurs while editing.
+
+- Usage
+    - Double-click a tab with the mouse, or select a tab and press the KBD{Enter} key, to start editing
+    - Click outside the text field while editing, or press the KBD{Enter} key, to commit the new title
+    - The KBD{Tab} key is ignored while editing
+    - Press the KBD{Esc} key to cancel editing
+    - Committing an empty string is also treated as a cancel
+}}
+
 * Reference [#reference]
 - [[Cursorを砂時計に変更>Swing/WaitCursor]]
 - [[JTabbedPaneのタブにJTextFieldを配置してタイトルを編集>Swing/TabTitleEditor]]
@@ -135,5 +160,6 @@ class EditableTabbedPane extends JTabbedPane {
 -- 上記の問題と、選択状態がマウスの移動で外れてしまうバグを修正しました。 -- &user(aterai); &new{2006-03-29 (水) 03:26:56};
 - 余白などを追加するとエディタがずれるバグを修正しました。 -- &user(aterai); &new{2006-09-01 (金) 15:04:00};
 - `setTabComponentAt(...)`メソッドで閉じるボタンなどと併用していた場合、編集後に文字列の長さがおかしくなるので、`revalidate()`するように修正。 -- &user(aterai); &new{2010-08-10 (火) 16:49:52};
+- タブ列にタブが存在しない余白部分をダブルクリックしても選択中のタブの編集が開始されてしまうバグを、`JTabbedPane#indexAtLocation(...)`で判定するよう修正。あわせてタブが0個の場合に`getBoundsAt(-1)`が`IndexOutOfBoundsException`を発生させる問題も修正。
 
 #comment

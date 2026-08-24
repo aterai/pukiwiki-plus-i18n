@@ -2,10 +2,13 @@
 category: swing
 folder: MiniMap
 title: JEditorPaneのミニマップを表示する
+title-en: Display the JEditorPane minimap
 tags: [JEditorPane, JScrollPane, JScrollBar, ImageIcon, LayoutManager]
 author: aterai
 pubdate: 2019-08-12T20:46:57+09:00
 description: JEditorPaneのミニマップをImageIconで作成し、これをLayoutManagerを使用してJScrollPane上に重ねて表示します。
+summary-ja: JEditorPaneのミニマップをImageIconで作成し、これをLayoutManagerを使用してJScrollPane上に重ねて表示します。
+summary-en: Create a minimap of a JEditorPane as an ImageIcon and overlay it on the JScrollPane using a LayoutManager.
 image: https://drive.google.com/uc?id=1_Ix_ksss07Sfpz-vM0rEWJ_yorOS9dX8
 hreflang:
     href: https://java-swing-tips.blogspot.com/2019/08/create-minimap-of-jeditorpane-with.html
@@ -14,14 +17,25 @@ hreflang:
 * Summary [#summary]
 `JEditorPane`のミニマップを`ImageIcon`で作成し、これを`LayoutManager`を使用して`JScrollPane`上に重ねて表示します。
 
+#en{{
+Create a minimap of a `JEditorPane` as an `ImageIcon` and overlay it on the `JScrollPane` using a `LayoutManager`.
+}}
+
 #download(https://drive.google.com/uc?id=1_Ix_ksss07Sfpz-vM0rEWJ_yorOS9dX8)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private final JEditorPane editor = new JEditorPane();
-private final JScrollPane scroll = new JScrollPane(editor);
-private final JLabel label = new JLabel() {
-  private transient MouseInputListener handler;
+class MiniMapLabel extends JLabel {
+  private static final float SCALE = .15f;
+  private static final Color THUMB_COLOR = new Color(0x32_00_00_FF, true);
+  private final JScrollPane scroll;
+  private transient MouseAdapter handler;
+
+  protected MiniMapLabel(JScrollPane scroll) {
+    super();
+    this.scroll = scroll;
+  }
+
   @Override public void updateUI() {
     removeMouseListener(handler);
     removeMouseMotionListener(handler);
@@ -31,75 +45,89 @@ private final JLabel label = new JLabel() {
     addMouseMotionListener(handler);
   }
 
-  @Override public void paintComponent(Graphics g) {
-    super.paintComponent(g);
-    Container c = SwingUtilities.getAncestorOfClass(JViewport.class, editor);
-    if (!(c instanceof JViewport) || editor == null) {
-      return;
+  public static Icon createMiniMapIcon(Component c) {
+    Dimension size = c.getSize();
+    int width = Math.max(1, Math.round(size.width * SCALE));
+    int height = Math.max(1, Math.round(size.height * SCALE));
+    BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g2 = image.createGraphics();
+    g2.setRenderingHint(
+        RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+    g2.scale(SCALE, SCALE);
+    c.print(g2);
+    g2.dispose();
+    return new ImageIcon(image);
+  }
+
+  // Calculating the thumb rectangle shared
+  // by paintComponent and processMiniMapMouseEvent
+  private Rectangle computeThumbRect() {
+    JViewport viewport = scroll.getViewport();
+    Rectangle innerRect = SwingUtilities.calculateInnerArea(this, null);
+    Rectangle thumbRect = new Rectangle(innerRect);
+    thumbRect.height = 0;
+    int viewHeight = viewport.getView().getHeight();
+    if (innerRect.height > 0 && viewHeight > 0) {
+      // Scale factor from the editor (view) height to the minimap label height
+      double sy = innerRect.getHeight() / viewHeight;
+      int viewY = viewport.getViewPosition().y;
+      int extent = viewport.getExtentSize().height;
+      int y = (int) Math.round(viewY * sy);
+      thumbRect.y += y;
+      thumbRect.height = (int) Math.round((viewY + extent) * sy) - y;
     }
-    JViewport vport = (JViewport) c;
-    Rectangle vrect = vport.getBounds(); // scroll.getViewportBorderBounds();
-    Rectangle erect = editor.getBounds();
-    Rectangle crect = SwingUtilities.calculateInnerArea(this, new Rectangle());
+    return thumbRect;
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    Rectangle r = computeThumbRect();
 
     Graphics2D g2 = (Graphics2D) g.create();
-    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
-    double sy = crect.getHeight() / erect.getHeight();
-    AffineTransform at = AffineTransform.getScaleInstance(1d, sy);
-
-    // paint Thumb
-    Rectangle thumbRect = new Rectangle(vrect);
-    thumbRect.y = vport.getViewPosition().y;
-    Rectangle r = at.createTransformedShape(thumbRect).getBounds();
-    int y = crect.y + r.y;
+    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     g2.setColor(THUMB_COLOR);
-    g2.fillRect(0, y, crect.width, r.height);
+    g2.fillRect(r.x, r.y, r.width, r.height);
     g2.setColor(THUMB_COLOR.darker());
-    g2.drawRect(0, y, crect.width - 1, r.height - 1);
+    g2.drawRect(r.x, r.y, r.width - 1, r.height - 1);
     g2.dispose();
   }
-};
 
-private class MiniMapHandler extends MouseInputAdapter {
-  @Override public void mousePressed(MouseEvent e) {
-    processMiniMapMouseEvent(e);
-  }
+  private final class MiniMapHandler extends MouseAdapter {
+    @Override public void mousePressed(MouseEvent e) {
+      processMiniMapMouseEvent(e);
+    }
 
-  @Override public void mouseDragged(MouseEvent e) {
-    processMiniMapMouseEvent(e);
-  }
+    @Override public void mouseDragged(MouseEvent e) {
+      processMiniMapMouseEvent(e);
+    }
 
-  protected final void processMiniMapMouseEvent(MouseEvent e) {
-    Point pt = e.getPoint();
-    Component c = (Component) e.getComponent();
-    BoundedRangeModel m = scroll.getVerticalScrollBar().getModel();
-    int brm = m.getMaximum() - m.getMinimum();
-    int iv = (int) (.5 - m.getExtent() * .5 + pt.y * brm / (double) c.getHeight());
-    m.setValue(iv);
+    private void processMiniMapMouseEvent(MouseEvent e) {
+      Rectangle innerRect = SwingUtilities.calculateInnerArea(MiniMapLabel.this, null);
+      if (innerRect.height <= 0) {
+        return;
+      }
+      // Center the visible area (thumb) on the clicked position
+      BoundedRangeModel m = scroll.getVerticalScrollBar().getModel();
+      int range = m.getMaximum() - m.getMinimum();
+      float y = (e.getY() - innerRect.y) * range / (float) innerRect.height;
+      int value = m.getMinimum() + Math.round(y - m.getExtent() / 2f);
+      m.setValue(value); // Scroll main editor side
+
+      // The display position of the minimap itself will also follow
+      // the position where the thumb (window) can be seen.
+      scrollRectToVisible(computeThumbRect());
+    }
   }
 }
-// ...
-scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-scroll.getVerticalScrollBar().getModel().addChangeListener(e -> label.repaint());
 
-JPanel pp = new JPanel(new BorderLayout(0, 0));
-pp.add(label, BorderLayout.NORTH);
-JScrollPane minimap = new JScrollPane(pp);
-minimap.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
-minimap.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+class MiniMapLayout extends BorderLayout {
+  private final JScrollBar vsb;
 
-Box box = Box.createHorizontalBox();
-box.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
-box.add(Box.createHorizontalGlue());
-box.add(button);
-
-JPanel p = new JPanel() {
-  @Override public boolean isOptimizedDrawingEnabled() {
-    return false;
+  protected MiniMapLayout(JScrollBar vsb) {
+    super(0, 0);
+    this.vsb = vsb;
   }
-};
-p.setLayout(new BorderLayout(0, 0) {
+
   @Override public void layoutContainer(Container parent) {
     synchronized (parent.getTreeLock()) {
       Insets insets = parent.getInsets();
@@ -109,37 +137,104 @@ p.setLayout(new BorderLayout(0, 0) {
       int bottom = height - insets.bottom;
       int left = insets.left;
       int right = width - insets.right;
-      Component ec = getLayoutComponent(parent, BorderLayout.EAST);
-      if (Objects.nonNull(ec)) {
-        Dimension d = ec.getPreferredSize();
-        JScrollBar vsb = scroll.getVerticalScrollBar();
-        int vsw = vsb.isVisible() ? vsb.getSize().width : 0;
-        ec.setBounds(right - d.width - vsw, top, d.width, bottom - top);
+      Component east = getLayoutComponent(parent, EAST);
+      if (Objects.nonNull(east)) {
+        Dimension d = east.getPreferredSize();
+        // Place the minimap just to the left of the vertical scroll bar
+        int vsbWidth = vsb.isVisible() ? vsb.getWidth() : 0;
+        east.setBounds(right - d.width - vsbWidth, top, d.width, bottom - top);
       }
-      Component cc = getLayoutComponent(parent, BorderLayout.CENTER);
-      if (Objects.nonNull(cc)) {
-        cc.setBounds(left, top, right - left, bottom - top);
+      Component center = getLayoutComponent(parent, CENTER);
+      if (Objects.nonNull(center)) {
+        center.setBounds(left, top, right - left, bottom - top);
       }
     }
   }
+}
+// ...
+private final JEditorPane editor = new JEditorPane();
+private final JScrollPane scroll = new JScrollPane(editor) {
+  @Override public void updateUI() {
+    super.updateUI();
+    setHorizontalScrollBarPolicy(HORIZONTAL_SCROLLBAR_NEVER);
+  }
+};
+private final JLabel label = new MiniMapLabel(scroll);
+private final JCheckBox check = new JCheckBox("minimap", true);
+// ...
+editor.addPropertyChangeListener("page", e -> updateMiniMap());
+editor.addComponentListener(new ComponentAdapter() {
+  @Override public void componentResized(ComponentEvent e) {
+    // The HTML is reflowed when the editor width changes,
+    // so the minimap image must be regenerated
+    updateMiniMap();
+  }
 });
-p.add(minimap, BorderLayout.EAST);
-p.add(scroll);
+// ...
+JPanel labelPanel = new JPanel(new BorderLayout(0, 0));
+labelPanel.add(label, BorderLayout.NORTH);
+JScrollPane minimap = new JScrollPane(labelPanel);
+minimap.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
+minimap.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+
+check.addActionListener(e -> updateMiniMap());
+
+JScrollBar verticalScrollBar = scroll.getVerticalScrollBar();
+verticalScrollBar.getModel().addChangeListener(e -> label.repaint());
+JPanel overlayPanel = new JPanel(new MiniMapLayout(verticalScrollBar)) {
+  @Override public boolean isOptimizedDrawingEnabled() {
+    return false;
+  }
+};
+overlayPanel.add(minimap, BorderLayout.EAST);
+overlayPanel.add(scroll);
+// ...
+private void updateMiniMap() {
+  label.setIcon(check.isSelected() ? MiniMapLabel.createMiniMapIcon(editor) : null);
+  revalidate();
+  repaint();
+}
 }}
 
 * Description [#description]
 - `JEditorPane`の縮小画像から`ImageIcon`を生成して`JLabel`に設定し、さらにスクロールバーを非表示にした`JScrollPane`に配置してミニマップを作成
 -- [[JTabbedPaneのサムネイルをJToolTipで表示>Swing/TabThumbnail]]
+-- `JEditorPane`の幅が変化すると`HTML`が再レイアウトされて高さも変化するので、`ComponentListener`でリサイズを検知してミニマップ画像を再生成
 - `JEditorPane`を配置した`JScrollPane`とミニマップを配置した`JScrollPane`を重ねて配置する`LayoutManager`を使用
 -- [[Component上に重ねて配置したダイアログの表示状態をアニメーション付きで切り替える>Swing/OverlayBorderLayout]]
+-- 垂直スクロールバーが表示されている場合はその幅だけ左にずらしてミニマップを配置
+- ミニマップの表示領域(つまみ)は`JViewport`の表示位置と高さをミニマップの高さに合わせて縮小して描画
+-- `paintComponent(...)`とマウスイベント処理で同じ矩形を使用するため、つまみの矩形計算は`computeThumbRect()`メソッドに共通化
 - ミニマップとして使用する`JLabel`に`MouseListener`を追加してマウスで表示位置を変更可能に設定
 -- [[JLabelとIconで作成した検索位置表示バーをマウスで操作する>Swing/BoundedRangeModel]]
+-- クリックした位置がつまみの中心になるよう`BoundedRangeModel`の値を更新
+- マウスドラッグでミニマップ自体をスクロール可能に設定
+-- [[JScrollPaneのViewportをマウスで掴んでスクロール>Swing/HandScroll]]
+-- `JComponent#scrollRectToVisible(...)`でつまみが常に見える位置にミニマップ自体もスクロール
+
+#en{{
+- Create a minimap by generating an `ImageIcon` from a scaled-down image of the `JEditorPane`, setting it to a `JLabel`, and placing it in a `JScrollPane` whose scroll bars are hidden
+    - [Display JTabbedPane thumbnails using JToolTip](TabThumbnail.html)
+    - When the width of the `JEditorPane` changes, the `HTML` is reflowed and its height also changes, so a `ComponentListener` detects the resize and regenerates the minimap image
+- Use a `LayoutManager` that overlays the `JScrollPane` containing the minimap on the `JScrollPane` containing the `JEditorPane`
+    - [Switch the display state of a dialog box placed on top of a component with animation](OverlayBorderLayout.html)
+    - When the vertical scroll bar is visible, the minimap is shifted to the left by the width of the scroll bar
+- The visible area (thumb) of the minimap is painted by scaling the view position and height of the `JViewport` down to the height of the minimap
+    - The thumb rectangle calculation is shared by `paintComponent(...)` and the mouse event handling through the `computeThumbRect()` method
+- Add a `MouseListener` to the `JLabel` used as the minimap so that the view position can be changed with the mouse
+    - [The search location display bar created with JLabel and Icon can be operated with the mouse](BoundedRangeModel.html)
+    - The value of the `BoundedRangeModel` is updated so that the clicked position becomes the center of the thumb
+- The minimap itself can also be scrolled by dragging the mouse
+    - [Scroll a JScrollPane by dragging its Viewport with the mouse](HandScroll.html)
+    - The minimap itself is also scrolled with `JComponent#scrollRectToVisible(...)` so that the thumb is always visible
+}}
 
 * Reference [#reference]
 - [[JLabelとIconで作成した検索位置表示バーをマウスで操作する>Swing/BoundedRangeModel]]
 - [[Component上に重ねて配置したダイアログの表示状態をアニメーション付きで切り替える>Swing/OverlayBorderLayout]]
 - [[JTabbedPaneのサムネイルをJToolTipで表示>Swing/TabThumbnail]]
 - [[JEditorPaneで選択した文字列の色反転を無効化>Swing/SelectedTextColor]]
+- [[JScrollPaneのViewportをマウスで掴んでスクロール>Swing/HandScroll]]
 
 * Comment [#comment]
 #comment

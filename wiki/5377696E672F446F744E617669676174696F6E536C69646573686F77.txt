@@ -1,0 +1,197 @@
+---
+category: swing
+folder: DotNavigationSlideshow
+title: JToggleButtonでドットインジケーターを作成する
+title-en: Create a dot indicator with JToggleButton
+tags: [JToggleButton, JLayeredPane, Animation]
+author: aterai
+pubdate: 2026-03-16T00:22:39+09:00
+description: JToggleButtonでドットインジケーターを作成してページ下部に配置し、マウスクリックなどでスクロールアニメーション付きの画面遷移を実行します。
+summary-ja: JToggleButtonでドットインジケーターを作成してページ下部に配置し、マウスクリックなどでスクロールアニメーション付きの画面遷移を実行します。
+summary-en: Create a dot indicator with JToggleButton, place it at the bottom of the page, and perform page transitions with a scroll animation on mouse clicks and other input.
+image: https://drive.google.com/uc?id=1_XbkqoUbbWYn3wFnlL2NUGlB8h0-M_eF
+---
+* Summary [#summary]
+`JToggleButton`でドットインジケーターを作成してページ下部に配置し、マウスクリックなどでスクロールアニメーション付きの画面遷移を実行します。
+
+#en{{
+Create a dot indicator with `JToggleButton`, place it at the bottom of the page, and perform page transitions with a scroll animation on mouse clicks and other input.
+}}
+
+#download(https://drive.google.com/uc?id=1_XbkqoUbbWYn3wFnlL2NUGlB8h0-M_eF)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+private void setupDots() {
+  int totalImages = images.size();
+  ButtonGroup group = new ButtonGroup();
+  for (int i = 0; i < totalImages; i++) {
+    JToggleButton dot = createDotButton(i);
+    group.add(dot);
+    dots.add(dot);
+    dotPanel.add(dot);
+  }
+}
+
+private JToggleButton createDotButton(int index) {
+  JToggleButton dot = new JToggleButton(new DotIcon(), index == 0);
+  dot.setBorderPainted(false);
+  dot.setContentAreaFilled(false);
+  dot.setFocusPainted(false);
+  dot.setBorder(BorderFactory.createEmptyBorder());
+  dot.setCursor(new Cursor(Cursor.HAND_CURSOR));
+  dot.addActionListener(e -> navigateTo(index, index > currentIndex));
+  return dot;
+}
+
+private void navigatePrevious() {
+  int totalImages = images.size();
+  navigateTo((currentIndex - 1 + totalImages) % totalImages, false);
+}
+
+private void navigateNext() {
+  navigateTo((currentIndex + 1) % images.size(), true);
+}
+
+private void navigateTo(int index, boolean forward) {
+  requestFocusInWindow();
+  if (index != currentIndex && !animationPanel.isAnimating()) {
+    currentIndex = index;
+    animationPanel.startAnimation(images.get(index), forward);
+  }
+  // A clicked dot is already selected by the ButtonGroup, so the selection
+  // must be restored when the navigation is ignored during the animation
+  dots.get(currentIndex).setSelected(true);
+}
+
+private final class NavigateHandler extends KeyAdapter implements MouseWheelListener {
+  @Override public void keyPressed(KeyEvent e) {
+    int keyCode = e.getKeyCode();
+    if (keyCode == KeyEvent.VK_LEFT) {
+      navigatePrevious();
+    } else if (keyCode == KeyEvent.VK_RIGHT) {
+      navigateNext();
+    }
+  }
+
+  @Override public void mouseWheelMoved(MouseWheelEvent e) {
+    // A high-resolution wheel may report a rotation of 0
+    int rotation = e.getWheelRotation();
+    if (rotation < 0) {
+      navigatePrevious();
+    } else if (rotation > 0) {
+      navigateNext();
+    }
+  }
+}
+}}
+
+* Description [#description]
+- スライドショーを`OverlayLayout`を設定した`JLayeredPane`で作成:
+-- 背面レイヤー(`JLayeredPane.DEFAULT_LAYER`)にアニメーションパネルを追加
+-- 前面レイヤー(`JLayeredPane.PALETTE_LAYER`)にドットナビゲーションパネルや前後移動ボタンを配置した透明パネルを追加
+
+- 前面レイヤーを`BorderLayout`を設定した`JPanel`で作成:
+-- `JToggleButton`で作成したドットをスライドショーに表示する画像の数だけ作成して透明な`JPanel`に`FlowLayout.CENTER`で配置、さらにこのドットナビゲーションパネルをラップする`JPanel(BorderLayout)`の`BorderLayout.SOUTH`に配置、最後に前面レイヤー`JPanel`の`BorderLayout.CENTER`に配置
+--- 通常の`BorderLayout`では`BorderLayout.SOUTH`に配置したコンポーネントの幅が`BorderLayout.WEST`、`BorderLayout.EAST`に配置したコンポーネントの高さより優先されるので、これを逆にするためドットナビゲーションパネルを別`JPanel(BorderLayout)`でラップしている
+--- `KeyListener`や`MouseWheelListener`での画面遷移は前後移動のみだが、ドットボタンのクリックは間の画面を飛ばして目的の画面にスライドアニメーションで移動可能
+--- ドットボタンをクリックすると`ButtonGroup`により即座に選択状態が変更されるが、アニメーション中の画面遷移は無視するので`navigateTo(...)`の最後で現在の画面のドットを再選択し、表示中の画面とドットの選択状態が食い違わないようにしている
+-- `JButton`で作成した前後移動ボタンを`BorderLayout.WEST`、`BorderLayout.EAST`に配置
+--- `ButtonModel#isRollover()`でマウスカーソルがボタン上にあると判定した場合のみ矢印を描画
+
+- 背面レイヤーを`EaseOut`スライドアニメーションでの画像表示を実行する`JPanel`で作成:
+
+#en{{
+- Create the slideshow with a `JLayeredPane` that has an `OverlayLayout`:
+    - Add the animation panel to the back layer (`JLayeredPane.DEFAULT_LAYER`)
+    - Add a transparent panel containing the dot navigation panel and the previous and next buttons to the front layer (`JLayeredPane.PALETTE_LAYER`)
+- Create the front layer with a `JPanel` that has a `BorderLayout`:
+    - Create one dot with `JToggleButton` for each image shown in the slideshow and arrange them in a transparent `JPanel` with `FlowLayout.CENTER`, place this dot navigation panel at `BorderLayout.SOUTH` of a wrapping `JPanel(BorderLayout)`, and finally place the wrapper at `BorderLayout.CENTER` of the front layer `JPanel`
+        - In a normal `BorderLayout`, the width of a component placed at `BorderLayout.SOUTH` takes priority over the height of the components placed at `BorderLayout.WEST` and `BorderLayout.EAST`, so the dot navigation panel is wrapped in a separate `JPanel(BorderLayout)` to reverse this
+        - `KeyListener` and `MouseWheelListener` can only move to the previous or next page, but clicking a dot button skips the pages in between and moves to the target page with a slide animation
+        - Clicking a dot button changes its selected state immediately through the `ButtonGroup`, but page transitions are ignored during an animation, so the dot of the current page is selected again at the end of `navigateTo(...)` to keep the dot selection consistent with the displayed page
+    - Place the previous and next buttons created with `JButton` at `BorderLayout.WEST` and `BorderLayout.EAST`
+        - The arrow is painted only when `ButtonModel#isRollover()` reports that the mouse cursor is over the button
+- Create the back layer with a `JPanel` that displays images with an `EaseOut` slide animation:
+}}
+
+#code{{
+class AnimationPanel extends JPanel {
+  private static final int DURATION = 250; // ms
+  private static final int FRAME_RATE = 60;
+  private final Timer timer;
+  private Image currentImage;
+  private Image nextImage;
+  private double animationProgress; // 0.0 to 1.0
+  private boolean slideForward = true;
+  private long startTime;
+
+  protected AnimationPanel(ImageIcon initialImage) {
+    super();
+    this.currentImage = initialImage.getImage();
+    timer = new Timer(1000 / FRAME_RATE, e -> updateAnimation());
+    timer.setInitialDelay(0);
+  }
+
+  public void startAnimation(ImageIcon nextImageIcon, boolean forward) {
+    this.nextImage = nextImageIcon.getImage();
+    this.slideForward = forward;
+    this.animationProgress = 0d;
+    this.startTime = System.currentTimeMillis();
+    timer.start();
+  }
+
+  private void updateAnimation() {
+    long elapsed = System.currentTimeMillis() - startTime;
+    animationProgress = (double) elapsed / DURATION;
+    if (elapsed >= DURATION) {
+      completeAnimation();
+    }
+    repaint();
+  }
+
+  private void completeAnimation() {
+    timer.stop();
+    currentImage = nextImage; // Swap images
+  }
+
+  public boolean isAnimating() {
+    return timer.isRunning();
+  }
+
+  private static double easeOut(double t) {
+    return t * (2d - t);
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    Graphics2D g2 = (Graphics2D) g.create();
+    int width = getWidth();
+    int height = getHeight();
+    if (isAnimating()) {
+      double easedProgress = easeOut(animationProgress);
+      int offsetX = (int) (width * easedProgress);
+      if (slideForward) {
+        // Slide to left (new image comes from right)
+        g2.drawImage(currentImage, -offsetX, 0, width, height, this);
+        g2.drawImage(nextImage, width - offsetX, 0, width, height, this);
+      } else {
+        // Slide to right (new image comes from left)
+        g2.drawImage(currentImage, offsetX, 0, width, height, this);
+        g2.drawImage(nextImage, -width + offsetX, 0, width, height, this);
+      }
+    } else {
+      // Static state
+      g2.drawImage(currentImage, 0, 0, width, height, this);
+    }
+    g2.dispose();
+  }
+}
+}}
+
+* Reference [#reference]
+- [[GridLayoutとJScrollPaneを使ったグリッド単位での表示切り替え>Swing/GridScrollAnimation]]
+
+* Comment [#comment]
+#comment
+#comment

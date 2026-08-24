@@ -2,10 +2,13 @@
 category: swing
 folder: UnderlineTabFocusIndicator
 title: JTabbedPaneのタブが選択されている場合のフォーカスBorderを下線に変更する
+title-en: Change the focus border of the selected JTabbedPane tab to an underline
 tags: [JTabbedPane, Border, MatteBorder, Focus]
 author: aterai
 pubdate: 2021-11-22T00:35:14+09:00
 description: JTabbedPaneのタブが選択されている場合のフォーカスBorderをドットの囲み罫ではなく下線に変更します。
+summary-ja: JTabbedPaneのタブが選択されている場合のフォーカスBorderをドットの囲み罫ではなく下線に変更します。
+summary-en: Change the focus Border of the selected tab of a JTabbedPane from a dotted rectangle to an underline.
 image: https://drive.google.com/uc?id=1IT_j78FMubgNQJySR_897nnxNwD_9mDU
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/01/change-selection-focus-border-of.html
@@ -14,61 +17,52 @@ hreflang:
 * Summary [#summary]
 `JTabbedPane`のタブが選択されている場合のフォーカス`Border`をドットの囲み罫ではなく下線に変更します。
 
+#en{{
+Change the focus `Border` of the selected tab of a `JTabbedPane` from a dotted rectangle to an underline.
+}}
+
 #download(https://drive.google.com/uc?id=1IT_j78FMubgNQJySR_897nnxNwD_9mDU)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class UnderlineFocusTabbedPane extends JTabbedPane {
-  private static final Border DEFAULT_BORDER =
-      BorderFactory.createMatteBorder(0, 0, 3, 0, new Color(0x0, true));
-  private static final Border SELECTED_BORDER =
-      BorderFactory.createMatteBorder(0, 0, 3, 0, new Color(0x00_AA_FF));
+  private static final Color ALPHA_ZERO = new Color(0x0, true);
+  private static final Color SELECTION_COLOR = new Color(0x00_AA_FF);
+  private transient ChangeListener tabChangeHandler;
 
   protected UnderlineFocusTabbedPane() {
     super();
   }
 
   @Override public void updateUI() {
-    // UIManager.put("TabbedPane.focus", new ColorUIResource(new Color(0x0, true)));
+    removeChangeListener(tabChangeHandler);
+    // Hide the default dotted focus rectangle with a fully transparent color
+    UIManager.put("TabbedPane.focus", ALPHA_ZERO);
     super.updateUI();
-    // setFocusable(false);
-    if (getUI() instanceof WindowsTabbedPaneUI) {
-      setUI(new WindowsTabbedPaneUI() {
-        @Override protected void paintFocusIndicator(
-            Graphics g, int tabPlacement, Rectangle[] rects, int tabIndex,
-            Rectangle iconRect, Rectangle textRect, boolean isSelected) {
-          super.paintFocusIndicator(g, tabPlacement, rects, tabIndex, iconRect, textRect, false);
-        }
-      });
-    } else {
-      setUI(new BasicTabbedPaneUI() {
-        @Override protected void paintFocusIndicator(
-            Graphics g, int tabPlacement, Rectangle[] rects, int tabIndex,
-            Rectangle iconRect, Rectangle textRect, boolean isSelected) {
-          super.paintFocusIndicator(g, tabPlacement, rects, tabIndex, iconRect, textRect, false);
-        }
-      });
+    tabChangeHandler = e -> updateTabBorder((JTabbedPane) e.getSource());
+    addChangeListener(tabChangeHandler);
+  }
+
+  private static void updateTabBorder(JTabbedPane tabs) {
+    int selectedIndex = tabs.getSelectedIndex();
+    for (int i = 0; i < tabs.getTabCount(); i++) {
+      Component c = tabs.getTabComponentAt(i);
+      if (c instanceof JComponent) {
+        Color color = i == selectedIndex ? SELECTION_COLOR : ALPHA_ZERO;
+        Border b = BorderFactory.createMatteBorder(0, 0, 3, 0, color);
+        ((JComponent) c).setBorder(b);
+      }
     }
-    addChangeListener(e -> {
-      JTabbedPane tabbedPane = (JTabbedPane) e.getSource();
-      if (tabbedPane.getTabCount() <= 0) {
-        return;
-      }
-      int idx = tabbedPane.getSelectedIndex();
-      for (int i = 0; i < tabbedPane.getTabCount(); i++) {
-        Component c = tabbedPane.getTabComponentAt(i);
-        if (c instanceof JComponent) {
-          ((JComponent) c).setBorder(i == idx ? SELECTED_BORDER : DEFAULT_BORDER);
-        }
-      }
-    });
   }
 
   @Override public void insertTab(
       String title, Icon icon, Component component, String tip, int index) {
     super.insertTab(title, icon, component, tip, index);
-    JLabel label = new JLabel(title, icon, SwingConstants.CENTER);
+    JLabel label = new JLabel(title, icon, CENTER);
     setTabComponentAt(index, label);
+    // The first tab is selected inside super.insertTab(...) before its tab
+    // component is set, so the border must also be updated here
+    updateTabBorder(this);
   }
 }
 }}
@@ -77,10 +71,24 @@ class UnderlineFocusTabbedPane extends JTabbedPane {
 - デフォルトのフォーカス`Border`を非表示にし、代わりに選択されたタブのタブタイトルに設定した`JLabel`に`MatteBorder`で作成した下線を適用
 -- [[CardLayoutで作成したJTabbedPane風コンポーネントのタブエリアに水平JScrollBarを表示する>Swing/TabAreaScrollBar]]
 - `JTabbedPane`に`ChangeListener`を追加してタブの切り替えイベントを取得して`MatteBorder`を切り替え
+-- `LookAndFeel`を変更するたびに`ChangeListener`が重複して追加されないよう、`JTabbedPane#updateUI()`の先頭で以前の`ChangeListener`を削除してから追加し直す
+-- 最初のタブは`JTabbedPane#insertTab(...)`の内部でタブコンポーネントが設定される前に選択されるため、`JTabbedPane#setTabComponentAt(...)`の後でも`MatteBorder`を更新する
 -- [[JTabbedPaneの選択文字色を変更>Swing/ColorTab]]
-- `JTabbedPane#setFocusable(false)`などでフォーカス自体を不可にする方法もあるが、カーソルキーでの選択移動も不可になるのでこのサンプルでは`BasicTabbedPaneUI#paintFocusIndicator(...)`をオーバーライドしてデフォルトのフォーカス`Border`を非表示化
+- `JTabbedPane#setFocusable(false)`などでフォーカス自体を不可にする方法もあるが、カーソルキーでの選択移動も不可になるので、このサンプルでは`UIManager.put("TabbedPane.focus", new Color(0x0, true))`で透明色を設定してデフォルトのフォーカス`Border`を非表示化
 -- [[JTabbedPaneのタブ描画をフラットデザイン風に変更する>Swing/FlatTabbedPane]]
--- `UIManager.put("TabbedPane.focus", new ColorUIResource(new Color(0x0, true)));`でフォーカス`Border`を非表示にする方法もある
+-- `BasicTabbedPaneUI#paintFocusIndicator(...)`をオーバーライドしてフォーカス`Border`を非表示にする方法もある
+
+#en{{
+- The default focus `Border` is hidden, and instead an underline created with a `MatteBorder` is applied to the `JLabel` set as the title of the selected tab
+    - [[CardLayoutで作成したJTabbedPane風コンポーネントのタブエリアに水平JScrollBarを表示する>Swing/TabAreaScrollBar]]
+- A `ChangeListener` is added to the `JTabbedPane` to receive tab change events and switch the `MatteBorder`
+    - The previous `ChangeListener` is removed at the start of `JTabbedPane#updateUI()` before a new one is added, so that listeners do not accumulate each time the `LookAndFeel` is changed
+    - The first tab is selected inside `JTabbedPane#insertTab(...)` before its tab component is set, so the `MatteBorder` is also updated after `JTabbedPane#setTabComponentAt(...)`
+    - [[JTabbedPaneの選択文字色を変更>Swing/ColorTab]]
+- The focus itself can also be disabled with `JTabbedPane#setFocusable(false)` or similar, but then the selection can no longer be moved with the cursor keys, so this example sets a transparent color with `UIManager.put("TabbedPane.focus", new Color(0x0, true))` to hide the default focus `Border`
+    - [[JTabbedPaneのタブ描画をフラットデザイン風に変更する>Swing/FlatTabbedPane]]
+    - The focus `Border` can also be hidden by overriding `BasicTabbedPaneUI#paintFocusIndicator(...)`
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneの選択文字色を変更>Swing/ColorTab]]

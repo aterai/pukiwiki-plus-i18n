@@ -1,0 +1,51 @@
+---
+category: swing
+folder: SynchronizeTabSelection
+title: JTabbedPaneのタブ選択を同期する
+title-en: Synchronizing tab selection in JTabbedPane
+tags: [JTabbedPane]
+author: aterai
+pubdate: 2026-01-19T00:12:40+09:00
+description: JTabbedPaneのSingleSelectionModelを共有することでタブ選択が同期するよう設定します。
+summary-ja: JTabbedPaneのSingleSelectionModelを共有することでタブ選択が同期するよう設定します。
+summary-en: Share the SingleSelectionModel of JTabbedPanes to synchronize their tab selection.
+image: https://drive.google.com/uc?id=1pgpZL1iwyHIGLG6fNaeaFGLzjNv98iQ6
+---
+* Summary [#summary]
+`JTabbedPane`の`SingleSelectionModel`を共有することでタブ選択が同期するよう設定します。
+
+#en{{
+Share the `SingleSelectionModel` of `JTabbedPane`s to synchronize their tab selection.
+}}
+
+#download(https://drive.google.com/uc?id=1pgpZL1iwyHIGLG6fNaeaFGLzjNv98iQ6)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+JTabbedPane tabs1 = new JTabbedPane();
+tabs1.addTab("Java", createEditor(createJava1(), 36));
+tabs1.addTab("Kotlin", createEditor(createKotlin1(), 36));
+
+JTabbedPane tabs2 = new JTabbedPane();
+tabs2.addTab("Java", createEditor(createJava2(), 160));
+tabs2.addTab("Kotlin", createEditor(createKotlin2(), 160));
+// Both tabbed panes must have the same number of tabs: otherwise, selecting
+// a tab that exists only in one of them throws an IndexOutOfBoundsException.
+tabs2.setModel(tabs1.getModel());
+}}
+
+* Description [#description]
+- タブ数が同じ`JTabbedPane`間で`JTabbedPane#getModel()`で取得した`SingleSelectionModel`を`JTabbedPane#setModel(...)`で共有すると、タブ選択が同期可能になる
+-- タブ数が異なる`JTabbedPane`間で共有し、一方にしか存在しないタブを選択すると`IndexOutOfBoundsException`が発生する
+
+#en{{
+- Sharing the `SingleSelectionModel` obtained with `JTabbedPane#getModel()` through `JTabbedPane#setModel(...)` between `JTabbedPane`s with the same number of tabs synchronizes their tab selection
+    - If it is shared between `JTabbedPane`s with different numbers of tabs, selecting a tab that exists in only one of them throws an `IndexOutOfBoundsException`
+}}
+
+* Reference [#reference]
+- [[JScrollPaneのスクロールを同期>Swing/SynchronizedScroll]]
+
+* Comment [#comment]
+#comment
+#comment

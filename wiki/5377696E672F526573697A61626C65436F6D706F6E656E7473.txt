@@ -2,14 +2,21 @@
 category: swing
 folder: ResizableComponents
 title: JComponentをマウスで移動、リサイズ
+title-en: Move and resize JComponents with the mouse
 tags: [JLayeredPane, MouseListener, MouseMotionListener, JComponent]
 author: aterai
 pubdate: 2008-05-19T13:41:14+09:00
 description: JLayeredPaneに、マウスで移動、リサイズ可能なコンポーネントを追加します。
+summary-ja: JLayeredPaneに、マウスで移動、リサイズ可能なコンポーネントを追加します。
+summary-en: Adds components that can be moved and resized with the mouse to a JLayeredPane.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTRw-M85QI/AAAAAAAAAhs/BFyVP2IYoak/s800/ResizableComponents.png
 ---
 * Summary [#summary]
 `JLayeredPane`に、マウスで移動、リサイズ可能なコンポーネントを追加します。
+
+#en{{
+Adds components that can be moved and resized with the mouse to a `JLayeredPane`.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTRw-M85QI/AAAAAAAAAhs/BFyVP2IYoak/s800/ResizableComponents.png)
 
@@ -61,6 +68,16 @@ image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTRw-M85QI/AAAAAAAAAhs/BF
 
 ----
 - `JDK1.5`で`JLayeredPane#setComponentPopupMenu`を使う場合、以下のようなマウスリスナー(何も実行しない空のマウスリスナーでよい)を追加しておく必要がある？
+
+#en{{
+In the example above, a movable and resizable `JTable` or `JTree` can be added to the `JLayeredPane` (the default layout manager of `JLayeredPane` is `null`) from the toolbar or the popup menu.
+
+- The drawing of the resize border and so on is based on [https://github.com/santhosh-tekuri/MyBlog/tree/master/ResizableBorder MyBlog/ResizableBorder at master · santhosh-tekuri/MyBlog · GitHub]
+- The code for moving and resizing by dragging with the mouse, limiting the maximum and minimum sizes, and so on is taken from `%JAVA_HOME%/src/javax/swing/plaf/basic/BasicInternalFrameUI.java`
+
+- To use `JLayeredPane#setComponentPopupMenu` in `JDK1.5`, it seems that a mouse listener such as the following (an empty mouse listener that does nothing is sufficient) must be added
+}}
+
 #code{{
 layer.setComponentPopupMenu(new MyPopupMenu());
 layer.addMouseListener(new MouseAdapter() {});
@@ -68,9 +85,16 @@ layer.addMouseListener(new MouseAdapter() {});
 
 ----
 - `JDK1.6`では背面にある`JTable`のヘッダが前面にロールオーバーする場合がある
--- `JInternalFrame`が存在する場合は自動的に`JLayeredPane#isOptimizedDrawingEnabled()`が`false`になるよう変更されが、このサンプルでは`JTable`などを直接`JLayeredPane`に配置しているためこの現象が発生する
+-- `JInternalFrame`が存在する場合は自動的に`JLayeredPane#isOptimizedDrawingEnabled()`が`false`になるよう変更されるが、このサンプルでは`JTable`などを直接`JLayeredPane`に配置しているためこの現象が発生する
 -- 以前のように`JLayeredPane#isOptimizedDrawingEnabled()`が常に`false`を返すようオーバーライドすれば回避可能
 -- 参考: [[Component上に重ねて配置したダイアログの表示状態をアニメーション付きで切り替える>Swing/OverlayBorderLayout]]
+
+#en{{
+- In `JDK1.6`, the header of a `JTable` in the back may roll over in front of other components
+    - If a `JInternalFrame` exists, `JLayeredPane#isOptimizedDrawingEnabled()` is automatically changed to `false`, but this example places `JTable`s and so on directly in the `JLayeredPane`, so this problem occurs
+    - This can be avoided by overriding `JLayeredPane#isOptimizedDrawingEnabled()` so that it always returns `false`, as it did before
+    - Reference: [[Component上に重ねて配置したダイアログの表示状態をアニメーション付きで切り替える>Swing/OverlayBorderLayout]]
+}}
 
 #ref(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTRzAZnaVI/AAAAAAAAAhw/t9TWz3YYv6U/s800/ResizableComponents1.png)
 

@@ -2,10 +2,13 @@
 category: swing
 folder: SliderTicksPosition
 title: JSliderの目盛り表示位置をトラック上部に変更する
+title-en: Display the JSlider's tick marks above the track
 tags: [JSlider, JLayer]
 author: aterai
 pubdate: 2022-07-18T09:24:25+09:00
 description: 水平JSliderの目盛りをトラック上部に表示し、つまみの矢印も上向きに描画するよう変更します。
+summary-ja: 水平JSliderの目盛りをトラック上部に表示し、つまみの矢印も上向きに描画するよう変更します。
+summary-en: This modifies the horizontal JSlider so that the tick marks are displayed above the track, and the knob's arrow is drawn pointing upwards.
 image: https://drive.google.com/uc?id=1Jm5tHOewLJQ6ExRVgFWdzBBTezrNjzZA
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/12/inverse-display-position-of-jsliders.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 水平`JSlider`の目盛りをトラック上部に表示し、つまみの矢印も上向きに描画するよう変更します。
+
+#en{{
+This modifies the horizontal `JSlider` so that the tick marks are displayed above the track, and the knob's arrow is drawn pointing upwards.
+}}
 
 #download(https://drive.google.com/uc?id=1Jm5tHOewLJQ6ExRVgFWdzBBTezrNjzZA)
 
@@ -22,7 +29,9 @@ class VerticalFlipLayerUI extends LayerUI<JComponent> {
   @Override public void paint(Graphics g, JComponent c) {
     if (c instanceof JLayer) {
       Graphics2D g2 = (Graphics2D) g.create();
-      g2.setTransform(getAffineTransform(c.getSize()));
+      // Concatenate the flip with the current transform instead of replacing it
+      // with setTransform(), which would discard the translation and HiDPI scaling
+      g2.transform(getAffineTransform(c.getSize()));
       super.paint(g2, c);
       g2.dispose();
     } else {
@@ -35,6 +44,7 @@ class VerticalFlipLayerUI extends LayerUI<JComponent> {
     if (c instanceof JLayer) {
       JLayer<?> l = (JLayer<?>) c;
       l.setLayerEventMask(AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+      // | AWTEvent.MOUSE_WHEEL_EVENT_MASK);
     }
   }
 
@@ -48,21 +58,16 @@ class VerticalFlipLayerUI extends LayerUI<JComponent> {
   @Override public void eventDispatched(AWTEvent e, JLayer<? extends JComponent> l) {
     if (e instanceof MouseEvent) {
       MouseEvent me = (MouseEvent) e;
-      Point2D pt = me.getPoint();
-      try {
-        pt = getAffineTransform(l.getSize()).inverseTransform(pt, null);
-      } catch (NoninvertibleTransformException ex) {
-        ex.printStackTrace();
-        UIManager.getLookAndFeel().provideErrorFeedback(me.getComponent());
-      }
-      // Horizontal: me.translatePoint((int) pt.getX() - me.getX(), 0);
-      me.translatePoint(0, (int) pt.getY() - me.getY());
+      // The vertical flip is its own inverse: y -> height - y
+      // Horizontal: me.translatePoint(l.getWidth() - 2 * me.getX(), 0);
+      me.translatePoint(0, l.getHeight() - 2 * me.getY());
       me.getComponent().repaint();
+      // or: l.getView().repaint();
     }
     super.eventDispatched(e, l);
   }
 
-  private AffineTransform getAffineTransform(Dimension d) {
+  private static AffineTransform getAffineTransform(Dimension d) {
     AffineTransform at = AffineTransform.getTranslateInstance(0d, d.height);
     at.scale(1d, -1d);
     return at;
@@ -73,13 +78,29 @@ class VerticalFlipLayerUI extends LayerUI<JComponent> {
 * Description [#description]
 - `VerticalFlipLayerUI`
 -- `JLayer`を使用して水平`JSlider`とその内部の`MouseEvent`の上下を反転
+-- 描画は`Graphics2D#transform(AffineTransform)`で上下反転変換を現在の変換に連結して実行
+--- `Graphics2D#setTransform(AffineTransform)`で変換を置き換えると親コンポーネントからの平行移動や`HiDPI`環境のスケールが失われ、`JLayer`が正しい位置に描画されない場合がある
+--- 以前の`setTransform(...)`を使用したサンプルでは`Ubuntu 20.04.4 LTS`環境で`BorderLayout.SOUTH`に配置した`JLayer`が表示されない場合があった
+-- 上下反転変換はその逆変換と同じなので、`MouseEvent`の`y`座標は`AffineTransform#inverseTransform(...)`を使用せず`MouseEvent#translatePoint(0, height - 2 * y)`で変換
 -- ラベルの数字も上下反転してしまう
--- `Ubuntu 20.04.4 LTS`で`JLayer`が表示されない場合がある？
---- このサンプルでは`BorderLayout.NORTH`で表示されて`BorderLayout.SOUTH`で非表示になる？
 - `UpArrowThumbSliderUI`
 -- `BasicSliderUI`の`calculateTrackRect()`、`calculateTickRect()`、`calculateLabelRect()`をオーバーライドしてこの`3`つの領域の描画位置を入れ替える
 -- つまみの矢印は`BasicSliderUI#paintThumb()`をオーバーライドしてその場で上下反転描画
 -- `MetalLookAndFeel`%%や`WindowsLookAndFeel`%%ではつまみだけ反転するのは難しい？
+
+#en{{
+- `VerticalFlipLayerUI`
+    - Uses `JLayer` to vertically flip the horizontal `JSlider` and the `MouseEvent`s dispatched to it
+    - Painting concatenates the vertical flip with the current transform using `Graphics2D#transform(AffineTransform)`
+        - Replacing the transform with `Graphics2D#setTransform(AffineTransform)` discards the translation from the parent component and the scaling of a HiDPI environment, so the `JLayer` may not be painted at the correct position
+        - In the previous version of this example that used `setTransform(...)`, the `JLayer` placed at `BorderLayout.SOUTH` was sometimes not displayed in the `Ubuntu 20.04.4 LTS` environment
+    - Since the vertical flip is its own inverse, the `y` coordinate of the `MouseEvent` is converted with `MouseEvent#translatePoint(0, height - 2 * y)` instead of `AffineTransform#inverseTransform(...)`
+    - The label numbers are also flipped upside down
+- `UpArrowThumbSliderUI`
+    - Overrides `calculateTrackRect()`, `calculateTickRect()`, and `calculateLabelRect()` of `BasicSliderUI` to swap the positions of these three areas
+    - The knob's arrow is drawn flipped vertically in place by overriding `BasicSliderUI#paintThumb()`
+    - It seems difficult to flip only the knob in `MetalLookAndFeel` or `WindowsLookAndFeel`
+}}
 
 #code{{
 class UpArrowThumbSliderUI extends BasicSliderUI {

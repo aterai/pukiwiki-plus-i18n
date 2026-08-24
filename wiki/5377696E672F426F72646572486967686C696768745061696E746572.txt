@@ -2,56 +2,91 @@
 category: swing
 folder: BorderHighlightPainter
 title: JTextAreaの検索ハイライトに縁を描画する
+title-en: Draw a border around the search highlight in a JTextArea
 tags: [JTextArea, Highlighter, HighlightPainter, Border]
 author: aterai
 pubdate: 2024-02-12T19:09:38+09:00
 description: JTextAreaの検索文字列に適用するハイライトに縁色を設定します。
+summary-ja: JTextAreaの検索文字列に適用するハイライトに縁色を設定します。
+summary-en: Sets a border color on the highlight applied to search strings in a JTextArea.
 image: https://drive.google.com/uc?id=1GPgC3RJq-ZBoxlGhY6xMpwQDo7OlXOgQ
 ---
 * Summary [#summary]
 `JTextArea`の検索文字列に適用するハイライトに縁色を設定します。
 
+#en{{
+Sets a border color on the highlight applied to search strings in a `JTextArea`.
+}}
+
 #download(https://drive.google.com/uc?id=1GPgC3RJq-ZBoxlGhY6xMpwQDo7OlXOgQ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-Highlighter.Highlight hh = highlighter.getHighlights()[idx];
-highlighter.removeHighlight(hh);
-HighlightPainter currentPainter = new DefaultHighlightPainter(Color.ORANGE) {
-  @Override public Shape paintLayer(
-        Graphics g, int offs0, int offs1,
-        Shape bounds, JTextComponent c, View view) {
+private static final HighlightPainter MATCH_PAINTER = new DefaultHighlightPainter(Color.ORANGE);
+private static final HighlightPainter CURRENT_PAINTER = new BorderHighlightPainter(Color.ORANGE);
+
+public static int highlightCurrentMatch(JTextComponent editor, Pattern pattern, int index) {
+  Highlighter highlighter = highlightAllMatches(editor, pattern);
+  Highlighter.Highlight[] highlights = highlighter.getHighlights();
+  int hits = highlights.length;
+  int current = -1;
+  if (hits > 0) {
+    // Wrap around in both directions (the previous button decrements the index)
+    current = Math.floorMod(index, hits);
+    Highlighter.Highlight hh = highlights[current];
+    highlighter.removeHighlight(hh);
+    int start = hh.getStartOffset();
+    try {
+      highlighter.addHighlight(start, hh.getEndOffset(), CURRENT_PAINTER);
+      scrollToCenter(editor, start);
+    } catch (BadLocationException ex) {
+      // should never happen
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+      wrap.initCause(ex);
+      throw wrap;
+    }
+  }
+  return current;
+}
+
+class BorderHighlightPainter extends DefaultHighlightPainter {
+  protected BorderHighlightPainter(Color c) {
+    super(c);
+  }
+
+  @Override public Shape paintLayer(Graphics g, int offs0, int offs1, Shape bounds, JTextComponent c, View view) {
     Shape s = super.paintLayer(g, offs0, offs1, bounds, c, view);
     if (s instanceof Rectangle) {
       Graphics2D g2 = (Graphics2D) g.create();
       g2.setPaint(Color.RED);
       Rectangle r = s.getBounds();
-      // g2.draw(r);
+      // Subtract 1 so that the right and bottom edges stay inside the highlight
       g2.drawRect(r.x, r.y, r.width - 1, r.height - 1);
       g2.dispose();
     }
     return s;
   }
-};
-try {
-  highlighter.addHighlight(
-      hh.getStartOffset(), hh.getEndOffset(), currentPainter);
-  scrollToCenter(textArea, hh.getStartOffset());
-} catch (BadLocationException ex) {
-  // should never happen
-  RuntimeException wrap = new StringIndexOutOfBoundsException(
-      ex.offsetRequested());
-  wrap.initCause(ex);
-  throw wrap;
 }
 }}
 
 * Description [#description]
-- 検索にマッチした文字列のハイライト
+- 検索に一致した文字列のハイライト
 -- `DefaultHighlighter.DefaultHighlightPainter(Color.ORANGE)`でハイライト背景色を`Color.ORANGE`に設定した`HighlightPainter`を使用
-- 検索にマッチした文字列のうち現在選択されているハイライト
+- 検索に一致した文字列のうち現在選択されているハイライト
 -- `DefaultHighlighter.DefaultHighlightPainter#paintLayer(...)`をオーバーライドして、ハイライト図形の縁を追加描画
--- `paintLayer(...)`メソッドの引数の`Shape bounds`は`JTextComponent`の現在表示されている領域で戻り値が`offs0...offs1`の範囲の文字列領域となるので、`super.paintLayer(g, offs0, offs1, bounds, c, view)`を実行して取得した図形に縁を描画している
+-- `paintLayer(...)`メソッドの引数の`Shape bounds`は文字列を描画する`View`に割り当てられた領域で、戻り値が`offs0...offs1`の範囲の文字列領域となるので、`super.paintLayer(g, offs0, offs1, bounds, c, view)`を実行して取得した図形に縁を描画している
+-- 縁の右辺と下辺がハイライト図形からはみ出さないよう、幅と高さを`1px`ずつ減らして`Graphics#drawRect(...)`で描画
+-- `Highlighter#removeHighlight(...)`で該当するハイライトを削除し、縁を描画する`HighlightPainter`を使用して同じ範囲にハイライトを追加し直している
+
+#en{{
+- Highlighting strings that match the search
+    - Use a `HighlightPainter` whose highlight background color is set to `Color.ORANGE` with `DefaultHighlighter.DefaultHighlightPainter(Color.ORANGE)`
+- Highlighting the currently selected match among the strings that match the search
+    - Override `DefaultHighlighter.DefaultHighlightPainter#paintLayer(...)` to additionally draw a border around the highlight shape
+    - The `Shape bounds` argument of the `paintLayer(...)` method is the area allocated to the `View` that renders the text, and the return value is the area of the text in the range `offs0...offs1`, so the border is drawn on the shape obtained by calling `super.paintLayer(g, offs0, offs1, bounds, c, view)`
+    - The border is drawn with `Graphics#drawRect(...)` using a width and height reduced by `1px` each so that its right and bottom edges do not extend outside the highlight shape
+    - The target highlight is removed with `Highlighter#removeHighlight(...)`, then a highlight is added again to the same range using the `HighlightPainter` that draws the border
+}}
 
 * Reference [#reference]
 - [[JTextComponentの選択ハイライトを変更>Swing/SelectionHighlightPainter]]

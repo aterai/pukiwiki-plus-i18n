@@ -1,0 +1,374 @@
+---
+category: swing
+folder: WheelTimePicker
+title: JPanelにドラムロール式の時刻選択コンポーネントを作成しマウスホイールで操作する
+title-en: Create a drum roll time picker on a JPanel and operate it with the mouse wheel
+tags: [JPopupMenu, JPanel, JFormattedTextField, MaskFormatter, OverlayLayout, MouseWheelListener, Animation, Graphics]
+author: aterai
+pubdate: 2026-09-14T00:00:37+09:00
+description: JPanelを継承したドラムロール式の時刻選択コンポーネントをJPopupMenu内に配置し、マウスホイールやドラッグ、カーソルキーでHH:mm形式の時刻をイージングアニメーション付きで選択します。
+summary-ja: JPanelを継承したドラムロール式の時刻選択コンポーネントをJPopupMenu内に配置し、マウスホイールやドラッグ、カーソルキーでHH:mm形式の時刻をイージングアニメーション付きで選択します。
+summary-en: Places drum roll pickers extending JPanel inside a JPopupMenu and selects an HH:mm time with the mouse wheel, dragging, or the arrow keys, using an easing animation.
+image: https://drive.google.com/uc?id=1Yz2ivK3K5njzX1trHPUXhcxDAoQhTQPg
+---
+* Summary [#summary]
+`JPanel`を継承したドラムロール式の時刻選択コンポーネントを`JPopupMenu`内に配置し、マウスホイールやドラッグ、カーソルキーで`HH:mm`形式の時刻をイージングアニメーション付きで選択します。
+
+#en{{
+Places drum roll pickers extending `JPanel` inside a `JPopupMenu` and selects an `HH:mm` time with the mouse wheel, dragging, or the arrow keys, using an easing animation.
+}}
+
+#download(https://drive.google.com/uc?id=1Yz2ivK3K5njzX1trHPUXhcxDAoQhTQPg)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class DrumRollPicker extends JPanel {
+  private static final int ITEM_HEIGHT = 26;
+  // odd number: center item + neighbors
+  private static final int VISIBLE_ROWS = 5;
+  // Number of items painted on each side of the center:
+  // one extra row for dragging
+  private static final int PAINT_ROWS = VISIBLE_ROWS / 2 + 1;
+  private static final float ALPHA_STEP = .35f;
+  private static final float MAX_SCALE = 1.5f;
+  private static final float SCALE_STEP = .25f;
+  private static final float MIN_SCALE = .8f;
+  private static final int BAND_ALPHA = 48;
+  private static final int DRAG_THRESHOLD = 4;
+  private static final int MAX_ALPHA = 255;
+  // Upper bound of the animated distance: a fast wheel spin
+  // catches up instead of sliding through every item
+  private static final int MAX_ANIM_ROWS = 2;
+
+  private final List<String> items;
+  private int index;
+  private int pressedY;
+  private boolean dragging;
+  private transient PickerHandler handler;
+  private transient DrumRollScroller scroller;
+
+  // ...
+
+  @Override public void updateUI() {
+    removeMouseListener(handler);
+    removeMouseMotionListener(handler);
+    removeMouseWheelListener(handler);
+    removeFocusListener(handler);
+    if (scroller != null) {
+      scroller.setOffset(0);
+    }
+    super.updateUI();
+    // ...
+    handler = new PickerHandler();
+    addMouseListener(handler);
+    addMouseMotionListener(handler);
+    addMouseWheelListener(handler);
+    addFocusListener(handler);
+    scroller = new DrumRollScroller(this);
+    InputMap im = getInputMap(WHEN_FOCUSED);
+    im.put(KeyStroke.getKeyStroke("UP"), "previous");
+    im.put(KeyStroke.getKeyStroke("DOWN"), "next");
+    ActionMap am = getActionMap();
+    am.put("previous", new PickerAction(-1));
+    am.put("next", new PickerAction(1));
+  }
+
+  // Stop the timer when the popup is closed so it does not keep
+  // ticking while hidden. Jump to the end of the animation: the
+  // index is already final, so only the offset needs clearing to
+  // avoid reappearing with a stale drum position
+  @Override public void removeNotify() {
+    scroller.setOffset(0);
+    super.removeNotify();
+  }
+
+  /**
+   * Selects the item at the given index without animation:
+   * wraps around or clamps it if out of range.
+   */
+  public void setSelectedIndex(int idx) {
+    index = isCyclic() ? Math.floorMod(idx, items.size())
+        : Math.min(Math.max(idx, 0), items.size() - 1);
+    // Java 21: index = isCyclic()
+    //     ? ... : Math.clamp(idx, 0, items.size() - 1);
+    // Cancels a running animation and puts the drum back
+    scroller.setOffset(0);
+    repaint();
+  }
+
+  /**
+   * Moves the selection by the given number of items with an
+   * easing animation. The index is updated immediately and only
+   * the painting catches up, so the selected value is always the
+   * final one even mid-animation.
+   */
+  public void scroll(int delta) {
+    int prev = index;
+    // offset of an animation still in flight
+    int offset = scroller.getOffset();
+    setSelectedIndex(index + delta);
+    // Clamped at both ends when the drum is not cyclic,
+    // so the drum may move less
+    int moved = isCyclic() ? delta : index - prev;
+    // Shift the drum back by the distance it just jumped,
+    // then slide that offset to zero
+    int max = ITEM_HEIGHT * MAX_ANIM_ROWS;
+    int from = offset + moved * ITEM_HEIGHT;
+    scroller.start(Math.min(Math.max(from, -max), max));
+    // Java 21: scroller.start(Math.clamp(from, -max, max));
+  }
+
+  // The drum rotates endlessly only when it has more items
+  // than the visible rows
+  private boolean isCyclic() {
+    return items.size() > VISIBLE_ROWS;
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    Graphics2D g2 = (Graphics2D) g.create();
+    // ...
+    int w = getWidth();
+    int h = getHeight();
+    int centerY = h / 2;
+    paintSelectionBand(g2, w, centerY);
+    // While the drum is offset, the rows that scrolled in from
+    // the edge must be painted too, otherwise a gap appears
+    // at the leading edge
+    int offset = scroller.getOffset();
+    int rows = PAINT_ROWS
+        + (Math.abs(offset) + ITEM_HEIGHT - 1) / ITEM_HEIGHT;
+    for (int i = -rows; i <= rows; i++) {
+      int idx = itemIndexAt(i);
+      if (idx >= 0) {
+        paintItem(g2, items.get(idx), w,
+            centerY + i * ITEM_HEIGHT + offset, centerY);
+      }
+    }
+    paintFadeGradient(g2, w, h, centerY);
+    g2.dispose();
+  }
+
+  // The farther from the center, the smaller and more
+  // transparent the item becomes
+  private void paintItem(
+      Graphics2D g2, String text, int w, int y, int centerY) {
+    float d = Math.abs(y - centerY) / (float) ITEM_HEIGHT;
+    float alpha = Math.max(0f, 1f - d * ALPHA_STEP);
+    if (alpha > 0) {
+      float scale = Math.max(MIN_SCALE, MAX_SCALE - d * SCALE_STEP);
+      Font font = getFont();
+      int style = d < .5f ? Font.BOLD : Font.PLAIN;
+      g2.setFont(font.deriveFont(style, font.getSize2D() * scale));
+      // ...
+      g2.drawString(text, tx, ty);
+    }
+  }
+
+  private final class PickerHandler extends MouseInputAdapter
+      implements FocusListener {
+    @Override public void mousePressed(MouseEvent e) {
+      pressedY = e.getY();
+      dragging = false;
+      // Grabbing the drum takes over from a running animation:
+      // freeze it where it is instead of snapping to the item
+      scroller.stop();
+      requestFocusInWindow();
+    }
+
+    @Override public void mouseDragged(MouseEvent e) {
+      int delta = e.getY() - pressedY;
+      if (Math.abs(delta) > DRAG_THRESHOLD) {
+        dragging = true;
+      }
+      // Dragging downwards brings the previous items to the center
+      int steps = delta / ITEM_HEIGHT;
+      if (steps != 0) {
+        pressedY += steps * ITEM_HEIGHT;
+        delta -= steps * ITEM_HEIGHT;
+        setSelectedIndex(index - steps);
+      }
+      // Stop the drum at both ends if it is not cyclic
+      boolean top = delta > 0 && itemIndexAt(-1) < 0;
+      boolean bottom = delta < 0 && itemIndexAt(1) < 0;
+      scroller.setOffset(top || bottom ? 0 : delta);
+      repaint();
+    }
+
+    @Override public void mouseReleased(MouseEvent e) {
+      // Clicking a neighbor item moves it to the center: the item
+      // under the cursor is shifted by the drum offset, so
+      // subtract it to find the row actually clicked
+      float dy = e.getY() - getHeight() / 2f - scroller.getOffset();
+      int rows = dragging ? 0 : Math.round(dy / ITEM_HEIGHT);
+      dragging = false;
+      // Also eases the leftover drag offset back to the center
+      scroll(rows);
+    }
+
+    @Override public void mouseWheelMoved(MouseWheelEvent e) {
+      scroll(e.getWheelRotation());
+    }
+    // ...
+  }
+}
+
+/**
+ * Slides a pixel offset back to zero with a cubic ease-out.
+ * The drum is painted at this offset, so the picker can update its
+ * selected index immediately and let the drawing catch up.
+ */
+class DrumRollScroller {
+  // 180ms in nanoseconds
+  private static final long DURATION = 180_000_000L;
+  // interval between animation frames (~66fps)
+  private static final int FRAME_DELAY = 15;
+
+  private final JComponent view;
+  private final Timer animator;
+  // pixel offset of the drum: zero while it rests on an item
+  private int offset;
+  // offset the current animation starts from
+  private int from;
+  private long startTime;
+
+  protected DrumRollScroller(JComponent view) {
+    this.view = view;
+    this.animator = new Timer(FRAME_DELAY, e -> update());
+  }
+
+  public int getOffset() {
+    return offset;
+  }
+
+  // Places the drum by hand while dragging:
+  // setOffset(0) also cancels an animation
+  public void setOffset(int px) {
+    animator.stop();
+    offset = px;
+  }
+
+  // Interrupts an animation without moving the drum
+  public void stop() {
+    animator.stop();
+  }
+
+  // Slides the offset from the given value back to zero,
+  // redirecting a running animation
+  public void start(int fromOffset) {
+    from = fromOffset;
+    if (from != 0) {
+      offset = from;
+      // nanoTime is monotonic and fine grained: currentTimeMillis
+      // has a granularity close to FRAME_DELAY on some platforms,
+      // which makes the easing look stepped
+      startTime = System.nanoTime();
+      animator.restart();
+      view.repaint();
+    }
+  }
+
+  // Called on every timer tick: eases the offset toward zero
+  // and stops at the end
+  private void update() {
+    long elapsed = System.nanoTime() - startTime;
+    if (elapsed >= DURATION) {
+      setOffset(0);
+    } else {
+      float progress = elapsed / (float) DURATION;
+      // easeOut is applied to the remaining distance,
+      // so the offset reaches zero
+      offset = Math.round(from * (1f - easeOut(progress)));
+    }
+    view.repaint();
+  }
+
+  // Cubic ease-out: starts fast and gently settles
+  // into the selection band
+  private static float easeOut(float progress) {
+    float remaining = 1f - progress;
+    return 1f - remaining * remaining * remaining;
+  }
+}
+}}
+
+* Description [#description]
+上記のサンプルでは、`JFormattedTextField`の右端に重ねたドロップダウン用`JButton`から`JPopupMenu`を開き、その内部に配置した`2`つのドラムロール式コンポーネント`DrumRollPicker`で`HH:mm`形式(`24`時間)の時刻を選択します。
+
+- 全体構成:
+-- `OverlayLayout`を親`JPanel`に設定して`JFormattedTextField`の右端にドロップダウン起動用`JButton`を重ねて配置
+--- [[OverlayLayoutの使用>Swing/OverlayLayout]]
+-- `MaskFormatter`に`##:##`形式のマスクを設定して時刻の入力、表示を制限
+-- `JPopupMenu`が可視化される直前に`PopupMenuListener`から`TimePickerPopupPanel#synchronizeFromField(...)`を呼び出し、`JFormattedTextField`の時刻と各`DrumRollPicker`の選択項目を同期
+-- `JList`と`JScrollPane`を使用する[[JPopupMenu内にJListを配置してドロップダウン時刻ピッカーを作成する>Swing/DropdownTimepicker]]とは異なりスクロールバーが不要なため、複数列の幅を揃えるための調整も不要
+
+- `DrumRollPicker`の描画:
+-- `JPanel`を継承し、`paintComponent(...)`で選択中の項目を中心とした前後`PAINT_ROWS`個の項目を`ITEM_HEIGHT`間隔で描画
+-- 中心からの距離`d`に応じて`ALPHA_STEP`ずつ透明に、`SCALE_STEP`ずつ小さくなるようフォントを`Font#deriveFont(...)`で拡大縮小し、中心の項目のみ`Font.BOLD`に変更することで円筒状のドラムに見えるよう調整
+-- 選択領域を示す帯を`List.selectionBackground`の半透明色で塗りつぶし、フォーカスの有無に応じて上下の罫線の色を変更
+-- 上端と下端は背景色から透明色への`GradientPaint`を重ねて描画することで、項目がドラムの奥へ消えていくように見せている
+-- ドラムがピクセル単位でずれている間は端から入ってくる行も描画しないと先頭側に隙間が発生するため、描画する行数をオフセットに応じて`(Math.abs(offset) + ITEM_HEIGHT - 1) / ITEM_HEIGHT`行分だけ増加
+
+- `DrumRollPicker`の操作:
+-- `MouseWheelListener`でホイールの回転量`MouseWheelEvent#getWheelRotation()`をそのまま項目の移動量として使用
+-- `MouseInputAdapter`によるドラッグでは、押下位置からの差分が`ITEM_HEIGHT`を超えるごとに選択項目を変更し、その余りをドラムのピクセルオフセットとして反映
+-- ドラッグせずにクリックした場合は、クリック位置と中心との差分から何行離れた項目かを求めて、その項目が中心へ移動するようスクロール
+-- `InputMap`と`ActionMap`に`UP`、`DOWN`キーを登録して上下`1`項目ずつ移動
+-- 項目数が`VISIBLE_ROWS`より多い場合のみ`Math.floorMod(...)`で循環し、少ない場合は両端で停止するようクランプ
+
+- `DrumRollScroller`によるイージングアニメーション:
+-- ホイールやカーソルキーによる移動でも即座に切り替わるのではなく、三次イージングアウト(`1 - (1 - t)^3`)で減速しながら選択領域に吸い込まれるようアニメーションを追加
+-- 選択インデックスは`DrumRollPicker#scroll(...)`の呼び出し時点で確定させ、移動した距離を打ち消すピクセルオフセットを`DrumRollScroller`に渡して`0`へ向かってアニメーションさせる方式のため、アニメーション中でも`DrumRollPicker#getSelectedItem()`は常に最終的な値を返す
+--- ドラッグ用のピクセルオフセットをそのまま流用しているので、描画側の座標計算は変更不要
+-- `javax.swing.Timer`(`15ms`間隔)で`DrumRollScroller#update()`を呼び出し、`System.nanoTime()`との差分から進捗を計算
+--- `System.currentTimeMillis()`は環境によって粒度が`FRAME_DELAY`と同程度(`Windows`では約`15.6ms`)になり、イージングが階段状に見えてしまうため使用していない
+-- ホイールを高速に回転した場合など移動量が大きい場合は、アニメーションする距離を`MAX_ANIM_ROWS`行分に制限することで、すべての項目を舐めるようにスクロールして画面がほぼ空になる状態を回避
+-- アニメーション中にマウスで掴んだ場合は`DrumRollScroller#stop()`でその位置に停止し、`DrumRollScroller#setOffset(0)`のように項目位置へスナップしないよう区別
+-- `JComponent#removeNotify()`をオーバーライドして`JPopupMenu`を閉じた際に`Timer`を停止し、同時にオフセットを`0`にリセットすることで、次回表示時にずれた位置のドラムが現れないよう設定
+
+#en{{
+The above sample opens a `JPopupMenu` from a dropdown `JButton` overlaid on the right edge of a `JFormattedTextField`, and selects an `HH:mm` (`24`-hour) time with the two drum roll components `DrumRollPicker` placed inside it.
+
+- Overall structure:
+    - Set `OverlayLayout` on the parent `JPanel` and overlay a dropdown-launching `JButton` on the right edge of the `JFormattedTextField`
+        - [Using OverlayLayout](OverlayLayout.html)
+    - Configure a `MaskFormatter` with the `##:##` mask to restrict time input and display
+    - Just before the `JPopupMenu` becomes visible, a `PopupMenuListener` calls `TimePickerPopupPanel#synchronizeFromField(...)` to synchronize the time in the `JFormattedTextField` with the selected item of each `DrumRollPicker`
+    - Unlike [Place a JList inside a JPopupMenu to create a dropdown time picker](DropdownTimepicker.html), which uses `JList` and `JScrollPane`, no scroll bar is required, so no adjustment is needed to keep the column widths equal
+
+- Painting the `DrumRollPicker`:
+    - It extends `JPanel`, and its `paintComponent(...)` draws `PAINT_ROWS` items on each side of the selected one at `ITEM_HEIGHT` intervals
+    - According to the distance `d` from the center, each item becomes more transparent by `ALPHA_STEP` and smaller by `SCALE_STEP` via `Font#deriveFont(...)`, and only the centered item is switched to `Font.BOLD`, so that the drum looks cylindrical
+    - The selection band is filled with a translucent `List.selectionBackground` color, and the color of its top and bottom rules changes depending on whether the component has the focus
+    - A `GradientPaint` from the background color to a transparent color is overlaid on the top and bottom edges, so items appear to disappear into the back of the drum
+    - While the drum is offset by pixels, the rows scrolling in from the edge must also be painted, otherwise a gap appears at the leading edge; therefore the number of painted rows is increased by `(Math.abs(offset) + ITEM_HEIGHT - 1) / ITEM_HEIGHT`
+
+- Operating the `DrumRollPicker`:
+    - A `MouseWheelListener` uses `MouseWheelEvent#getWheelRotation()` directly as the number of items to move
+    - When dragging with a `MouseInputAdapter`, the selected item changes every time the distance from the pressed position exceeds `ITEM_HEIGHT`, and the remainder is applied as the pixel offset of the drum
+    - When clicked without dragging, the number of rows between the click position and the center is calculated, and the drum scrolls so that this item moves to the center
+    - `UP` and `DOWN` keys are registered in the `InputMap` and `ActionMap` to move one item at a time
+    - The drum wraps around with `Math.floorMod(...)` only when it has more items than `VISIBLE_ROWS`; otherwise the index is clamped so that it stops at both ends
+
+- Easing animation with `DrumRollScroller`:
+    - Instead of switching instantly, moves made with the wheel or the arrow keys decelerate with a cubic ease-out (`1 - (1 - t)^3`) so that the drum settles into the selection band
+    - The selected index is finalized as soon as `DrumRollPicker#scroll(...)` is called, and only a pixel offset that cancels out the moved distance is handed to the `DrumRollScroller` and animated toward `0`, so `DrumRollPicker#getSelectedItem()` always returns the final value even mid-animation
+        - Since the pixel offset used for dragging is reused as is, the coordinate calculation on the painting side needs no change
+    - A `javax.swing.Timer` (`15ms` interval) calls `DrumRollScroller#update()`, which computes the progress from the difference with `System.nanoTime()`
+        - `System.currentTimeMillis()` is not used because its granularity can be close to `FRAME_DELAY` depending on the platform (about `15.6ms` on `Windows`), which makes the easing look stepped
+    - When the distance is large, such as after a fast wheel spin, the animated distance is limited to `MAX_ANIM_ROWS` rows to avoid scrolling through every item and leaving the drum almost empty
+    - When the drum is grabbed with the mouse during an animation, `DrumRollScroller#stop()` halts it in place, which is distinguished from `DrumRollScroller#setOffset(0)` so that it does not snap to the item position
+    - `JComponent#removeNotify()` is overridden to stop the `Timer` when the `JPopupMenu` is closed, and to reset the offset to `0` at the same time, so that the drum does not reappear at a stale position the next time it is shown
+}}
+
+* Reference [#reference]
+- [[JPopupMenu内にJListを配置してドロップダウン時刻ピッカーを作成する>Swing/DropdownTimepicker]]
+- [[JPanelに描画したダイヤルのハンドルをマウスドラッグで回転し時刻を選択する>Swing/DialTimePicker]]
+- [[JFormattedTextFieldと増減用JButtonを組み合わせて時間選択コンポーネントを作成する>Swing/TimePicker]]
+- [[OverlayLayoutの使用>Swing/OverlayLayout]]
+- [https://docs.oracle.com/javase/8/docs/api/javax/swing/Timer.html Timer (Java Platform SE 8)]
+- [https://easings.net/ Easing Functions Cheat Sheet]
+
+* Comment [#comment]
+#comment
+#comment

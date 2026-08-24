@@ -2,21 +2,28 @@
 category: swing
 folder: TableCellBorderHoverEffects
 title: JTableのセルBorderをホバー効果でハイライトする
+title-en: Highlight JTable cell borders with a hover effect
 tags: [JTable, MouseMotionListener, RadialGradientPaint, Calendar]
 author: aterai
 pubdate: 2025-05-12T02:47:51+09:00
 description: JTableのセルにすき間を設定し、マウスポインタ周辺のすき間のみを描画することでセルの縁を強調表示します。
+summary-ja: JTableのセルにすき間を設定し、マウスポインタ周辺のすき間のみを描画することでセルの縁を強調表示します。
+summary-en: Set the intercell spacing of a JTable and paint only the gaps around the mouse pointer to highlight the edges of the cells.
 image: https://drive.google.com/uc?id=1nUJ8fMADXR9DEfEXEw2fa6GzqwRnAjfL
 ---
 * Summary [#summary]
 `JTable`のセルにすき間を設定し、マウスポインタ周辺のすき間のみを描画することでセルの縁を強調表示します。
 
+#en{{
+Set the intercell spacing of a `JTable` and paint only the gaps around the mouse pointer to highlight the edges of the cells.
+}}
+
 #download(https://drive.google.com/uc?id=1nUJ8fMADXR9DEfEXEw2fa6GzqwRnAjfL)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private final class MonthTable extends JTable {
-  private final Point pt = new Point(-1000, -1000);
+private final class CalendarTable extends JTable {
+  private final Point spotlightCenter = new Point(-1000, -1000);
   private transient MouseAdapter listener;
 
   @Override public void updateUI() {
@@ -24,19 +31,15 @@ private final class MonthTable extends JTable {
     removeMouseMotionListener(listener);
     super.updateUI();
     setFillsViewportHeight(true);
-    setOpaque(false);
+    setBackground(Color.WHITE);
     setShowGrid(false);
     setIntercellSpacing(new Dimension(2, 2));
     setFont(getFont().deriveFont(Font.BOLD));
+    // The spotlight is painted before the cells, so the table itself
+    // must not fill its background
+    setOpaque(false);
     setDefaultRenderer(LocalDate.class, new CalendarTableRenderer());
     JTableHeader header = getTableHeader();
-    TableCellRenderer r = new CenterAlignmentHeaderRenderer();
-    TableColumnModel cm = getColumnModel();
-    EventQueue.invokeLater(() -> {
-      for (int i = 0; i < cm.getColumnCount(); i++) {
-        cm.getColumn(i).setHeaderRenderer(r);
-      }
-    });
     header.setResizingAllowed(false);
     header.setReorderingAllowed(false);
     listener = new SpotlightListener();
@@ -45,47 +48,56 @@ private final class MonthTable extends JTable {
   }
 
   @Override protected void paintComponent(Graphics g) {
+    Rectangle r = getSpotlightBounds();
     Graphics2D g2 = (Graphics2D) g.create();
     g2.setRenderingHint(
         RenderingHints.KEY_ANTIALIASING,
         RenderingHints.VALUE_ANTIALIAS_ON);
-    g2.setComposite(AlphaComposite.Src);
-    Point2D center = new Point2D.Float(pt.x, pt.y);
-    float[] dist = {0.0f, 0.5f, 1.0f};
+    float radius = r.width / 2f;
+    float[] dist = {0f, .5f, 1f};
     Color[] colors = {Color.GRAY, Color.LIGHT_GRAY, Color.WHITE};
-    Rectangle cr = getCellRect(0, 0, true);
-    int r = Math.max(cr.width, cr.height) * 2;
-    g2.setPaint(new RadialGradientPaint(center, r, dist, colors));
-    int r2 = r + r;
-    g2.fill(new Ellipse2D.Float(pt.x - r, pt.y - r, r2, r2));
+    g2.setPaint(new RadialGradientPaint(
+        spotlightCenter, radius, dist, colors));
+    g2.fill(new Ellipse2D.Float(r.x, r.y, r.width, r.height));
     g2.dispose();
+    // The opaque cells are painted over the gradient, so it remains
+    // visible only in the intercell spacing
     super.paintComponent(g);
+  }
+
+  private Rectangle getSpotlightBounds() {
+    Rectangle cr = getCellRect(0, 0, true);
+    int radius = Math.max(cr.width, cr.height) * 2;
+    int size = radius + radius;
+    return new Rectangle(
+        spotlightCenter.x - radius, spotlightCenter.y - radius, size, size);
   }
 
   private final class SpotlightListener extends MouseAdapter {
     @Override public void mouseExited(MouseEvent e) {
-      pt.setLocation(-1000, -1000);
-      repaint();
+      Rectangle r = getSpotlightBounds();
+      spotlightCenter.setLocation(-1000, -1000);
+      repaint(r);
     }
 
     @Override public void mouseEntered(MouseEvent e) {
-      update(e);
+      moveSpotlight(e.getPoint());
     }
 
     @Override public void mouseDragged(MouseEvent e) {
-      update(e);
+      moveSpotlight(e.getPoint());
     }
 
     @Override public void mouseMoved(MouseEvent e) {
-      update(e);
+      moveSpotlight(e.getPoint());
     }
 
-    private void update(MouseEvent e) {
-      pt.setLocation(e.getPoint());
-      Rectangle cr = getCellRect(0, 0, true);
-      int r = Math.max(cr.width, cr.height) * 2;
-      int r2 = r + r;
-      repaint(new Rectangle(pt.x - r, pt.y - r, r2, r2));
+    private void moveSpotlight(Point pt) {
+      // Repaint both the old and the new spotlight areas so that no
+      // highlighted borders are left behind when the mouse moves quickly
+      Rectangle r = getSpotlightBounds();
+      spotlightCenter.setLocation(pt);
+      repaint(r.union(getSpotlightBounds()));
     }
   }
 
@@ -96,10 +108,27 @@ private final class MonthTable extends JTable {
 * Description [#description]
 - `JTable#setShowGrid(false)`で水平・垂直グリッド線を非表示に設定
 - `JTable#setIntercellSpacing(new Dimension(2, 2))`で各セルに縦横`2px`のすき間を設定
--- `JTable#setOpaque(false)`で`JTable`の背景を描画しないよう設定
-- `JTable`に`MouseListener`と`MouseMotionListener`を追加してマウスポインタの座標を取得可能に設定し、マウスポインタの座標が変化したらその周辺を`JTable#repaint(Rectangle)`で再描画
+-- `JTable#setOpaque(false)`で`JTable`自身の背景を描画しないよう設定し、`super.paintComponent(g)`より前に描画したグラデーションが背景の塗りつぶしで消去されないようにする
+- `JTable`に`MouseListener`と`MouseMotionListener`を追加してマウスポインタの座標を取得し、座標が変化したら移動前と移動後のスポットライト領域を結合した矩形を`JTable#repaint(Rectangle)`で再描画
+-- 移動後の領域のみを再描画するとマウスポインタを高速に移動した場合に移動前のハイライトが消えずに残ってしまう
+-- マウスポインタが`JTable`の外に出た場合は中心座標を`JTable`の外に移動して直前のスポットライト領域のみを再描画
 - `JTable#paintComponent(...)`をオーバーライドしてマウスポインタの座標を中心とした`Ellipse2D`図形を作成し、その内部を`RadialGradientPaint`で塗りつぶす
 -- 上記の塗りつぶしの後で`super.paintComponent(g)`を実行して`JTable`のセルなどを描画するが、`JTable#setIntercellSpacing(new Dimension(2, 2))`で設定したセル間のすき間は先に描画したグラデーション図形がそのまま残るのでセル`Border`がホバー効果風にハイライト表示になる
+-- セルレンダラーは不透明にしてセル内部のグラデーションを隠す必要があり、最終週の斜め分割セルで使用する`JPanel`も`JPanel#setOpaque(true)`と`JTable`と同じ背景色を設定
+- `JTable#setModel(...)`で月を切り替えると`TableColumn`がすべて再生成されて`TableColumn#setHeaderRenderer(...)`で設定したヘッダレンダラーが失われるので、`JTable#createDefaultColumnsFromModel()`をオーバーライドして曜日を中央揃えするヘッダレンダラーを再設定
+
+#en{{
+- Hide the horizontal and vertical grid lines with `JTable#setShowGrid(false)`
+- Set a `2px` gap between the cells with `JTable#setIntercellSpacing(new Dimension(2, 2))`
+    - Use `JTable#setOpaque(false)` so that the `JTable` does not fill its own background, which would otherwise erase the gradient painted before `super.paintComponent(g)`
+- Add a `MouseListener` and a `MouseMotionListener` to the `JTable` to track the mouse pointer, and when it moves, repaint the union of the old and the new spotlight areas with `JTable#repaint(Rectangle)`
+    - If only the new area is repainted, the previous highlight is left behind when the mouse pointer moves quickly
+    - When the mouse pointer exits the `JTable`, move the center outside the `JTable` and repaint only the previous spotlight area
+- Override `JTable#paintComponent(...)` to create an `Ellipse2D` centered on the mouse pointer and fill it with a `RadialGradientPaint`
+    - After that, call `super.paintComponent(g)` to paint the cells; the gradient remains in the intercell spacing set by `JTable#setIntercellSpacing(new Dimension(2, 2))`, so the cell `Border`s are highlighted like a hover effect
+    - The cell renderers must be opaque to hide the gradient inside the cells, so the `JPanel` used for the diagonally split cells in the last week is also set to `JPanel#setOpaque(true)` with the same background color as the `JTable`
+- Since `JTable#setModel(...)` recreates all the `TableColumn`s when the month changes and the header renderers set with `TableColumn#setHeaderRenderer(...)` are lost, override `JTable#createDefaultColumnsFromModel()` to set the header renderer that centers the day-of-week names again
+}}
 
 * Reference [#reference]
 - [[JButtonのホバーエフェクトを円放射状グラデーションで表現する>Swing/RadialGradientButton]]

@@ -2,31 +2,67 @@
 category: swing
 folder: MoveNonRectangularImage
 title: JComponentの形状を変更する
+title-en: Change the shape of the JComponent
 tags: [JComponent, JLabel, BufferedImage, DragAndDrop]
 author: aterai
 pubdate: 2008-11-17T16:07:53+09:00
 description: マウスカーソルに反応するコンポーネントの領域をJLabelに設定した画像アイコンの不透明領域に合わせて変更します。
+summary-ja: マウスカーソルに反応するコンポーネントの領域をJLabelに設定した画像アイコンの不透明領域に合わせて変更します。
+summary-en: Change the area of the component that responds to the mouse cursor to match the opaque area of the image icon set in the JLabel.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTQKdiDk4I/AAAAAAAAAfI/tb322r8ngL0/s800/MoveNonRectangularImage.png
 ---
 * Summary [#summary]
 マウスカーソルに反応するコンポーネントの領域を`JLabel`に設定した画像アイコンの不透明領域に合わせて変更します。
 
+#en{{
+Change the area of the component that responds to the mouse cursor to match the opaque area of the image icon set in the `JLabel`.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTQKdiDk4I/AAAAAAAAAfI/tb322r8ngL0/s800/MoveNonRectangularImage.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-BufferedImage image = ImageIO.read(getClass().getResource("duke.gif"));
-JLabel label = new JLabel(new ImageIcon(image)) {
-  @Override public boolean contains(int x, int y) {
-    return super.contains(x, y) && ((image.getRGB(x, y) >> 24) & 0xFF) > 0;
-  }
-};
+private static JLabel makeImageLabel(BufferedImage image) {
+  MouseAdapter handler = new ComponentMoveHandler();
+  return new JLabel(new ImageIcon(image)) {
+    @Override public boolean contains(int x, int y) {
+      // Only the opaque pixels of the image are treated as part of this label
+      return super.contains(x, y) && isOpaquePixel(image, x, y);
+    }
+
+    @Override public void updateUI() {
+      removeMouseListener(handler);
+      removeMouseMotionListener(handler);
+      super.updateUI();
+      addMouseListener(handler);
+      addMouseMotionListener(handler);
+    }
+  };
+}
+
+private static boolean isOpaquePixel(BufferedImage image, int x, int y) {
+  boolean inside = x < image.getWidth() && y < image.getHeight();
+  // The upper 8 bits of an ARGB pixel are its alpha value
+  return inside && image.getRGB(x, y) >>> 24 != 0;
+}
 }}
 
 * Description [#description]
-- `JLabel#contains(int, int)`メソッドをオーバーライドして与えられた座標にある画像の色成分が透明の場合は`false`を返すよう設定
+- `JLabel#contains(int, int)`メソッドをオーバーライドして与えられた座標にある画像ピクセルのアルファ値が`0`(完全に透明)の場合は`false`を返すよう設定
+-- `BufferedImage#getRGB(x, y)`で取得した`ARGB`値を`24`ビット符号なし右シフトしてアルファ値を取得
+-- 画像の範囲外の座標も`false`として扱う
 - 画像の透明部分は`JLabel`に含まれないことになり`JLabel`に設定した`MouseListener`などに反応しない
 - 非矩形画像の不透明部分だけが以下のような`MouseListener`でドラッグ可能になる
+-- `LookAndFeel`変更時に`MouseListener`が重複登録されないよう、`JLabel#updateUI()`で一旦削除してから再登録している
+
+#en{{
+- Override the `JLabel#contains(int, int)` method to return `false` when the alpha value of the image pixel at the given coordinates is `0` (fully transparent)
+    - The alpha value is obtained by shifting the `ARGB` value returned by `BufferedImage#getRGB(x, y)` 24 bits to the right with an unsigned shift
+    - Coordinates outside the image are also treated as `false`
+- The transparent parts of the image are no longer considered part of the `JLabel`, so they do not respond to the `MouseListener` or other listeners added to the `JLabel`
+- Only the opaque parts of the non-rectangular image become draggable with a `MouseListener` like the one below
+    - To avoid registering the `MouseListener` twice when the `LookAndFeel` changes, it is removed and then added again in `JLabel#updateUI()`
+}}
 
 #code{{
 class ComponentMoveHandler extends MouseAdapter {
@@ -38,8 +74,7 @@ class ComponentMoveHandler extends MouseAdapter {
 
   @Override public void mouseDragged(MouseEvent e) {
     Component c = e.getComponent();
-    c.setLocation(c.getX() - startPt.x + e.getX(),
-                  c.getY() - startPt.y + e.getY());
+    c.setLocation(c.getX() - startPt.x + e.getX(), c.getY() - startPt.y + e.getY());
   }
 }
 }}

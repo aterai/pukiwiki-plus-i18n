@@ -2,32 +2,111 @@
 category: swing
 folder: TranslucentTableCellSelection
 title: JTableのセル選択を半透明化して上書き
+title-en: Overlay the JTable cell selection with a semi-transparent color
 tags: [JTable, JLayer]
 author: aterai
 pubdate: 2025-06-30T01:26:30+09:00
 description: JTableのセル選択をJLayer側で描画してセル選択状態を半透明色で上書きとセル選択領域へのフチ設定を実行しています。
+summary-ja: JTableのセル選択をJLayer側で描画してセル選択状態を半透明色で上書きとセル選択領域へのフチ設定を実行しています。
+summary-en: Paints the cell selection of a JTable in a JLayer, overlaying the selected cells with a semi-transparent color and drawing an outline around the selected area.
 image: https://drive.google.com/uc?id=1dhXJnmTucVK3IYYVJdtIY14URoQ4w-fL
 ---
 * Summary [#summary]
 `JTable`のセル選択を`JLayer`側で描画してセル選択状態を半透明色で上書きとセル選択領域へのフチ設定を実行しています。
 
+#en{{
+Paints the cell selection of a `JTable` in a `JLayer`, overlaying the selected cells with a semi-transparent color and drawing an outline around the selected area.
+}}
+
 #download(https://drive.google.com/uc?id=1dhXJnmTucVK3IYYVJdtIY14URoQ4w-fL)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+final class TranslucentCellSelectionTable extends JTable {
+  private static final Color TRANSPARENT = new Color(0x0, true);
+
+  /* default */ TranslucentCellSelectionTable(TableModel model) {
+    super(model);
+    // The selection outline is painted over the whole JLayer, so repaint the
+    // entire table when editing starts, stops, or is canceled to hide/show it.
+    addPropertyChangeListener("tableCellEditor", e -> repaint());
+  }
+
+  @Override public void updateUI() {
+    // Changing to Nimbus LAF and back doesn't reset look and feel of JTable completely
+    // https://bugs.openjdk.org/browse/JDK-6788475
+    // Set a temporary ColorUIResource to avoid this issue
+    setSelectionForeground(new ColorUIResource(Color.RED));
+    setSelectionBackground(new ColorUIResource(Color.RED));
+    super.updateUI();
+    // SynthTableUI#uninstallDefaults() restores the default renderers that were
+    // replaced when it was installed, after JTable#updateUI() has updated the UI
+    // of the current default renderers, so update them again here.
+    for (Object renderer : defaultRenderersByColumnClass.values()) {
+      if (renderer instanceof JComponent) {
+        ((JComponent) renderer).updateUI();
+      }
+    }
+    // If override JTable#paintComponent(...), need to use setOpaque(false)
+    // setOpaque(false);
+    setCellSelectionEnabled(true);
+    setIntercellSpacing(new Dimension(3, 3));
+    setAutoCreateRowSorter(true);
+    setBackground(TRANSPARENT);
+    setRowHeight(20);
+    if (getUI() instanceof SynthTableUI) {
+      setDefaultRenderer(Boolean.class, new SynthBooleanTableCellRenderer());
+    }
+  }
+
+  @Override public Component prepareEditor(TableCellEditor editor, int row, int column) {
+    Component c = super.prepareEditor(editor, row, column);
+    if (c instanceof JComponent) {
+      ((JComponent) c).setOpaque(false);
+    }
+    return c;
+  }
+
+  @Override public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
+    Component c = super.prepareRenderer(renderer, row, column);
+    if (c instanceof JComponent) {
+      ((JComponent) c).setOpaque(false);
+    }
+    c.setForeground(getForeground());
+    c.setBackground(TRANSPARENT);
+    return c;
+  }
+
+  // JTable repaints only the changed rows or columns, which would leave a part
+  // of the old selection outline, so repaint the entire table on any selection
+  // change (mouse, keyboard, selectAll(), clearSelection(), etc.).
+  @Override public void valueChanged(ListSelectionEvent e) {
+    super.valueChanged(e);
+    repaint();
+  }
+
+  @Override public void columnSelectionChanged(ListSelectionEvent e) {
+    super.columnSelectionChanged(e);
+    repaint();
+  }
+  // ...
+}
+
 class TranslucentCellSelectionLayerUI extends LayerUI<JScrollPane> {
   private static final Stroke BORDER_STROKE = new BasicStroke(2f);
 
   @Override public void paint(Graphics g, JComponent c) {
     super.paint(g, c);
-    JTable table = getTable(c);
-    int cc = table.getSelectedColumnCount();
-    int rc = table.getSelectedRowCount();
-    if (cc != 0 && rc != 0 && !table.isEditing()) {
+    JScrollPane scroll = getScrollPane(c);
+    JTable table = getTable(scroll);
+    if (table != null && hasSelectedCells(table) && !table.isEditing()) {
       Graphics2D g2 = (Graphics2D) g.create();
       g2.setRenderingHint(
           RenderingHints.KEY_ANTIALIASING,
           RenderingHints.VALUE_ANTIALIAS_ON);
+      // Clip to the viewport (including its border) so that the selection
+      // scrolled out of view is not painted over the header or scrollbars.
+      g2.clip(SwingUtilities.convertRectangle(scroll, scroll.getViewportBorderBounds(), c));
       Area area = new Area();
       for (int row : table.getSelectedRows()) {
         for (int col : table.getSelectedColumns()) {
@@ -35,20 +114,25 @@ class TranslucentCellSelectionLayerUI extends LayerUI<JScrollPane> {
         }
       }
       Dimension ics = table.getIntercellSpacing();
-      Color v = table.getSelectionBackground();
-      Color sbc = new Color(v.getRed(), v.getGreen(), v.getBlue(), 0x32);
-      for (Area a : GeomUtils.singularization(area)) {
+      Color selectionColor = table.getSelectionBackground();
+      Color translucentColor = new Color(
+          selectionColor.getRed(), selectionColor.getGreen(), selectionColor.getBlue(), 0x32);
+      g2.setStroke(BORDER_STROKE);
+      for (Area a : GeomUtils.splitIntoSingleLoopAreas(area)) {
         Rectangle r = a.getBounds();
         r.width -= ics.width - 1;
         r.height -= ics.height - 1;
-        g2.setPaint(sbc);
+        g2.setPaint(translucentColor);
         g2.fill(r);
-        g2.setPaint(v);
-        g2.setStroke(BORDER_STROKE);
+        g2.setPaint(selectionColor);
         g2.draw(r);
       }
       g2.dispose();
     }
+  }
+
+  private static boolean hasSelectedCells(JTable table) {
+    return table.getSelectedRowCount() > 0 && table.getSelectedColumnCount() > 0;
   }
 
   private static void addArea(Component c, JTable table, Area area, int row, int col) {
@@ -58,12 +142,23 @@ class TranslucentCellSelectionLayerUI extends LayerUI<JScrollPane> {
     }
   }
 
-  private static JTable getTable(Component c) {
-    JTable table = null;
+  private static JScrollPane getScrollPane(Component c) {
+    JScrollPane scroll = null;
     if (c instanceof JLayer) {
-      Component c1 = ((JLayer<?>) c).getView();
-      if (c1 instanceof JScrollPane) {
-        table = (JTable) ((JScrollPane) c1).getViewport().getView();
+      Component view = ((JLayer<?>) c).getView();
+      if (view instanceof JScrollPane) {
+        scroll = (JScrollPane) view;
+      }
+    }
+    return scroll;
+  }
+
+  private static JTable getTable(JScrollPane scroll) {
+    JTable table = null;
+    if (scroll != null) {
+      Component view = scroll.getViewport().getView();
+      if (view instanceof JTable) {
+        table = (JTable) view;
       }
     }
     return table;
@@ -76,8 +171,35 @@ class TranslucentCellSelectionLayerUI extends LayerUI<JScrollPane> {
 -- [[JTableのヘッダを透明化>Swing/TransparentTableHeader]]のようにセルレンダラーを半透明にするのではなく、`JTable`側の選択背景色は完全に透明、選択文字色は文字色と同一に設定し、セル選択の描画は`JLayer`を適用して`LayerUI#paint(...)`メソッド内で実行する
 --- `NumberRenderer`、`BooleanRenderer`、`IconRenderer`などのセルレンダラーごとに半透明化や罫線の設定を適用する必要がない
 -- `JLayer`ではなく`JTable#paintComponent(...)`をオーバーライドして同様の上書きを描画する場合は、`JTable#setOpaque(false)`で`JTable`の背景を描画しないよう設定する必要がある
+-- `JTable`の選択変更時は変更された行、列の範囲のみ再描画されて以前のフチの一部が残ってしまうため、`JTable#valueChanged(...)`、`JTable#columnSelectionChanged(...)`をオーバーライドして`JTable`全体を再描画する
+--- `JTable#changeSelection(...)`のオーバーライドではマウスクリックなどによる選択変更のみ対応し、`JTable#selectAll()`などによる選択変更には対応できない
+-- セル編集中はセル選択を描画しないので、`tableCellEditor`プロパティの変更を監視して編集開始、終了、キャンセル時に`JTable`全体を再描画する
 - `JTable`のセル選択領域にフチを描画
 -- [[JTableのセル選択背景描画をラウンド矩形に変更する>Swing/RoundedCellSelectionTable]]と同様にセル選択領域をセグメントごとの`Area`に分割し、上記の`LayerUI#paint(...)`メソッド内でそれぞれの領域にフチを描画する
+-- `JLayer`は`JScrollPane`全体に適用しているので、`JScrollPane#getViewportBorderBounds()`でクリップ領域を設定し、スクロールで非表示になったセル選択が列ヘッダやスクロールバーの上に描画されないよう制限する
+- `NimbusLookAndFeel`からほかの`LookAndFeel`に切り替えた場合の不具合を回避
+-- `NimbusLookAndFeel`は`JTable`の選択背景色、選択文字色に`UIResource`ではない`DerivedColor`を設定するため、ほかの`LookAndFeel`に切り替えてもユーザー設定の色とみなされて更新されず、セル選択が`NimbusLookAndFeel`の選択背景色のまま描画される
+--- このサンプルでは`JTable#updateUI()`内で`super.updateUI()`の前に一時的な`ColorUIResource`を選択背景色、選択文字色に設定して、`LookAndFeel`の切り替え時に必ず更新されるよう修正([https://bugs.openjdk.org/browse/JDK-6788475 JDK-6788475])
+-- `JTable#updateUI()`はデフォルトセルレンダラーのUIを更新してから`JTable#setUI(...)`を実行するが、`SynthTableUI#uninstallDefaults()`はインストール時に退避した`Object`、`Number`、`Boolean`などのデフォルトセルレンダラーを元に戻すため、戻されたセルレンダラーには`SynthLabelUI`や`SynthCheckBoxUI`が残ってしまう
+--- このサンプルでは`super.updateUI()`の後で`JTable#defaultRenderersByColumnClass`に登録されたデフォルトセルレンダラーの`JComponent#updateUI()`を再度実行して回避
+
+#en{{
+- Overwrite the cell selection of `JTable` with a semi-transparent color
+    - Instead of making the cell renderers semi-transparent as in [[Make the JTable header transparent>Swing/TransparentTableHeader]], the selection background color of the `JTable` is set to fully transparent, the selection foreground color is set to the same as the foreground color, and the cell selection is painted in the `LayerUI#paint(...)` method of a `JLayer`
+        - There is no need to apply semi-transparency or borders to each cell renderer, such as `NumberRenderer`, `BooleanRenderer`, and `IconRenderer`
+    - If overriding `JTable#paintComponent(...)` instead of using `JLayer` to paint the same overlay, the `JTable` background must not be painted by setting `JTable#setOpaque(false)`
+    - When the selection of `JTable` changes, only the range of changed rows and columns is repainted and a part of the previous outline remains, so `JTable#valueChanged(...)` and `JTable#columnSelectionChanged(...)` are overridden to repaint the entire `JTable`
+        - Overriding `JTable#changeSelection(...)` only handles selection changes made by mouse clicks and the like, and does not handle changes such as `JTable#selectAll()`
+    - Since the cell selection is not painted while editing a cell, the `tableCellEditor` property is monitored to repaint the entire `JTable` when editing starts, stops, or is canceled
+- Paint an outline around the cell selection area of `JTable`
+    - As in [[Change the background drawing of selected cells in a JTable to a rounded rectangle>Swing/RoundedCellSelectionTable]], the cell selection area is split into an `Area` for each segment, and an outline is painted around each area in the `LayerUI#paint(...)` method above
+    - Since the `JLayer` is applied to the whole `JScrollPane`, a clip region is set with `JScrollPane#getViewportBorderBounds()` so that the cell selection scrolled out of view is not painted over the column header or scrollbars
+- Avoid problems after switching from `NimbusLookAndFeel` to another `LookAndFeel`
+    - `NimbusLookAndFeel` sets the selection background and foreground colors of a `JTable` to `DerivedColor`s that are not `UIResource`, so they are treated as user-defined colors and are not updated after switching to another `LookAndFeel`, and the cell selection is still painted in the selection background color of `NimbusLookAndFeel`
+        - This example sets temporary `ColorUIResource`s as the selection background and foreground colors before `super.updateUI()` in `JTable#updateUI()` so that they are always updated when the `LookAndFeel` changes ([https://bugs.openjdk.org/browse/JDK-6788475 JDK-6788475])
+    - `JTable#updateUI()` updates the UI of the default cell renderers before calling `JTable#setUI(...)`, but `SynthTableUI#uninstallDefaults()` restores the default cell renderers for `Object`, `Number`, `Boolean`, and others that it replaced at installation, so the restored cell renderers keep `SynthLabelUI` and `SynthCheckBoxUI`
+        - This example calls `JComponent#updateUI()` again on the default cell renderers registered in `JTable#defaultRenderersByColumnClass` after `super.updateUI()` to avoid this
+}}
 
 * Reference [#reference]
 - [[JTableのヘッダを透明化>Swing/TransparentTableHeader]]

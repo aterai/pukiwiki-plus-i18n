@@ -2,14 +2,21 @@
 category: swing
 folder: DividerMouseEvent
 title: JSplitPaneのDividerにJPopupMenuやMouseListenerを追加してその位置を変更する
+title-en: Add a JPopupMenu and a MouseListener to the JSplitPane divider to change its position
 tags: [JSplitPane, Divider, JPopupMenu, MouseListener]
 author: aterai
 pubdate: 2021-07-26T02:28:40+09:00
 description: JSplitPaneのDividerにJPopupMenuやMouseListenerを追加してその位置を中央、最小、最大位置に変更するためのActionを設定します。
+summary-ja: JSplitPaneのDividerにJPopupMenuやMouseListenerを追加してその位置を中央、最小、最大位置に変更するためのActionを設定します。
+summary-en: Add a JPopupMenu and a MouseListener to the divider of a JSplitPane, and set up Actions to move it to the center, minimum, or maximum position.
 image: https://drive.google.com/uc?id=1JNqfni40ogZAmYoqP76Sw3gg8BvdRMVK
 ---
 * Summary [#summary]
 `JSplitPane`の`Divider`に`JPopupMenu`や`MouseListener`を追加してその位置を中央、最小、最大位置に変更するための`Action`を設定します。
+
+#en{{
+Add a `JPopupMenu` and a `MouseListener` to the divider of a `JSplitPane`, and set up `Action`s to move it to the center, minimum, or maximum position.
+}}
 
 #download(https://drive.google.com/uc?id=1JNqfni40ogZAmYoqP76Sw3gg8BvdRMVK)
 
@@ -63,6 +70,18 @@ divider.addMouseListener(new MouseAdapter() {
 -- `BasicSplitPaneUI#getDivider()`で取得可能な`BasicSplitPaneDivider`は`Container`を継承するため、`Component#addMouseListener(...)`で`MouseListener`が使用可能
 -- マウスの左ボタンでダブルクリックすると`Divider`の位置を中央に移動する`MouseListener`を設定
 -- たとえば`Windows`環境だけ考慮すればよい場合、`JComponent#setComponentPopupMenu(...)`を使用せずに`MouseListener#mouseReleased(...)`で`if (e.isPopupTrigger()) { popup.show(divider, e.getX(), e.getY()); }`を実行して`JPopupMenu`を表示する方法もある
+
+#en{{
+- `JPopupMenu`
+    - `BasicSplitPaneDivider`, which can be obtained with `BasicSplitPaneUI#getDivider()`, does not extend `JComponent`, so `JComponent#setComponentPopupMenu(...)` cannot be used
+    - Instead, `BasicLookAndFeel.AWTEventHelper#eventDispatched(...)` handles it as a special case, getting the `JPopupMenu` from the parent component obtained with `getParent()` and displaying it
+    - Therefore, in the example above, right-clicking the divider opens the `JPopupMenu` set on its parent `JSplitPane`
+    - Right-clicking on the `Border` set on the `JSplitPane` would also open the `JPopupMenu` set on the `JSplitPane`, so `JPopupMenu#show(...)` is overridden to open the `JPopupMenu` only when the container area of the divider is clicked (this can be switched with the `JCheckBox` for testing)
+- `MouseListener`
+    - `BasicSplitPaneDivider`, which can be obtained with `BasicSplitPaneUI#getDivider()`, extends `Container`, so a `MouseListener` can be added with `Component#addMouseListener(...)`
+    - Sets a `MouseListener` that moves the divider to the center when it is double-clicked with the left mouse button
+    - If, for example, only `Windows` environments need to be considered, the `JPopupMenu` can also be displayed by executing `if (e.isPopupTrigger()) { popup.show(divider, e.getX(), e.getY()); }` in `MouseListener#mouseReleased(...)` without using `JComponent#setComponentPopupMenu(...)`
+}}
 
 * Reference [#reference]
 - [[JSplitPaneを等分割する>Swing/DividerLocation]]

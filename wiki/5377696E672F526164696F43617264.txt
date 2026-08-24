@@ -2,14 +2,21 @@
 category: swing
 folder: RadioCard
 title: JToggleButton内に選択状態を同期したJRadioButtonを描画する
+title-en: Paint a JRadioButton synchronized with the selection state inside a JToggleButton
 tags: [JToggleButton, JRadioButton, JLayer]
 author: aterai
 pubdate: 2024-11-04T06:54:59+09:00
-description: JTobbleButton内に選択状態を同期したJRadioButtonと複数行テキストを描画してRadioCardを作成します。
+description: JToggleButton内に選択状態を同期したJRadioButtonと複数行テキストを描画してRadioCardを作成します。
+summary-ja: JToggleButton内に選択状態を同期したJRadioButtonと複数行テキストを描画してRadioCardを作成します。
+summary-en: Creates a RadioCard by painting a JRadioButton synchronized with the selection state and multi-line text inside a JToggleButton.
 image: https://drive.google.com/uc?id=1tPWnvgh7N8d-190hKXGddYm9Q71HdwoN
 ---
 * Summary [#summary]
-`JTobbleButton`内に選択状態を同期した`JRadioButton`と複数行テキストを描画して`RadioCard`を作成します。
+`JToggleButton`内に選択状態を同期した`JRadioButton`と複数行テキストを描画して`RadioCard`を作成します。
+
+#en{{
+Creates a `RadioCard` by painting a `JRadioButton` synchronized with the selection state and multi-line text inside a `JToggleButton`.
+}}
 
 #download(https://drive.google.com/uc?id=1tPWnvgh7N8d-190hKXGddYm9Q71HdwoN)
 
@@ -21,21 +28,16 @@ private static Component makeRadioIconLayer(AbstractButton button) {
   Dimension d = radio.getPreferredSize();
   Insets i = button.getInsets();
   button.setMargin(new Insets(i.top, d.width, i.bottom, i.right));
-  button.setPreferredSize(button.getPreferredSize());
+  button.setPreferredSize(button.getPreferredSize()); // avoid button size shrinking
   button.setVerticalAlignment(SwingConstants.TOP);
   LayerUI<AbstractButton> layer = new LayerUI<AbstractButton>() {
     @Override public void paint(Graphics g, JComponent c) {
       super.paint(g, c);
-      if (c instanceof JLayer) {
-        AbstractButton b = (AbstractButton) ((JLayer<?>) c).getView();
-        Graphics2D g2 = (Graphics2D) g.create();
-        radio.setSelected(b.isSelected());
-        int x = i.left - d.width + 8;
-        int y = i.top + 8;
-        SwingUtilities.paintComponent(
-            g2, radio, b, x, y, d.width, d.height);
-        g2.dispose();
-      }
+      radio.setSelected(button.isSelected());
+      int x = i.left - d.width + 8;
+      int y = i.top + 8;
+      SwingUtilities.paintComponent(
+          g, radio, button, x, y, d.width, d.height);
     }
   };
   return new JLayer<>(button, layer);
@@ -43,17 +45,29 @@ private static Component makeRadioIconLayer(AbstractButton button) {
 }}
 
 * Description [#description]
-- `JTobbleButton`に`<html>`タグで複数行のテキストを設定してカードを作成
-- `JTobbleButton`に`JLayer`を設定してその左余白に`JRadioButton`を描画
--- `JTobbleButton`に`JLayer`を適用するとその高さが一行分？まで縮小してしまう？
--- `JLayer`を適用する前の推奨サイズを`JTobbleButton#setPreferredSize(...)`で設定してこれを回避
+- `JToggleButton`に`<html>`タグで複数行のテキストを設定してカードを作成
+- `JToggleButton`に`JLayer`を設定してその左余白に`JRadioButton`を描画
+-- `JToggleButton`に`JLayer`を適用するとその高さが一行分？まで縮小してしまう？
+-- `JLayer`を適用する前の推奨サイズを`JToggleButton#setPreferredSize(...)`で設定してこれを回避
 -- この回避方法は`LookAndFeel`の変更には対応していない
-- `LayerUI#paint(...)`をオーバーライドして`SwingUtilities.paintComponent(...)`で`JRadioButton`を描画しているので`JRadioButton`のクリックは親の`JTobbleButton`のクリックになる
--- `LayerUI#paint(...)`内で`radio.setSelected(toggle.isSelected())`を実行して`JRadioButton`と`JTobbleButton`の選択状態が同期するよう設定
+- `LayerUI#paint(...)`をオーバーライドして`SwingUtilities.paintComponent(...)`で`JRadioButton`を描画しているので`JRadioButton`のクリックは親の`JToggleButton`のクリックになる
+-- `LayerUI#paint(...)`内で`radio.setSelected(button.isSelected())`を実行して`JRadioButton`と`JToggleButton`の選択状態が同期するよう設定
+-- `SwingUtilities.paintComponent(...)`は内部で`Graphics`のコピーを作成して描画するので、`Graphics#create()`、`Graphics#dispose()`は不要
+
+#en{{
+- Create a card by setting multi-line text with `<html>` tags on a `JToggleButton`
+- Set a `JLayer` on the `JToggleButton` and paint a `JRadioButton` in its left margin
+    - Applying a `JLayer` to the `JToggleButton` seems to shrink its height to about a single line?
+    - This is avoided by setting the preferred size before applying the `JLayer` with `JToggleButton#setPreferredSize(...)`
+    - This workaround does not support changing the `LookAndFeel`
+- The `JRadioButton` is painted with `SwingUtilities.paintComponent(...)` by overriding `LayerUI#paint(...)`, so clicking the `JRadioButton` becomes a click on the parent `JToggleButton`
+    - `radio.setSelected(button.isSelected())` is called in `LayerUI#paint(...)` to synchronize the selection state of the `JRadioButton` with that of the `JToggleButton`
+    - `SwingUtilities.paintComponent(...)` internally creates a copy of the `Graphics` to paint with, so `Graphics#create()` and `Graphics#dispose()` are not needed
+}}
 
 * Reference [#reference]
 - [[OverlayLayoutの使用>Swing/OverlayLayout]]
--- `OverlayLayout`で`JRadioButton`と`JTobbleButton`を重ねて配置する方法もある
+-- `OverlayLayout`で`JRadioButton`と`JToggleButton`を重ねて配置する方法もある
 - [[HTMLEditorKitを適用したJEditorPaneのフォームにコンポーネントを表示する>Swing/FormViewInputComponent]]
 -- `<input type='radio' ...>`のような`html`タグで`JRadioButton`を配置する方法もある？
 - [[JRadioButtonのデフォルトアイコンをサムネイルに変更する>Swing/RadioButtonSelectedBorder]]

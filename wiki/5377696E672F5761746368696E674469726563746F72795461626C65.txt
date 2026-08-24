@@ -2,14 +2,21 @@
 category: swing
 folder: WatchingDirectoryTable
 title: JTableに指定したディレクトリへのファイル追加、削除などを表示する
+title-en: Display files added to and deleted from a specified directory in a JTable
 tags: [JTable, File, WatchService, SecondaryLoop]
 author: aterai
 pubdate: 2019-01-07T15:06:47+09:00
 description: WatchServiceを使用してディレクトリの変更を監視し、ファイルの追加削除をJTableに表示します。
+summary-ja: WatchServiceを使用してディレクトリの変更を監視し、ファイルの追加削除をJTableに表示します。
+summary-en: Use a WatchService to monitor changes to a directory and display added and deleted files in a JTable.
 image: https://drive.google.com/uc?id=1zVO0YYMG8diggVHo4BHTANeWATFiL90StA
 ---
 * Summary [#summary]
 `WatchService`を使用してディレクトリの変更を監視し、ファイルの追加削除を`JTable`に表示します。
+
+#en{{
+Use a `WatchService` to monitor changes to a directory and display added and deleted files in a `JTable`.
+}}
 
 #download(https://drive.google.com/uc?id=1zVO0YYMG8diggVHo4BHTANeWATFiL90StA)
 
@@ -118,6 +125,23 @@ public void updateTable(WatchEvent.Kind<?> kind, Path child) {
 - このサンプルアプリケーションを終了した場合:
 -- `HierarchyListener`でパネルの破棄を検出したら`WatchService`を使用しているスレッドに`interrupt()`メソッドで割り込み`InterruptedException`を発生させる
 -- `InterruptedException`をキャッチしたら`WatchService`の監視ループを抜けて`SecondaryLoop#exit()`メソッドを実行してセカンダリループも抜ける
+
+#en{{
+In the example above, a `WatchService` is started on a thread separate from the `EDT` using a `SecondaryLoop`, and changes to the temporary directory obtained with `System.getProperty("java.io.tmpdir")` are monitored.
+
+- When a temporary file is created with the `createTempFile` button:
+    - The update is obtained with the `WatchService`, and for `StandardWatchEventKinds.ENTRY_CREATE`, the `Path` is added to the `JTable` as a row
+- When a row representing a temporary file in the `JTable` is deleted from the `JPopupMenu`:
+    - The file is deleted from the temporary directory with the `Files.delete(...)` method
+        - The row is not removed from the `JTable` at this stage
+    - When the `WatchService` detects `StandardWatchEventKinds.ENTRY_DELETE`, the row representing the deleted temporary file is hidden with a `RowFilter`
+        - Removing the row with `DefaultTableModel#removeRow(...)` may cause an exception (though it may not be reproducible)
+- When a temporary file is deleted by another application:
+    - When the `WatchService` detects `StandardWatchEventKinds.ENTRY_DELETE`, the row representing the deleted temporary file is hidden with a `RowFilter`
+- When this example application is closed:
+    - When the `HierarchyListener` detects that the panel has been disposed of, the thread using the `WatchService` is interrupted with the `interrupt()` method to cause an `InterruptedException`
+    - When the `InterruptedException` is caught, the monitoring loop of the `WatchService` is exited, and the `SecondaryLoop#exit()` method is executed to exit the secondary loop as well
+}}
 
 * Reference [#reference]
 [https://docs.oracle.com/javase/tutorial/essential/io/notification.html Watching a Directory for Changes (The Java™ Tutorials > Essential Classes > Basic I/O)]

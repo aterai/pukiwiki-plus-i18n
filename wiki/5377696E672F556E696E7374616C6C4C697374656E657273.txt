@@ -2,14 +2,21 @@
 category: swing
 folder: UninstallListeners
 title: MouseListenerなどを削除してコンポーネントの入力操作を制限する
+title-en: Restrict input to a component by removing MouseListeners and other listeners
 tags: [MouseListener, MouseMotionListener, JSlider]
 author: aterai
 pubdate: 2015-10-05T00:07:30+09:00
 description: MouseListenerやMouseMotionListenerなどを削除することで、JSliderへの入力操作を制限します。
+summary-ja: MouseListenerやMouseMotionListenerなどを削除することで、JSliderへの入力操作を制限します。
+summary-en: Restricts input to a JSlider by removing its MouseListeners, MouseMotionListeners, and other listeners.
 image: https://lh3.googleusercontent.com/-R8lyg28qxOc/VhE8l7UdVnI/AAAAAAAAODQ/XDVHIbj2uyY/s800-Ic42/UninstallListeners.png
 ---
 * Summary [#summary]
 `MouseListener`や`MouseMotionListener`などを削除することで、`JSlider`への入力操作を制限します。
+
+#en{{
+Restricts input to a `JSlider` by removing its `MouseListener`s, `MouseMotionListener`s, and other listeners.
+}}
 
 #download(https://lh3.googleusercontent.com/-R8lyg28qxOc/VhE8l7UdVnI/AAAAAAAAODQ/XDVHIbj2uyY/s800-Ic42/UninstallListeners.png)
 
@@ -49,6 +56,24 @@ JSlider slider3 = new JSlider(0, 100, 50) {
 -- `MouseListener`と`MouseMotionListener`を削除
 -- キー入力は`setFocusable(false)`で無効化
 --- `InputMap`には`JComponent.WHEN_FOCUSED`で登録されているのでフォーカスがなければキー入力できない
+
+#en{{
+- `Default`
+    - Default `JSlider`
+- `JSlider#setEnabled(false)`
+    - Disables the slider with `JSlider#setEnabled(false)`
+    - The slider is grayed out, giving the user visual feedback that it is disabled
+- `BasicSliderUI#uninstallListeners(...)`
+    - Uses reflection to make the `BasicSliderUI#uninstallListeners(...)` and `BasicSliderUI#uninstallKeyboardActions(...)` methods accessible and calls them
+    - Reference: [https://community.oracle.com/threads/1360123 JSlider Problem | Oracle Community]
+    - The slider is not disabled, so the knob and other parts are not grayed out
+    - The `ComponentListener` and other listeners are also removed, so the display does not change when the slider is resized
+- `JSlider#removeMouseListener(...)`
+    - Removes the listeners obtained with `getMouseListeners()` and similar methods
+    - Removes the `MouseListener`s and `MouseMotionListener`s
+    - Disables keyboard input with `setFocusable(false)`
+        - The bindings are registered in the `InputMap` for `JComponent.WHEN_FOCUSED`, so keyboard input does not work without the focus
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/threads/1360123 JSlider Problem | Oracle Community]

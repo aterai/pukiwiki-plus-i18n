@@ -2,10 +2,13 @@
 category: swing
 folder: CheckBoxesInTableCell
 title: JTableのCellにJCheckBoxを複数配置する
+title-en: Place multiple JCheckBoxes in a JTable cell
 tags: [JTable, JCheckBox, TableCellRenderer, TableCellEditor, JPanel, InputMap, ActionMap]
 author: aterai
 pubdate: 2011-02-28T15:07:56+09:00
 description: JTableのセル中にJCheckBoxを複数個配置します。
+summary-ja: JTableのセル中にJCheckBoxを複数個配置します。
+summary-en: Place multiple JCheckBoxes within the cells of a JTable.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TWs6JY73P8I/AAAAAAAAA2M/wwrwT7R5K4k/s800/CheckBoxesInTableCell.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/03/checkboxes-in-jtable-cell.html
@@ -14,114 +17,142 @@ hreflang:
 * Summary [#summary]
 `JTable`のセル中に`JCheckBox`を複数個配置します。
 
+#en{{
+Place multiple `JCheckBox`es within the cells of a `JTable`.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TWs6JY73P8I/AAAAAAAAA2M/wwrwT7R5K4k/s800/CheckBoxesInTableCell.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class CheckBoxesPanel extends JPanel {
-  private static final String OSNAME = System.getProperty("os.name");
-  protected final String[] title = {"r", "w", "x"};
-  public JCheckBox[] buttons;
-  public CheckBoxesPanel() {
-    super();
+  // Permission symbols in "rwx" display order; bit: r -> 4, w -> 2, x -> 1
+  public static final List<String> SYMBOLS = List.of("r", "w", "x");
+  private static final Color TRANSPARENT = new Color(0x0, true);
+  private final List<JCheckBox> checkBoxes = SYMBOLS.stream()
+      .map(CheckBoxesPanel::createCheckBox)
+      .collect(Collectors.toList());
+
+  @Override public void updateUI() {
+    super.updateUI();
     setOpaque(false);
-    setBackground(new Color(0x0, true));
+    setBackground(TRANSPARENT);
     setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
-    initButtons();
   }
 
-  protected void initButtons() {
-    buttons = new JCheckBox[title.length];
-    for (int i = 0; i < buttons.length; i++) {
-      JCheckBox b = new JCheckBox(title[i]);
-      b.setOpaque(false);
-      b.setFocusable(false);
-      b.setRolloverEnabled(false);
-      b.setBackground(new Color(0x0, true));
-      buttons[i] = b;
+  private static JCheckBox createCheckBox(String symbol) {
+    JCheckBox b = new JCheckBox(symbol);
+    b.setOpaque(false);
+    b.setFocusable(false);
+    b.setRolloverEnabled(false);
+    b.setBackground(TRANSPARENT);
+    return b;
+  }
+
+  // Convert an index in SYMBOLS to its chmod bit: 0 -> 4, 1 -> 2, 2 -> 1
+  private static int getBit(int index) {
+    return 1 << (SYMBOLS.size() - 1 - index);
+  }
+
+  // Re-add the check boxes on every update to avoid ghost images on Windows Aero
+  private void initCheckBoxes() {
+    removeAll();
+    checkBoxes.forEach(b -> {
       add(b);
       add(Box.createHorizontalStrut(5));
+    });
+  }
+
+  protected void updateCheckBoxes(Object value) {
+    initCheckBoxes();
+    int mode = value instanceof Integer ? (int) value : 0;
+    for (int i = 0; i < checkBoxes.size(); i++) {
+      checkBoxes.get(i).setSelected((mode & getBit(i)) != 0);
     }
   }
 
-  protected void updateButtons(Object v) {
-    if ("Windows 7".equals(OSNAME)) { //Windows aero?
-      removeAll();
-      initButtons();
-    }
-    Integer i = (Integer) (v == null ? 0 : v);
-    buttons[0].setSelected((i & (1 << 2)) != 0);
-    buttons[1].setSelected((i & (1 << 1)) != 0);
-    buttons[2].setSelected((i & (1 << 0)) != 0);
+  protected void toggleCheckBox(int index) {
+    checkBoxes.get(index).doClick();
+  }
+
+  protected int getMode() {
+    return IntStream.range(0, checkBoxes.size())
+        .filter(i -> checkBoxes.get(i).isSelected())
+        .map(CheckBoxesPanel::getBit)
+        .reduce(0, (a, b) -> a | b);
   }
 }
 
-class CheckBoxesRenderer extends CheckBoxesPanel
-                         implements TableCellRenderer, Serializable {
-  public CheckBoxesRenderer() {
+class CheckBoxesRenderer implements TableCellRenderer {
+  private final CheckBoxesPanel renderer = new CheckBoxesPanel();
+
+  @Override public Component getTableCellRendererComponent(
+      JTable table, Object value, boolean isSelected, boolean hasFocus,
+      int row, int column) {
+    renderer.updateCheckBoxes(value);
+    return renderer;
+  }
+}
+
+class CheckBoxesEditor extends AbstractCellEditor implements TableCellEditor {
+  private final CheckBoxesPanel editor = new CheckBoxesPanel();
+
+  protected CheckBoxesEditor() {
     super();
-    setName("Table.cellRenderer");
+    ActionMap am = editor.getActionMap();
+    InputMap im = editor.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+    List<String> symbols = CheckBoxesPanel.SYMBOLS;
+    for (int i = 0; i < symbols.size(); i++) {
+      String symbol = symbols.get(i);
+      am.put(symbol, createToggleAction(i));
+      // "r" -> KeyEvent.VK_R, "w" -> KeyEvent.VK_W, "x" -> KeyEvent.VK_X
+      int keyCode = KeyEvent.getExtendedKeyCodeForChar(symbol.charAt(0));
+      im.put(KeyStroke.getKeyStroke(keyCode, 0), symbol);
+    }
   }
 
-  @Override public Component getTableCellRendererComponent(JTable table,
-      Object value, boolean isSelected, boolean hasFocus, int row, int column) {
-    updateButtons(value);
-    return this;
-  }
-
-  public static class UIResource extends CheckBoxesRenderer implements UIResource {}
-}
-
-class CheckBoxesEditor extends CheckBoxesPanel
-                       implements TableCellEditor, Serializable {
-  public CheckBoxesEditor() {
-    ActionListener al = new ActionListener() {
+  private Action createToggleAction(int index) {
+    return new AbstractAction(CheckBoxesPanel.SYMBOLS.get(index)) {
       @Override public void actionPerformed(ActionEvent e) {
+        editor.toggleCheckBox(index);
         fireEditingStopped();
       }
     };
-    ActionMap am = getActionMap();
-    for (int i = 0; i < buttons.length; i++) {
-      final JCheckBox b = buttons[i];
-      b.addActionListener(al);
-      am.put(title[i], new AbstractAction(title[i]) {
-        @Override public void actionPerformed(ActionEvent e) {
-          b.setSelected(!b.isSelected());
-          fireEditingStopped();
-        }
-      });
-    }
-    InputMap im = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
-    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, 0), title[0]);
-    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_W, 0), title[1]);
-    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_X, 0), title[2]);
   }
 
-  @Override public Component getTableCellEditorComponent(JTable table,
-        Object value, boolean isSelected, int row, int column) {
-    updateButtons(value);
-    return this;
+  @Override public Component getTableCellEditorComponent(
+      JTable table, Object value, boolean isSelected,
+      int row, int column) {
+    editor.updateCheckBoxes(value);
+    return editor;
   }
 
   @Override public Object getCellEditorValue() {
-    int i = 0;
-    if (buttons[0].isSelected()) i |= 1 << 2;
-    if (buttons[1].isSelected()) i |= 1 << 1;
-    if (buttons[2].isSelected()) i |= 1 << 0;
-    return i;
+    return editor.getMode();
   }
-
-  // Copied from AbstractCellEditor
-  protected EventListenerList listenerList = new EventListenerList();
-  transient protected ChangeEvent changeEvent = null;
-  // ...
+}
 }}
 
 * Description [#description]
-- `JTable`のセル内に`3`つの`JCheckBox`を配置した`JPanel`を作成
--- この`JPanel`を`CellRenderer`用と`CellEditor`用として別々に使用
+- `JTable`のセル内に`3`つの`JCheckBox`を配置した`JPanel`(`CheckBoxesPanel`)を作成
+-- この`JPanel`を`CellRenderer`用と`CellEditor`用として別々にインスタンス化して使用
+-- `JCheckBox`は`rwx`の表示順で`List`に保持し、そのインデックスから`chmod`で使用するビット(`4`、`2`、`1`)を算出
+- モデルの値は`Integer`のビットフラグで、`CellEditor`から値を取得する`getMode()`メソッドは選択中の`JCheckBox`に対応するビットの論理和を返す
 - `JCheckBox`をマウスでクリックすると直下にある`JCheckBox`の選択状態のみ更新
-- 編集中にカラムヘッダの移動やリサイズ(`JFrame`などのリサイズに連動)などが発生してもチェックした内容がリセットされないように`CellEditor`のチェックボックスがクリックされたら`fireEditingStopped()`メソッドを呼び出して編集を終了し更新を確定する
+- 編集中にカラムヘッダの移動やリサイズ(`JFrame`などのリサイズに連動)などが発生してもチェックした内容がリセットされないように、`CellEditor`ではKBD{R}、KBD{W}、KBD{X}キーで`JCheckBox`をトグルしたあと`fireEditingStopped()`メソッドを呼び出して編集を終了し更新を確定する
+-- `KeyStroke`は各`JCheckBox`の記号(`r`、`w`、`x`)から`KeyEvent.getExtendedKeyCodeForChar(...)`で取得
+- `Windows`環境で`Aero`効果を有効にしている場合に残像が表示されることがあるため、値を更新するたびに`JCheckBox`を`JPanel`から一旦削除して追加し直す
+
+#en{{
+- Create a `JPanel` (`CheckBoxesPanel`) that lays out three `JCheckBox`es in a `JTable` cell
+-- Separate instances of this `JPanel` are used for the `CellRenderer` and the `CellEditor`
+-- The `JCheckBox`es are kept in a `List` in `rwx` display order, and the bit used by `chmod` (`4`, `2`, `1`) is derived from each index
+- The model value is an `Integer` bit flag, and the `getMode()` method, which supplies the `CellEditor` value, returns the bitwise OR of the bits of the selected `JCheckBox`es
+- Clicking a `JCheckBox` with the mouse updates only the selection state of the `JCheckBox` under the cursor
+- To prevent the checked state from being reset when a column header is moved or resized (for example, in response to a `JFrame` resize) during editing, the `CellEditor` toggles a `JCheckBox` with the KBD{R}, KBD{W}, or KBD{X} key and then calls `fireEditingStopped()` to end editing and commit the update
+-- Each `KeyStroke` is obtained from the symbol of the `JCheckBox` (`r`, `w`, `x`) via `KeyEvent.getExtendedKeyCodeForChar(...)`
+- Because ghost images may appear on `Windows` when the `Aero` effect is enabled, the `JCheckBox`es are removed from and re-added to the `JPanel` every time the value is updated
+}}
 
 * Reference [#reference]
 - [[JTableのセル中にJRadioButtonを配置>Swing/RadioButtonsInTableCell]]

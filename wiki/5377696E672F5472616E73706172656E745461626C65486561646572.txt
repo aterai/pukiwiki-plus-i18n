@@ -2,10 +2,13 @@
 category: swing
 folder: TransparentTableHeader
 title: JTableのヘッダを透明化
+title-en: Make the JTable header transparent
 tags: [JTable, JTableHeader, Transparent, JScrollPane, JViewport, TableCellRenderer, TableCellEditor]
 author: aterai
 pubdate: 2011-04-04T16:49:46+09:00
 description: JTableのヘッダ背景、セル間の垂直罫線を非表示にします。
+summary-ja: JTableのヘッダ背景、セル間の垂直罫線を非表示にします。
+summary-en: This hides the header background and vertical gridlines between cells in the JTable.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TZl3Ci_GNnI/AAAAAAAAA40/wSbo6ySTlz0/s800/TransparentTableHeader.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/04/transparent-jtableheader.html
@@ -14,25 +17,35 @@ hreflang:
 * Summary [#summary]
 `JTable`のヘッダ背景、セル間の垂直罫線を非表示にします。
 
+#en{{
+This hides the header background and vertical gridlines between cells in the `JTable`.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TZl3Ci_GNnI/AAAAAAAAA40/wSbo6ySTlz0/s800/TransparentTableHeader.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class TransparentHeader extends JLabel implements TableCellRenderer {
-  private final Border b = BorderFactory.createCompoundBorder(
+class TransparentHeaderRenderer implements TableCellRenderer {
+  private final CompoundBorder border = BorderFactory.createCompoundBorder(
       BorderFactory.createMatteBorder(0, 0, 1, 0, Color.BLACK),
       BorderFactory.createEmptyBorder(2, 2, 1, 2));
   private final Color alphaZero = new Color(0x0, true);
-  @Override public Component getTableCellRendererComponent(
-      JTable table, Object value, boolean isSelected, boolean hasFocus,
-      int row, int column) {
-    this.setText(Objects.toString(value, ""));
-    this.setHorizontalAlignment(SwingConstants.CENTER);
-    this.setOpaque(false);
-    this.setBackground(alphaZero);
-    this.setForeground(Color.BLACK);
-    this.setBorder(b);
-    return this;
+  private final TableCellRenderer renderer = new DefaultTableCellRenderer();
+
+  @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+    Component c = renderer.getTableCellRendererComponent(
+        table, value, isSelected, hasFocus, row, column);
+    // DefaultTableCellRenderer has already set the text (null is shown as an empty string),
+    // but it resets the colors and the border on every call, so override them here
+    if (c instanceof JLabel) {
+      JLabel l = (JLabel) c;
+      l.setHorizontalAlignment(SwingConstants.CENTER);
+      l.setOpaque(false);
+      l.setBackground(alphaZero);
+      l.setForeground(Color.BLACK);
+      l.setBorder(border);
+    }
+    return c;
   }
 }
 }}
@@ -40,17 +53,34 @@ class TransparentHeader extends JLabel implements TableCellRenderer {
 * Description [#description]
 - `JTableHeader`
 -- `JTableHeader`とヘッダセルレンダラーの背景を透明:`setOpaque(false)`、かつ背景色:`Color(0x0, true)`に設定
+-- `DefaultTableCellRenderer`は呼び出されるたびに文字色、背景色、縁を`JTable`の設定でリセットするので、ヘッダセルレンダラーでは毎回これらを上書きしている
 - `JTable`、`JScrollPane`(`Viewport`、`ColumnHeader`)の背景も透明:`setOpaque(false)`、かつ背景色:`Color(0x0, true)`に設定
 -- 背景パターンは`JScrollPane#paintComponent(...)`をオーバーライドして描画
 --- [[JTableを半透明にする>Swing/TransparentTable]]は`JViewport#paintComponent(...)`をオーバーライド
 - `VerticalLine`
--- セル間の垂直線を`table.setShowVerticalLines(false)`で非表示に設定 
+-- セル間の垂直線を`table.setShowVerticalLines(false)`で非表示に設定
 -- セル間の幅を`table.setIntercellSpacing(new Dimension(0, 1))`で`0`に設定して選択時に罫線の跡を非表示化
 - `Boolean.class`の`DefaultRenderer`
 -- 透明化した`BooleanCellRenderer`や`BooleanCellEditor`を設定
 - 注:
--- `ColumnHeader`には`scroll.setColumnHeader(new JViewport())`のように適当な空
-`JViewport`などを設定しておかないと`NullPointerException`が発生する
+-- `ColumnHeader`には`scroll.setColumnHeader(new JViewport())`のように適当な空の`JViewport`などを設定しておかないと`NullPointerException`が発生する
+
+#en{{
+- `JTableHeader`
+    - Make the `JTableHeader` and its header cell renderer transparent with `setOpaque(false)` and set their background color to `Color(0x0, true)`
+    - Since `DefaultTableCellRenderer` resets the foreground color, background color and border to the `JTable` settings each time it is called, the header cell renderer overrides them on every call
+- Also make the `JTable` and `JScrollPane` (`Viewport`, `ColumnHeader`) transparent with `setOpaque(false)` and set their background color to `Color(0x0, true)`
+    - The background pattern is painted by overriding `JScrollPane#paintComponent(...)`
+        - [[JTableを半透明にする>Swing/TransparentTable]] overrides `JViewport#paintComponent(...)` instead
+- `VerticalLine`
+    - Hide the vertical gridlines between cells with `table.setShowVerticalLines(false)`
+    - Set the horizontal spacing between cells to `0` with `table.setIntercellSpacing(new Dimension(0, 1))` to hide the traces of the gridlines when rows are selected
+- `DefaultRenderer` for `Boolean.class`
+    - Set a transparent `BooleanCellRenderer` and `BooleanCellEditor`
+- Note:
+    - A `NullPointerException` is thrown unless an empty `JViewport` or similar is set to the `ColumnHeader`, as in `scroll.setColumnHeader(new JViewport())`
+}}
+
 #code{{
 scroll.setOpaque(false);
 scroll.setBackground(alphaZero);
@@ -61,9 +91,36 @@ scroll.getColumnHeader().setOpaque(false);
 scroll.getColumnHeader().setBackground(alphaZero);
 }}
 
--- レンダラーとして使用している`JCheckBox`の揃えを`updateUI()`メソッドをオーバーライドして`setHorizontalAlignment(SwingConstants.CENTER)`で中央に変更していたが無効になっている？
---- 何時からなのか不明
---- `getTableCellRendererComponent(...)`中で`setHorizontalAlignment(SwingConstants.CENTER)`を毎回設定して回避
+-- レンダラーとして使用している`JCheckBox`の揃えを`updateUI()`メソッドをオーバーライドして`setHorizontalAlignment(SwingConstants.CENTER)`で中央に変更しても無効になる
+--- `JCheckBox`のコンストラクタは`updateUI()`の実行後に`setHorizontalAlignment(LEADING)`を呼び出すため、`updateUI()`内での設定は上書きされる
+--- このサンプルではレンダラーのコンストラクタ内で`setHorizontalAlignment(SwingConstants.CENTER)`を設定して回避
+
+#en{{
+- Overriding the `updateUI()` method of the `JCheckBox` used as a renderer and calling `setHorizontalAlignment(SwingConstants.CENTER)` there does not center it
+    - The `JCheckBox` constructor calls `setHorizontalAlignment(LEADING)` after `updateUI()`, so the setting in `updateUI()` is overwritten
+    - This sample avoids the problem by calling `setHorizontalAlignment(SwingConstants.CENTER)` in the constructor of the renderer
+}}
+
+#code{{
+class TranslucentBooleanRenderer implements TableCellRenderer {
+  private final JCheckBox renderer = new JCheckBox() {
+    @Override public void updateUI() {
+      super.updateUI();
+      // Note: setHorizontalAlignment(...) here is useless at construction time, because
+      // the JCheckBox constructor calls setHorizontalAlignment(LEADING) after updateUI()
+      setBorderPainted(true);
+      setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
+      setOpaque(false);
+    }
+    // ...
+  };
+
+  protected TranslucentBooleanRenderer() {
+    renderer.setHorizontalAlignment(SwingConstants.CENTER);
+  }
+  // ...
+}
+}}
 
 * Reference [#reference]
 - [[JTableを半透明にする>Swing/TransparentTable]]

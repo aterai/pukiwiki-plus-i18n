@@ -2,10 +2,13 @@
 category: swing
 folder: ScrollableWrapLayout
 title: JPanelの子コンポーネントを水平方向で折り返す
+title-en: Wrap JPanel child components horizontally
 tags: [JPanel, FlowLayout, JScrollPane, LayoutManager]
 author: aterai
 pubdate: 2019-09-09T15:09:05+09:00
 description: JPanelに配置した子コンポーネントを水平方向で折り返し、またそれらの水平間隔を動的に均等になるよう拡大します。
+summary-ja: JPanelに配置した子コンポーネントを水平方向で折り返し、またそれらの水平間隔を動的に均等になるよう拡大します。
+summary-en: Wrap child components placed in a JPanel horizontally and dynamically expand the horizontal gaps between them evenly.
 image: https://drive.google.com/uc?id=1Dnd-KMM4YnctkKvawDVGeCtPqD1fZfEO
 hreflang:
     href: https://java-swing-tips.blogspot.com/2019/10/wraps-jpanel-child-components.html
@@ -14,60 +17,90 @@ hreflang:
 * Summary [#summary]
 `JPanel`に配置した子コンポーネントを水平方向で折り返し、またそれらの水平間隔を動的に均等になるよう拡大します。
 
+#en{{
+Wrap child components placed in a `JPanel` horizontally and dynamically expand the horizontal gaps between them evenly.
+}}
+
 #download(https://drive.google.com/uc?id=1Dnd-KMM4YnctkKvawDVGeCtPqD1fZfEO)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ScrollableWrapLayout extends FlowLayout {
-  private final int fixedHorizontalGap;
+  private final int minHorizontalGap;
 
-  protected ScrollableWrapLayout(int align, int hgap, int vgap) {
-    super(align, hgap, vgap);
-    fixedHorizontalGap = hgap;
+  protected ScrollableWrapLayout(int hgap, int vgap) {
+    super(LEADING, hgap, vgap);
+    minHorizontalGap = hgap;
   }
 
-  private int getPreferredHorizontalGap(Container target) {
+  // Assuming all child components have the same preferred size, divide the
+  // remaining space of the first row evenly among the n + 1 gaps
+  // (including the left and right margins) of the n components in the row.
+  private int getPreferredHorizontalGap(Container target, int width) {
     Insets insets = target.getInsets();
+    int availableWidth = width - insets.left - insets.right;
+    int usedWidth = minHorizontalGap;
     int columns = 0;
-    int width = target.getWidth();
-    if (target.getParent() instanceof JViewport) {
-      width = target.getParent().getBounds().width;
-    }
-    width -= insets.left + insets.right + fixedHorizontalGap * 2;
-    for (int i = 0; i < target.getComponentCount(); i++) {
-      Component m = target.getComponent(i);
-      if (m.isVisible()) {
-        Dimension d = m.getPreferredSize();
-        if (width - d.width - fixedHorizontalGap < 0) {
-          columns = i;
+    // If all components fit in a single row, keep the minimum gap
+    int gap = minHorizontalGap;
+    for (Component c : target.getComponents()) {
+      if (c.isVisible()) {
+        int w = c.getPreferredSize().width;
+        if (columns > 0 && usedWidth + w + minHorizontalGap > availableWidth) {
+          // The components wrap, so expand the gaps of the first row
+          int componentsWidth = usedWidth - minHorizontalGap * (columns + 1);
+          gap = Math.max(minHorizontalGap, (availableWidth - componentsWidth) / (columns + 1));
           break;
         }
-        width -= d.width + fixedHorizontalGap;
+        usedWidth += w + minHorizontalGap;
+        columns++;
       }
     }
-    return fixedHorizontalGap + width / columns;
+    return gap;
   }
 
   @Override public void layoutContainer(Container target) {
-    setHgap(getPreferredHorizontalGap(target));
+    setHgap(getPreferredHorizontalGap(target, target.getWidth()));
     super.layoutContainer(target);
   }
 
+  @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   @Override public Dimension preferredLayoutSize(Container target) {
-    Dimension dim = super.preferredLayoutSize(target);
     synchronized (target.getTreeLock()) {
-      if (target.getParent() instanceof JViewport) {
-        dim.width = target.getParent().getBounds().width;
-        for (int i = 0; i < target.getComponentCount(); i++) {
-          Component m = target.getComponent(i);
-          if (m.isVisible()) {
-            Dimension d = m.getPreferredSize();
-            dim.height = Math.max(dim.height, d.height + m.getY());
-          }
-        }
-      }
-      return dim;
+      Container parent = target.getParent();
+      return parent instanceof JViewport
+          ? getWrappedLayoutSize(target, parent.getWidth())
+          : super.preferredLayoutSize(target);
     }
+  }
+
+  // Calculate the wrapped height for the viewport width in the same way as
+  // FlowLayout#layoutContainer(...), instead of using the positions of the
+  // previous layout, which are stale after resizing.
+  private Dimension getWrappedLayoutSize(Container target, int width) {
+    int hgap = getPreferredHorizontalGap(target, width);
+    int vgap = getVgap();
+    Insets insets = target.getInsets();
+    int maxWidth = width - insets.left - insets.right - hgap * 2;
+    int height = insets.top + insets.bottom + vgap;
+    int x = 0;
+    int rowHeight = 0;
+    for (Component c : target.getComponents()) {
+      if (c.isVisible()) {
+        Dimension d = c.getPreferredSize();
+        if (x > 0 && x + d.width > maxWidth) {
+          height += rowHeight + vgap;
+          x = 0;
+          rowHeight = 0;
+        }
+        x += (x > 0 ? hgap : 0) + d.width;
+        rowHeight = Math.max(rowHeight, d.height);
+      }
+    }
+    if (rowHeight > 0) {
+      height += rowHeight + vgap;
+    }
+    return new Dimension(width, height);
   }
 }
 }}
@@ -78,9 +111,28 @@ class ScrollableWrapLayout extends FlowLayout {
 -- 水平方向に`JPanel`が拡張されて水平`ScrollBar`が表示される
 - 下: `ScrollableWrapPanel` + `ScrollableWrapLayout`
 -- `JPanel`に`Scrollable`を実装する`ScrollableWrapPanel`を作成し、これに`FlowLayout#preferredLayoutSize(...)`などをオーバーライドする`ScrollableWrapLayout`を設定して`JScrollPane`に配置
+-- `Scrollable#getScrollableTracksViewportWidth()`が`true`を返すので`ScrollableWrapPanel`の幅は`JViewport`の幅に固定され、子コンポーネントは水平方向で折り返される
+-- `FlowLayout#preferredLayoutSize(...)`をオーバーライドし、`JViewport`の幅で`FlowLayout#layoutContainer(...)`と同じ手順で折り返した場合の行数から推奨の高さを計算
+--- 前回のレイアウト結果の子コンポーネント位置は使用しないので、リサイズ直後でも正しい高さになる
 -- `ScrollableWrapPanel`の子コンポーネント間の水平間隔を親のリサイズに応じて動的・均等に拡大するよう`FlowLayout#layoutContainer(...)`メソッドをオーバーライド
---- 最小値は初期水平間隔
+--- 先頭行の余白を左右端を含めた「子コンポーネント数 + `1`」個の間隔に均等に分配する
+--- 最小値は初期水平間隔で、すべての子コンポーネントが`1`行に収まる場合は拡大しない
 --- 子コンポーネントはすべて同じ推奨サイズと想定
+
+#en{{
+- Top: `JPanel` + `FlowLayout`
+    - Set a `FlowLayout` to a default `JPanel` and place it in a `JScrollPane`
+    - The `JPanel` expands horizontally and a horizontal `ScrollBar` is displayed
+- Bottom: `ScrollableWrapPanel` + `ScrollableWrapLayout`
+    - Create a `ScrollableWrapPanel` that extends `JPanel` and implements `Scrollable`, set a `ScrollableWrapLayout` that overrides `FlowLayout#preferredLayoutSize(...)` and other methods, and place it in a `JScrollPane`
+    - Since `Scrollable#getScrollableTracksViewportWidth()` returns `true`, the width of the `ScrollableWrapPanel` is fixed to the width of the `JViewport` and the child components wrap horizontally
+    - Override `FlowLayout#preferredLayoutSize(...)` to calculate the preferred height from the number of rows obtained by wrapping at the `JViewport` width in the same way as `FlowLayout#layoutContainer(...)`
+        - The child component positions of the previous layout are not used, so the height is correct even immediately after resizing
+    - Override `FlowLayout#layoutContainer(...)` to dynamically and evenly expand the horizontal gaps between the child components of the `ScrollableWrapPanel` according to the resizing of the parent
+        - The remaining space of the first row is evenly distributed among the "number of child components + 1" gaps, including the left and right edges
+        - The minimum is the initial horizontal gap, and the gaps are not expanded if all child components fit in a single row
+        - Assumes that all child components have the same preferred size
+}}
 
 * Reference [#reference]
 - [[JListのアイテムを範囲指定で選択>Swing/RubberBanding]]

@@ -2,14 +2,21 @@
 category: swing
 folder: VerticalMenuBar
 title: JMenuBarのレイアウトを変更して垂直方向にJMenuを配置する
+title-en: Change the layout of a JMenuBar to arrange JMenus vertically
 tags: [JMenuBar, LayoutManager, BoxLayout, JMenu, JPopupMenu]
 author: aterai
 pubdate: 2024-07-15T05:50:16+09:00
 description: JMenuBarのレイアウトを垂直BoxLayoutに変更してJMenuを垂直方向に並べて配置するサイドバーを作成します。
+summary-ja: JMenuBarのレイアウトを垂直BoxLayoutに変更してJMenuを垂直方向に並べて配置するサイドバーを作成します。
+summary-en: Changes the layout of a JMenuBar to a vertical BoxLayout to create a sidebar with JMenus arranged vertically.
 image: https://drive.google.com/uc?id=1VnITMJfQEzvdh732gTpWAwrSRpBGKkYF
 ---
 * Summary [#summary]
 `JMenuBar`のレイアウトを垂直`BoxLayout`に変更して`JMenu`を垂直方向に並べて配置するサイドバーを作成します。
+
+#en{{
+Changes the layout of a `JMenuBar` to a vertical `BoxLayout` to create a sidebar with `JMenu`s arranged vertically.
+}}
 
 #download(https://drive.google.com/uc?id=1VnITMJfQEzvdh732gTpWAwrSRpBGKkYF)
 
@@ -24,27 +31,7 @@ JMenuBar menuBar = new JMenuBar() {
   }
 };
 initMenuBar(menuBar);
-MenuListener listener = new MenuListener() {
-  @Override public void menuSelected(MenuEvent e) {
-    Object src = e.getSource();
-    if (src instanceof JMenu && ((JMenu) src).isTopLevelMenu()) {
-      EventQueue.invokeLater(() -> {
-        JMenu menu = (JMenu) src;
-        Point loc = menu.getLocationOnScreen();
-        loc.x += menu.getWidth();
-        menu.getPopupMenu().setLocation(loc);
-      });
-    }
-  }
-
-  @Override public void menuDeselected(MenuEvent e) {
-    // Do nothing
-  }
-
-  @Override public void menuCanceled(MenuEvent e) {
-    // Do nothing
-  }
-};
+MenuListener listener = new VerticalMenuListener();
 for (MenuElement m : menuBar.getSubElements()) {
   if (m instanceof JMenu) {
     JMenu menu = (JMenu) m;
@@ -54,6 +41,33 @@ for (MenuElement m : menuBar.getSubElements()) {
     menu.setMaximumSize(d);
   }
 }
+// ...
+class VerticalMenuListener implements MenuListener {
+  @Override public void menuSelected(MenuEvent e) {
+    Object src = e.getSource();
+    if (src instanceof JMenu && ((JMenu) src).isTopLevelMenu()) {
+      JMenu menu = (JMenu) src;
+      // Relocate the popup after BasicMenuUI has shown it below the menu
+      EventQueue.invokeLater(() -> {
+        // getLocationOnScreen() throws IllegalComponentStateException
+        // if the menu is no longer showing when this deferred task runs
+        if (menu.isShowing()) {
+          Point loc = menu.getLocationOnScreen();
+          loc.x += menu.getWidth();
+          menu.getPopupMenu().setLocation(loc);
+        }
+      });
+    }
+  }
+
+  @Override public void menuDeselected(MenuEvent e) {
+    /* Do nothing */
+  }
+
+  @Override public void menuCanceled(MenuEvent e) {
+    /* Do nothing */
+  }
+}
 }}
 
 * Description [#description]
@@ -61,9 +75,21 @@ for (MenuElement m : menuBar.getSubElements()) {
 -- [[BoxLayoutでリスト状に並べる>Swing/ComponentList]]
 -- `JSeparator`などを使用せず、縦`JMenuBar`のすべての子`Component`の高さが同じでよい場合は、`JMenuBar#setLayout(new GridLayout(0, 1))`で`JMenuBar`のレイアウトを行数指定なしで`1`列のグリッドに変更する方法もある
 - `JMenuBar`の子`MenuElement`でトップレベル`JMenu`を`JMenuBar#getSubElements()`で取得し、その`JMenu`が開く`JPopupMenu`の表示位置を修正する`MenuListener`を追加
--- このサンプルでは`MenuListener#menuSelected(MenuEvent)`で親フレームの左側に配置された場合を想定して`JMenuBar`の幅だけ`x`座標を右に移動
+-- このサンプルでは`JMenuBar`が親フレームの左側に配置された場合を想定し、`MenuListener#menuSelected(MenuEvent)`内の`EventQueue.invokeLater(...)`で`JPopupMenu`の表示位置を`JMenu`の右上に移動
+-- `JPopupMenu`が非表示になるなどで`JMenu`が画面に表示されていない場合、`JMenu#getLocationOnScreen()`は`IllegalComponentStateException`をスローするので`JMenu#isShowing()`で確認してから位置を修正
 -- [[JToolBar内にJMenuBarを配置して分離・移動可能に設定する>Swing/FloatableMenuBar]]
 -- トップレベル`JMenu`以外は表示位置の修正は不要
+
+#en{{
+- Change the layout of the `JMenuBar` from a horizontal `BoxLayout` to a vertical `BoxLayout` with `JMenuBar#setLayout(new BoxLayout(this, BoxLayout.Y_AXIS))`
+    - [[BoxLayoutでリスト状に並べる>Swing/ComponentList]]
+    - If no `JSeparator` or similar is used and all child `Component`s of the vertical `JMenuBar` can have the same height, the layout can also be changed to a single-column grid with an unspecified number of rows with `JMenuBar#setLayout(new GridLayout(0, 1))`
+- Get the top-level `JMenu`s among the child `MenuElement`s of the `JMenuBar` with `JMenuBar#getSubElements()`, and add a `MenuListener` that corrects the location of the `JPopupMenu` opened by each `JMenu`
+    - This example assumes that the `JMenuBar` is placed on the left side of the parent frame, and moves the `JPopupMenu` to the upper right corner of the `JMenu` using `EventQueue.invokeLater(...)` in `MenuListener#menuSelected(MenuEvent)`
+    - If the `JMenu` is not showing on the screen, for example because the `JPopupMenu` has already been closed, `JMenu#getLocationOnScreen()` throws an `IllegalComponentStateException`, so the location is corrected only after checking `JMenu#isShowing()`
+    - [[JToolBar内にJMenuBarを配置して分離・移動可能に設定する>Swing/FloatableMenuBar]]
+    - Menus other than top-level `JMenu`s do not need their location corrected
+}}
 
 * Reference [#reference]
 - [[JTreeとCardLayoutでサイドメニューを作成する>Swing/VerticalNavigationMenu]]

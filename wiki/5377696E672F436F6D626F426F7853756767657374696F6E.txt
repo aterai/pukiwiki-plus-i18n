@@ -2,26 +2,34 @@
 category: swing
 folder: ComboBoxSuggestion
 title: JComboBoxで候補一覧を表示
+title-en: Display a list of candidates using JComboBox
 tags: [JComboBox, KeyListener, JPopupMenu]
 author: aterai
 pubdate: 2004-12-06T09:47:32+09:00
-description: JComboBoxに入力候補の一覧表示機能(補完機能、コードアシスト、コンテンツアシスト)を追加します。
+description: JComboBoxに入力候補の一覧表示機能を追加します。
+summary-ja: JComboBoxに入力候補の一覧表示機能を追加します。
+summary-en: This adds a feature to display a list of suggested inputs to the JComboBox.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTJwW_1EoI/AAAAAAAAAU4/ENqthfUJCsc/s800/ComboBoxSuggestion.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2009/01/create-auto-suggest-jcombobox.html
     lang: en
 ---
 * Summary [#summary]
-`JComboBox`に入力候補の一覧表示機能(補完機能、コードアシスト、コンテンツアシスト)を追加します。
+`JComboBox`に入力候補の一覧表示機能を追加します。
+
+#en{{
+This adds a feature to display a list of suggested inputs to the `JComboBox`.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTJwW_1EoI/AAAAAAAAAU4/ENqthfUJCsc/s800/ComboBoxSuggestion.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 String[] array = {
-    "aaaa", "aaaabbb", "aaaabbbcc", "aaaabbbccddd",
-    "abcde", "abefg", "bbb1", "bbb12"};
-JComboBox combo = new JComboBox(array);
+    "1111", "1111222", "111122233", "111122233444",
+    "12345", "67890", "55551", "555512",
+};
+JComboBox<String> combo = new JComboBox<>(array);
 combo.setEditable(true);
 combo.setSelectedIndex(-1);
 JTextField field = (JTextField) combo.getEditor().getEditorComponent();
@@ -34,71 +42,78 @@ class ComboKeyHandler extends KeyAdapter {
   private final List<String> list = new ArrayList<>();
   private boolean shouldHide;
 
-  public ComboKeyHandler(JComboBox<String> combo) {
+  protected ComboKeyHandler(JComboBox<String> combo) {
     super();
     this.comboBox = combo;
-    for (int i = 0; i < comboBox.getModel().getSize(); i++) {
+    for (int i = 0; i < comboBox.getItemCount(); i++) {
       list.add(comboBox.getItemAt(i));
     }
-  }
-
-  @Override public void keyTyped(final KeyEvent e) {
-    EventQueue.invokeLater(new Runnable() {
-      @Override public void run() {
-        String text = ((JTextField) e.getComponent()).getText();
-        ComboBoxModel<String> m;
-        if (text.isEmpty()) {
-          String[] array = list.toArray(new String[list.size()]);
-          m = new DefaultComboBoxModel<String>(array);
-          setSuggestionModel(comboBox, m, "");
-          comboBox.hidePopup();
-        } else {
-          m = getSuggestedModel(list, text);
-          if (m.getSize() == 0 || shouldHide) {
-            comboBox.hidePopup();
-          } else {
-            setSuggestionModel(comboBox, m, text);
-            comboBox.showPopup();
-          }
-        }
-      }
-    });
   }
 
   @Override public void keyPressed(KeyEvent e) {
     JTextField textField = (JTextField) e.getComponent();
     String text = textField.getText();
-    shouldHide = false;
     switch (e.getKeyCode()) {
-    case KeyEvent.VK_RIGHT:
-      for (String s : list) {
-        if (s.startsWith(text)) {
-          textField.setText(s);
-          return;
+      case KeyEvent.VK_RIGHT:
+        for (String s : list) {
+          if (s.startsWith(text)) {
+            textField.setText(s);
+            break;
+          }
         }
-      }
-      break;
-    case KeyEvent.VK_ENTER:
-      if (!list.contains(text)) {
-        list.add(text);
-        Collections.sort(list);
-        setSuggestionModel(comboBox, getSuggestedModel(list, text), text);
-      }
-      shouldHide = true;
-      break;
-    case KeyEvent.VK_ESCAPE:
-      shouldHide = true;
-      break;
-    default:
-      break;
+        shouldHide = false;
+        break;
+      case KeyEvent.VK_ENTER:
+        // Do not add an empty string as a candidate
+        if (!text.isEmpty() && !list.contains(text)) {
+          list.add(text);
+          list.sort(Comparator.naturalOrder());
+          setSuggestionModel(comboBox, getSuggestedModel(list, text), text);
+        }
+        shouldHide = true;
+        break;
+      case KeyEvent.VK_ESCAPE:
+        shouldHide = true;
+        break;
+      default:
+        shouldHide = false;
+        break;
+    }
+    textField.repaint();
+  }
+
+  @Override public void keyTyped(KeyEvent e) {
+    Component c = e.getComponent();
+    if (c instanceof JTextField) {
+      JTextField textField = (JTextField) c;
+      // The typed character is not yet inserted into the document at this point
+      EventQueue.invokeLater(() -> updateSuggestions(textField.getText()));
     }
   }
 
-  private static void setSuggestionModel(
-      JComboBox<String> comboBox, ComboBoxModel<String> mdl, String str) {
-    comboBox.setModel(mdl);
-    comboBox.setSelectedIndex(-1);
-    ((JTextField) comboBox.getEditor().getEditorComponent()).setText(str);
+  private void updateSuggestions(String text) {
+    if (text.isEmpty()) {
+      ComboBoxModel<String> m = new DefaultComboBoxModel<>(list.toArray(new String[0]));
+      setSuggestionModel(comboBox, m, "");
+      comboBox.hidePopup();
+    } else {
+      ComboBoxModel<String> m = getSuggestedModel(list, text);
+      if (m.getSize() == 0 || shouldHide) {
+        comboBox.hidePopup();
+      } else {
+        setSuggestionModel(comboBox, m, text);
+        comboBox.showPopup();
+      }
+    }
+  }
+
+  private static <E> void setSuggestionModel(JComboBox<E> cbx, ComboBoxModel<E> m, E value) {
+    cbx.setModel(m);
+    cbx.setSelectedIndex(-1);
+    Component editor = cbx.getEditor().getEditorComponent();
+    if (editor instanceof JTextField) {
+      ((JTextField) editor).setText(Objects.toString(value));
+    }
   }
 
   private static ComboBoxModel<String> getSuggestedModel(List<String> list, String text) {
@@ -121,26 +136,51 @@ class ComboKeyHandler extends KeyAdapter {
 - KBD{Esc}キー
 -- ポップアップ非表示
 - KBD{Right}キー
--- 補完
+-- 入力文字列で始まる最初の候補で補完
 - KBD{Enter}キー
--- 選択、または追加
+-- 選択、または候補一覧に存在しない文字列を追加(空文字列は追加しない)
 - 文字入力
--- 候補をポップアップ
+-- 入力文字列で始まる候補をポップアップ表示
 
 ----
 - `JComboBox#showPopup()`と`JComboBox#hidePopup()`を使って候補のポップアップメニュー表示を制御
 -- 候補を表示するとき`JComboBox#setSelectedIndex(-1)`で項目の選択を一旦クリアしないと動作がおかしくなる場合がある
+- `KeyListener#keyTyped(...)`の時点では入力文字がまだ`Document`に反映されていないので、`EventQueue.invokeLater(...)`で候補の更新を遅延実行している
 
 ----
 - `JComboBox`ではなく`SwingSet3`の[http://java.net/projects/swingset3/sources/svn/content/trunk/SwingSet3/src/com/sun/swingset3/demos/textfield/JHistoryTextField.java JHistoryTextField.java] のように`JTextField`+`JPopupMenu`を使用することも可能だが、画面の下側で候補数が変更された場合の`JPopupMenu`の位置更新が面倒
 - 以下のように`ArrowButton`を非表示にして`JTextField`風に見せかける方法もある
 
+#en{{
+This example supports the following key operations:
+
+- KBD{Up}, KBD{Down} keys
+    - Show the popup
+- KBD{Esc} key
+    - Hide the popup
+- KBD{Right} key
+    - Complete the input with the first candidate that starts with the entered text
+- KBD{Enter} key
+    - Select an item, or add a string that is not in the candidate list (an empty string is not added)
+- Typing characters
+    - Show a popup of the candidates that start with the entered text
+
+----
+- Use `JComboBox#showPopup()` and `JComboBox#hidePopup()` to control the display of the candidate popup menu
+    - When showing candidates, the selection must first be cleared with `JComboBox#setSelectedIndex(-1)`, otherwise the behavior may become incorrect
+- Since the typed character is not yet reflected in the `Document` at the time of `KeyListener#keyTyped(...)`, the candidate update is deferred with `EventQueue.invokeLater(...)`
+
+----
+- Instead of a `JComboBox`, it is also possible to use a `JTextField` + `JPopupMenu` as in `SwingSet3`'s [http://java.net/projects/swingset3/sources/svn/content/trunk/SwingSet3/src/com/sun/swingset3/demos/textfield/JHistoryTextField.java JHistoryTextField.java], but updating the position of the `JPopupMenu` is troublesome when the number of candidates changes near the bottom of the screen
+- Another approach is to hide the `ArrowButton` as shown below so that the `JComboBox` looks like a `JTextField`
+}}
+
 #code{{
 // UIManager.put("ComboBox.squareButton", Boolean.FALSE);
-JComboBox = new JComboBox(model) {
+JComboBox<String> combo = new JComboBox<String>(model) {
   @Override public void updateUI() {
     super.updateUI();
-    setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {
+    setUI(new BasicComboBoxUI() {
       @Override protected JButton createArrowButton() {
         JButton button = new JButton() {
           @Override public int getWidth() {
@@ -152,9 +192,11 @@ JComboBox = new JComboBox(model) {
         return button;
       }
 
-      @Override public void configureArrowButton() {}
+      @Override public void configureArrowButton() {
+        // do nothing
+      }
     });
-    for (MouseListener ml: getMouseListeners()) {
+    for (MouseListener ml : getMouseListeners()) {
       removeMouseListener(ml);
     }
   }

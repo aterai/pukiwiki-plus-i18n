@@ -2,10 +2,13 @@
 category: swing
 folder: DragRowsAnotherTable
 title: JTableの行を別のJTableにドラッグして移動
+title-en: Drag and move rows from one JTable to another
 tags: [JTable, DragAndDrop, TransferHandler, Cursor]
 author: aterai
 pubdate: 2009-09-28T14:28:36+09:00
 description: JTableの行を別のJTableにDrag&Dropで移動します。
+summary-ja: JTableの行を別のJTableにDrag&Dropで移動します。
+summary-en: Drag and drop rows from one JTable to another.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTL05H70DI/AAAAAAAAAYM/YtTZHzrA2HU/s800/DragRowsAnotherTable.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2009/09/drag-rows-from-one-jtable-to-another.html
@@ -14,32 +17,38 @@ hreflang:
 * Summary [#summary]
 `JTable`の行を別の`JTable`に`Drag & Drop`で移動します。
 
+#en{{
+Drag and drop rows from one `JTable` to another.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTL05H70DI/AAAAAAAAAYM/YtTZHzrA2HU/s800/DragRowsAnotherTable.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class TableRowTransferHandler extends TransferHandler {
-  private final DataFlavor localObjectFlavor;
-  private int[] indices;
+  protected static final DataFlavor FLAVOR = new DataFlavor(List.class, "List of items");
+  private int[] indices = new int[0];
   private int addIndex = -1; // Location where items were added
   private int addCount; // Number of items added.
-  private JComponent source;
+  private JComponent source; // The JTable where the drag started
 
-  public TableRowTransferHandler() {
-    super();
-    localObjectFlavor = new DataFlavor(Object[].class, "Array of items");
-  }
+  // protected TableRowTransferHandler() {
+  //   super();
+  //   localObjectFlavor = new ActivationDataFlavor(
+  //       Object[].class, DataFlavor.javaJVMLocalObjectMimeType, "Array of items");
+  // }
 
   @Override protected Transferable createTransferable(JComponent c) {
+    c.getRootPane().getGlassPane().setVisible(true);
     source = c;
     JTable table = (JTable) c;
     DefaultTableModel model = (DefaultTableModel) table.getModel();
-    List<Object> list = new ArrayList<>();
     indices = table.getSelectedRows();
-    for (int i : indices) {
-      list.add(model.getDataVector().elementAt(i));
-    }
-    Object[] transferredObjects = list.toArray();
+    @SuppressWarnings("JdkObsolete")
+    List<?> transferredRows = Arrays.stream(indices)
+        .mapToObj(model.getDataVector()::get)
+        .collect(Collectors.toList());
+    // return new DataHandler(transferredRows, FLAVOR.getMimeType());
     return new Transferable() {
       @Override public DataFlavor[] getTransferDataFlavors() {
         return new DataFlavor[] {FLAVOR};
@@ -50,9 +59,9 @@ class TableRowTransferHandler extends TransferHandler {
       }
 
       @Override public Object getTransferData(DataFlavor flavor)
-            throws UnsupportedFlavorException, IOException {
+          throws UnsupportedFlavorException {
         if (isDataFlavorSupported(flavor)) {
-          return nodes;
+          return transferredRows;
         } else {
           throw new UnsupportedFlavorException(flavor);
         }
@@ -61,75 +70,76 @@ class TableRowTransferHandler extends TransferHandler {
   }
 
   @Override public boolean canImport(TransferSupport info) {
-    JTable table = (JTable) info.getComponent();
-    boolean isDroppable = info.isDrop()
-      && info.isDataFlavorSupported(localObjectFlavor);
-    // XXX bug?
-    table.setCursor(isDroppable ? DragSource.DefaultMoveDrop
-                                : DragSource.DefaultMoveNoDrop);
-    return isDroppable;
+    boolean canDrop = info.isDrop() && info.isDataFlavorSupported(FLAVOR);
+    // XXX bug? The cursor flickering problem with JTableHeader:
+    // info.getComponent().setCursor(
+    //     canDrop ? DragSource.DefaultMoveDrop : DragSource.DefaultMoveNoDrop);
+    Component glassPane = ((JComponent) info.getComponent())
+        .getRootPane().getGlassPane();
+    glassPane.setCursor(
+        canDrop ? DragSource.DefaultMoveDrop : DragSource.DefaultMoveNoDrop);
+    return canDrop;
   }
 
   @Override public int getSourceActions(JComponent c) {
-    return TransferHandler.MOVE; //TransferHandler.COPY_OR_MOVE;
+    return COPY_OR_MOVE;
   }
 
   @Override public boolean importData(TransferSupport info) {
-    TransferHandler.DropLocation tdl = info.getDropLocation();
-    if (!(tdl instanceof JTable.DropLocation)) {
-      return false;
-    }
-    JTable.DropLocation dl = (JTable.DropLocation) tdl;
     JTable target = (JTable) info.getComponent();
     DefaultTableModel model = (DefaultTableModel) target.getModel();
-    int index = dl.getRow();
-    // boolean insert = dl.isInsert();
     int max = model.getRowCount();
-    if (index < 0 || index > max) {
-      index = max;
+    int index;
+    if (info.isDrop()) {
+      index = ((JTable.DropLocation) info.getDropLocation()).getRow();
+    } else { // paste
+      index = target.getSelectedRow();
     }
+    // If it is out of range, it is appended to the end
+    index = index < 0 ? max : Math.min(index, max);
     addIndex = index;
-    target.setCursor(Cursor.getDefaultCursor());
-    try {
-      Object[] values =
-        (Object[]) info.getTransferable().getTransferData(localObjectFlavor);
-      if (Objects.equals(source, target)) {
-        addCount = values.length;
-      }
-      for (int i = 0; i < values.length; i++) {
-        int idx = index++;
-        // model.insertRow(idx, (Vector<?>) values[i]);
-        model.insertRow(i, ((List<?>) o).toArray(new Object[0]));
-        target.getSelectionModel().addSelectionInterval(idx, idx);
-      }
-      return true;
-    } catch (UnsupportedFlavorException | IOException ex) {
-      ex.printStackTrace();
+    List<?> values = getTransferData(info);
+    for (Object o : values) {
+      // model.insertRow(index, (Vector<?>) o);
+      model.insertRow(index, ((List<?>) o).toArray());
+      target.getSelectionModel().addSelectionInterval(index, index);
+      index += 1;
     }
-    return false;
+    target.requestFocusInWindow();
+    // The original rows need to be shifted only when they were dropped
+    // into the same JTable. When dropped into another JTable, addIndex
+    // refers to a row of the target, not the source.
+    boolean sameTable = Objects.equals(source, target);
+    addCount = info.isDrop() && sameTable ? values.size() : 0;
+    return !values.isEmpty();
   }
 
-  @Override protected void exportDone(
-      JComponent c, Transferable data, int action) {
+  private static List<?> getTransferData(TransferSupport info) {
+    List<?> values;
+    try {
+      values = (List<?>) info.getTransferable().getTransferData(FLAVOR);
+    } catch (UnsupportedFlavorException | IOException ex) {
+      values = Collections.emptyList();
+    }
+    return values;
+  }
+
+  @Override protected void exportDone(JComponent c, Transferable data, int action) {
     cleanup(c, action == MOVE);
   }
 
   private void cleanup(JComponent c, boolean remove) {
-    if (remove && indices != null) {
-      c.setCursor(Cursor.getDefaultCursor());
+    c.getRootPane().getGlassPane().setVisible(false);
+    if (remove && indices.length > 0) {
       DefaultTableModel model = (DefaultTableModel) ((JTable) c).getModel();
-      if (addCount > 0) {
-        for (int i = 0; i < indices.length; i++) {
-          if (indices[i] >= addIndex) {
-            indices[i] += addCount;
-          }
-        }
-      }
+      // Remove from the bottom so that the remaining indices stay valid.
+      // Rows at or after the drop location were shifted down by the inserted rows.
       for (int i = indices.length - 1; i >= 0; i--) {
-        model.removeRow(indices[i]);
+        int idx = indices[i];
+        model.removeRow(addCount > 0 && idx >= addIndex ? idx + addCount : idx);
       }
     }
-    indices = null;
+    indices = new int[0];
     addCount = 0;
     addIndex = -1;
   }
@@ -139,21 +149,42 @@ class TableRowTransferHandler extends TransferHandler {
 * Description [#description]
 上記のサンプルでは、`1`つの`JTable`内で行の並べ替えを行う[[TransferHandlerを使ってJTableの行をドラッグ＆ドロップ、並べ替え>Swing/DnDReorderTable]]を元に、複数`JTable`間で行移動が可能になるよう`TableRowTransferHandler`を拡張しています。
 
+- `2`つの`JTable`で同一の`TableRowTransferHandler`を共有し、`TransferHandler#createTransferable(...)`でドラッグ元の`JTable`と選択行のインデックスを保存
+- `TransferHandler#importData(...)`でドロップ先の`JTable`のドロップ位置に行データのコピーを挿入
+- `TransferHandler#exportDone(...)`で転送のアクションが`MOVE`の場合のみドラッグ元の`JTable`から元の行を削除
+-- 同一`JTable`内へのドロップの場合のみ、ドロップ位置以降にある元の行が挿入した行数だけ下にずれるので、インデックスを補正してから削除する
+-- 別の`JTable`へのドロップの場合、ドロップ位置はドロップ先の`JTable`の行インデックスなので補正は不要
 - 以下のように、`JTable#setFillsViewportHeight(true)`で[[JTable自体の高さを拡張>Swing/FillsViewportHeight]]しておかないと、`JTable`が空の状態でドロップが不可になる
 
+#en{{
+In the above example, the `TableRowTransferHandler` of [[TransferHandlerを使ってJTableの行をドラッグ＆ドロップ、並べ替え>Swing/DnDReorderTable]], which reorders rows within a single `JTable`, is extended so that rows can be moved between multiple `JTable`s.
+
+- The two `JTable`s share the same `TableRowTransferHandler`, and `TransferHandler#createTransferable(...)` saves the source `JTable` and the indices of the selected rows
+- `TransferHandler#importData(...)` inserts copies of the row data at the drop location of the target `JTable`
+- `TransferHandler#exportDone(...)` removes the original rows from the source `JTable` only if the transfer action is `MOVE`
+    - Only when the rows are dropped into the same `JTable`, the original rows at or after the drop location are shifted down by the number of inserted rows, so their indices are adjusted before they are removed
+    - When the rows are dropped into another `JTable`, the drop location is a row index of the target `JTable`, so no adjustment is needed
+- If the height of the `JTable` itself is not extended with `JTable#setFillsViewportHeight(true)` as shown below (see [[JTable自体の高さを拡張>Swing/FillsViewportHeight]]), rows cannot be dropped into an empty `JTable`
+}}
+
 #code{{
-TransferHandler handler = new TableRowTransferHandler();
-table.getSelectionModel().setSelectionMode(
-    ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+JTable table = new JTable(createModel());
+table.getSelectionModel().setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 table.setTransferHandler(handler);
 table.setDropMode(DropMode.INSERT_ROWS);
 table.setDragEnabled(true);
 table.setFillsViewportHeight(true);
 }}
 
+- `WindowsLookAndFeel`でのカーソルのチラつき防止のため、`JTable#setCursor(...)`ではなく、ドラッグ中のみ表示する`GlassPane`のカーソルを`TransferHandler#canImport(...)`でドロップ可能かどうかに応じて切り替えている
 - 制限:
--- `WindowsLookAndFeel`でのカーソルのチラつき防止のために、`TransferHandler#canImport(...)`内で`JTable#setCursor(...)`をしているため、デスクトップなどからファイルをドラッグしてドロップ不可カーソルが表示されると、その後マウスをリリースしてもカーソルが表示されたままになるバグがある
 -- このサンプルでは、各`JTable`に`TableRowSorter`などが設定され、ソートされた状態での並べ替えは想定していない
+
+#en{{
+- To prevent the cursor from flickering in `WindowsLookAndFeel`, `TransferHandler#canImport(...)` switches the cursor of the `GlassPane`, which is shown only while dragging, instead of calling `JTable#setCursor(...)`, depending on whether a drop is possible
+- Limitations:
+    - This example does not assume that a `TableRowSorter` or similar is set on each `JTable` and rows are reordered in a sorted state
+}}
 
 * Reference [#reference]
 - [[JTableの行をドラッグ＆ドロップ>Swing/DnDTable]]

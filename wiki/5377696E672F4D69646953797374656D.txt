@@ -2,23 +2,36 @@
 category: swing
 folder: MidiSystem
 title: MIDIファイルの演奏
+title-en: Playing MIDI files
 tags: [Sound, MidiSystem]
 author: aterai
 pubdate: 2006-01-09T18:08:23+09:00
 description: MidiSystemからSequencerを作成取得し、MIDIファイルを演奏します。
+summary-ja: MidiSystemからSequencerを作成取得し、MIDIファイルを演奏します。
+summary-en: Create and retrieve a Sequencer from the MidiSystem and play a MIDI file.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTP2Xw5rXI/AAAAAAAAAeo/3v8-ggh9ZBE/s800/MidiSystem.png
 ---
 * Summary [#summary]
 `MidiSystem`から`Sequencer`を作成取得し、`MIDI`ファイルを演奏します。
 
+#en{{
+Create and retrieve a `Sequencer` from the `MidiSystem` and play a `MIDI` file.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTP2Xw5rXI/AAAAAAAAAeo/3v8-ggh9ZBE/s800/MidiSystem.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-URL url = getClass().getResource("Mozart_toruko_k.mid");
-URL url = getClass().getResource("Mozart_toruko_k.mid");
-SwingWorker<Void, Long> worker = new SwingWorker<Void, Long>() {
-  private long tickPos;
+abstract class AbstractPlayer extends SwingWorker<Void, Long> {
+  private static final int END_OF_TRACK = 0x2F;
+  private final URL url;
+
+  protected AbstractPlayer(URL url) {
+    super();
+    assert url != null;
+    this.url = url;
+  }
+
   @Override protected Void doInBackground() throws InterruptedException {
     try (Sequencer sequencer = MidiSystem.getSequencer()) {
       sequencer.open();
@@ -29,31 +42,51 @@ SwingWorker<Void, Long> worker = new SwingWorker<Void, Long>() {
         }
       });
       EventQueue.invokeLater(() -> addListener(sequencer));
+      // Keep the sequencer open until this worker is cancelled
+      // (Thread#sleep throws InterruptedException on cancel(true)).
       while (sequencer.isOpen()) {
-        updateTickPosition(sequencer);
+        Thread.sleep(1000L);
       }
     } catch (InvalidMidiDataException | MidiUnavailableException | IOException ex) {
-      ex.printStackTrace();
+      Logger.getGlobal().severe(ex::getMessage);
       publish(0L);
-    } finally {
-      System.out.println("try-with-resources: AutoCloseable");
     }
     return null;
   }
-  // ...
 
-JButton start = new JButton("start");
+  protected abstract void addListener(Sequencer sequencer);
+}
+
+// ...
 start.addActionListener(e -> {
   sequencer.setTickPosition(tickPos);
   sequencer.start();
-  initButtons(false);
+  updateButtons(false);
+});
+
+pause.addActionListener(e -> {
+  sequencer.stop();
+  tickPos = sequencer.getTickPosition();
+  updateButtons(true);
 });
 }}
 
 * Description [#description]
-`MidiSystem.getSequencer`メソッドで`Sequencer`を取得し、これに`MidiSystem.getSequence`メソッドで`MIDI`ファイルから生成した`Sequence`を設定します。
+- `MidiSystem.getSequencer()`メソッドで`Sequencer`を取得し、これに`MidiSystem.getSequence(URL)`メソッドで`MIDI`ファイルから生成した`Sequence`を設定
+- `Sequencer#start()`メソッドで演奏を開始、`Sequencer#stop()`メソッドで演奏を一時停止
+-- 一時停止した位置を`Sequencer#getTickPosition()`で保存し、次の開始時に`Sequencer#setTickPosition(long)`で復元
+-- `reset`ボタンで保存した位置を`0`に戻して停止
+- `MetaEventListener`でトラックの終了(`END_OF_TRACK`: `0x2F`)を受信したら`SwingWorker#publish(...)`で`EDT`に通知し、ボタンの状態を初期化
+- `Sequencer`は`try-with-resources`文で生成し、パネルが非表示になったら`SwingWorker#cancel(true)`で`Thread.sleep(...)`を中断して`Sequencer`をクローズ
 
-`Sequencer#start()`メソッドで演奏を開始できます。
+#en{{
+- Obtain a `Sequencer` with the `MidiSystem.getSequencer()` method, and set to it a `Sequence` generated from a `MIDI` file with the `MidiSystem.getSequence(URL)` method
+- Start playback with the `Sequencer#start()` method, and pause it with the `Sequencer#stop()` method
+    - Save the paused position with `Sequencer#getTickPosition()` and restore it with `Sequencer#setTickPosition(long)` on the next start
+    - The `reset` button stops playback and resets the saved position to `0`
+- When a `MetaEventListener` receives the end of the track (`END_OF_TRACK`: `0x2F`), notify the `EDT` with `SwingWorker#publish(...)` and reset the button states
+- The `Sequencer` is created in a `try-with-resources` statement; when the panel is no longer displayable, `SwingWorker#cancel(true)` interrupts `Thread.sleep(...)` and the `Sequencer` is closed
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/sound/midi/MidiSystem.html MidiSystem (Java Platform SE 8)]
@@ -62,6 +95,7 @@ start.addActionListener(e -> {
 - [[Wavファイルの演奏>Swing/Sound]]
 - [[Beep音を鳴らす>Swing/Beep]]
 - [[AuditoryCuesでイベント音を設定する>Swing/AuditoryCues]]
+- [[JSliderでMIDIファイルの再生位置を表示、更新する>Swing/MidiPlayer]]
 
 * Comment [#comment]
 #comment

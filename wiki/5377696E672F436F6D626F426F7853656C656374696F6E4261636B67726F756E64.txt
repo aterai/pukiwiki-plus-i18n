@@ -2,14 +2,21 @@
 category: swing
 folder: ComboBoxSelectionBackground
 title: JComboBoxのドロップダウンリストでの選択背景色を変更する
+title-en: Change the selection background color in a JComboBox dropdown list
 tags: [JComboBox, JList, UIManager]
 author: aterai
 pubdate: 2017-09-18T18:34:08+09:00
 description: JComboBoxのドロップダウンリストで使用されるJListの選択背景色と選択文字色を変更します。
+summary-ja: JComboBoxのドロップダウンリストで使用されるJListの選択背景色と選択文字色を変更します。
+summary-en: Changes the selection background and foreground colors of the JList used in the dropdown list of a JComboBox.
 image: https://drive.google.com/uc?id=1j4KzCS-He6w9JuyRopBvRfEgr3S-XgXxrA
 ---
 * Summary [#summary]
 `JComboBox`のドロップダウンリストで使用される`JList`の選択背景色と選択文字色を変更します。
+
+#en{{
+Changes the selection background and foreground colors of the `JList` used in the dropdown list of a `JComboBox`.
+}}
 
 #download(https://drive.google.com/uc?id=1j4KzCS-He6w9JuyRopBvRfEgr3S-XgXxrA)
 
@@ -73,7 +80,27 @@ JComboBox<String> combo2 = new JComboBox<String>(model) {
 -- `MetalLookAndFeel`で編集不可の`JComboBox`の場合`JComboBox`本体の選択背景色は変更されない
 --- このサンプルの場合ドロップダウンリストの選択背景色に設定したオレンジ色ではなく`UIManager.put("ComboBox.selectionBackground", Color.PINK)`で設定したピンク色になる
 -- `JComboBox`本体のフォーカス時の`Border`(`WindowsLookAndFeel`の場合は`WindowsBorders.DashedBorder`)が非表示になる
---- 回避方法: セルの描画を`DefaultListCellRenderer`を継承するレンダラーではなく`JComboBox#getRenderer()`で取得した`LookAndFeel`のデフォルトセルレンダラーに移譲するなどの方法がある
+--- 回避方法: セルの描画を`DefaultListCellRenderer`を継承するレンダラーではなく`JComboBox#getRenderer()`で取得した`LookAndFeel`のデフォルトセルレンダラーに委譲するなどの方法がある
+
+#en{{
+- `UIManager.put(ComboBox.selection*, ...)`
+    - Uses `UIManager.put("ComboBox.selectionBackground", bgc);` and `UIManager.put("ComboBox.selectionForeground", fgc);` to change the selection background and foreground colors of the `JList`
+    - Only the `JList` used in the dropdown list is affected
+    - This depends on the `LookAndFeel`; for example, neither setting has any effect in `NimbusLookAndFeel`
+- `ComboPopup.getList().setSelection*(...)`
+    - Gets the `ComboPopup` with `JComboBox#getAccessibleContext()#getAccessibleChild(0)`
+    - Gets the `JList` used in the dropdown list with the `ComboPopup#getList()` method
+    - Changes its selection background and foreground colors with the `JList#setSelectionForeground(...)` and `JList#setSelectionBackground(...)` methods
+    - For a non-editable `JComboBox` in `MetalLookAndFeel`, the selection background color of the `JComboBox` itself also changes
+- `DefaultListCellRenderer`
+    - Reference: [[JComboBoxの文字色を変更する>Swing/ComboBoxForegroundColor]]
+    - Overrides the `DefaultListCellRenderer#getListCellRendererComponent(...)` method to change the selection background and foreground colors
+    - For a non-editable `JComboBox` in `MetalLookAndFeel`, the selection background color of the `JComboBox` itself does not change
+        - In this example, it is the pink set with `UIManager.put("ComboBox.selectionBackground", Color.PINK)`, not the orange set as the selection background color of the dropdown list
+    - The `Border` shown when the `JComboBox` itself has focus (`WindowsBorders.DashedBorder` in `WindowsLookAndFeel`) is no longer displayed
+        - Workaround: for example, delegate cell rendering to the default cell renderer of the `LookAndFeel`, obtained with `JComboBox#getRenderer()`, instead of using a renderer that extends `DefaultListCellRenderer`
+}}
+
 #code{{
 JComboBox<String> combo3 = new JComboBox<String>(model) {
   @Override public void updateUI() {

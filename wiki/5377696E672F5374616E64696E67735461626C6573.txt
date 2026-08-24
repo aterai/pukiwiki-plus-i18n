@@ -2,67 +2,110 @@
 category: swing
 folder: StandingsTables
 title: JTableの水平罫線を描画する位置とその色をソート条件に応じて変更する
+title-en: Change the position and color of the horizontal borders in a JTable according to the sorting criteria
 tags: [JTable, JLayer]
 author: aterai
 pubdate: 2023-09-18T02:49:36+09:00
 description: JTableで順位表を作成し、上位と下位のグループ分けを表す水平罫線をJLayerを使用して描画するよう設定します。
+summary-ja: JTableで順位表を作成し、上位と下位のグループ分けを表す水平罫線をJLayerを使用して描画するよう設定します。
+summary-en: Create a standings table with a JTable and use a JLayer to draw the horizontal lines that separate the top and bottom groups.
 image: https://drive.google.com/uc?id=1UqHCznb6MioPHeaYVnk1_lj3IKz4EM5w
 ---
 * Summary [#summary]
 `JTable`で順位表を作成し、上位と下位のグループ分けを表す水平罫線を`JLayer`を使用して描画するよう設定します。
+
+#en{{
+Create a standings table with a `JTable` and use a `JLayer` to draw the horizontal lines that separate the top and bottom groups.
+}}
 
 #download(https://drive.google.com/uc?id=1UqHCznb6MioPHeaYVnk1_lj3IKz4EM5w)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class BorderPaintLayerUI extends LayerUI<JScrollPane> {
+  private static final int POSITION_COLUMN = 0;
+  private static final int POINTS_COLUMN = 9;
+
   @Override public void paint(Graphics g, JComponent c) {
     super.paint(g, c);
-    JTable table = getTable(c);
-    RowSorter<? extends TableModel> sorter = table == null ? null : table.getRowSorter();
-    if (Objects.nonNull(sorter)) {
-      List<? extends RowSorter.SortKey> keys = sorter.getSortKeys();
-      int column = keys.isEmpty() ? -1 : keys.get(0).getColumn();
-      if (column <= 0 || column == 9) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        boolean b1 = column == 0 && keys.get(0).getSortOrder() == SortOrder.ASCENDING;
-        boolean b2 = column == 9 && keys.get(0).getSortOrder() == SortOrder.DESCENDING;
-        if (column < 0 || b1 || b2) {
-          g2.setPaint(Color.GREEN.darker());
-          g2.draw(makeUnderline(c, table, 2));
-          g2.setPaint(Color.BLUE.darker());
-          g2.draw(makeUnderline(c, table, 6));
-          g2.setPaint(Color.RED.darker());
-          g2.draw(makeUnderline(c, table, 20));
-        } else {
-          g2.setPaint(Color.GREEN.darker());
-          g2.draw(makeUnderline(c, table, 22 - 2));
-          g2.setPaint(Color.BLUE.darker());
-          g2.draw(makeUnderline(c, table, 22 - 6));
-          g2.setPaint(Color.RED.darker());
-          g2.draw(makeUnderline(c, table, 22 - 20));
-        }
-        g2.dispose();
+    getTable(c).ifPresent(table -> {
+      List<? extends RowSorter.SortKey> keys = getSortKeys(table);
+      if (keys.isEmpty() || isStandingsOrder(keys.get(0))) {
+        paintLines(g, c, table, true);
+      } else if (isReversedStandingsOrder(keys.get(0))) {
+        paintLines(g, c, table, false);
       }
-    }
+    });
   }
 
-  private static JTable getTable(Component c) {
-    JTable table = null;
-    if (c instanceof JLayer) {
-      Component c1 = ((JLayer<?>) c).getView();
-      if (c1 instanceof JScrollPane) {
-        table = (JTable) ((JScrollPane) c1).getViewport().getView();
-      }
-    }
-    return table;
+  private static List<? extends RowSorter.SortKey> getSortKeys(JTable table) {
+    RowSorter<? extends TableModel> sorter = table.getRowSorter();
+    return sorter == null ? Collections.emptyList() : sorter.getSortKeys();
   }
 
-  private static Line2D makeUnderline(JComponent c, JTable table, int idx) {
-    Rectangle r0 = table.getCellRect(idx - 1, 0, false);
-    Rectangle r1 = table.getCellRect(idx - 1, table.getColumnCount() - 1, false);
+  // rows are ordered from first to last place
+  private static boolean isStandingsOrder(RowSorter.SortKey key) {
+    int column = key.getColumn();
+    SortOrder order = key.getSortOrder();
+    return column == POSITION_COLUMN && order == SortOrder.ASCENDING
+        || column == POINTS_COLUMN && order == SortOrder.DESCENDING;
+  }
+
+  // rows are ordered from last to first place
+  private static boolean isReversedStandingsOrder(RowSorter.SortKey key) {
+    int column = key.getColumn();
+    SortOrder order = key.getSortOrder();
+    return column == POSITION_COLUMN && order == SortOrder.DESCENDING
+        || column == POINTS_COLUMN && order == SortOrder.ASCENDING;
+  }
+
+  private static void paintLines(Graphics g, Component layer, JTable table, boolean ascending) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    for (Boundary b : Boundary.values()) {
+      g2.setPaint(b.getColor());
+      g2.draw(createUnderline(layer, table, b.getViewRow(table.getRowCount(), ascending)));
+    }
+    g2.dispose();
+  }
+
+  private static Optional<JTable> getTable(Component c) {
+    return Optional.of(c)
+        .filter(JLayer.class::isInstance)
+        .map(layer -> ((JLayer<?>) layer).getView())
+        .filter(JScrollPane.class::isInstance)
+        .map(scroll -> ((JScrollPane) scroll).getViewport().getView())
+        .filter(JTable.class::isInstance)
+        .map(JTable.class::cast);
+  }
+
+  private static Line2D createUnderline(Component c, JTable table, int row) {
+    Rectangle r0 = table.getCellRect(row, 0, false);
+    Rectangle r1 = table.getCellRect(row, table.getColumnCount() - 1, false);
     Rectangle r = SwingUtilities.convertRectangle(table, r0.union(r1), c);
     return new Line2D.Double(r.getX(), r.getMaxY(), r.getMaxX(), r.getMaxY());
+  }
+}
+
+// a line is drawn below the row of the last team in each zone
+enum Boundary {
+  PROMOTION(2, Color.GREEN.darker()),
+  PROMOTION_PLAYOFF(6, Color.BLUE.darker()),
+  SAFETY(20, Color.RED.darker());
+
+  private final int lastPosition;
+  private final Color color;
+
+  Boundary(int lastPosition, Color color) {
+    this.lastPosition = lastPosition;
+    this.color = color;
+  }
+
+  public Color getColor() {
+    return color;
+  }
+
+  public int getViewRow(int rowCount, boolean ascending) {
+    return ascending ? lastPosition - 1 : rowCount - lastPosition - 1;
   }
 }
 }}
@@ -73,12 +116,32 @@ class BorderPaintLayerUI extends LayerUI<JScrollPane> {
 -- ソートなし、または`0`列目(順位)が昇順ソート、`9`列目(勝ち点)が降順ソートされている場合、`1`行目(`2`位)セルと`5`行目(`6`位)セルの下部、`21`行目(`20`位)セルの上部に罫線を描画
 -- `0`列目(順位)が降順ソート、または`9`列目(勝ち点)が昇順ソートされている場合、`1`行目(`21`位)セルの下部、`16`行目(`6`位)セルと`20`行目(`2`位)セルの上部に罫線を描画
 -- それ以外がソートされている場合は罫線を描画しない
+- 罫線を描画する境界(昇格圏`2`位、昇格プレーオフ圏`6`位、残留圏`20`位)とその色は`enum Boundary`で定義
+-- 罫線はビューの行の下部に描画し、その行インデックスは順位順の場合は`lastPosition - 1`、逆順の場合は`rowCount - lastPosition - 1`で取得
 
 ----
 - セルの背景色は`JLayer`ではなく`JTable#prepareRenderer(...)`をオーバーライドして順位、奇数・偶数行などに応じて変更
+-- チーム名の列は左揃え、それ以外の列は中央揃えで表示するが、列の並べ替えに対応するため`JTable#convertColumnIndexToModel(int viewColumnIndex)`で変換したモデルの列インデックスで判定
 - `8`列目の得失点は正の値の先頭に`+`を付けて文字列で表示するセルレンダラーを設定
 - %%たとえば勝点が同じ場合は得失点でソートするような処理には未対応%%
 -- [[JTableの行を複数条件でソートする>Swing/StandingsTablesComparator]]のサンプルに勝点が同じ場合は得失点でソートする処理を追加
+
+#en{{
+- Create a standings table by hiding the default grid lines of the `JTable`
+- Wrap the `JScrollPane` that contains the `JTable` in a `JLayer` and override `LayerUI#paint(...)`
+    - When the table is unsorted, or column `0` (position) is sorted in ascending order, or column `9` (points) is sorted in descending order, draw lines below the cells of row `1` (2nd place) and row `5` (6th place), and above the cells of row `21` (20th place)
+    - When column `0` (position) is sorted in descending order, or column `9` (points) is sorted in ascending order, draw lines below the cells of row `1` (21st place), and above the cells of row `16` (6th place) and row `20` (2nd place)
+    - When any other column is sorted, no lines are drawn
+- The boundaries where the lines are drawn (2nd place for promotion, 6th place for the promotion play-offs, and 20th place for safety) and their colors are defined in `enum Boundary`
+    - Each line is drawn below a view row, whose index is `lastPosition - 1` when the rows are in standings order and `rowCount - lastPosition - 1` when they are in reverse order
+
+----
+- The cell background colors are changed according to the position and odd/even rows by overriding `JTable#prepareRenderer(...)` rather than by using the `JLayer`
+    - The team name column is aligned to the left and the other columns to the center; to support column reordering, this is determined by the model column index converted with `JTable#convertColumnIndexToModel(int viewColumnIndex)`
+- A cell renderer that prefixes positive values with `+` is set for the goal difference in column `8`
+- %%Sorting by goal difference when the points are equal, for example, is not supported%%
+    - The [[JTableの行を複数条件でソートする>Swing/StandingsTablesComparator]] example adds sorting by goal difference when the points are equal
+}}
 
 * Reference [#reference]
 - [[JTableのセルを斜めに分割する>Swing/DiagonallySplitCellCalendar]]

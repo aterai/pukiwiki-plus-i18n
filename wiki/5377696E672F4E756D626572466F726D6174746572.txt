@@ -2,117 +2,149 @@
 category: swing
 folder: NumberFormatter
 title: JSpinnerで無効な値の入力を許可しない
+title-en: Disallow invalid values in a JSpinner
 tags: [JSpinner, JFormattedTextField, SpinnerNumberModel, DocumentListener, NumberFormatter]
 author: aterai
 pubdate: 2010-03-08T15:39:14+09:00
 description: JSpinnerからJFormattedTextFieldを取得し、これに無効な値の入力を許可しないように設定します。
+summary-ja: JSpinnerからJFormattedTextFieldを取得し、これに無効な値の入力を許可しないように設定します。
+summary-en: Gets the JFormattedTextField from a JSpinner and configures it to disallow the input of invalid values.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTQg6Td8tI/AAAAAAAAAfs/u5mXLfk3k64/s800/NumberFormatter.png
 ---
 * Summary [#summary]
 `JSpinner`から`JFormattedTextField`を取得し、これに無効な値の入力を許可しないように設定します。
+
+#en{{
+Gets the `JFormattedTextField` from a `JSpinner` and configures it to disallow the input of invalid values.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTQg6Td8tI/AAAAAAAAAfs/u5mXLfk3k64/s800/NumberFormatter.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 JSpinner spinner = new JSpinner(makeSpinnerNumberModel());
-JSpinner.DefaultEditor editor =
-    (JSpinner.DefaultEditor) spinner.getEditor();
-JFormattedTextField.AbstractFormatter formatter =
-    editor.getTextField().getFormatter();
+JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) spinner.getEditor();
+JFormattedTextField.AbstractFormatter formatter = editor.getTextField().getFormatter();
 if (formatter instanceof DefaultFormatter) {
   ((DefaultFormatter) formatter).setAllowsInvalid(false);
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`DefaultFormatter#setAllowsInvalid(false)`などを設定した`DefaultFormatterFactory`を作成して、`JSpinner`から取得した`JFormattedTextField`に`setFormatterFactory(...)`メソッドで追加しています。
+上記のサンプルでは、`JSpinner`から取得した`JFormattedTextField`の`Formatter`や`FormatterFactory`を変更して、無効な値が入力された場合の動作を比較しています。
 
-- 上
+- 上: `Default`
 -- `SpinnerNumberModel`を設定した通常の`JSpinner`
--- 別コンポーネントにフォーカスが移動するときに値が有効か無効かを判断
-- 中
--- `SpinnerNumberModel`を設定し数値以外の無効な文字入力ができないようにした`JSpinner`
-- 下
--- `SpinnerNumberModel`を設定した通常の`JSpinner`
--- 別コンポーネントにフォーカスが移動するときに値が有効か無効かを判断
--- 無効な値の場合は背景色を変更
+-- 無効な値も入力可能で、別コンポーネントにフォーカスが移動するときに値が有効か無効かを判断し、無効な場合は直前の有効な値に戻る
+- 中: `NumberFormatter#setAllowsInvalid(false)`
+-- `JFormattedTextField`から取得した`NumberFormatter`に`DefaultFormatter#setAllowsInvalid(false)`を設定し、無効な値になる編集ができないようにした`JSpinner`
+-- 数値以外の文字だけでなく、`SpinnerNumberModel`の範囲外の数値になる入力や、すべての文字を削除して空にする編集も無効になる
+- 下: `BackgroundColor`
+-- 無効な値も入力可能で、入力中の値が無効な場合は背景色を変更する`JSpinner`
+-- `DocumentListener`でドキュメントの変更を監視し、`JFormattedTextField#isEditValid()`が`false`の場合は背景色を変更、`true`の場合は元の背景色に戻す
+--- `editValid`プロパティは`DocumentListener`が呼び出された後で更新されるため、`EventQueue.invokeLater(...)`で背景色の変更を遅延
+-- 編集用の`NumberFormatter`は`stringToValue(...)`をオーバーライドし、`Long.parseLong(...)`で解析できない文字列を無効にしている
+--- `DecimalFormat`は`12abc`を`12`に変換するなど、数値の後ろにある余分な文字を無視するため
+-- 上限値と下限値は`NumberFormatter#setMaximum(...)`、`NumberFormatter#setMinimum(...)`で設定
+-- 別コンポーネントにフォーカスが移動したときの動作は上の`JSpinner`と同じ
+
+#en{{
+In the example above, the `Formatter` or `FormatterFactory` of the `JFormattedTextField` obtained from a `JSpinner` is changed to compare the behavior when an invalid value is entered.
+
+- Top: `Default`
+    - A normal `JSpinner` with a `SpinnerNumberModel`
+    - Invalid values can be typed; validity is checked when the focus moves to another component, and an invalid value is reverted to the last valid value
+- Middle: `NumberFormatter#setAllowsInvalid(false)`
+    - A `JSpinner` that rejects any edit resulting in an invalid value, by calling `DefaultFormatter#setAllowsInvalid(false)` on the `NumberFormatter` obtained from the `JFormattedTextField`
+    - Not only non-numeric characters, but also input that results in a number outside the range of the `SpinnerNumberModel` and edits that delete all the characters are rejected
+- Bottom: `BackgroundColor`
+    - A `JSpinner` in which invalid values can be typed, and whose background color changes while the value being edited is invalid
+    - A `DocumentListener` monitors document changes; the background color is changed if `JFormattedTextField#isEditValid()` returns `false`, and the original background color is restored if it returns `true`
+        - The `editValid` property is updated after the `DocumentListener` is called, so the background color change is deferred with `EventQueue.invokeLater(...)`
+    - The `NumberFormatter` for editing overrides `stringToValue(...)` to reject any text that `Long.parseLong(...)` cannot parse
+        - This is because `DecimalFormat` ignores extra characters after a number, e.g. it converts `12abc` to `12`
+    - The upper and lower limits are set with `NumberFormatter#setMaximum(...)` and `NumberFormatter#setMinimum(...)`
+    - The behavior when the focus moves to another component is the same as that of the top `JSpinner`
+}}
 
 #code{{
-private static JSpinner makeSpinner2(SpinnerNumberModel m) {
-  JSpinner s = new JSpinner(m);
-  JSpinner.NumberEditor editor = (JSpinner.NumberEditor) s.getEditor();
-  JFormattedTextField ftf = (JFormattedTextField) editor.getTextField();
-  ftf.setFormatterFactory(makeFFactory(m));
-  ftf.getDocument().addDocumentListener(new DocumentListener() {
-    private final Color color = new Color(255, 200, 200);
-    @Override public void changedUpdate(DocumentEvent e) {
-      updateEditValid();
-    }
-
-    @Override public void insertUpdate(DocumentEvent e) {
-      updateEditValid();
-    }
-
-    @Override public void removeUpdate(DocumentEvent e) {
-      updateEditValid();
-    }
-
-    private void updateEditValid() {
-      EventQueue.invokeLater(new Runnable() {
-        @Override public void run() {
-          ftf.setBackground(ftf.isEditValid() ? Color.WHITE : color);
-        }
-      });
-    }
-  });
-  return s;
+private static JSpinner makeWarningSpinner(SpinnerNumberModel model) {
+  JSpinner spinner = new JSpinner(model);
+  JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) spinner.getEditor();
+  JFormattedTextField ftf = editor.getTextField();
+  ftf.setFormatterFactory(makeFormatterFactory(model));
+  ftf.getDocument().addDocumentListener(new WarningDocumentListener(ftf));
+  return spinner;
 }
 
-private static DefaultFormatterFactory makeFFactory(SpinnerNumberModel m) {
+private static DefaultFormatterFactory makeFormatterFactory(SpinnerNumberModel m) {
   NumberFormat format = new DecimalFormat("####0");
-  NumberFormatter displayFormatter = new NumberFormatter(format);
   NumberFormatter editFormatter = new NumberFormatter(format) {
-    @Override public Object stringToValue(String text)
-        throws ParseException {
+    @Override public Object stringToValue(String text) throws ParseException {
+      // DecimalFormat ignores trailing characters, e.g. "12abc" is parsed as 12,
+      // so reject any text that is not entirely an integer first.
       try {
         Long.parseLong(text);
-      } catch (NumberFormatException e) {
-        throw (ParseException) new ParseException(
-            ex.getMessage(), 0).initCause(ex);
+      } catch (NumberFormatException ex) {
+        throw (ParseException) new ParseException(ex.getMessage(), 0).initCause(ex);
       }
-      Object o = format.parse(text);
-      if (o instanceof Long) {
-        Long val = (Long) format.parse(text);
-        Long max = (Long) m.getMaximum();
-        Long min = (Long) m.getMinimum();
-        if (max.compareTo(val) < 0 || min.compareTo(val) > 0) {
-          throw new ParseException("out of bounds", 0);
-        }
-        return val;
-      }
-      throw new ParseException("not Long", 0);
+      return super.stringToValue(text);
     }
   };
-  // editFormatter.setAllowsInvalid(false);
-  // editFormatter.setCommitsOnValidEdit(true);
   editFormatter.setValueClass(Long.class);
-  return new DefaultFormatterFactory(
-      displayFormatter, displayFormatter, editFormatter);
+  editFormatter.setMinimum(m.getMinimum());
+  editFormatter.setMaximum(m.getMaximum());
+  NumberFormatter displayFormatter = new NumberFormatter(format);
+  return new DefaultFormatterFactory(displayFormatter, displayFormatter, editFormatter);
+}
+
+// ...
+class WarningDocumentListener implements DocumentListener {
+  private static final Color ERROR_BACKGROUND = new Color(0xFF_C8_C8);
+  private final JFormattedTextField field;
+  private final Color defaultBackground;
+
+  protected WarningDocumentListener(JFormattedTextField field) {
+    this.field = field;
+    this.defaultBackground = field.getBackground();
+  }
+
+  @Override public void changedUpdate(DocumentEvent e) {
+    updateEditValid();
+  }
+
+  @Override public void insertUpdate(DocumentEvent e) {
+    updateEditValid();
+  }
+
+  @Override public void removeUpdate(DocumentEvent e) {
+    updateEditValid();
+  }
+
+  private void updateEditValid() {
+    // The editValid property is updated after the document change is notified.
+    EventQueue.invokeLater(() -> {
+      Color c = field.isEditValid() ? defaultBackground : ERROR_BACKGROUND;
+      field.setBackground(c);
+    });
+  }
 }
 }}
 
-- プリミティブ型`long`を使用して`new SpinnerNumberModel(10L, 0L, 99_999L, 1L)`のように`SpinnerNumberModel`を作成すると`ClassCastException`が発生するようになった？
+- `SpinnerNumberModel`は`Long`型のオブジェクトを使用して作成
+-- プリミティブ型`long`を使用して`new SpinnerNumberModel(10L, 0L, 99_999L, 1L)`のように作成すると、`SpinnerNumberModel(double, double, double, double)`が選択されて値、上限値、下限値がすべて`Double`になる
+-- この場合、`Long`に変換した入力値と`Double`の上限値、下限値を比較できないため、下の`JSpinner`ではすべての入力が無効になる
 
- java.lang.ClassCastException: class java.lang.Double cannot be cast to class java.lang.Long
- (java.lang.Double and java.lang.Long are in module java.base of loader 'bootstrap')
- at example.MainPanel$2.stringToValue(MainPanel.java:80)
- at java.desktop/javax.swing.JFormattedTextField.commitEdit(JFormattedTextField.java:563)
-
-- `Long`型のオブジェクトを使用するよう修正
+#en{{
+- The `SpinnerNumberModel` is created with objects of type `Long`
+    - Creating it with the primitive type `long`, as in `new SpinnerNumberModel(10L, 0L, 99_999L, 1L)`, selects `SpinnerNumberModel(double, double, double, double)`, so the value and the upper and lower limits all become `Double`
+    - In that case, the input value converted to `Long` cannot be compared with the `Double` limits, so all input is invalid in the bottom `JSpinner`
+}}
 
 #code{{
 private static SpinnerNumberModel makeSpinnerNumberModel() {
+  // Primitive long arguments would be widened to double and create a Double model:
+  // return new SpinnerNumberModel(10L, 0L, 99_999L, 1L);
   Long value = 10L;
   Long minimum = 0L;
   Long maximum = 99_999L;

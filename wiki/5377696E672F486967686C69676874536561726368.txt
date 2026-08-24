@@ -2,91 +2,150 @@
 category: swing
 folder: HighlightSearch
 title: JTextAreaでハイライト付き検索を行う
+title-en: Perform a highlighting search in JTextArea
 tags: [JTextArea, JTextField, JLayer, Highlighter, Matcher, Pattern]
 author: aterai
 pubdate: 2014-07-07T00:34:07+09:00
-description: JTextArea内の文字列を指定した条件で検索し、マッチした文字列をすべてハイライト表示します。
+description: JTextArea内の文字列を指定した条件で検索し、一致した文字列をすべてハイライト表示します。
+summary-ja: JTextArea内の文字列を指定した条件で検索し、一致した文字列をすべてハイライト表示します。
+summary-en: Search for strings in a JTextArea that match the specified conditions and highlight all matching strings.
 image: https://lh5.googleusercontent.com/-jdjIr-6A1l8/U7ljpxPgxzI/AAAAAAAACJI/x2Okpzkcce8/s800/HighlightSearch.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2014/07/highlight-all-search-pattern-matches-in.html
     lang: en
 ---
 * Summary [#summary]
-`JTextArea`内の文字列を指定した条件で検索し、マッチした文字列をすべてハイライト表示します。
+`JTextArea`内の文字列を指定した条件で検索し、一致した文字列をすべてハイライト表示します。
+
+#en{{
+Search for strings in a `JTextArea` that match the specified conditions and highlight all matching strings.
+}}
 
 #download(https://lh5.googleusercontent.com/-jdjIr-6A1l8/U7ljpxPgxzI/AAAAAAAACJI/x2Okpzkcce8/s800/HighlightSearch.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private Pattern getPattern() {
-  String text = field.getText();
-  if (text == null || text.isEmpty()) {
-    return null;
+private Optional<Pattern> getPattern(String text) {
+  Optional<Pattern> pattern = Optional.empty();
+  if (!text.isEmpty()) {
+    // Wrap the input in a non-capturing group so that the word boundaries
+    // also apply to every alternative of a pattern such as "a|b"
+    String regex = checkWord.isSelected() ? "\\b(?:" + text + ")\\b" : text;
+    int flags = checkCase.isSelected() ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    try {
+      pattern = Optional.of(Pattern.compile(regex, flags));
+    } catch (PatternSyntaxException ex) {
+      field.setBackground(WARNING);
+    }
   }
-  try {
-    String cw = checkWord.isSelected() ? "\\b" : "";
-    String pattern = String.format("%s%s%s", cw, text, cw);
-    int flags = checkCase.isSelected()
-      ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
-    return Pattern.compile(pattern, flags);
-  } catch (PatternSyntaxException ex) {
-    field.setBackground(WARNING_COLOR);
-    return null;
-  }
+  return pattern;
 }
 
-private void changeHighlight() {
-  field.setBackground(Color.WHITE);
-  Highlighter highlighter = textArea.getHighlighter();
+private int changeHighlight(int index) {
+  // Restore the background color that may have been changed by an invalid pattern
+  field.setBackground(UIManager.getColor("TextField.background"));
+  int current = getPattern(field.getText())
+      .map(pattern -> DocUtils.highlightCurrentMatch(textArea, pattern, index))
+      .orElseGet(() -> {
+        // Clear the stale highlights of the previous search
+        textArea.getHighlighter().removeAllHighlights();
+        return -1;
+      });
+  int hits = textArea.getHighlighter().getHighlights().length;
+  JLabel hint = layerUI.getHintLabel();
+  hint.setOpaque(hits == 0);
+  hint.setText(String.format("%02d / %02d", current + 1, hits));
+  field.repaint();
+  return current;
+}
+
+// ...
+public static Highlighter highlightAllMatches(JTextComponent editor, Pattern pattern) {
+  Highlighter highlighter = editor.getHighlighter();
   highlighter.removeAllHighlights();
-  Document doc = textArea.getDocument();
+  Document doc = editor.getDocument();
   try {
-    Pattern pattern = getPattern();
-    if (pattern != null) {
-      Matcher matcher = pattern.matcher(doc.getText(0, doc.getLength()));
-      int pos = 0;
-      while (matcher.find(pos) && !matcher.group().isEmpty()) {
-        int start = matcher.start();
-        int end = matcher.end();
-        highlighter.addHighlight(start, end, highlightPainter);
-        pos = end;
+    Matcher matcher = pattern.matcher(doc.getText(0, doc.getLength()));
+    while (matcher.find()) {
+      // Skip empty matches (e.g. "a*"), Matcher#find() advances past them by itself
+      if (matcher.end() > matcher.start()) {
+        highlighter.addHighlight(matcher.start(), matcher.end(), MATCH_PAINTER);
       }
     }
-    JLabel label = layerUI.hint;
-    Highlighter.Highlight[] array = highlighter.getHighlights();
-    int hits = array.length;
-    if (hits == 0) {
-      current = -1;
-      label.setOpaque(true);
-    } else {
-      current = (current + hits) % hits;
-      label.setOpaque(false);
-      Highlighter.Highlight hh = highlighter.getHighlights()[current];
-      highlighter.removeHighlight(hh);
-      highlighter.addHighlight(
-          hh.getStartOffset(), hh.getEndOffset(), currentPainter);
-      scrollToCenter(textArea, hh.getStartOffset());
-    }
-    label.setText(String.format("%02d / %02d%n", current + 1, hits));
-  } catch (BadLocationException e) {
-    e.printStackTrace();
+  } catch (BadLocationException ex) {
+    // should never happen
+    RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+    wrap.initCause(ex);
+    throw wrap;
   }
-  field.repaint();
+  return highlighter;
+}
+
+public static int highlightCurrentMatch(JTextComponent editor, Pattern pattern, int index) {
+  Highlighter highlighter = highlightAllMatches(editor, pattern);
+  Highlighter.Highlight[] highlights = highlighter.getHighlights();
+  int hits = highlights.length;
+  int current = -1;
+  if (hits > 0) {
+    // Wrap around in both directions (the previous button decrements the index)
+    current = Math.floorMod(index, hits);
+    Highlighter.Highlight hh = highlights[current];
+    highlighter.removeHighlight(hh);
+    int start = hh.getStartOffset();
+    try {
+      highlighter.addHighlight(start, hh.getEndOffset(), CURRENT_PAINTER);
+      scrollToCenter(editor, start);
+    } catch (BadLocationException ex) {
+      // should never happen
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+      wrap.initCause(ex);
+      throw wrap;
+    }
+  }
+  return current;
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、以下のような条件に一致する文字列をすべてハイライト表示(黄色)する検索を行います。また文字列入力欄に文字列が入力されている場合、マッチした結果の総数とカレントの結果(オレンジ)の順番を`JLayer`で表示します。
+上記のサンプルでは、検索文字列を正規表現として以下のような条件で検索し、一致した文字列をすべてハイライト表示(黄色)します。また文字列入力欄に文字列が入力されている場合、マッチした結果の総数とカレントの結果(オレンジ)の順番を`JLayer`で入力欄の右端に表示します。
 
 - `⋀`
 -- 先頭に向かって検索
+-- 先頭の結果で実行すると末尾の結果に移動する
 - `⋁`
 -- 末尾に向かって検索
+-- 末尾の結果で実行すると先頭の結果に移動する
 - `Match case`
 -- チェック有りで`Pattern.compile(...)`の引数に`0`を指定して大文字小文字の区別を行う
 -- チェック無しで`Pattern.compile(...)`の引数に`Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE`を指定し、大文字小文字の区別をしない
 - `Match whole word only`
 -- チェック有りで`\b`(単語境界)を検索文字列の前後に追加して単語検索を行う
+-- `a|b`のような選択を含む正規表現でもすべての候補に単語境界が適用されるよう、検索文字列を非キャプチャグループ`(?:...)`で囲む
+- 検索文字列が正規表現として不正な場合は入力欄の背景色を変更し、ハイライトをすべてクリアする
+- 一致する文字列が存在しない場合は件数表示ラベルの背景を赤色に変更する
+-- その後に検索条件を変更して再び一致した場合は、先頭の結果をカレントにする
+- 長さ`0`の一致(`a*`などで発生)はハイライト表示の対象外とする
+
+#en{{
+In the above example, the search string is treated as a regular expression, and all strings matching the following conditions are highlighted (yellow). If the input field is not empty, the total number of matches and the position of the current match (orange) are displayed at the right end of the field using a `JLayer`.
+
+- `⋀`
+    - Search toward the beginning
+    - Moves to the last match when executed on the first match
+- `⋁`
+    - Search toward the end
+    - Moves to the first match when executed on the last match
+- `Match case`
+    - When checked, `0` is passed to `Pattern.compile(...)` to perform a case-sensitive search
+    - When unchecked, `Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE` is passed to `Pattern.compile(...)` to perform a case-insensitive search
+- `Match whole word only`
+    - When checked, `\b` (word boundary) is added before and after the search string to search for whole words
+    - The search string is wrapped in a non-capturing group `(?:...)` so that the word boundaries apply to every alternative of a regular expression such as `a|b`
+- If the search string is an invalid regular expression, the background color of the input field is changed and all highlights are cleared
+- If there are no matches, the background of the match count label is changed to red
+    - When the search conditions are then changed and matches are found again, the first match becomes the current one
+- Zero-length matches (which occur with patterns such as `a*`) are not highlighted
+}}
 
 * Reference [#reference]
 - [[JTextPaneで検索結果のハイライト表示と文字色変更を同時に行う>Swing/HighlightTextForeground]]

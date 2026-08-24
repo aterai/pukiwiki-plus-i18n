@@ -1,15 +1,22 @@
 ---
 category: swing
 folder: RoundingSpecificCorners
-title: Path2Dで指定した隅を丸めたランウド矩形図形を作成する
+title: Path2Dで指定した隅を丸めたラウンド矩形図形を作成する
+title-en: Create a rounded rectangle with only the specified corners rounded using Path2D
 tags: [Graphics, Path2D, Rectangle2D, Ellipse2D]
 author: aterai
 pubdate: 2024-03-04T01:43:01+09:00
-description: Path2Dを使用して指定した隅のみをベジェ曲線で丸めたランウド矩形図形を作成します。
+description: Path2Dを使用して指定した隅のみをベジェ曲線で丸めたラウンド矩形図形を作成します。
+summary-ja: Path2Dを使用して指定した隅のみをベジェ曲線で丸めたラウンド矩形図形を作成します。
+summary-en: Uses Path2D to create a rounded rectangle shape in which only the specified corners are rounded with Bézier curves.
 image: https://drive.google.com/uc?id=1F3aKQ3EgrQD9MXA8sJoeXRKXWj-gB6h2
 ---
 * Summary [#summary]
-`Path2D`を使用して指定した隅のみをベジェ曲線で丸めたランウド矩形図形を作成します。
+`Path2D`を使用して指定した隅のみをベジェ曲線で丸めたラウンド矩形図形を作成します。
+
+#en{{
+Uses `Path2D` to create a rounded rectangle shape in which only the specified corners are rounded with Bézier curves.
+}}
 
 #download(https://drive.google.com/uc?id=1F3aKQ3EgrQD9MXA8sJoeXRKXWj-gB6h2)
 
@@ -17,51 +24,41 @@ image: https://drive.google.com/uc?id=1F3aKQ3EgrQD9MXA8sJoeXRKXWj-gB6h2
 #code(link){{
 enum Corner { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
 
-public Shape makeRoundedRect2(
+// Bezier control point ratio for approximating a quarter circle: 4 * (sqrt(2) - 1) / 3
+private static final double KAPPA = 4d * (Math.sqrt(2d) - 1d) / 3d; // = 0.55228...
+
+public static Shape createRoundRectWithKappa(
     Rectangle2D r, double aw, double ah, Set<Corner> corners) {
   double x = r.getX();
   double y = r.getY();
   double w = r.getWidth();
   double h = r.getHeight();
-  double arh = ah * .5;
   double arw = aw * .5;
-  double kappa = 4d * (Math.sqrt(2d) - 1d) / 3d; // = 0.55228...;
-  double akw = arw * kappa;
-  double akh = arh * kappa;
+  double arh = ah * .5;
+  double akw = arw * KAPPA;
+  double akh = arh * KAPPA;
   Path2D.Double p = new Path2D.Double();
   if (corners.contains(Corner.TOP_LEFT)) {
     p.moveTo(x, y + arh);
-    p.curveTo(
-      x, y + arh - akh,
-      x + arw - akw, y,
-      x + arw, y);
+    p.curveTo(x, y + arh - akh, x + arw - akw, y, x + arw, y);
   } else {
     p.moveTo(x, y);
   }
   if (corners.contains(Corner.TOP_RIGHT)) {
     p.lineTo(x + w - arw, y);
-    p.curveTo(
-      x + w - arw + akw,
-      y, x + w, y + arh - akh,
-      x + w, y + arh);
+    p.curveTo(x + w - arw + akw, y, x + w, y + arh - akh, x + w, y + arh);
   } else {
     p.lineTo(x + w, y);
   }
   if (corners.contains(Corner.BOTTOM_RIGHT)) {
     p.lineTo(x + w, y + h - arh);
-    p.curveTo(
-      x + w, y + h - arh + akh,
-      x + w - arw + akw,
-      y + h, x + w - arw, y + h);
+    p.curveTo(x + w, y + h - arh + akh, x + w - arw + akw, y + h, x + w - arw, y + h);
   } else {
     p.lineTo(x + w, y + h);
   }
   if (corners.contains(Corner.BOTTOM_LEFT)) {
     p.lineTo(x + arw, y + h);
-    p.curveTo(
-      x + arw - akw, y + h,
-      x, y + h - arh + akh,
-      x, y + h - arh);
+    p.curveTo(x + arw - akw, y + h, x, y + h - arh + akh, x, y + h - arh);
   } else {
     p.lineTo(x, y + h);
   }
@@ -75,49 +72,63 @@ public Shape makeRoundedRect2(
 -- `new RoundRectangle2D.Double(x, y, w, h, aw, ah)`で生成した図形を黒線で描画
 
 - `SUBTRACT`
--- `Rectangle2D`から`Ellipse2D`を除去して作成した図形で矩形の指定した隅を丸めてランウド矩形を作成し赤線で描画
--- `RoundRectangle2D`と`Ellipse2D`のランウド半径は同一なので指定して丸めた隅は上記の黒色で描画した`RoundRectangle2D`と完全に一致する
+-- `Rectangle2D`から`Ellipse2D`を除去して作成した図形で矩形の指定した隅を丸めてラウンド矩形を作成し赤線で描画
+-- `RoundRectangle2D`と`Ellipse2D`のラウンド半径は同一なので指定して丸めた隅は上記の黒色で描画した`RoundRectangle2D`と完全に一致する
+
+#en{{
+- `ROUND_RECTANGLE2D`
+    - Draw the shape created with `new RoundRectangle2D.Double(x, y, w, h, aw, ah)` with a black line
+- `SUBTRACT`
+    - Create a rounded rectangle by rounding the specified corners of a rectangle with shapes created by subtracting an `Ellipse2D` from a `Rectangle2D`, and draw it with a red line
+    - The rounding radii of the `RoundRectangle2D` and the `Ellipse2D` are the same, so the rounded corners exactly match the `RoundRectangle2D` drawn in black above
+}}
 
 #code{{
-public Shape makeRoundedRect0(
-    Rectangle2D rect, double aw, double ah, Set<Corner> corners) {
-  double x = rect.getX();
-  double y = rect.getY();
-  double w = rect.getWidth();
-  double h = rect.getHeight();
+public static Shape createRoundRectBySubtraction(
+    Rectangle2D r, double aw, double ah, Set<Corner> corners) {
+  double x = r.getX();
+  double y = r.getY();
+  double w = r.getWidth();
+  double h = r.getHeight();
   double arw = aw * .5;
   double arh = ah * .5;
-  Area r = new Area(rect);
+  Area area = new Area(r);
   if (corners.contains(Corner.TOP_LEFT)) {
     Area tl = new Area(new Rectangle2D.Double(x, y, arw, arh));
     tl.subtract(new Area(new Ellipse2D.Double(x, y, aw, ah)));
-    r.subtract(tl);
+    area.subtract(tl);
   }
   if (corners.contains(Corner.TOP_RIGHT)) {
     Area tr = new Area(new Rectangle2D.Double(x + w - arw, y, arw, arh));
     tr.subtract(new Area(new Ellipse2D.Double(x + w - aw, y, aw, ah)));
-    r.subtract(tr);
+    area.subtract(tr);
   }
   if (corners.contains(Corner.BOTTOM_LEFT)) {
     Area bl = new Area(new Rectangle2D.Double(x, y + h - arh, arw, arh));
     bl.subtract(new Area(new Ellipse2D.Double(x, y + h - ah, aw, ah)));
-    r.subtract(bl);
+    area.subtract(bl);
   }
   if (corners.contains(Corner.BOTTOM_RIGHT)) {
     Area br = new Area(new Rectangle2D.Double(x + w - arw, y + h - arh, arw, arh));
     br.subtract(new Area(new Ellipse2D.Double(x + w - aw, y + h - ah, aw, ah)));
-    r.subtract(br);
+    area.subtract(br);
   }
-  return r;
+  return area;
 }
 }}
 
 - `PATH2D1`
--- `Path2D#curveTo(...)`を使用して指定した隅を丸めたランウド矩形を作成し緑線で描画
--- ベジェ制御点はラウンド半径を単純に`0.5`倍した点を使用しているので指定して丸めた隅は同じランウド半径を使用した`RoundRectangle2D`などと少しずれる
+-- `Path2D#curveTo(...)`を使用して指定した隅を丸めたラウンド矩形を作成し緑線で描画
+-- ベジェ曲線の第1制御点を始点と同じ点、第2制御点を矩形の頂点としているので、指定して丸めた隅は同じラウンド半径を使用した`RoundRectangle2D`などと少しずれる
+
+#en{{
+- `PATH2D1`
+    - Create a rounded rectangle with the specified corners rounded using `Path2D#curveTo(...)`, and draw it with a green line
+    - The first Bézier control point is the same as the start point and the second one is the corner of the rectangle, so the rounded corners deviate slightly from a `RoundRectangle2D` or similar shape with the same rounding radius
+}}
 
 #code{{
-public static Path2D makeRoundedRect1(
+public static Shape createRoundRectWithCornerControlPoints(
     Rectangle2D r, double aw, double ah, Set<Corner> corners) {
   double x = r.getX();
   double y = r.getY();
@@ -126,6 +137,8 @@ public static Path2D makeRoundedRect1(
   double arw = aw * .5;
   double arh = ah * .5;
   Path2D.Double path = new Path2D.Double();
+  // The first control point coincides with the start point and the second one
+  // is the corner of the rectangle, so the curve does not match a quarter ellipse.
   if (corners.contains(Corner.TOP_LEFT)) {
     path.moveTo(x, y + arh);
     path.curveTo(x, y + arh, x, y, x + arw, y);
@@ -151,14 +164,19 @@ public static Path2D makeRoundedRect1(
     path.lineTo(x, y + h);
   }
   path.closePath();
-  // path.transform(AffineTransform.getTranslateInstance(x, y));
   return path;
 }
 }}
 
 - `PATH2D2`
--- `Path2D#curveTo(...)`を使用して指定した隅を丸めたランウド矩形を作成し青線で描画
--- `RoundRectangle2D`などの円で使用するベジェ制御点と同じラウンド半径を`4d * (Math.sqrt(2d) - 1d) / 3d`倍(約`0.55228...`倍)した点を使用するため指定して丸めた隅は上記の黒色で描画した`RoundRectangle2D`と完全に一致する
+-- `Path2D#curveTo(...)`を使用して指定した隅を丸めたラウンド矩形を作成し青線で描画
+-- `RoundRectangle2D`などの円で使用するベジェ制御点と同じく、ラウンド半径を`KAPPA = 4d * (Math.sqrt(2d) - 1d) / 3d`倍(約`0.55228...`倍)した点を使用するため指定して丸めた隅は上記の黒色で描画した`RoundRectangle2D`と完全に一致する
+
+#en{{
+- `PATH2D2`
+    - Create a rounded rectangle with the specified corners rounded using `Path2D#curveTo(...)`, and draw it with a blue line
+    - The Bézier control points are the rounding radius multiplied by `KAPPA = 4d * (Math.sqrt(2d) - 1d) / 3d` (about `0.55228...`), the same as those used for circles in `RoundRectangle2D` and others, so the rounded corners exactly match the `RoundRectangle2D` drawn in black above
+}}
 
 * Reference [#reference]
 - [[Path2Dで額縁風の図形を作成しBorderとして使用する>Swing/PlaqueBorder]]

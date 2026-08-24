@@ -2,14 +2,21 @@
 category: swing
 folder: HTMLEditorKit
 title: JTextPaneで修飾したテキストをJTextAreaにHtmlソースとして表示する
-tags: [JTextPane, HTMLEditorKit, Html, JPopupMenu, JTextArea, JTabbedPane, ChangeListener]
+title-en: Display text styled in a JTextPane as HTML source in a JTextArea
+tags: [JTextPane, HTMLEditorKit, HTML, JPopupMenu, JTextArea, JTabbedPane, ChangeListener]
 author: aterai
 pubdate: 2013-04-01T00:08:05+09:00
 description: HTMLEditorKitを使用するJTextPaneで修飾したテキストをJTextAreaにHtmlソースとして表示、編集、JTextPaneに反映するテストを行なっています。
+summary-ja: HTMLEditorKitを使用するJTextPaneで修飾したテキストをJTextAreaにHtmlソースとして表示、編集、JTextPaneに反映するテストを行なっています。
+summary-en: Tests displaying text styled in a JTextPane that uses HTMLEditorKit as Html source in a JTextArea, editing it, and applying the changes to the JTextPane.
 image: https://lh6.googleusercontent.com/-ORS7lITRAUE/UVhL_1G6hPI/AAAAAAAABo4/5WKtBFFthJ0/s800/HTMLEditorKit.png
 ---
 * Summary [#summary]
 `HTMLEditorKit`を使用する`JTextPane`で修飾したテキストを`JTextArea`に`Html`ソースとして表示、編集、`JTextPane`に反映するテストを行なっています。
+
+#en{{
+Tests displaying text styled in a `JTextPane` that uses `HTMLEditorKit` as `Html` source in a `JTextArea`, editing it, and applying the changes to the `JTextPane`.
+}}
 
 #download(https://lh6.googleusercontent.com/-ORS7lITRAUE/UVhL_1G6hPI/AAAAAAAABo4/5WKtBFFthJ0/s800/HTMLEditorKit.png)
 
@@ -49,6 +56,16 @@ tabbedPane.addChangeListener(new ChangeListener() {
 
 - `textPane.setContentType("text/html");`とコンテンツ形式を設定しておかないと`JEditorPane#setText(String)`で`Document`が更新されない場合がある？
 - この場合以下のように`textPane.setText(textArea.getText());`ではなく`HTMLEditorKit#insertHTML(...)`を使用する
+
+#en{{
+When `JEditorPane#getText()` is called on a `JTextPane` that uses `HTMLEditorKit` (its content type is set to `text/html`), the text can be obtained from the `HTMLEditorKit` as `Html` source that includes the text color and other `Style`s, so this text is set in the `JTextArea` when the `JTabbedPane` switches to the `JTextArea`.
+
+Conversely, when the `Html` source is edited in the `JTextArea` and the `JTabbedPane` switches to the `JTextPane`, the text is loaded into the `HTMLEditorKit` as `HTML` by `JEditorPane#setText(String)`.
+
+- If the content type is not set with `textPane.setContentType("text/html");`, `JEditorPane#setText(String)` may not update the `Document`
+- In that case, use `HTMLEditorKit#insertHTML(...)` instead of `textPane.setText(textArea.getText());`, as shown below
+}}
+
 #code{{
 // textPane.setText(textArea.getText());
 textPane.setText("");
@@ -60,6 +77,11 @@ hek.insertHTML(doc, 0, textArea.getText(), 0, 0, null);
 ----
 - `HTMLEditorKit`から`HTML Tag`を取り除いた文字列を取得するサンプル
 -- [https://stackoverflow.com/questions/240546/removing-html-from-a-java-string Removing HTML from a Java String - Stack Overflow]
+
+#en{{
+- An example that uses `HTMLEditorKit` to get text with the `HTML Tag`s removed
+    - [https://stackoverflow.com/questions/240546/removing-html-from-a-java-string Removing HTML from a Java String - Stack Overflow]
+}}
 
 #code{{
 // import java.io.StringReader;

@@ -2,82 +2,89 @@
 category: swing
 folder: ParagraphMark
 title: JEditorPaneで改行を表示
+title-en: Display line breaks in JEditorPane
 tags: [JEditorPane, StyledEditorKit]
 author: aterai
 pubdate: 2007-06-11T17:28:09+09:00
 description: JEditorPaneのパラグラフ終了位置に改行を意味する図形を追加表示します。
+summary-ja: JEditorPaneのパラグラフ終了位置に改行を意味する図形を追加表示します。
+summary-en: This example adds a shape to indicate a line break at the end of each paragraph in a JEditorPane.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTQ3cf9HLI/AAAAAAAAAgQ/gIbt2d-Hz7k/s800/ParagraphMark.png
 ---
 * Summary [#summary]
 `JEditorPane`のパラグラフ終了位置に改行を意味する図形を追加表示します。[https://community.oracle.com/thread/1374478 Swing - JTextPane View Problem]から、ソースコードの大部分を引用しています。
 
+#en{{
+This example adds a shape to indicate a line break at the end of each paragraph in a `JEditorPane`. Most of the source code is taken from [https://community.oracle.com/thread/1374478 Swing - JTextPane View Problem].
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTQ3cf9HLI/AAAAAAAAAgQ/gIbt2d-Hz7k/s800/ParagraphMark.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class MyEditorKit extends StyledEditorKit {
+class ParagraphMarkEditorKit extends StyledEditorKit {
   @Override public ViewFactory getViewFactory() {
-    return new MyViewFactory();
+    // Replace only the paragraph view and delegate the other elements
+    // to the default StyledEditorKit factory
+    ViewFactory defaultFactory = super.getViewFactory();
+    return elem -> AbstractDocument.ParagraphElementName.equals(elem.getName())
+        ? new ParagraphMarkView(elem)
+        : defaultFactory.create(elem);
   }
 }
 
-class MyViewFactory implements ViewFactory {
-  @Override public View create(Element elem) {
-    String kind = elem.getName();
-    if (kind != null) {
-      if (kind.equals(AbstractDocument.ContentElementName)) {
-        return new LabelView(elem);
-      } else if (kind.equals(AbstractDocument.ParagraphElementName)) {
-        return new ParagraphWithEopmView(elem);
-      } else if (kind.equals(AbstractDocument.SectionElementName)) {
-        return new BoxView(elem, View.Y_AXIS);
-      } else if (kind.equals(StyleConstants.ComponentElementName)) {
-        return new ComponentView(elem);
-      } else if (kind.equals(StyleConstants.IconElementName)) {
-        return new IconView(elem);
-      }
-    }
-    return new LabelView(elem);
-  }
-}
+class ParagraphMarkView extends ParagraphView {
+  // private static final ParagraphMarkIcon paragraphMarkIcon = new ParagraphMarkIcon();
+  private static final Color MARK_COLOR = new Color(0x78_82_6E);
 
-class ParagraphWithEopmView extends ParagraphView {
-  private static final Color pc = new Color(120, 130, 110);
-  public ParagraphWithEopmView(Element elem) {
+  protected ParagraphMarkView(Element elem) {
     super(elem);
   }
 
   @Override public void paint(Graphics g, Shape allocation) {
     super.paint(g, allocation);
-    paintCustomParagraph(g, allocation);
+    paintParagraphMark(g, allocation);
   }
 
-  private void paintCustomParagraph(Graphics g, Shape a) {
+  private void paintParagraphMark(Graphics g, Shape a) {
     try {
-      Shape paragraph = modelToView(
-          getEndOffset(), a, Position.Bias.Backward);
-      Rectangle r = (paragraph == null) ? a.getBounds()
-                                        : paragraph.getBounds();
+      // Backward bias keeps the mark on the last row of a wrapped paragraph
+      Shape eop = modelToView(getEndOffset(), a, Position.Bias.Backward);
+      Rectangle r = Objects.nonNull(eop) ? eop.getBounds() : a.getBounds();
       int x = r.x;
       int y = r.y;
       int h = r.height;
+      // paragraphMarkIcon.paintIcon(null, g, x, y);
       Graphics2D g2 = (Graphics2D) g.create();
-      g2.setColor(MARK_COLOR);
-      // paragraph mark
+      g2.setPaint(MARK_COLOR);
       g2.drawLine(x + 1, y + h / 2, x + 1, y + h - 4);
       g2.drawLine(x + 2, y + h / 2, x + 2, y + h - 5);
       g2.drawLine(x + 3, y + h - 6, x + 3, y + h - 6);
       g2.dispose();
-    } catch (Exception e) {
-      e.printStackTrace();
+    } catch (BadLocationException ex) {
+      // should never happen
+      RuntimeException wrap = new StringIndexOutOfBoundsException(ex.offsetRequested());
+      wrap.initCause(ex);
+      throw wrap;
     }
   }
 }
 }}
 
 * Description [#description]
-- `StyledEditorKit`を継承する`EditorKit`を作成し、これを`JEditorPane#setEditorKit`メソッドで`JEditorPane`に設定
-- この`EditorKit`は`Element`がパラグラフ(`AbstractDocument.ParagraphElementName`)の場合、改行記号を末尾に追加で描画する`View`を返す`ViewFactory`を生成
+- `StyledEditorKit`を継承する`ParagraphMarkEditorKit`を作成し、これを`JEditorPane#setEditorKit(...)`メソッドで`JEditorPane`に設定
+- `ParagraphMarkEditorKit#getViewFactory()`をオーバーライドし、`Element`がパラグラフ(`AbstractDocument.ParagraphElementName`)の場合は改行記号を末尾に追加で描画する`ParagraphMarkView`を返す`ViewFactory`を生成
+-- パラグラフ以外の`Element`は`super.getViewFactory()`で取得したデフォルトの`ViewFactory`に処理を委譲
+- `ParagraphMarkView`はパラグラフの終了位置を`View#modelToView(getEndOffset(), a, Position.Bias.Backward)`で変換した矩形を基準に改行記号を描画
+-- `Position.Bias.Backward`を指定することで、行の折り返しが発生しても改行記号はパラグラフの最終行に描画される
+
+#en{{
+- Create a `ParagraphMarkEditorKit` that extends `StyledEditorKit` and set it to the `JEditorPane` with `JEditorPane#setEditorKit(...)`.
+- Override `ParagraphMarkEditorKit#getViewFactory()` to return a `ViewFactory` that creates a `ParagraphMarkView`, which additionally paints a line break mark at the end, when the `Element` is a paragraph (`AbstractDocument.ParagraphElementName`).
+    - Other `Element`s are delegated to the default `ViewFactory` obtained with `super.getViewFactory()`.
+- `ParagraphMarkView` paints the line break mark based on the rectangle obtained by converting the end position of the paragraph with `View#modelToView(getEndOffset(), a, Position.Bias.Backward)`.
+    - Specifying `Position.Bias.Backward` keeps the line break mark on the last row of the paragraph even when the line is wrapped.
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1374478 Swing - JTextPane View Problem]

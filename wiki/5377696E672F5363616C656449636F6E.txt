@@ -2,10 +2,13 @@
 category: swing
 folder: ScaledIcon
 title: JCheckBoxのチェックアイコンを拡大縮小する
+title-en: Scale the check icon of a JCheckBox
 tags: [JCheckBox, Icon, JTable]
 author: aterai
 pubdate: 2021-06-28T01:35:44+09:00
 description: JTableのセルエディタ、セルレンダラに設定したJCheckBoxのチェックアイコンをJTableの行の高さに応じてリサイズします。
+summary-ja: JTableのセルエディタ、セルレンダラに設定したJCheckBoxのチェックアイコンをJTableの行の高さに応じてリサイズします。
+summary-en: Resize the check icon of the JCheckBox used as a JTable cell editor and cell renderer according to the row height of the JTable.
 image: https://drive.google.com/uc?id=1gVUpXLf3ISngo_VtzZAQ2GqMmXY5GW38
 hreflang:
     href: https://java-swing-tips.blogspot.com/2021/07/scale-check-icon-of-jcheckbox.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTable`のセルエディタ、セルレンダラに設定した`JCheckBox`のチェックアイコンを`JTable`の行の高さに応じてリサイズします。
+
+#en{{
+Resize the check icon of the `JCheckBox` used as a `JTable` cell editor and cell renderer according to the row height of the `JTable`.
+}}
 
 #download(https://drive.google.com/uc?id=1gVUpXLf3ISngo_VtzZAQ2GqMmXY5GW38)
 
@@ -97,6 +104,16 @@ class CheckBoxIcon implements Icon {
 -- `Icon#paintIcon(...)`をオーバーライドして`Graphics2D.scale(double, double)`で指定した値(このサンプルでは行の高さの`40px`)まで縮小して描画する別`Icon`でラップ
 - セルエディタ、セルレンダラ用の`JCheckBox`に`JCheckBox#setIcon(...)`で設定
 -- `JTable#prepareRenderer(...)`と`JTable#prepareEditor(...)`をオーバーライドして上記の`ScaledIcon`を行の高さに調整して設定
+
+#en{{
+- `CheckBoxIcon`
+    - Creates a `1000x1000px` `Icon` that paints a check shape created with `Path2D`
+    - The default `Icon` of the `LookAndFeel` obtained with `UIManager.getIcon("CheckBox.icon")` could also be used, but in `WindowsLookAndFeel` the check mark becomes pixelated when enlarged
+- `ScaledIcon`
+    - Wraps the icon in another `Icon` that overrides `Icon#paintIcon(...)` and paints it scaled down with `Graphics2D.scale(double, double)` to the specified size (the row height of `40px` in this example)
+- The icon is set with `JCheckBox#setIcon(...)` on the `JCheckBox` for the cell editor and cell renderer
+    - `JTable#prepareRenderer(...)` and `JTable#prepareEditor(...)` are overridden to set the above `ScaledIcon` adjusted to the row height
+}}
 
 #code{{
 JTable table = new JTable(model) {

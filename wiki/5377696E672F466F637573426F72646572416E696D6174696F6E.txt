@@ -2,10 +2,13 @@
 category: swing
 folder: FocusBorderAnimation
 title: JTextFieldがFocusを取得したらBorderの右上左辺を順に描画する
+title-en: Draw the right, top, and left borders of a JTextField in order when it gains focus
 tags: [Border, Animation, FocusListener, JTextField]
 author: aterai
 pubdate: 2021-01-11T07:46:47+09:00
 description: JTextFieldがキーボードフォーカスを取得したら右上左辺を直線で順に描画するBorderアニメーションを開始します。
+summary-ja: JTextFieldがキーボードフォーカスを取得したら右上左辺を直線で順に描画するBorderアニメーションを開始します。
+summary-en: Start a Border animation that draws straight lines along the right, top, and left edges of a JTextField in order when it gains the keyboard focus.
 image: https://drive.google.com/uc?id=1QFbs_eWetOYY37ic7VLmBwgRoGOTIXxY
 hreflang:
     href: https://java-swing-tips.blogspot.com/2021/01/draw-upper-right-left-and-right-borders.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTextField`がキーボードフォーカスを取得したら右上左辺を直線で順に描画する`Border`アニメーションを開始します。
+
+#en{{
+Start a `Border` animation that draws straight lines along the right, top, and left edges of a `JTextField` in order when it gains the keyboard focus.
+}}
 
 #download(https://drive.google.com/uc?id=1QFbs_eWetOYY37ic7VLmBwgRoGOTIXxY)
 
@@ -22,63 +29,39 @@ class AnimatedBorder extends EmptyBorder {
   private static final int BOTTOM_SPACE = 20;
   private static final double PLAY_TIME = 300d;
   private static final int BORDER = 4;
-  private final Timer animator = new Timer(10, null);
+  private static final int DIVISIONS = 50;
+  private final Timer animator;
   private final transient Stroke stroke = new BasicStroke(BORDER);
   private final transient Stroke bottomStroke = new BasicStroke(BORDER / 2f);
-  private long startTime = -1L;
-  private final transient List<Point2D> points = new ArrayList<>();
-  private transient Shape shape;
+  private long startTime;
+  private double progress;
 
-  public AnimatedBorder(JComponent c) {
+  protected AnimatedBorder(JComponent c) {
     super(BORDER, BORDER, BORDER + BOTTOM_SPACE, BORDER);
-    animator.addActionListener(e -> {
-      if (startTime < 0) {
-        startTime = System.currentTimeMillis();
-      }
-      long playTime = System.currentTimeMillis() - startTime;
-      double progress = playTime / PLAY_TIME;
-      boolean stop = progress > 1d || points.isEmpty();
-      if (stop) {
-        startTime = -1L;
-        ((Timer) e.getSource()).stop();
-        c.repaint();
-        return;
-      }
-      Point2D pos = new Point2D.Double();
-      pos.setLocation(points.get(0));
-      Path2D border = new Path2D.Double();
-      border.moveTo(pos.getX(), pos.getY());
-      int idx = Math.min(Math.max(
-          0, (int) (points.size() * progress)), points.size() - 1);
-      for (int i = 0; i <= idx; i++) {
-        pos.setLocation(points.get(i));
-        border.lineTo(pos.getX(), pos.getY());
-        border.moveTo(pos.getX(), pos.getY());
-      }
-      border.closePath();
-      shape = border;
-      c.repaint();
-    });
+    animator = new Timer(10, e -> updateProgress(c));
     c.addFocusListener(new FocusListener() {
       @Override public void focusGained(FocusEvent e) {
-        Rectangle r = c.getBounds();
-        r.height -= BOTTOM_SPACE + 1;
-        Path2D p = new Path2D.Double();
-        p.moveTo(r.getWidth(), r.getHeight());
-        p.lineTo(r.getWidth(), 0d);
-        p.lineTo(0d, 0d);
-        p.lineTo(0d, r.getHeight());
-        p.closePath();
-        makePointList(p, points);
-        animator.start();
+        startTime = System.currentTimeMillis();
+        progress = 0d;
+        animator.restart();
       }
 
       @Override public void focusLost(FocusEvent e) {
-        points.clear();
-        shape = null;
+        animator.stop();
+        progress = 0d;
         c.repaint();
       }
     });
+  }
+
+  private void updateProgress(Component c) {
+    long playTime = System.currentTimeMillis() - startTime;
+    // Clamp to 1.0 so that the last frame always draws the whole path
+    progress = Math.min(playTime / PLAY_TIME, 1d);
+    if (playTime >= PLAY_TIME) {
+      animator.stop();
+    }
+    c.repaint();
   }
 
   @Override public void paintBorder(
@@ -89,43 +72,51 @@ class AnimatedBorder extends EmptyBorder {
     g2.translate(x, y);
     g2.setStroke(bottomStroke);
     g2.drawLine(0, h - BOTTOM_SPACE, w - 1, h - BOTTOM_SPACE);
-    g2.setStroke(stroke);
-    if (shape != null) {
-      g2.draw(shape);
+    boolean started = progress > 0d;
+    if (started) {
+      // Create the path from the current size to follow the component resizing
+      g2.setStroke(stroke);
+      g2.draw(createBorderPath(w, h - BOTTOM_SPACE - 1d, progress));
     }
     g2.dispose();
   }
 
-  private static void makePointList(Shape shape, List<Point2D> points) {
-    points.clear();
+  private static Path2D createBorderPath(
+        double w, double h, double progress) {
+    Path2D edges = new Path2D.Double();
+    edges.moveTo(w, h);
+    edges.lineTo(w, 0d);
+    edges.lineTo(0d, 0d);
+    edges.lineTo(0d, h);
+    List<Point2D> points = createPointList(edges);
+    int lastIndex = (int) ((points.size() - 1) * progress);
+    Path2D path = new Path2D.Double();
+    path.moveTo(w, h);
+    points.subList(0, lastIndex + 1)
+        .forEach(p -> path.lineTo(p.getX(), p.getY()));
+    return path;
+  }
+
+  private static List<Point2D> createPointList(Shape shape) {
+    List<Point2D> points = new ArrayList<>();
     PathIterator pi = shape.getPathIterator(null, .01);
     Point2D prev = new Point2D.Double();
-    double delta = .02;
-    double threshold = 2d;
     double[] coords = new double[6];
     while (!pi.isDone()) {
-      int segment = pi.currentSegment(coords);
+      int segmentType = pi.currentSegment(coords);
       Point2D current = createPoint(coords[0], coords[1]);
-      if (segment == PathIterator.SEG_MOVETO) {
+      if (segmentType == PathIterator.SEG_MOVETO) {
         points.add(current);
-        prev.setLocation(current);
-      } else if (segment == PathIterator.SEG_LINETO) {
-        double distance = prev.distance(current);
-        double fraction = delta;
-        if (distance > threshold) {
-          Point2D p = interpolate(prev, current, fraction);
-          while (distance > prev.distance(p)) {
-            points.add(p);
-            fraction += delta;
-            p = interpolate(prev, current, fraction);
-          }
-        } else {
-          points.add(current);
+      } else if (segmentType == PathIterator.SEG_LINETO) {
+        // Each edge has the same number of points, including its end point
+        for (int i = 1; i <= DIVISIONS; i++) {
+          points.add(interpolate(prev, current, i / (double) DIVISIONS));
         }
-        prev.setLocation(current);
       }
+      prev.setLocation(current);
       pi.next();
     }
+    return points;
   }
 
   private static Point2D createPoint(double x, double y) {
@@ -146,15 +137,37 @@ class AnimatedBorder extends EmptyBorder {
 * Description [#description]
 - フォーカスなし
 -- `Color.ORANGE`の下線を描画
-- 選択不可
+- 無効状態
 -- `Color.GRAY`の下線を描画
 - フォーカスあり
--- `FocusListener#focusGained(...)`で`Timer`を起動
+-- `FocusListener#focusGained(...)`で`Timer`を起動し、経過時間から`0.0`から`1.0`までの進捗率を更新
+--- 最後のフレームで必ず左辺の下端まで描画されるよう進捗率の上限を`1.0`に制限
 -- `Path2D.Double()`で`JTextField`の右上左辺を表す折れ線を作成
--- 折れ線をその上に存在する点の`ArrayList`に変換
+-- 折れ線を各辺を等分割した点の`ArrayList`に変換
 --- [[Shapeから取得したPathIteratorに沿って図形を移動する>Swing/MotionPathAnimation]]
--- `Timer`でインデックスを更新し`ArrayList`の始点からインデックス番目の点を辿るパス(`Path2D.Double()`)を生成
+-- `ArrayList`の始点から進捗率に対応する点までを辿るパス(`Path2D.Double()`)を生成
 -- `paintBorder(...)`をオーバーライドして上記のパスを`Color.ORANGE`で描画
+--- パスは描画時のサイズから生成するため、フォーカス取得後に`JTextField`がリサイズされてもその右上左辺に追従する
+- フォーカス喪失
+-- `FocusListener#focusLost(...)`で`Timer`を停止し、進捗率を`0.0`に戻して右上左辺を消去
+
+#en{{
+- Without focus
+    - Draws an underline in `Color.ORANGE`
+- Disabled
+    - Draws an underline in `Color.GRAY`
+- With focus
+    - Starts a `Timer` in `FocusListener#focusGained(...)`, and updates the progress from `0.0` to `1.0` based on the elapsed time
+        - Limits the progress to `1.0` so that the last frame always reaches the bottom of the left edge
+    - Creates a polyline representing the right, top, and left edges of the `JTextField` with `Path2D.Double()`
+    - Converts the polyline to an `ArrayList` of points that divide each edge equally
+        - [[Shapeから取得したPathIteratorに沿って図形を移動する>Swing/MotionPathAnimation]]
+    - Creates a path (`Path2D.Double()`) that follows the points from the start of the `ArrayList` to the point corresponding to the progress
+    - Overrides `paintBorder(...)` to draw the above path in `Color.ORANGE`
+        - The path is created from the size at painting time, so it follows the right, top, and left edges even if the `JTextField` is resized after gaining focus
+- Focus lost
+    - Stops the `Timer` in `FocusListener#focusLost(...)`, and resets the progress to `0.0` to erase the right, top, and left edges
+}}
 
 * Reference [#reference]
 - [[Borderのアニメーション>Swing/RippleBorder]]

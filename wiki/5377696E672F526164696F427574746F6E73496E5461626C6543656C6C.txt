@@ -2,111 +2,148 @@
 category: swing
 folder: RadioButtonsInTableCell
 title: JTableのセル中にJRadioButtonを配置
+title-en: Place JRadioButtons in a JTable cell
 tags: [JTable, JRadioButton, TableCellRenderer, TableCellEditor, JPanel, ActionListener]
 author: aterai
 pubdate: 2009-12-21T00:36:55+09:00
 description: JTableのセル中に複数のJRadioButtonを配置します。
+summary-ja: JTableのセル中に複数のJRadioButtonを配置します。
+summary-en: Places multiple JRadioButtons in a JTable cell.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTRX5e43uI/AAAAAAAAAhE/QX6qn9jFOB8/s800/RadioButtonsInTableCell.png
 ---
 * Summary [#summary]
 `JTable`のセル中に複数の`JRadioButton`を配置します。%%[http://www2.gol.com/users/tame/swing/examples/JTableExamples2.html JTableExamples2]%%を元に修正を行っています。
 
+#en{{
+Places multiple `JRadioButton`s in a `JTable` cell. This example is a modified version of %%[http://www2.gol.com/users/tame/swing/examples/JTableExamples2.html JTableExamples2]%%.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTRX5e43uI/AAAAAAAAAhE/QX6qn9jFOB8/s800/RadioButtonsInTableCell.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class RadioButtonsPanel extends JPanel {
-  private final String[] answer = {
-      Answer.A.toString(), Answer.B.toString(), Answer.C.toString()};
-  public JRadioButton[] buttons;
-  public ButtonGroup bg = new ButtonGroup();
+enum Answer {
+  A, B, C
+}
 
-  public RadioButtonsPanel() {
+class RadioButtonsPanel extends JPanel {
+  private final ButtonGroup group = new ButtonGroup();
+
+  protected RadioButtonsPanel() {
     super();
     setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
-    initButtons();
-  }
-
-  protected void initButtons() {
-    bg = new ButtonGroup();
-    buttons = new JRadioButton[answer.length];
-    for (int i = 0; i < buttons.length; i++) {
-      buttons[i] = new JRadioButton(answer[i]);
-      buttons[i].setActionCommand(answer[i]);
-      buttons[i].setFocusable(false);
-      buttons[i].setRolloverEnabled(false);
-      add(buttons[i]);
-      bg.add(buttons[i]);
+    for (Answer a : Answer.values()) {
+      JRadioButton b = makeButton(a.name());
+      add(b);
+      group.add(b);
     }
   }
 
-  protected void updateSelectedButton(Object v) {
+  public List<AbstractButton> getButtons() {
+    return Collections.list(group.getElements());
+  }
+
+  // Returns null if no button is selected
+  public Answer getSelectedAnswer() {
+    return Optional.ofNullable(group.getSelection())
+        .map(ButtonModel::getActionCommand)
+        .map(Answer::valueOf)
+        .orElse(null);
+  }
+
+  private static JRadioButton makeButton(String title) {
+    JRadioButton b = new JRadioButton(title);
+    b.setActionCommand(title);
+    b.setFocusable(false);
+    b.setRolloverEnabled(false);
+    return b;
+  }
+
+  public void updateSelectedButton(Object v) {
+    // Prevent the selection of the previous cell from remaining
+    // when the value is not an Answer
+    group.clearSelection();
     if (v instanceof Answer) {
-      removeAll();
-      initButtons();
-      buttons[((Answer) v).ordinal()].setSelected(true);
-      // switch ((Answer) v) {
-      //   case A:
-      //     buttons[0].setSelected(true);
-      //     break;
-      //   case B:
-      //     buttons[1].setSelected(true);
-      //     break;
-      //   case C:
-      //     buttons[2].setSelected(true);
-      //     break;
-      //   default:
-      //     break;
-      // }
-    }
-  }
-}
-
-class RadioButtonsRenderer extends RadioButtonsPanel implements TableCellRenderer {
-  public RadioButtonsRenderer() {
-    super();
-    setName("Table.cellRenderer");
-  }
-
-  @Override public Component getTableCellRendererComponent(JTable table,
-        Object value, boolean isSelected, boolean hasFocus, int row, int column) {
-    updateSelectedButton(value);
-    return this;
-  }
-}
-
-class RadioButtonsEditor extends RadioButtonsPanel implements TableCellEditor {
-  public RadioButtonsEditor() {
-    super();
-    ActionListener al = new ActionListener() {
-      @Override public void actionPerformed(ActionEvent e) {
-        fireEditingStopped();
-      }
-    };
-    for (AbstractButton b: buttons) {
-      b.addActionListener(al);
+      String name = ((Answer) v).name();
+      getButtons().stream()
+          .filter(b -> name.equals(b.getActionCommand()))
+          .findFirst()
+          .ifPresent(b -> b.setSelected(true));
     }
   }
 
-  @Override public Component getTableCellEditorComponent(JTable table,
-        Object value, boolean isSelected, int row, int column) {
-    updateSelectedButton(value);
-    return this;
+  // [EnumOrdinal]
+  // You should almost never invoke the Enum.ordinal() method or depend
+  // on the enum values by index.
+  // public void updateSelectedButton(Object v) {
+  //   group.clearSelection();
+  //   if (v instanceof Answer) {
+  //     getButtons().get(((Answer) v).ordinal()).setSelected(true);
+  //   }
+  // }
+
+  @Override public final void setLayout(LayoutManager mgr) {
+    super.setLayout(mgr);
+  }
+
+  @Override public final Component add(Component comp) {
+    return super.add(comp);
+  }
+}
+
+// delegation pattern
+class RadioButtonsRenderer implements TableCellRenderer {
+  private final RadioButtonsPanel panel = new RadioButtonsPanel();
+
+  @Override public Component getTableCellRendererComponent(
+      JTable table, Object value, boolean isSelected, boolean hasFocus,
+      int row, int column) {
+    panel.updateSelectedButton(value);
+    return panel;
+  }
+}
+
+class RadioButtonsEditor extends AbstractCellEditor implements TableCellEditor {
+  private RadioButtonsPanel panel;
+
+  @Override public Component getTableCellEditorComponent(
+      JTable table, Object value, boolean isSelected, int row, int column) {
+    // Create a new panel for each edit, because WindowsLookAndFeel remembers
+    // the last painted state of each button and would play a fade animation
+    // from the state of the previously edited cell if the buttons were reused
+    panel = new RadioButtonsPanel();
+    ActionListener al = e -> fireEditingStopped();
+    panel.getButtons().forEach(b -> b.addActionListener(al));
+    panel.updateSelectedButton(value);
+    return panel;
   }
 
   @Override public Object getCellEditorValue() {
-    // bug: return bg.getSelection().getActionCommand();
-    return Answer.valueOf(bg.getSelection().getActionCommand());
+    return panel.getSelectedAnswer();
   }
-
-  // Copied from AbstractCellEditor
-  // protected EventListenerList listenerList = new EventListenerList();
-  transient protected ChangeEvent changeEvent = null;
-// ...
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`JRadioButton`を`3`つ配置した`JPanel`を`CellRenderer`と`CellEditor`用に`2`つ用意しています。`CellEditor`内の各`JRadioButton`にはクリックされたら編集を終了して更新を`TableModel`にコミットするための`ActionListener`を追加しています。
+上記のサンプルでは、`JRadioButton`を`3`つ配置した`JPanel`を`CellRenderer`用と`CellEditor`用に別々に用意しています。
+
+- `CellEditor`内の各`JRadioButton`には、クリックされたら編集を終了して更新を`TableModel`にコミットするための`ActionListener`を追加
+-- `CellRenderer`は同じ`JPanel`を再利用するが、`CellEditor`は編集を開始するたびに`JPanel`を作り直し、`ActionListener`もその都度登録している
+-- `WindowsLookAndFeel`は`JRadioButton`ごとに最後に描画した状態を記憶しているため、`CellEditor`で`JRadioButton`を再利用すると、別のセルの編集を開始したときに直前に編集したセルの状態からのフェードアニメーションが実行されてちらつく場合がある
+-- `CellRenderer`は`CellRendererPane`経由で描画され、このアニメーションの対象外になるため、再利用しても問題ない
+- セルの値を反映する前に`ButtonGroup#clearSelection()`で選択状態をクリアし、値が`null`などの場合に直前のセルの選択状態が残らないようにしている
+-- `JRadioButton`が`1`つも選択されていない場合、`CellEditor#getCellEditorValue()`は`null`を返す
+
+#en{{
+In the example above, separate `JPanel`s, each containing three `JRadioButton`s, are prepared for the `CellRenderer` and the `CellEditor`.
+
+- An `ActionListener` is added to each `JRadioButton` in the `CellEditor` to stop editing and commit the update to the `TableModel` when the button is clicked
+    - The `CellRenderer` reuses the same `JPanel`, whereas the `CellEditor` creates a new `JPanel` and registers the `ActionListener` each time editing starts
+    - `WindowsLookAndFeel` remembers the last painted state of each `JRadioButton`, so if the `CellEditor` reused its `JRadioButton`s, starting to edit another cell could cause flicker due to a fade animation from the state of the previously edited cell
+    - The `CellRenderer` is painted through a `CellRendererPane` and is not subject to this animation, so it can safely be reused
+- The selection is cleared with `ButtonGroup#clearSelection()` before the cell value is applied, so that the selection of the previous cell does not remain when the value is `null` or otherwise not an `Answer`
+    - If no `JRadioButton` is selected, `CellEditor#getCellEditorValue()` returns `null`
+}}
 
 * Reference [#reference]
 - [https://tips4java.wordpress.com/2009/07/12/table-button-column/ Table Button Column ≪ Java Tips Weblog]

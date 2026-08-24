@@ -2,10 +2,13 @@
 category: swing
 folder: ColorWheel
 title: JPanelに色相環を描画する
+title-en: Draw a color wheel on a JPanel
 tags: [Graphics, JPanel, BufferedImage]
 author: aterai
 pubdate: 2019-05-13T15:15:38+09:00
 description: JPanelに明度を最大値に固定した色相環を描画します。
+summary-ja: JPanelに明度を最大値に固定した色相環を描画します。
+summary-en: Draw a color wheel with its brightness fixed at the maximum value on a JPanel.
 image: https://drive.google.com/uc?id=1ab5yQit9V_ffTOwkOV9zxIehv-q8yUnuow
 hreflang:
     href: https://java-swing-tips.blogspot.com/2019/05/draw-color-wheel-on-jpanel.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JPanel`に明度を最大値に固定した色相環を描画します。
+
+#en{{
+Draw a color wheel with its brightness fixed at the maximum value on a `JPanel`.
+}}
 
 #download(https://drive.google.com/uc?id=1ab5yQit9V_ffTOwkOV9zxIehv-q8yUnuow)
 
@@ -56,6 +63,18 @@ private BufferedImage updateImage() {
 ----
 - `1`つのピクセルごとに`HSB`から`RGB`に色変換して`BufferedImage`を作成しているので、円の縁でジャギーが発生する
 -- このサンプルでは円ではなく正方形の色マップを描画し、あとでソフトクリッピング効果を使った円図形での切り抜きを行っている
+
+#en{{
+In the example above, a fixed-size color wheel is drawn in the center of a `JPanel`.
+
+- Hue (`hue`): `new Color(Color.HSBtoRGB(0f, 1f, 1f))` is red, and the hue changes according to the angle with red at the top
+- Saturation (`saturation`): Painted as a gradient from `0f` at the center to `1f` at the circumference
+- Brightness (`brightness`): Fixed at the maximum value of `1f`
+
+- The `BufferedImage` is created by converting each pixel (`1` at a time) from `HSB` to `RGB`, so jaggies appear at the edge of the circle
+    - This example draws a square color map instead of a circle, and then clips it to a circle using a soft clipping effect
+}}
+
 #code{{
 // Soft Clipping
 GraphicsConfiguration gc = g2.getDeviceConfiguration();
@@ -83,6 +102,16 @@ g2.dispose();
 --- [https://github.com/corretto/corretto-8/pull/94 Backport JDK-8048782: OpenJDK: PiscesCache : xmax/ymax rounding up can cause RasterFormatException by sci-aws · Pull Request #94 · corretto/corretto-8]が原因？なら`1.8.0_222`で修正される予定だが、%%すこし違うような気もする...%% これに関連したリグレッションだった模様
 -- [https://github.com/corretto/corretto-8/issues/127 Java2D rendering may break when using soft clipping effects · Issue #127 · corretto/corretto-8]で報告済み、`1.8.0_222`で修正済
 -- 参考元の[https://javagraphics.blogspot.com/2007/04/jcolorchooser-making-alternative.html Colors: a Color Dialog | Java Graphics]では、外周のピクセルに直接アンチエイリアスを実施しているので上記のバグは発生しない
+
+#en{{
+- With `Corretto 1.8.0_212`, when the color wheel is a certain size, parts of it may fail to be painted, similar to [[Windowの縁をソフトクリッピングでなめらかにする>Swing/SoftClippedWindow]]
+    - Painting breaks when `SIZE` is a multiple of `32`, such as `192`, `224`, `256`, `288`, or `320`
+    - This does not occur if `RenderingHints.KEY_ANTIALIASING` is not used
+    - If the cause is [https://github.com/corretto/corretto-8/pull/94 Backport JDK-8048782: OpenJDK: PiscesCache : xmax/ymax rounding up can cause RasterFormatException by sci-aws · Pull Request #94 · corretto/corretto-8], it should be fixed in `1.8.0_222`, %%but it seems slightly different...%% and it turned out to be a regression related to this
+- Reported in [https://github.com/corretto/corretto-8/issues/127 Java2D rendering may break when using soft clipping effects · Issue #127 · corretto/corretto-8] and fixed in `1.8.0_222`
+- The original source, [https://javagraphics.blogspot.com/2007/04/jcolorchooser-making-alternative.html Colors: a Color Dialog | Java Graphics], applies antialiasing directly to the pixels on the circumference, so the bug above does not occur
+}}
+
 #code{{
 // antialias
 float k = 1.2f; // the number of pixels to antialias

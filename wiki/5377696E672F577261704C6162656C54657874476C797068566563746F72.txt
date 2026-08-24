@@ -1,0 +1,179 @@
+---
+category: swing
+folder: WrapLabelTextGlyphVector
+title: JLabelの文字列を折り返し
+title-en: Wrap the text of a JLabel
+tags: [JLabel, GlyphVector, JTextArea, LineBreakMeasurer]
+author: aterai
+pubdate: 2004-03-01T11:56:19+09:00
+description: GlyphVectorを使って、ラベルの文字列を折り返して表示します。
+summary-ja: GlyphVectorを使って、ラベルの文字列を折り返して表示します。
+summary-en: Use GlyphVector to wrap and display the text of a JLabel.
+image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTNbQw2SHI/AAAAAAAAAaw/AApL8KKml8E/s800/WrapLabelTextGlyphVector.png
+---
+* Summary [#summary]
+`GlyphVector`を使って、ラベルの文字列を折り返して表示します。
+
+#en{{
+Use `GlyphVector` to wrap and display the text of a `JLabel`.
+}}
+
+#download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTNbQw2SHI/AAAAAAAAAaw/AApL8KKml8E/s800/WrapLabelTextGlyphVector.png)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class GlyphVectorWrapLabel extends JLabel {
+  private transient GlyphVector wrappedGlyphs;
+  private int cachedWidth = -1;
+  private String cachedText;
+  private Font cachedFont;
+
+  protected GlyphVectorWrapLabel(String text) {
+    super(text);
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    String text = getText();
+    if (Objects.isNull(text) || text.isEmpty()) {
+      super.paintComponent(g);
+      return;
+    }
+    Rectangle r = SwingUtilities.calculateInnerArea(this, null);
+    Font font = getFont();
+    // Rebuild the glyphs only if the width, text, or font has changed
+    if (r.width != cachedWidth || !text.equals(cachedText) || !font.equals(cachedFont)) {
+      FontRenderContext frc = getFontMetrics(font).getFontRenderContext();
+      wrappedGlyphs = createWrappedGlyphVector(text, font, frc, r.width);
+      cachedWidth = r.width;
+      cachedText = text;
+      cachedFont = font;
+    }
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(Color.RED);
+    g2.drawGlyphVector(wrappedGlyphs, r.x, r.y);
+    g2.dispose();
+  }
+
+  private static GlyphVector createWrappedGlyphVector(
+      String text, Font font, FontRenderContext frc, float width) {
+    // Font#layoutGlyphVector(...) applies kerning and ligatures,
+    // unlike Font#createGlyphVector(...) which maps chars one-to-one
+    char[] chars = text.toCharArray();
+    GlyphVector gv = font.layoutGlyphVector(
+        frc, chars, 0, chars.length, Font.LAYOUT_LEFT_TO_RIGHT);
+    LineMetrics lm = font.getLineMetrics(text, frc);
+    float ascent = lm.getAscent();
+    float lineHeight = lm.getHeight();
+    Point2D glyphPos = new Point2D.Float();
+    float x = 0f;
+    int lineCount = 0;
+    for (int i = 0; i < gv.getNumGlyphs(); i++) {
+      float advance = gv.getGlyphMetrics(i).getAdvance();
+      // Wrap only when the glyph overflows the width, and never before the
+      // first glyph of a line to avoid a blank line for a too wide glyph
+      if (x > 0f && x + advance > width) {
+        lineCount++;
+        x = 0f;
+      }
+      // Place each glyph on its baseline so that the vector is drawn from the top-left
+      glyphPos.setLocation(x, ascent + lineHeight * lineCount);
+      gv.setGlyphPosition(i, glyphPos);
+      x += advance;
+    }
+    return gv;
+  }
+}
+}}
+
+* Description [#description]
+- 上: `JLabel`
+-- デフォルトの`JLabel`で折り返しせずに右側から`...`で省略
+- 上から二番目: `GlyphVector`
+-- `Font#layoutGlyphVector(...)`で作成した`GlyphVector`の各グリフの位置を`GlyphVector#setGlyphPosition(...)`で変更して文字列の折り返しを実行
+--- `Font#createGlyphVector(...)`は文字とグリフを一対一で対応させるだけでカーニングや合字(リガチャ)を適用しないため、[https://community.oracle.com/thread/1289266 GlyphVector bounds and kerning, ligatures | Oracle Forums]を参考に`Font#layoutGlyphVector(...)`を使用
+-- グリフの右端がラベルの内部領域の幅を超える場合に次の行へ折り返す
+--- 行頭のグリフは幅を超えても折り返さないので、ラベル幅より広いグリフの前に空行は挿入されない
+-- 各グリフのベースラインを`LineMetrics#getAscent()`分下げて配置し、`GlyphVector`全体をラベルの内部領域の左上から描画
+-- 折り返した`GlyphVector`はキャッシュし、ラベルの内部領域の幅、文字列、フォントのいずれかが変更された場合のみ再作成
+- 上から三番目: `LineBreakMeasurer`
+-- `AttributedString`と`LineBreakMeasurer`を使って文字列の折り返しを描画
+-- 内部領域の下端を超えた行は表示されないので描画を中止
+- 下: `JTextArea`
+-- `JLabel`の`Font`と背景色を同じものに設定した編集不可の`JTextArea`を`setLineWrap(true);`として文字列の折り返しを実行
+
+#en{{
+- Top: `JLabel`
+    - The default `JLabel` does not wrap the text and truncates it from the right with `...`
+- Second from the top: `GlyphVector`
+    - Wrap the text by changing the position of each glyph with `GlyphVector#setGlyphPosition(...)` in the `GlyphVector` created by `Font#layoutGlyphVector(...)`
+        - `Font#createGlyphVector(...)` only maps characters to glyphs one-to-one and does not apply kerning or ligatures, so `Font#layoutGlyphVector(...)` is used as described in [https://community.oracle.com/thread/1289266 GlyphVector bounds and kerning, ligatures | Oracle Forums]
+    - Wrap to the next line when the right edge of a glyph exceeds the width of the inner area of the label
+        - The first glyph of a line is never wrapped even if it exceeds the width, so no blank line is inserted before a glyph wider than the label
+    - Each glyph is placed on a baseline shifted down by `LineMetrics#getAscent()`, so the whole `GlyphVector` is drawn from the top-left of the inner area of the label
+    - The wrapped `GlyphVector` is cached and recreated only when the width of the inner area, the text, or the font of the label is changed
+- Third from the top: `LineBreakMeasurer`
+    - Draw the wrapped text using `AttributedString` and `LineBreakMeasurer`
+    - Stop drawing once the lines go below the bottom of the inner area since they are invisible
+- Bottom: `JTextArea`
+    - Wrap the text with a non-editable `JTextArea` that has the same `Font` and background color as the `JLabel` and `setLineWrap(true);`
+}}
+
+#code{{
+class LineBreakMeasurerWrapLabel extends JLabel {
+  protected LineBreakMeasurerWrapLabel(String text) {
+    super(text);
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    String text = getText();
+    if (Objects.isNull(text) || text.isEmpty()) {
+      // AttributedString#addAttribute(...) throws for 0-length text
+      super.paintComponent(g);
+      return;
+    }
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(getForeground());
+    AttributedString as = new AttributedString(text);
+    as.addAttribute(TextAttribute.FONT, getFont());
+    AttributedCharacterIterator aci = as.getIterator();
+    FontRenderContext frc = g2.getFontRenderContext();
+    LineBreakMeasurer lbm = new LineBreakMeasurer(aci, frc);
+    Rectangle r = SwingUtilities.calculateInnerArea(this, null);
+    float x = r.x;
+    float y = r.y;
+    float bottom = r.y + r.height;
+    // Stop once the lines go below the inner area since they are invisible
+    while (lbm.getPosition() < aci.getEndIndex() && y < bottom) {
+      TextLayout tl = lbm.nextLayout(r.width);
+      tl.draw(g2, x, y + tl.getAscent());
+      y += tl.getAscent() + tl.getDescent() + tl.getLeading();
+    }
+    g2.dispose();
+  }
+}
+}}
+
+----
+- ラベルの幅ではなく任意の場所で文字列を改行したい場合は、以下のように`JLabel`に`html`の`<br>`タグを利用したり、編集不可にした`JTextPane`、`JTextArea`などが使用可能
+-- 参考: [[JTextPane、JLabelなどで複数行を表示>Swing/MultiLineLabel]]
+
+#en{{
+- To break the text at arbitrary positions instead of at the label width, use the `html` `<br>` tag in a `JLabel` as shown above, or a non-editable `JTextPane`, `JTextArea`, etc.
+    - See: [[JTextPane、JLabelなどで複数行を表示>Swing/MultiLineLabel]]
+}}
+
+#code{{
+label.setText("<html>文字列を適当なところで<br />折り返す。");
+}}
+
+* Reference [#reference]
+- [https://docs.oracle.com/javase/tutorial/2d/text/drawmulstring.html Drawing Multiple Lines of Text (The Java™ Tutorials > 2D Graphics > Working with Text APIs)]
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/font/LineBreakMeasurer.html LineBreakMeasurer (Java Platform SE 8)]
+- [https://bugs.openjdk.org/browse/JDK-6479801 JDK-6479801 java.awt.font.LineBreakMeasurer code incorrect - Java Bug System]
+
+* Comment [#comment]
+#comment
+- `JTextArea#setLineWrap(true);`を使う方法を追加、スクリーンショットの更新。 -- &user(aterai); &new{2009-01-05 (月) 17:15:36};
+- `LineBreakMeasurer`を使用する方法を追加。 -- &user(aterai); &new{2013-01-01 (火) 22:38:47};
+
+#comment

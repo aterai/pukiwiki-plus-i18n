@@ -2,14 +2,21 @@
 category: swing
 folder: TextOverflowFadeLabel
 title: JLabelで文字列のあふれをフェードアウト効果に変更する
+title-en: Change the text overflow effect in a JLabel to a fade-out effect
 tags: [JLabel, HTML, TextLayout, BufferedImage, AlphaComposite]
 author: aterai
 pubdate: 2018-12-03T02:58:34+09:00
 description: JLabelなどで文字列があふれる場合、デフォルトの省略記号…ではなく、フェードアウト効果を適用して端付近の文字を透明表示します。
+summary-ja: JLabelなどで文字列があふれる場合、デフォルトの省略記号…ではなく、フェードアウト効果を適用して端付近の文字を透明表示します。
+summary-en: When text overflows in a JLabel or similar component, a fade-out effect is applied instead of the default ellipsis to make the characters near the edge transparent.
 image: https://drive.google.com/uc?id=16SQWlFfTk5X8LOxTKkjobFZblb-hgj5uGA
 ---
 * Summary [#summary]
 `JLabel`などで文字列があふれる場合、デフォルトの省略記号`…`ではなく、フェードアウト効果を適用して端付近の文字を透明表示します。
+
+#en{{
+When text overflows in a `JLabel` or similar component, a fade-out effect is applied instead of the default ellipsis `…`, making the characters near the edge transparent.
+}}
 
 #download(https://drive.google.com/uc?id=16SQWlFfTk5X8LOxTKkjobFZblb-hgj5uGA)
 
@@ -17,37 +24,40 @@ image: https://drive.google.com/uc?id=16SQWlFfTk5X8LOxTKkjobFZblb-hgj5uGA
 #code(link){{
 class TextOverflowFadeLabel extends JLabel {
   private static final int LENGTH = 20;
-  private static final float DIFF = .05f;
 
   protected TextOverflowFadeLabel(String text) {
     super(text);
   }
 
-  @Override public void paintComponent(Graphics g) {
-    Insets i = getInsets();
-    int w = getWidth() - i.left - i.right;
-    int h = getHeight() - i.top - i.bottom;
-    Rectangle rect = new Rectangle(i.left, i.top, w - LENGTH, h);
-
+  @Override protected void paintComponent(Graphics g) {
+    String text = getText();
+    if (text == null || text.isEmpty()) {
+      // TextLayout throws IllegalArgumentException for an empty string
+      super.paintComponent(g);
+      return;
+    }
     Graphics2D g2 = (Graphics2D) g.create();
     g2.setFont(g.getFont());
     g2.setPaint(getForeground());
 
     FontRenderContext frc = g2.getFontRenderContext();
-    TextLayout tl = new TextLayout(getText(), getFont(), frc);
-    int baseline = getBaseline(w, h);
+    TextLayout tl = new TextLayout(text, getFont(), frc);
+    int baseline = getBaseline(getWidth(), getHeight());
+    Rectangle r = SwingUtilities.calculateInnerArea(this, null);
+    r.width -= LENGTH;
+    int textX = r.x;
+    g2.setClip(r);
+    tl.draw(g2, textX, baseline);
 
-    g2.setClip(rect);
-    tl.draw(g2, getInsets().left, baseline);
-
-    rect.width = 1;
-    float alpha = 1f;
-    for (int x = w - LENGTH; x < w; x++) {
-      rect.x = x;
-      alpha = Math.max(0f, alpha - DIFF);
+    // The fade-out area starts at the right edge of the opaque area (not at x = width)
+    int fadeX = r.x + r.width;
+    r.width = 1;
+    for (int i = 0; i < LENGTH; i++) {
+      r.x = fadeX + i;
+      float alpha = Math.max(0f, 1f - (i + 1) / (float) LENGTH);
       g2.setComposite(AlphaComposite.SrcOver.derive(alpha));
-      g2.setClip(rect);
-      tl.draw(g2, getInsets().left, baseline);
+      g2.setClip(r);
+      tl.draw(g2, textX, baseline);
     }
     g2.dispose();
   }
@@ -60,56 +70,87 @@ class TextOverflowFadeLabel extends JLabel {
 - `html JLabel fade out`
 -- `JLabel`の文字列先頭に`<html>`タグを付加してデフォルト省略記号によるあふれ省略を無効化
 -- 代わりに`JLabel#paintComponent(...)`をオーバーライドして、右端付近の文字列をフェードアウト効果で透明化
---- `Graphics2D#setClip(...)`で描画領域を限定し、幅`1px`毎に`Graphics2D#setComposite(AlphaComposite.SrcOver.derive(alpha))`でアルファ値を設定して描画
+--- `Graphics2D#setClip(...)`で描画領域を限定し、内部領域の右端から`20px`の範囲を幅`1px`毎に`Graphics2D#setComposite(AlphaComposite.SrcOver.derive(alpha))`でアルファ値を設定して描画
 --- [[Fontのアウトラインを取得して文字列の内部を修飾する>Swing/LineSplittingLabel]]
 -- `Graphics2D#setComposite(...)`を使用すると文字列にアンチエイリアスが掛かってしまう？ため、透明化しない文字列にもほぼ`1f`のアルファ値を設定して描画
 - `JLabel TextLayout fade out`
 -- `<html>`タグは使用せず、`TextLayout`を生成し直接文字列を描画してあふれ省略を無効化
 -- フェードアウト効果は`html JLabel fade out`と同様
+-- `TextLayout`は空文字列から生成できないため、文字列が空の場合はデフォルトの描画を実行
 - `JLabel BufferedImage fade out`
 -- `JLabel TextLayout fade out`と同様に`TextLayout`で文字列を描画して省略記号によるあふれ省略を無効化
--- 文字列を`BufferedImage`に描画し、その右端付近のピクセル値を`BufferedImage#getRGB(...)`で取得後アルファ成分を変更して`BufferedImage#setRGB(...)`で戻す
+-- 文字列を`BufferedImage`に描画し、その内部領域右端付近のピクセル値を`BufferedImage#getRGB(...)`で取得後アルファ成分を変更して`BufferedImage#setRGB(...)`で戻す
+-- ラベルの幅がフェードアウト幅より狭い場合でも画像の範囲外にアクセスしないよう、変更範囲を画像内に制限
+
+#en{{
+- `default JLabel ellipsis`
+    - By default, `JLabel` truncates overflowing text with the ellipsis `…`
+- `html JLabel fade out`
+    - Prepend the `<html>` tag to the `JLabel` text to disable the default ellipsis truncation
+    - Instead, override `JLabel#paintComponent(...)` to make the text near the right edge transparent with a fade-out effect
+        - Restrict the drawing area with `Graphics2D#setClip(...)` and, for the `20px` range at the right edge of the inner area, set the alpha value with `Graphics2D#setComposite(AlphaComposite.SrcOver.derive(alpha))` every `1px` of width and draw
+        - [[Fontのアウトラインを取得して文字列の内部を修飾する>Swing/LineSplittingLabel]]
+    - Since using `Graphics2D#setComposite(...)` seems to apply anti-aliasing to the text, the non-transparent part of the text is also drawn with an alpha value of almost `1f`
+- `JLabel TextLayout fade out`
+    - Without using the `<html>` tag, create a `TextLayout` and draw the text directly to disable the ellipsis truncation
+    - The fade-out effect is the same as `html JLabel fade out`
+    - Since a `TextLayout` cannot be created from an empty string, the default painting is performed when the text is empty
+- `JLabel BufferedImage fade out`
+    - As with `JLabel TextLayout fade out`, draw the text with `TextLayout` to disable the ellipsis truncation
+    - Draw the text into a `BufferedImage`, get the pixel values near the right edge of its inner area with `BufferedImage#getRGB(...)`, change their alpha components, and write them back with `BufferedImage#setRGB(...)`
+    - The modified range is clamped to the image so that no out-of-bounds access occurs even if the label is narrower than the fade-out width
+}}
 
 #code{{
 class FadingOutLabel extends JLabel {
   private static final int LENGTH = 20;
   private final Dimension dim = new Dimension();
-  private transient BufferedImage img;
+  private transient Image buffer;
 
   protected FadingOutLabel(String text) {
     super(text);
   }
 
-  @Override public void paintComponent(Graphics g) {
+  @Override protected void paintComponent(Graphics g) {
     // super.paintComponent(g);
     int w = getWidth();
     int h = getHeight();
-    if (img == null || dim.width != w || dim.height != h) {
-      dim.setSize(w, h);
-      img = updateImage(dim);
+    String text = getText();
+    if (w <= 0 || h <= 0 || text == null || text.isEmpty()) {
+      // BufferedImage requires a positive size and TextLayout a non-empty string
+      return;
     }
-    g.drawImage(img, 0, 0, this);
+    if (Objects.isNull(buffer) || dim.width != w || dim.height != h) {
+      dim.setSize(w, h);
+      buffer = updateImage(dim, text);
+    }
+    g.drawImage(buffer, 0, 0, this);
   }
 
-  private BufferedImage updateImage(Dimension d) {
-    img = new BufferedImage(d.width, d.height, BufferedImage.TYPE_INT_ARGB);
+  private BufferedImage updateImage(Dimension d, String text) {
+    BufferedImage img = new BufferedImage(d.width, d.height, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2 = img.createGraphics();
     g2.setFont(getFont());
     g2.setPaint(getForeground());
     FontRenderContext frc = g2.getFontRenderContext();
-    TextLayout tl = new TextLayout(getText(), getFont(), frc);
+    TextLayout tl = new TextLayout(text, getFont(), frc);
     int baseline = getBaseline(d.width, d.height);
-    tl.draw(g2, getInsets().left, baseline);
+    Insets i = getInsets();
+    tl.draw(g2, i.left, baseline);
     g2.dispose();
 
-    int spx = Math.max(0, d.width - LENGTH);
-    for (int x = 0; x < LENGTH; x++) {
-      double factor = 1d - x / (double) LENGTH;
+    // Fade out the LENGTH pixels at the right edge of the inner area,
+    // clamped to the image bounds so that a narrow label does not overflow
+    int innerRight = Math.max(0, d.width - i.right);
+    int spx = Math.max(0, innerRight - LENGTH);
+    int fadeWidth = innerRight - spx;
+    for (int x = 0; x < fadeWidth; x++) {
+      float factor = 1f - x / (float) LENGTH;
       for (int y = 0; y < d.height; y++) {
         int argb = img.getRGB(spx + x, y);
         int rgb = argb & 0x00_FF_FF_FF;
         int a = (argb >> 24) & 0xFF;
-        img.setRGB(spx + x, y, ((int) (a * factor) << 24) | rgb);
+        img.setRGB(spx + x, y, (Math.round(a * factor) << 24) | rgb);
       }
     }
     return img;

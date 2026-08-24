@@ -2,10 +2,13 @@
 category: swing
 folder: SwappingSplitPane
 title: JSplitPaneに設定した子コンポーネントの位置を入れ替える
+title-en: Swap the positions of child components set in a JSplitPane
 tags: [JSplitPane]
 author: aterai
 pubdate: 2019-01-21T00:29:34+09:00
 description: JSplitPaneに設定した子コンポーネントの位置と余分なスペースの配分率を入れ替えます。
+summary-ja: JSplitPaneに設定した子コンポーネントの位置と余分なスペースの配分率を入れ替えます。
+summary-en: Swaps the positions of the child components set in a JSplitPane along with the distribution ratio of extra space.
 image: https://drive.google.com/uc?id=1TMNOHO7KVS63zeFEW4xasYw5TX-ZNqTL9w
 hreflang:
     href: https://java-swing-tips.blogspot.com/2019/01/swap-position-of-child-components-in.html
@@ -14,6 +17,10 @@ hreflang:
 * Summary [#summary]
 `JSplitPane`に設定した子コンポーネントの位置と余分なスペースの配分率を入れ替えます。
 
+#en{{
+Swaps the positions of the child components set in a `JSplitPane` along with the distribution ratio of extra space.
+}}
+
 #download(https://drive.google.com/uc?id=1TMNOHO7KVS63zeFEW4xasYw5TX-ZNqTL9w)
 
 * Source Code Examples [#sourcecode]
@@ -21,9 +28,12 @@ hreflang:
 JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
 split.setResizeWeight(.4);
 
+JCheckBox check = new JCheckBox("Keep DividerLocation", true);
 JButton button = new JButton("swap");
 button.setFocusable(false);
-button.addActionListener(e -> {
+button.addActionListener(e -> swap(split, check.isSelected()));
+// ...
+private static void swap(JSplitPane split, boolean keepLocation) {
   Component left = split.getLeftComponent();
   Component right = split.getRightComponent();
 
@@ -37,11 +47,14 @@ button.addActionListener(e -> {
   split.setLeftComponent(right);
   split.setRightComponent(left);
 
+  // Swap the distribution ratio of extra space as well
   split.setResizeWeight(1d - split.getResizeWeight());
-  if (check.isSelected()) {
+  // Re-set the current location explicitly, otherwise the divider location
+  // is recalculated after the child components are replaced
+  if (keepLocation) {
     split.setDividerLocation(split.getDividerLocation());
   }
-});
+}
 }}
 
 * Description [#description]
@@ -51,10 +64,25 @@ button.addActionListener(e -> {
 - `JSplitPane#removeAll()`を使用するとディバイダも削除されてしまう
 - `JSplitPane#remove(Component)`、または`JSplitPane#setLeftComponent(null)`などで削除する
 - ディバイダの位置を入れ替え前と同じ場所に保つ場合、`JSplitPane#setResizeWeight(...)`メソッドで余分なスペースの配分率の入れ替えと`JSplitPane#setDividerLocation(...)`メソッドで位置の再設定が必要になる
+-- `Keep DividerLocation`チェックボックスが選択されていない場合は位置の再設定を行わないため、入れ替え後のディバイダの位置は再計算される
 
 ----
 - `GridLayout`を設定した`JPanel`などの場合、以下のように`Container#setComponentZOrder(...)`メソッドでコンポーネントの位置の入れ替えが可能
 -- サンプルコードは[[JPanelに追加したコンポーネントの順序を変更する>Swing/ComponentZOrder]]に移動
+
+#en{{
+In the above example, the components placed on the left and right of a horizontally split `JSplitPane` can be swapped.
+
+- Placing a component that is already in the `JSplitPane` at another position throws an exception, so it must first be removed from the `JSplitPane`.
+- Using `JSplitPane#removeAll()` also removes the divider.
+- Remove the components with `JSplitPane#remove(Component)` or `JSplitPane#setLeftComponent(null)`, etc.
+- To keep the divider at the same position as before the swap, the distribution ratio of extra space must be swapped with `JSplitPane#setResizeWeight(...)`, and the location must be re-set with `JSplitPane#setDividerLocation(...)`.
+    - If the `Keep DividerLocation` check box is not selected, the location is not re-set, so the divider location is recalculated after the swap.
+
+----
+- For a `JPanel` with a `GridLayout`, etc., the positions of components can be swapped with `Container#setComponentZOrder(...)`.
+    - The sample code has been moved to [[Change the order of components added to JPanel>Swing/ComponentZOrder]].
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/4871874/java-problem-with-jsplitpane swing - java: Problem with JSplitpane - Stack Overflow]

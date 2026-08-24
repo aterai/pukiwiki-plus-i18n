@@ -2,14 +2,21 @@
 category: swing
 folder: DisableRightDoubleClickMaximize
 title: JInternalFrameのタイトルを右ダブルクリックしても最大化しないよう設定する
+title-en: Prevent a JInternalFrame from being maximized by double-clicking its title with the right mouse button
 tags: [JInternalFrame, JDesktopPane, JLayer, JPopupMenu, WindowsLookAndFeel]
 author: aterai
 pubdate: 2021-09-06T06:25:10+09:00
 description: JInternalFrameのタイトルバーをマウスの右ボタンでダブルクリックしても最大化しないよう設定します。
+summary-ja: JInternalFrameのタイトルバーをマウスの右ボタンでダブルクリックしても最大化しないよう設定します。
+summary-en: Prevent a JInternalFrame from being maximized when its title bar is double-clicked with the right mouse button.
 image: https://drive.google.com/uc?id=1GTvnCmjM652oDX-Ncal6SVoBNtXxxwvd
 ---
 * Summary [#summary]
 `JInternalFrame`のタイトルバーをマウスの右ボタンでダブルクリックしても最大化しないよう設定します。
+
+#en{{
+Prevent a `JInternalFrame` from being maximized when its title bar is double-clicked with the right mouse button.
+}}
 
 #download(https://drive.google.com/uc?id=1GTvnCmjM652oDX-Ncal6SVoBNtXxxwvd)
 
@@ -57,13 +64,26 @@ class DesktopLayerUI extends LayerUI<JDesktopPane> {
 - `Default`
 -- `Windows`環境で`WindowsLookAndFeel`を使用する場合でも`JInternalFrame`のタイトルバーをマウスの右ボタンでダブルクリックするとその`JInternalFrame`が最大化してしまう
 - `JPopupMenu`
--- `( (BasicInternalFrameUI) f.getUI()).getNorthPane()`でタイトルバーを取得し、`JComponent#setComponentPopupMenu(popup)`で`JPopupMenu`を設定するとマウスの右ボタンクリックで`JPopupMenu`が開くので右ボタンのダブルクリックによる最大化は実行不可能になる
+-- `((BasicInternalFrameUI) f.getUI()).getNorthPane()`でタイトルバーを取得し、`JComponent#setComponentPopupMenu(popup)`で`JPopupMenu`を設定するとマウスの右ボタンクリックで`JPopupMenu`が開くので右ボタンのダブルクリックによる最大化は実行不可能になる
 -- [[JInternalFrameにJPopupMenuを設定してタイトルを変更する>Swing/EditInternalFrameTitle]]
 -- タイトルバーから`JPopupMenu`を開き、KBD{Esc}キー入力や別コンポーネントをクリックしてポップアップ表示をキャンセルすると再度タイトルバーを左クリックするまで`JInternalFrame`のリサイズが不可能になるバグ？が存在する
 - `WindowsInternalFrameUI`
 -- `WindowsLookAndFeel`でのみ動作を変更したい場合は`WindowsInternalFrameUI#createBorderListener(...)`メソッドをオーバーライドして
 `MouseInputAdapter`を継承する`BorderListener`がマウスの左ボタンにのみ反応するよう変更することで右ボタンのダブルクリックによる最大化や右ボタンでの`JInternalFrame`のリサイズを無効にする方法がある
 -- 右ボタンでのリサイズ自体が無効なので、上記の`JPopupMenu`のバグは発生しない
+
+#en{{
+- `Default`
+    - Even when `WindowsLookAndFeel` is used in a `Windows` environment, double-clicking the title bar of a `JInternalFrame` with the right mouse button maximizes it
+- `JPopupMenu`
+    - If the title bar is obtained with `((BasicInternalFrameUI) f.getUI()).getNorthPane()` and a `JPopupMenu` is set with `JComponent#setComponentPopupMenu(popup)`, a right click opens the `JPopupMenu`, so maximizing with a right double-click is no longer possible
+    - [[JInternalFrameにJPopupMenuを設定してタイトルを変更する>Swing/EditInternalFrameTitle]]
+    - There seems to be a bug where, if the `JPopupMenu` is opened from the title bar and then canceled by pressing the KBD{Esc} key or clicking another component, the `JInternalFrame` cannot be resized until the title bar is left-clicked again
+- `WindowsInternalFrameUI`
+    - To change the behavior only in `WindowsLookAndFeel`, the `WindowsInternalFrameUI#createBorderListener(...)` method can be overridden so that the `BorderListener`, which extends `MouseInputAdapter`, responds only to the left mouse button; this disables both maximizing with a right double-click and resizing the `JInternalFrame` with the right mouse button
+    - Since resizing with the right mouse button is itself disabled, the `JPopupMenu` bug described above does not occur
+}}
+
 #code{{
 JInternalFrame f = new JInternalFrame("WindowsInternalFrameUI", true, true, true, true) {
   @Override public void updateUI() {
@@ -94,7 +114,16 @@ JInternalFrame f = new JInternalFrame("WindowsInternalFrameUI", true, true, true
 -- `JInternalFrame`のシステムアイコンがダブルクリックされると`JInternalFrame`は非表示になるが、この`JLayer`では合わせてマウスの右ボタンでダブルクリックを無視するよう設定
 -- さらにマウスの右ボタンでの`JInternalFrame`のリサイズも無効化している
 -- `JInternalFrame.JDesktopIcon`(アイコン化した`JInternalFrame`)を右ボタンでダブルクリック(復元)した場合も無効化
---- `BasicInternalFrameTitlePane`は`MouseEvent.MOUSE_CLICKED`だが、`JInternalFrame.JDesktopIcon`は`MouseEvent.MOUSE_CLICKED`イベントでダブルクリックを検出する必要がある(なぜ異なる実装になっているのかの理由は不明)
+--- `BasicInternalFrameTitlePane`は`MouseEvent.MOUSE_CLICKED`だが、`JInternalFrame.JDesktopIcon`は`MouseEvent.MOUSE_PRESSED`イベントでダブルクリックを検出する必要がある(なぜ異なる実装になっているのかの理由は不明)
+
+#en{{
+- `JLayer`
+    - Wraps the `JDesktopPane` in a `JLayer` to ignore the mouse events fired when the title bar of a `JInternalFrame` is double-clicked with the right mouse button
+    - Double-clicking the system icon of a `JInternalFrame` hides it, and this `JLayer` also ignores such double-clicks with the right mouse button
+    - Resizing a `JInternalFrame` with the right mouse button is also disabled
+    - Double-clicking a `JInternalFrame.JDesktopIcon` (an iconified `JInternalFrame`) with the right mouse button, which restores it, is also disabled
+        - Double-clicks must be detected with the `MouseEvent.MOUSE_CLICKED` event for `BasicInternalFrameTitlePane`, but with the `MouseEvent.MOUSE_PRESSED` event for `JInternalFrame.JDesktopIcon` (it is unclear why the implementations differ)
+}}
 
 * Reference [#reference]
 - [[JInternalFrameにJPopupMenuを設定してタイトルを変更する>Swing/EditInternalFrameTitle]]

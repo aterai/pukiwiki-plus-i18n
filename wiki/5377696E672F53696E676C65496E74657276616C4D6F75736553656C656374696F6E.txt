@@ -2,47 +2,73 @@
 category: swing
 folder: SingleIntervalMouseSelection
 title: JListでカレンダーを作成しマウスドラッグで日付の範囲を選択する
+title-en: Create a calendar in JList and select a date range by dragging with the mouse
 tags: [JList, MouseListener, MouseMotionListener, Calendar]
 author: aterai
 pubdate: 2021-12-27T01:14:01+09:00
 description: JListで作成したカレンダーでマウスドラッグによる日付の範囲選択を実行します。
+summary-ja: JListで作成したカレンダーでマウスドラッグによる日付の範囲選択を実行します。
+summary-en: Select a date range by dragging the mouse on a calendar created with JList.
 image: https://drive.google.com/uc?id=1f36wJuNyEM2Y1q80GHrW97uGZfTUfsNU
 ---
 * Summary [#summary]
 `JList`で作成したカレンダーでマウスドラッグによる日付の範囲選択を実行します。
 
+#en{{
+Select a date range by dragging the mouse on a calendar created with `JList`.
+}}
+
 #download(https://drive.google.com/uc?id=1f36wJuNyEM2Y1q80GHrW97uGZfTUfsNU)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class SingleIntervalMouseSelectionListener extends MouseInputAdapter {
+class SingleIntervalMouseSelectionListener extends MouseAdapter {
   private int start = -1;
 
   @Override public void mousePressed(MouseEvent e) {
     JList<?> l = (JList<?>) e.getComponent();
-    start = l.locationToIndex(e.getPoint());
-    l.getSelectionModel().addSelectionInterval(start, start);
+    // BasicListUI ignores non-left buttons and disabled lists, so do the same here
+    if (SwingUtilities.isLeftMouseButton(e) && l.isEnabled()) {
+      start = l.locationToIndex(e.getPoint());
+      l.getSelectionModel().addSelectionInterval(start, start);
+    } else {
+      start = -1;
+    }
   }
 
   @Override public void mouseDragged(MouseEvent e) {
     JList<?> l = (JList<?>) e.getComponent();
-    int end = l.locationToIndex(e.getPoint());
-    l.getSelectionModel().addSelectionInterval(start, end);
+    if (start >= 0 && SwingUtilities.isLeftMouseButton(e)) {
+      int end = l.locationToIndex(e.getPoint());
+      l.getSelectionModel().addSelectionInterval(start, end);
+    }
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは[[JListで月のカーソルキー移動や、週を跨いた日付を範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]で作成した「ニュースペーパー・スタイル」レイアウトを適用した`JList`カレンダーに`MouseListener`、`MouseMotionListener`を追加してマウスドラッグによる日付の範囲選択を可能にしています。
+上記のサンプルでは[[JListで月のカーソルキー移動や、週を跨いだ日付の範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]で作成した「ニュースペーパー・スタイル」レイアウトを適用した`JList`カレンダーに`MouseListener`、`MouseMotionListener`を追加してマウスドラッグによる日付の範囲選択を可能にしています。
 
 - 日付の範囲なので連続範囲はひとつになるよう`ListSelectionModel.SINGLE_INTERVAL_SELECTION`をセレクションモードに設定
 - 選択範囲の更新は[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/DefaultListSelectionModel.html#addSelectionInterval-int-int- DefaultListSelectionModel#addSelectionInterval(int, int) (Java Platform SE 8)]や[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/DefaultListSelectionModel.html#setSelectionInterval-int-int- DefaultListSelectionModel#setSelectionInterval(int, int) (Java Platform SE 8)]などで開始日と終了日を順不同でまとめて設定可能
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#setSelectedIndices-int:A- JList#setSelectedIndices(int%5B%5D) (Java Platform SE 8)]で選択インデックスの配列を作成して範囲選択する方法もある
 -- `int min = Math.min(start, end); int max = Math.max(start, end); l.setSelectedIndices(IntStream.rangeClosed(min, max).toArray());`
 -- [[JListのアイテムを範囲指定で選択>Swing/RubberBanding]]
+- `BasicListUI`のデフォルトのマウスリスナーと同様に、左ボタン以外での操作や`JList`が無効な場合は範囲選択を実行しない
+
+#en{{
+In the above sample, `MouseListener` and `MouseMotionListener` are added to the `JList` calendar with the "newspaper style" layout created in [[Create a calendar using JList that allows moving between months with the cursor keys and selecting a date range that spans across weeks>Swing/CalendarViewList]] to enable date range selection by mouse dragging.
+
+- Since it is a date range, `ListSelectionModel.SINGLE_INTERVAL_SELECTION` is set as the selection mode so that there is only one contiguous range
+- The selection range can be updated by setting the start and end dates at once, in any order, with [https://docs.oracle.com/javase/8/docs/api/javax/swing/DefaultListSelectionModel.html#addSelectionInterval-int-int- DefaultListSelectionModel#addSelectionInterval(int, int) (Java Platform SE 8)] or [https://docs.oracle.com/javase/8/docs/api/javax/swing/DefaultListSelectionModel.html#setSelectionInterval-int-int- DefaultListSelectionModel#setSelectionInterval(int, int) (Java Platform SE 8)]
+- It is also possible to select a range by creating an array of selection indices and passing it to [https://docs.oracle.com/javase/8/docs/api/javax/swing/JList.html#setSelectedIndices-int:A- JList#setSelectedIndices(int%5B%5D) (Java Platform SE 8)]
+    - `int min = Math.min(start, end); int max = Math.max(start, end); l.setSelectedIndices(IntStream.rangeClosed(min, max).toArray());`
+    - [[Select items in JList by specifying a range>Swing/RubberBanding]]
+- As with the default mouse listener of `BasicListUI`, range selection is not performed with buttons other than the left button or when the `JList` is disabled
+}}
 
 * Reference [#reference]
-- [[JListで月のカーソルキー移動や、週を跨いた日付を範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]
+- [[JListで月のカーソルキー移動や、週を跨いだ日付の範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]
 - [[JListのアイテムを範囲指定で選択>Swing/RubberBanding]]
 - [[JListをマウスクリックのみで複数選択する>Swing/ListMouseSelection]]
 

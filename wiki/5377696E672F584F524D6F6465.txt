@@ -2,14 +2,21 @@
 category: swing
 folder: XORMode
 title: GraphicsオブジェクトをXORモードに設定してピクセルの色をXOR変更色と現在の色とで反転して描画する
+title-en: Set a Graphics object to XOR mode to swap pixels between the current color and the XOR alternation color
 tags: [Graphics, JPanel]
 author: aterai
 pubdate: 2020-11-09T16:09:28+09:00
 description: Graphicsの論理ピクセル操作をXORモードで実行するように指定して、XOR変更色と現在の色のXORで生成したマスクでピクセルの色を再度XOR反転して描画します。
+summary-ja: Graphicsの論理ピクセル操作をXORモードで実行するように指定して、XOR変更色と現在の色のXORで生成したマスクでピクセルの色を再度XOR反転して描画します。
+summary-en: Set the logical pixel operation of a Graphics to XOR mode, so that pixel colors are inverted by applying XOR with a mask generated from the XOR of the XOR alternation color and the current color.
 image: https://drive.google.com/uc?id=1v9U6zlJ5fCokh8Px9MzbK4etBt-euSyc
 ---
 * Summary [#summary]
 `Graphics`の論理ピクセル操作を`XOR`モードで実行するように指定して、`XOR`変更色と現在の色の`XOR`で生成したマスクでピクセルの色を再度`XOR`反転して描画します。
+
+#en{{
+Set the logical pixel operation of a `Graphics` to `XOR` mode, so that pixel colors are inverted by applying `XOR` with a mask generated from the `XOR` of the `XOR` alternation color and the current color.
+}}
 
 #download(https://drive.google.com/uc?id=1v9U6zlJ5fCokh8Px9MzbK4etBt-euSyc)
 
@@ -74,6 +81,27 @@ image: https://drive.google.com/uc?id=1v9U6zlJ5fCokh8Px9MzbK4etBt-euSyc
  マスク: 0000 0000 0110 0111 1010 1111
  　　青: 0000 0000 0000 0000 1111 1111
  変換後: 0000 0000 0110 0111 0101 0000
+
+#en{{
+- Current color: the color set with `Graphics#setPaint(...)`
+    - In this example, `Color.ORANGE`, `#FFC800`, `1111 1111 1100 1000 0000 0000`
+- `XOR` alternation color: the color set with `Graphics#setXORMode(...)`
+    - In this example, `Color.PINK`, `#FFAFAF`, `1111 1111 1010 1111 1010 1111`
+- Mask: the exclusive OR of the current color and the `XOR` alternation color
+    - In this example, `Color.ORANGE.getRGB() ^ Color.PINK.getRGB()`, `#0067AF`, `0000 0000 0110 0111 1010 1111`
+
+- In this example, the current color is `Color.ORANGE` and the `XOR` alternation color is `Color.PINK`, so within the area enclosed by dragging the mouse, `Color.ORANGE` is inverted to `Color.PINK` and `Color.PINK` to `Color.ORANGE`
+- The colors of other pixels are converted to their `XOR` with the mask
+- Since this is an `XOR` operation, inverting `2` times restores the original color
+- Example `1`: red (`#FF0000`) becomes `#FF67AF`
+    - Mask: `0000 0000 0110 0111 1010 1111`
+    - Red: `1111 1111 0000 0000 0000 0000`
+    - Result: `1111 1111 0110 0111 1010 1111`
+- Example `2`: blue (`#0000FF`) becomes `#006750`
+    - Mask: `0000 0000 0110 0111 1010 1111`
+    - Blue: `0000 0000 0000 0000 1111 1111`
+    - Result: `0000 0000 0110 0111 0101 0000`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Graphics.html#setXORMode-java.awt.Color- Graphics#setXORMode(...) (Java Platform SE 8)]

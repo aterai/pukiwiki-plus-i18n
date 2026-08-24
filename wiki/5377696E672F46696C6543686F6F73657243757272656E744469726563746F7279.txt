@@ -2,14 +2,21 @@
 category: swing
 folder: FileChooserCurrentDirectory
 title: JFileChooserを開いた時のカレントディレクトリを設定する
+title-en: Set the current directory when a JFileChooser is opened
 tags: [JFileChooser]
 author: aterai
 pubdate: 2012-09-17T13:37:55+09:00
 description: JFileChooserを開いた時のカレントディレクトリを設定します。
+summary-ja: JFileChooserを開いた時のカレントディレクトリを設定します。
+summary-en: Sets the current directory when a JFileChooser is opened.
 image: https://lh5.googleusercontent.com/-L0xUhPSuu1Y/UFaopCvyPFI/AAAAAAAABSg/JUQJkTi-0BI/s800/FileChooserCurrentDirectory.png
 ---
 * Summary [#summary]
 `JFileChooser`を開いた時のカレントディレクトリを設定します。
+
+#en{{
+Sets the current directory when a `JFileChooser` is opened.
+}}
 
 #download(https://lh5.googleusercontent.com/-L0xUhPSuu1Y/UFaopCvyPFI/AAAAAAAABSg/JUQJkTi-0BI/s800/FileChooserCurrentDirectory.png)
 
@@ -34,13 +41,27 @@ if (retvalue == JFileChooser.APPROVE_OPTION) {
 -- フォルダ名: テキストフィールドは前回の文字列(`setCurrentDirectory`では変化しない)
 -- 存在しないファイルを`setCurrentDirectory`で設定すると、前回の`CurrentDirectory`(初回に存在しないファイルが設定された場合は`OS`のデフォルト)が表示される
 --- 上記のサンプルで`Change !dir.exists() case`にチェックをした場合、前回のディレクトリではなく参照可能な親ディレクトリを検索するよう`setCurrentDirectory`をオーバーライドした`JFileChooser`を使用する
+
+#en{{
+This example tests setting the current directory when only directories are displayed with `JFileChooser.DIRECTORIES_ONLY`.
+
+- `setCurrentDirectory`
+    - Sets the `CurrentDirectory` with the [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JFileChooser.html#setCurrentDirectory-java.io.File-  JFileChooser#setCurrentDirectory(File)] method
+    - Look In: the combo box shows the directory name
+    - The list shows the directories in the `CurrentDirectory`
+    - Folder name: the text field shows the previous text (it is not changed by `setCurrentDirectory`)
+    - If a file that does not exist is set with `setCurrentDirectory`, the previous `CurrentDirectory` is displayed (or the `OS` default if a nonexistent file is set the first time)
+        - If `Change !dir.exists() case` is checked in the example above, a `JFileChooser` is used whose `setCurrentDirectory` is overridden to look for an accessible parent directory instead of using the previous directory
+}}
+
 #code{{
 JFileChooser fc2 = new JFileChooser() {
   @Override public void setCurrentDirectory(File dir) {
     if (dir != null && !dir.exists()) {
       this.setCurrentDirectory(dir.getParentFile());
+    } else {
+      super.setCurrentDirectory(dir);
     }
-    super.setCurrentDirectory(dir);
   }
 };
 }}
@@ -57,6 +78,18 @@ JFileChooser fc2 = new JFileChooser() {
 
 // - メモ
 // -- `UIManager.getBoolean("FileChooser.usesSingleFilePane")`の動作が良く分からない...
+
+#en{{
+- `setSelectedFile`
+    - Sets a directory as the selected file with the [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JFileChooser.html#setSelectedFile-java.io.File- JFileChooser#setSelectedFile(File)] method
+    - Look In: the combo box shows the name of the parent directory of the directory set as the selected file
+    - The list shows the directories in the parent directory
+        - In `Metal` and `Nimbus LookAndFeel`, the directory set as the selected file is selected
+        - Even in `Metal` and other `LookAndFeel`s, the directory may not be selected
+        - If `isParent reset?` is checked in the example above, the selected file is reset with `setSelectedFile`, apparently so that `!fileChooser.getFileSystemView().isParent(fileChooser.getCurrentDirectory(), dir)==false`
+    - Folder name: the text field shows the directory set as the selected file
+    - If a directory that does not exist is set with `setSelectedFile`, its parent directory becomes the current directory, or the `OS` default if the parent directory does not exist either
+}}
 
 * Reference [#reference]
 - [https://bugs.openjdk.org/browse/JDK-8184272 JDK-8184272 JFileChooserOperator.enterSubDir does not navigate to sub directory - Java Bug System]

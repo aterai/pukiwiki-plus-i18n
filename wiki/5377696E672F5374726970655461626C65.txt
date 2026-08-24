@@ -2,14 +2,21 @@
 category: swing
 folder: StripeTable
 title: TableCellRendererでセルの背景色を変更
+title-en: Change the background color of cells with a TableCellRenderer
 tags: [JTable, TableCellRenderer, UIManager]
 author: aterai
 pubdate: 2004-01-19
 description: TableCellRendererを継承するレンダラーを作ってテーブルのセルを修飾します。
+summary-ja: TableCellRendererを継承するレンダラーを作ってテーブルのセルを修飾します。
+summary-en: Creates a renderer that extends TableCellRenderer to decorate the cells of a table.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTT1bwXoBI/AAAAAAAAAlE/jmpoFwDpvqs/s800/StripeTable.png
 ---
 * Summary [#summary]
 `TableCellRenderer`を継承するレンダラーを作ってテーブルのセルを修飾します。
+
+#en{{
+Creates a renderer that extends `TableCellRenderer` to decorate the cells of a table.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTT1bwXoBI/AAAAAAAAAlE/jmpoFwDpvqs/s800/StripeTable.png)
 
@@ -40,8 +47,17 @@ class StripeTableRenderer extends DefaultTableCellRenderer {
 
 - 奇数偶数で行の背景色を変更してテーブルをストライプ模様にする
 - 第`0`列のカラムのセルを右寄せ
--- ここでは`TableColumn#setCellRenderer(TableCellRenderer)`を使用せずに`Object.classのDefaultRenderer`ひとつにまとめているため、`TableModel#getColumnClass(0)`が`Integer.class`を返すよう設定
+-- ここでは`TableColumn#setCellRenderer(TableCellRenderer)`を使用せずに`Object.class`の`DefaultRenderer`ひとつにまとめているため、`TableModel#getColumnClass(0)`が`Integer.class`を返すよう設定
 -- `JTable#setDefaultRenderer(Class, TableCellRenderer)`でクラスに関連付けるより、各カラムに関連付けした方が優先順位が高い
+
+#en{{
+In the example above, the following cell renderer is created and set as the default renderer for classes that extend `Object`.
+
+- Changes the background color of odd and even rows to give the table stripes
+- Right-aligns the cells of column `0`
+    - `TableColumn#setCellRenderer(TableCellRenderer)` is not used here and everything is handled by the single `DefaultRenderer` of `Object.class`, so `TableModel#getColumnClass(0)` is set to return `Integer.class`
+    - A renderer associated with a column takes precedence over one associated with a class by `JTable#setDefaultRenderer(Class, TableCellRenderer)`
+}}
 
 #code{{
 table.setDefaultRenderer(Object.class, new StripeTableRenderer());
@@ -50,12 +66,22 @@ table.setDefaultRenderer(Object.class, new StripeTableRenderer());
 ----
 あるセルが描画されるとき、設定された`TableCellRenderer`の`getTableCellRendererComponent`メソッドが呼び出されます。レンダラーは引数などから得られる情報(選択されているか何行何列目かなど)を使ってコンポーネントを修飾してから`return`します。
 
-サンプルの`TestRenderer`では`JLabel`を継承する`DefaultTableCellRenderer`を継承しているので自分自身(`this`)を`setForeground`、`setHorizontalAlignment`などのメソッドで修飾し直し、さらに自分自身(`this`)を戻り値としています。このようにコンポーネントを使い回しているためセルの数が膨大になってもオブジェクトを大量に生成しなくて済むようになっています。
+サンプルの`StripeTableRenderer`では`JLabel`を継承する`DefaultTableCellRenderer`を継承しているので自分自身(`this`)を`setForeground`、`setHorizontalAlignment`などのメソッドで修飾し直し、さらに自分自身(`this`)を戻り値としています。このようにコンポーネントを使い回しているためセルの数が膨大になってもオブジェクトを大量に生成しなくて済むようになっています。
 
 また返されたコンポーネントはセルの描画のためだけに利用されマウスイベントなどは無視されます。
 
 ----
 セルレンダラーで色を変更する代わりに以下のように`JTable#prepareRenderer`メソッドをオーバーライドする方法もあります。この場合使用するセルレンダラーに関係なくテーブル全体での前処理が可能です。このため`Number`クラス用デフォルトレンダラーの`JTable$NumberRenderer`がそのまま使用され、`TableModel#getColumnClass(int)`が`Number.class`を返すようにしておけば自動的に右寄せになります。
+
+#en{{
+When a cell is painted, the `getTableCellRendererComponent` method of the `TableCellRenderer` set for it is called. The renderer decorates a component by using information obtained from the arguments and so on (such as whether the cell is selected and which row and column it is in) and then returns it with `return`.
+
+The `StripeTableRenderer` in the example extends `DefaultTableCellRenderer`, which extends `JLabel`, so it decorates itself (`this`) again with methods such as `setForeground` and `setHorizontalAlignment` and returns itself (`this`). Because the component is reused in this way, a large number of objects does not need to be created even if there is a huge number of cells.
+
+The returned component is used only for painting the cell, and mouse events and so on are ignored.
+
+Instead of changing the color in the cell renderer, the `JTable#prepareRenderer` method can also be overridden as follows. In this case, preprocessing can be applied to the entire table regardless of the cell renderer used. `JTable$NumberRenderer`, the default renderer for the `Number` class, is therefore used as is, and cells are right-aligned automatically if `TableModel#getColumnClass(int)` returns `Number.class`.
+}}
 
 #code{{
 JTable table = new JTable(model) {
@@ -80,11 +106,21 @@ JTable table = new JTable(model) {
 
 - [http://forums.java.net/jive/thread.jspa?messageID=338905 java.net Forums : JTable-Zebra with one line ... ...]
 
+#en{{
+In `JDK 1.6.0_10` and later, the following setting can also be used.
+
+- [http://forums.java.net/jive/thread.jspa?messageID=338905 java.net Forums : JTable-Zebra with one line ... ...]
+}}
+
 #code{{
 UIManager.put("Table.alternateRowColor", Color.PINK);
 }}
 
 - 注: デフォルトの`Boolean`用レンダラーの背景色は変更されない
+
+#en{{
+- Note: The background color of the default renderer for `Boolean` is not changed
+}}
 
 #code{{
 import java.awt.*;

@@ -2,14 +2,21 @@
 category: swing
 folder: DisableRightButtonFloating
 title: JToolBarの右マウスボタンでのドラッグアウトを無効にする
+title-en: Disable dragging out a JToolBar with the right mouse button
 tags: [JToolBar, JLayer]
 author: aterai
 pubdate: 2022-07-11T02:40:01+09:00
 description: JToolBarのドラッグアウト開始を左マウスボタンでのみ可能になるよう制限します。
+summary-ja: JToolBarのドラッグアウト開始を左マウスボタンでのみ可能になるよう制限します。
+summary-en: Allow dragging out a JToolBar to be started only with the left mouse button.
 image: https://drive.google.com/uc?id=12XVKQQIGqcIDa8p5FfEPfvHJTTZ9qyMn
 ---
 * Summary [#summary]
 `JToolBar`のドラッグアウト開始を左マウスボタンでのみ可能になるよう制限します。
+
+#en{{
+Allow dragging out a `JToolBar` to be started only with the left mouse button.
+}}
 
 #download(https://drive.google.com/uc?id=12XVKQQIGqcIDa8p5FfEPfvHJTTZ9qyMn)
 
@@ -52,7 +59,6 @@ class DockingListener2 extends MouseInputAdapter {
 }
 }}
 
-
 * Description [#description]
 - `Default`
 -- デフォルトの`JToolBar`は左マウスボタンだけでなく右・中マウスボタンのクリックでもドラッグアウト開始が可能
@@ -66,6 +72,22 @@ class DockingListener2 extends MouseInputAdapter {
 -- `JToolBar`に直接`JLayer`を設定するとドラッグで配置を変更したときに例外が発生するので、`JToolBar`の親`JPanel`に`JLayer`を設定する必要がある
 -- このサンプルでは`JToolBar`の名前が`DisableRightButtonDraggedOut`と一致する場合のみ右マウスボタンでのドラッグアウトを無効化している
 -- 左マウスボタンでドラッグアウトを開始して右マウスボタンをプレス、左マウスボタンをリリース、右マウスボタンをリリースするとデフォルトの`JToolBar`と同様に非表示化できないドラッグ中の`JWindow`が生成されてしまう
+
+#en{{
+- `Default`
+    - The default `JToolBar` can be dragged out not only with the left mouse button but also with the right and middle mouse buttons
+    - Therefore, if a `JPopupMenu` is set on a `JToolBar` and it is dragged out with the right mouse button, for example in a `WindowsLookAndFeel` environment, the `JToolBar` stays in its original position while the `JWindow` used for dragging also remains displayed
+        - This may be a bug, since the `JWindow` used for dragging cannot be hidden until the `JToolBar` is dragged out again with the left mouse button
+- `Override createDockingListener()`
+    - Overrides `BasicToolBarUI#createDockingListener()` to cancel dragging out with the right mouse button
+    - Since `BasicToolBarUI` is set on the `JToolBar` in this example, its child `JButton`s are painted differently from the `JButton`s placed in the default `JToolBar`
+- `DisableRightButtonDraggedOut`
+    - Uses a `JLayer` to cancel dragging out with the right mouse button
+    - If the `JLayer` is set directly on the `JToolBar`, an exception occurs when its position is changed by dragging, so the `JLayer` must be set on the parent `JPanel` of the `JToolBar`
+    - In this example, dragging out with the right mouse button is disabled only when the name of the `JToolBar` is `DisableRightButtonDraggedOut`
+    - If dragging is started with the left mouse button, and then the right mouse button is pressed, the left mouse button is released, and the right mouse button is released, a `JWindow` for dragging that cannot be hidden is left behind, as with the default `JToolBar`
+}}
+
 #code{{
 class DisableRightButtonDragOutLayerUI extends LayerUI<JPanel> {
   @Override public void installUI(JComponent c) {

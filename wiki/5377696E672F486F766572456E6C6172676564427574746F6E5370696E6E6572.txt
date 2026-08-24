@@ -1,0 +1,131 @@
+---
+category: swing
+folder: HoverEnlargedButtonSpinner
+title: JSpinnerの増減ボタンを分離・拡大する
+title-en: Separate and enlarge the increment and decrement buttons of JSpinner
+tags: [JSpinner, JPopupMenu, JButton]
+author: aterai
+pubdate: 2026-01-12T05:45:28+09:00
+description: JSpinnerのエディタをマウスでクリックしたら、その増減ボタンのコピーを拡大してJPopupMenuに表示し、クリックしやすくします。
+summary-ja: JSpinnerのエディタをマウスでクリックしたら、その増減ボタンのコピーを拡大してJPopupMenuに表示し、クリックしやすくします。
+summary-en: When the editor of a JSpinner is clicked with the mouse, enlarged copies of its increment and decrement buttons are shown in a JPopupMenu to make them easier to click.
+image: https://drive.google.com/uc?id=1ZkidPHHXbv5zbn5fGJdRBP312SrGIRvE
+---
+* Summary [#summary]
+`JSpinner`のエディタをマウスでクリックしたら、その増減ボタンのコピーを拡大して`JPopupMenu`に表示し、クリックしやすくします。
+
+#en{{
+When the editor of a `JSpinner` is clicked with the mouse, enlarged copies of its increment and decrement buttons are shown in a `JPopupMenu` to make them easier to click.
+}}
+
+#download(https://drive.google.com/uc?id=1ZkidPHHXbv5zbn5fGJdRBP312SrGIRvE)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class EnlargedButtonSpinner extends JSpinner {
+  private transient MouseAdapter listener;
+
+  protected EnlargedButtonSpinner(SpinnerModel model) {
+    super(model);
+  }
+
+  @Override public void updateUI() {
+    JComponent editor = getEditor();
+    if (editor instanceof DefaultEditor) {
+      JTextField field = ((DefaultEditor) editor).getTextField();
+      field.removeMouseListener(listener);
+      super.updateUI();
+      // Recreate the listener so that its JPopupMenu follows the new LookAndFeel
+      listener = new ArrowButtonEnlargeListener();
+      field.addMouseListener(listener);
+    } else {
+      super.updateUI();
+    }
+  }
+}
+
+class ArrowButtonEnlargeListener extends MouseAdapter {
+  private final JPopupMenu popup = new JPopupMenu();
+
+  protected ArrowButtonEnlargeListener() {
+    super();
+    popup.setLayout(new GridLayout(2, 1));
+    popup.setBorder(BorderFactory.createLineBorder(Color.LIGHT_GRAY));
+    popup.setFocusable(false);
+  }
+
+  @Override public void mousePressed(MouseEvent e) {
+    Component c = SwingUtilities.getAncestorOfClass(
+        JSpinner.class, e.getComponent());
+    if (SwingUtilities.isLeftMouseButton(e) && c instanceof JSpinner) {
+      JSpinner spinner = (JSpinner) c;
+      popup.removeAll();
+      popup.add(makeArrowButton(spinner, true));
+      popup.add(makeArrowButton(spinner, false));
+      popup.pack();
+      // Show the popup to the right of the editor, vertically centered on it
+      JComponent editor = spinner.getEditor();
+      Rectangle r = SwingUtilities.calculateInnerArea(editor, null);
+      int px = (int) r.getMaxX();
+      int py = (int) r.getCenterY() - popup.getPreferredSize().height / 2;
+      popup.show(editor, px, py);
+    }
+  }
+
+  private static JButton makeArrowButton(JSpinner spinner, boolean isNext) {
+    int direction = isNext ? SwingConstants.NORTH : SwingConstants.SOUTH;
+    JButton arrowButton = new BasicArrowButton(direction) {
+      @Override public Dimension getPreferredSize() {
+        Dimension d = super.getPreferredSize();
+        d.width *= 4;
+        d.height *= 2;
+        return d;
+      }
+    };
+    String name = isNext ? "increment" : "decrement";
+    ArrowButtonHandler handler = new ArrowButtonHandler(spinner, name, isNext);
+    arrowButton.addActionListener(handler);
+    arrowButton.addMouseListener(handler);
+    return arrowButton;
+  }
+}
+}}
+
+* Description [#description]
+- `JSpinner`の増減ボタンを、たとえばタッチパネルでの操作でもクリックしやすくなるよう拡大表示する
+- `JSpinner`のエディタ(`JTextField`)にマウスリスナーを追加し、マウス左ボタンが押されたら増減ボタンのコピーを配置した`JPopupMenu`を表示する
+-- `JSpinner#updateUI()`をオーバーライドして`LookAndFeel`変更時にマウスリスナーと`JPopupMenu`を作り直している
+- 増減ボタンのコピーを`JPopupMenu`に配置して`JSpinner`とは切り離して表示することで`JSpinner`本体の高さは変更せず、増減ボタンのサイズのみ拡大する
+-- [[JSpinnerのArrowButtonのサイズを変更>Swing/SpinnerArrowButtonSize]]では`JSpinner`本体の高さ変更に連動して、増減ボタンの高さを拡大している
+- コピーした増減ボタンのサイズは`BasicArrowButton#getPreferredSize()`をオーバーライドして推奨サイズの幅を`4`倍、高さを`2`倍に拡大している
+-- `UIManager.getDimension("Spinner.arrowButtonSize")`でも増減ボタンのサイズは取得可能だが、`NimbusLookAndFeel`では`null`になってしまう
+- 増減ボタンのコピーを配置した`JPopupMenu`は、`JSpinner#getEditor()`で取得したエディタの右端に、垂直方向の中央を揃えて表示している
+-- `ArrowButton`を基準: `WindowsLookAndFeel`で増減ボタンの名前が設定されていないため増減ボタンを取得しづらい
+-- `JTextField`を基準: `((JSpinner.DefaultEditor) JSpinner#getEditor())#getTextField()`で取得可能な`JTextField`を基準にすると`NimbusLookAndFeel`で増減ボタンとの間隔が取得しづらい
+- コピーした増減ボタンには、`BasicSpinnerUI`の`ArrowButtonHandler`を参考に長押しでクリックを自動繰り返しするリスナーを追加
+-- 長押し中にマウスカーソルがボタン外に移動したら自動繰り返しを停止し、ボタンを押したまま戻ったら再開する
+-- `JSpinner.DateEditor`のキャレット位置による日時の増減機能は省略している
+
+#en{{
+- Enlarge the increment and decrement buttons of `JSpinner` so that they are easy to click, for example, on a touch panel
+- Add a mouse listener to the editor (`JTextField`) of the `JSpinner`, and show a `JPopupMenu` containing copies of the increment and decrement buttons when the left mouse button is pressed
+    - Override `JSpinner#updateUI()` to recreate the mouse listener and the `JPopupMenu` when the `LookAndFeel` is changed
+- By placing the copied buttons in a `JPopupMenu` displayed separately from the `JSpinner`, only the button size is enlarged without changing the height of the `JSpinner` itself
+    - In [[Change the size of the ArrowButton in JSpinner>Swing/SpinnerArrowButtonSize]], the height of the increment and decrement buttons is enlarged along with the height of the `JSpinner` itself
+- The copied buttons override `BasicArrowButton#getPreferredSize()` to make the preferred width `4` times and the preferred height `2` times larger
+    - The button size can also be obtained with `UIManager.getDimension("Spinner.arrowButtonSize")`, but it returns `null` in `NimbusLookAndFeel`
+- The `JPopupMenu` containing the copied buttons is shown at the right edge of the editor obtained by `JSpinner#getEditor()`, vertically centered on it
+    - Using the `ArrowButton` as the reference: it is hard to obtain the buttons because their names are not set in `WindowsLookAndFeel`
+    - Using the `JTextField` as the reference: with the `JTextField` obtained by `((JSpinner.DefaultEditor) JSpinner#getEditor())#getTextField()`, it is hard to obtain the gap to the buttons in `NimbusLookAndFeel`
+- Add a listener to the copied buttons that automatically repeats the click while the button is held down, based on `ArrowButtonHandler` in `BasicSpinnerUI`
+    - Auto-repeat stops when the mouse cursor leaves the button while it is held down, and resumes when the cursor returns with the button still pressed
+    - The function to increase or decrease the date and time depending on the caret position in `JSpinner.DateEditor` is omitted
+}}
+
+* Reference [#reference]
+- [https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/number-box Number box - Windows apps | Microsoft Learn]
+- [[JSpinnerのArrowButtonのサイズを変更>Swing/SpinnerArrowButtonSize]]
+
+* Comment [#comment]
+#comment
+#comment

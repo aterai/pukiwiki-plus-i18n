@@ -2,14 +2,21 @@
 category: swing
 folder: RoundedCornerTableRowSelection
 title: JTableの行選択背景描画をラウンド矩形に変更する
+title-en: Paint the row selection background of a JTable as a rounded rectangle
 tags: [JTable, TableCellRenderer]
 author: aterai
 pubdate: 2024-04-08T04:32:15+09:00
 description: JTableの行選択背景が行全体でラウンド矩形になるよう先頭・末尾セルのTableCellRendererで角を丸めて描画します。
+summary-ja: JTableの行選択背景が行全体でラウンド矩形になるよう先頭・末尾セルのTableCellRendererで角を丸めて描画します。
+summary-en: Rounds the corners in the TableCellRenderer of the first and last cells so that the row selection background of a JTable forms a rounded rectangle across the entire row.
 image: https://drive.google.com/uc?id=1qsuWnjpaJmbyjNO6RsU9kv_JSIUpxTGY
 ---
 * Summary [#summary]
 `JTable`の行選択背景が行全体でラウンド矩形になるよう先頭・末尾セルの`TableCellRenderer`で角を丸めて描画します。
+
+#en{{
+Rounds the corners in the `TableCellRenderer` of the first and last cells so that the row selection background of a `JTable` forms a rounded rectangle across the entire row.
+}}
 
 #download(https://drive.google.com/uc?id=1qsuWnjpaJmbyjNO6RsU9kv_JSIUpxTGY)
 
@@ -17,23 +24,32 @@ image: https://drive.google.com/uc?id=1qsuWnjpaJmbyjNO6RsU9kv_JSIUpxTGY
 #code(link){{
 class RoundSelectionRenderer extends DefaultTableCellRenderer {
   private static final double ARC = 6d;
-  private Position pos;
+  private boolean firstColumn;
+  private boolean lastColumn;
+  private boolean leadRow;
 
-  @Override public void paintComponent(Graphics g) {
+  @Override protected void paintComponent(Graphics g) {
     Graphics2D g2 = (Graphics2D) g.create();
     g2.setRenderingHint(
         RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    Shape shape = createSelectionShape();
     g2.setColor(getBackground().brighter());
-    double w = getWidth() - 1d;
-    double h = getHeight() - 1d;
-    Area area = pos.getArea(w, h, ARC);
-    g2.fill(area);
-    if (isFocusable()) {
+    g2.fill(shape);
+    if (leadRow) {
       g2.setColor(getBackground());
-      g2.draw(area);
+      g2.draw(shape);
     }
-    super.paintComponent(g);
     g2.dispose();
+    super.paintComponent(g);
+  }
+
+  // Extend the sides adjacent to other cells beyond the cell bounds so that
+  // their rounded corners and borders are clipped and the row looks continuous.
+  private Shape createSelectionShape() {
+    double left = firstColumn ? 0d : -ARC;
+    double right = getWidth() - 1d + (lastColumn ? 0d : ARC);
+    double height = getHeight() - 1d;
+    return new RoundRectangle2D.Double(left, 0d, right - left, height, ARC, ARC);
   }
 
   @Override public Component getTableCellRendererComponent(
@@ -46,45 +62,12 @@ class RoundSelectionRenderer extends DefaultTableCellRenderer {
       JLabel l = (JLabel) c;
       l.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 5));
       l.setOpaque(false);
-      pos = getPosition(table, column);
-      boolean b = value instanceof Number;
-      l.setHorizontalAlignment(b ? RIGHT : LEFT);
+      l.setHorizontalAlignment(value instanceof Number ? RIGHT : LEFT);
     }
-    c.setFocusable(hasFocus
-        || table.getSelectionModel().getLeadSelectionIndex() == row);
+    firstColumn = column == 0;
+    lastColumn = column == table.getColumnCount() - 1;
+    leadRow = table.getSelectionModel().getLeadSelectionIndex() == row;
     return c;
-  }
-
-  private static Position getPosition(JTable table, int column) {
-    boolean isFirst = column == 0;
-    boolean isLast = column == table.getColumnCount() - 1;
-    Position p;
-    if (isFirst) {
-      p = Position.FIRST;
-    } else if (isLast) {
-      p = Position.LAST;
-    } else {
-      p = Position.MIDDLE;
-    }
-    return p;
-  }
-
-  private enum Position {
-    FIRST, MIDDLE, LAST;
-
-    public Area getArea(double w, double h, double arc) {
-      Area area = new Area();
-      if (this == FIRST) {
-        area.add(new Area(new Rectangle2D.Double(w - arc, 0d, arc + arc, h)));
-        area.add(new Area(new RoundRectangle2D.Double(0d, 0d, w, h, arc, arc)));
-      } else if (this == LAST) {
-        area.add(new Area(new Rectangle2D.Double(-arc, 0d, arc + arc, h)));
-        area.add(new Area(new RoundRectangle2D.Double(0d, 0d, w, h, arc, arc)));
-      } else {
-        area.add(new Area(new Rectangle2D.Double(-arc, 0d, w + arc + arc, h)));
-      }
-      return area;
-    }
   }
 }
 }}
@@ -92,13 +75,25 @@ class RoundSelectionRenderer extends DefaultTableCellRenderer {
 * Description [#description]
 - `JTable#setShowGrid(false)`で罫線を非表示、`JTable#setRowHeight(24)`で行の高さを拡大、`JTable#setIntercellSpacing(new Dimension(0, 3))`で列の隙間を`0`に縮小、行の隙間を`3`に拡大して行選択描画が重ならないよう設定(`Windows 11`のファイルエクスプローラー風)
 - `DefaultTableCellRenderer#paintComponent(...)`をオーバーライドして先頭、末尾、それ以外のセルで選択背景の描画を変更
--- 先頭セル(`column == 0`)の場合は左端を`RoundRectangle2D`、右端をセル幅を右側方向にはみ出す`Rectangle2D`で作成した`Area`で選択背景を描画
---- フォーカス用の罫線も上記の`Area`を使用して描画
---- 右端の罫線はセル外で非表示になり、となりのセルと連続しているように表示される
--- 末尾セル(`column == table.getColumnCount() - 1`)の場合は右端を`RoundRectangle2D`、左端をセル幅を左側方向にはみ出す`Rectangle2D`で作成した`Area`で選択背景を描画
---- 先頭セル同様、左端の罫線はセル外で非表示
--- それ以外の中間セルの場合そのセル領域を左右にはみ出す`Rectangle2D`を作成して選択背景として描画
---- 左右の罫線はセル外で非表示
+-- 選択背景はすべて`RoundRectangle2D`で作成し、となりのセルと接する側だけセルの外側にはみ出すよう拡大する
+-- はみ出した部分の角丸と罫線はセル外でクリップされて非表示になるため、となりのセルと連続しているように表示される
+-- 先頭セル(`column == 0`)の場合は右側のみはみ出すので、左端の角だけが丸くなる
+-- 末尾セル(`column == table.getColumnCount() - 1`)の場合は左側のみはみ出すので、右端の角だけが丸くなる
+-- それ以外の中間セルの場合は左右両側にはみ出すので、角は丸くならない
+-- 列が`1`列のみの場合は先頭セルかつ末尾セルになるので、左右両端の角が丸くなる
+- 選択モデルのリード行(`ListSelectionModel#getLeadSelectionIndex()`)のセルには、選択背景と同じ図形を使用してフォーカス用の罫線を描画
+
+#en{{
+- Hide the grid lines with `JTable#setShowGrid(false)`, increase the row height with `JTable#setRowHeight(24)`, and set the intercell spacing with `JTable#setIntercellSpacing(new Dimension(0, 3))` to reduce the column gap to `0` and increase the row gap to `3` so that the row selection highlights do not overlap (like the File Explorer in `Windows 11`)
+- Override `DefaultTableCellRenderer#paintComponent(...)` to change how the selection background is painted for the first cell, the last cell, and the other cells
+    - The selection background is always a `RoundRectangle2D`, and only the sides adjacent to other cells are extended beyond the cell bounds
+    - The rounded corners and border in the extended area are clipped outside the cell, so the background looks continuous with the adjacent cells
+    - For the first cell (`column == 0`), only the right side is extended, so only the left corners are rounded
+    - For the last cell (`column == table.getColumnCount() - 1`), only the left side is extended, so only the right corners are rounded
+    - For the other, middle cells, both sides are extended, so no corners are rounded
+    - If the table has only one column, its cell is both the first and the last cell, so the corners on both sides are rounded
+- For the cells in the lead row of the selection model (`ListSelectionModel#getLeadSelectionIndex()`), draw the focus border using the same shape as the selection background
+}}
 
 * Reference [#reference]
 - [[JTableHeaderの角を丸める>Swing/RoundedCornerTableHeader]]

@@ -2,14 +2,21 @@
 category: swing
 folder: MultipleButtonsInTreeNode
 title: JTreeのノードにクリック可能なJButtonを複数配置する
+title-en: Place multiple clickable JButtons in a JTree node
 tags: [JTree, TreeCellEditor, TreeCellRenderer, JButton, JPanel]
 author: aterai
 pubdate: 2018-02-12T19:19:08+09:00
-description: JTreeのセルエディタとしてクリック可能なJButtonを複数したJPanelを設定します。
+description: JTreeのセルエディタとしてクリック可能なJButtonを複数配置したJPanelを設定します。
+summary-ja: JTreeのセルエディタとしてクリック可能なJButtonを複数配置したJPanelを設定します。
+summary-en: Set a JPanel containing multiple clickable JButton components as the cell editor of a JTree.
 image: https://drive.google.com/uc?id=1av1tLvTqv_249jfJdwdsuhEyB5i3zikC7Q
 ---
 * Summary [#summary]
-`JTree`のセルエディタとしてクリック可能な`JButton`を複数した`JPanel`を設定します。
+`JTree`のセルエディタとしてクリック可能な`JButton`を複数配置した`JPanel`を設定します。
+
+#en{{
+Set a `JPanel` containing multiple clickable `JButton` components as the cell editor of a `JTree`.
+}}
 
 #download(https://drive.google.com/uc?id=1av1tLvTqv_249jfJdwdsuhEyB5i3zikC7Q)
 
@@ -92,6 +99,18 @@ class ButtonCellEditor extends AbstractCellEditor implements TreeCellEditor {
 - `TreeCellEditor#isCellEditable(...)`をオーバーライドしてマウスで各`JButton`の表示領域がクリックされた場合のみ編集可能に設定
 -- `JButton`の表示領域がクリックされたかどうかの判断は編集開始前なのでセルエディタではなく、セルレンダラー内を`SwingUtilities.getDeepestComponentAt(...)`で検索して`JButton`が返されるかを調査している
 - 編集中のノードの`JButton`のみマウスでクリック可能
+
+#en{{
+In the example above, `2` instances of a `JPanel` that arranges `3` `JButton` components and a `DefaultTreeCellRenderer`, which extends `JLabel`, with a `FlowLayout` are created, and they are set as the cell editor and the cell renderer of the `JTree`, respectively.
+
+- Each `JButton` in the cell renderer is used only for display, so no `ActionListener` or similar is set on it
+- An `ActionListener`, which is executed when the `JTree` node becomes editable and the button itself is clicked, is set on each `JButton` in the cell editor
+    - After this `ActionListener` is executed, `AbstractCellEditor#stopCellEditing()` is called to finish editing the `JTree` node
+    - If editing of the `JTree` node is not finished, the focus is painted on the buttons of the node being edited, and a button in another node must be clicked `2` times before its event is executed
+- Overrides `TreeCellEditor#isCellEditable(...)` so that a node becomes editable only when the display area of a `JButton` is clicked with the mouse
+    - Whether the display area of a `JButton` is clicked must be determined before editing starts, so the cell renderer, not the cell editor, is searched with `SwingUtilities.getDeepestComponentAt(...)` to check whether a `JButton` is returned
+- Only a `JButton` in the node being edited can be clicked with the mouse
+}}
 
 * Reference [#reference]
 - [[JTreeのセルエディタにJComboBoxなどを配置したJPanelを使用する>Swing/ComboBoxCellEditor]]

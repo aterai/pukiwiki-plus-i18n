@@ -2,14 +2,21 @@
 category: swing
 folder: ProgressMonitorInputStream
 title: ProgressMonitorInputStreamを使用してテキストファイルのダウンロード状況を表示
+title-en: Display the download progress of a text file with ProgressMonitorInputStream
 tags: [ProgressMonitorInputStream, ProgressMonitor, JProgressBar, SwingWorker, URLConnection, JTextArea]
 author: aterai
 pubdate: 2013-04-22T03:35:42+09:00
 description: ProgressMonitorInputStreamを使用してテキストファイルのダウンロード状態を進捗表示します。
+summary-ja: ProgressMonitorInputStreamを使用してテキストファイルのダウンロード状態を進捗表示します。
+summary-en: Displays the download progress of a text file using ProgressMonitorInputStream.
 image: https://lh4.googleusercontent.com/-gXnU23f7iiw/UXQuzmKdfVI/AAAAAAAABp8/aPk0QR78NlY/s800/ProgressMonitorInputStream.png
 ---
 * Summary [#summary]
 `ProgressMonitorInputStream`を使用してテキストファイルのダウンロード状態を進捗表示します。
+
+#en{{
+Displays the download progress of a text file using `ProgressMonitorInputStream`.
+}}
 
 #download(https://lh4.googleusercontent.com/-gXnU23f7iiw/UXQuzmKdfVI/AAAAAAAABp8/aPk0QR78NlY/s800/ProgressMonitorInputStream.png)
 
@@ -128,6 +135,19 @@ private static class Task extends SwingWorker<String, Chunk> {
 -- 何パーセント読み込んだかを`ProgressMonitor#setNote(...)`で表示する場合は`1`行が何バイトかを`String#getBytes(Charset)`で取得して計算
 -- このサンプルでは改行は`LF`のみの`1`バイトであると決め打ちしている
 -- 進捗を表示する前に`ProgressMonitor#setNote("temp note");`と適当な文字列を設定しておかないと`Note`に使用する`JLabel`が`null`のままで表示されない、またはレイアウトがおかしくなる
+
+#en{{
+In the example above, the `InputStream` opened from a `URLConnection` is wrapped in a `ProgressMonitorInputStream`, and the download progress of the file is displayed in a `ProgressMonitor`.
+
+- The maximum value of the `ProgressMonitor` used by `ProgressMonitorInputStream` is the file size (in bytes)
+    - The maximum value that `ProgressMonitorInputStream` sets by default is the value of `InputStream#available()`
+    - This value is not necessarily the total number of bytes in the stream being downloaded, so the `ProgressMonitor` may not be displayed if it is left as the maximum
+    - Sets the number of bytes obtained with `URLConnection#getContentLength()` using `ProgressMonitor#setMaximum(...)`
+- An `InputStreamReader` is used to load the text into the `JTextArea` `1` line at a time, so the encoding is obtained with `URLConnection#getContentEncoding()`, `URLConnection#getContentType()`, and so on
+    - To display the percentage loaded with `ProgressMonitor#setNote(...)`, the number of bytes in `1` line is obtained with `String#getBytes(Charset)` and used in the calculation
+    - This example assumes that a line break is always `1` byte, `LF` only
+    - Unless some text is set, for example with `ProgressMonitor#setNote("temp note");`, before the progress is displayed, the `JLabel` used for the `Note` stays `null` and is not displayed, or the layout is incorrect
+}}
 
 * Reference [#reference]
 - [[ProgressMonitorがダイアログを表示するまでの待ち時間>Swing/MillisToDecideToPopup]]

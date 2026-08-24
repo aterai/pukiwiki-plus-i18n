@@ -2,60 +2,91 @@
 category: swing
 folder: PaintPanel
 title: JPanelにマウスで自由曲線を描画
+title-en: Draw freehand curves on a JPanel with the mouse
 tags: [JPanel, MouseListener, MouseMotionListener]
 author: aterai
 pubdate: 2005-12-19T14:19:26+09:00
 description: マウスをドラッグしてパネル上に自由曲線を描画します。
+summary-ja: マウスをドラッグしてパネル上に自由曲線を描画します。
+summary-en: This example draws freehand curves on a panel by dragging the mouse.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQ0y2U6WI/AAAAAAAAAgM/AAHllQ3_VHw/s800/PaintPanel.png
 ---
 * Summary [#summary]
 マウスをドラッグしてパネル上に自由曲線を描画します。
+
+#en{{
+This example draws freehand curves on a panel by dragging the mouse.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQ0y2U6WI/AAAAAAAAAgM/AAHllQ3_VHw/s800/PaintPanel.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class PaintPanel extends JPanel {
+  private static final float STROKE_WIDTH = 3f;
   private static final Stroke STROKE = new BasicStroke(
-      3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+      STROKE_WIDTH, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+  // Half of the stroke width plus a margin for rounding
+  private static final int PADDING = (int) Math.ceil(STROKE_WIDTH / 2f) + 1;
+  private transient MouseInputListener handler;
   private transient List<Shape> list;
-  private transient Path2D path;
-  private transient MouseAdapter handler;
+
+  // updateUI() is called from the JPanel constructor before the field initializers run
+  protected List<Shape> getList() {
+    if (Objects.isNull(list)) {
+      list = new ArrayList<>();
+    }
+    return list;
+  }
 
   @Override public void updateUI() {
     removeMouseMotionListener(handler);
     removeMouseListener(handler);
     super.updateUI();
-    handler = new MouseAdapter() {
-      @Override public void mousePressed(MouseEvent e) {
-        path = new Path2D.Double();
-        list.add(path);
-        Point p = e.getPoint();
-        path.moveTo(p.x, p.y);
-        repaint();
-      }
-
-      @Override public void mouseDragged(MouseEvent e) {
-        Point p = e.getPoint();
-        path.lineTo(p.x, p.y);
-        repaint();
-      }
-    };
+    handler = new MouseHandler();
     addMouseMotionListener(handler);
     addMouseListener(handler);
-    list = new ArrayList<Shape>();
+  }
+
+  // Repaints only the area covered by the stroke of the segment from p0 to p1
+  private void repaintSegment(Point p0, Point p1) {
+    Rectangle r = new Rectangle(p0);
+    r.add(p1);
+    r.grow(PADDING, PADDING);
+    repaint(r);
   }
 
   @Override protected void paintComponent(Graphics g) {
     super.paintComponent(g);
-    if (list != null) {
-      Graphics2D g2 = (Graphics2D) g.create();
-      g2.setPaint(Color.BLACK);
-      g2.setStroke(STROKE);
-      for (Shape s : list) {
-        g2.draw(s);
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(Color.BLACK);
+    g2.setStroke(STROKE);
+    getList().forEach(g2::draw);
+    g2.dispose();
+  }
+
+  private final class MouseHandler extends MouseInputAdapter {
+    private final Point prevPoint = new Point();
+    private Path2D path;
+
+    @Override public void mousePressed(MouseEvent e) {
+      Point pt = e.getPoint();
+      path = new Path2D.Double();
+      path.moveTo(pt.x, pt.y);
+      // A zero-length segment is needed to draw a dot with a round cap
+      path.lineTo(pt.x, pt.y);
+      getList().add(path);
+      prevPoint.setLocation(pt);
+      repaintSegment(pt, pt);
+    }
+
+    @Override public void mouseDragged(MouseEvent e) {
+      if (path != null) {
+        Point pt = e.getPoint();
+        path.lineTo(pt.x, pt.y);
+        repaintSegment(prevPoint, pt);
+        prevPoint.setLocation(pt);
       }
-      g2.dispose();
     }
   }
 }
@@ -64,10 +95,25 @@ class PaintPanel extends JPanel {
 * Description [#description]
 上記のサンプルでは、パネル上でマウスがドラッグされた場合その軌跡を短い直線でつなぎ合わせることで曲線を描画しています。
 
-- 新規`Path2D`を生成してマウスがクリックされた場所を`Path2D.moveTo(...)`で始点に設定
-- ドラッグされた時の位置を`Path2D.lineTo(...)`で終点にしてパネルを`repaint()`
-- `paintComponent(...)`をオーバーライドして、上記の直線のリスト(`Path2D`のリスト)を描画
-- 次の直線のための始点を現在の終点に変更
+- マウスボタンが押されたら新規に`Path2D`を作成し、押された位置を`Path2D#moveTo(...)`で始点に設定してリストに追加
+-- 同じ位置に`Path2D#lineTo(...)`で長さ`0`の線分も追加し、クリックのみでも`BasicStroke.CAP_ROUND`の丸い点が描画されるよう設定
+-- `moveTo(...)`のみの`Path2D`は何も描画されない
+- ドラッグされたら現在のマウス位置まで`Path2D#lineTo(...)`で直線を追加
+-- 直前の位置から現在の位置までの線分を囲む矩形を線幅の半分以上拡張した範囲のみ`repaint(Rectangle)`で再描画
+- `paintComponent(...)`をオーバーライドして、リストに保存した`Path2D`をすべて描画
+-- `updateUI()`は`JPanel`のコンストラクタから呼ばれ、この時点ではまだフィールドが初期化されていないため、リストは`getList()`内で必要になった時点で作成
+
+#en{{
+In this example, a curve is drawn by connecting the trace of the mouse dragged on the panel with short straight lines.
+
+- When a mouse button is pressed, a new `Path2D` is created, the pressed location is set as its starting point with `Path2D#moveTo(...)`, and the path is added to the list.
+-- A zero-length segment is also added at the same location with `Path2D#lineTo(...)`, so that a round dot with `BasicStroke.CAP_ROUND` is drawn even with a simple click.
+-- A `Path2D` that has only a `moveTo(...)` draws nothing.
+- When the mouse is dragged, a straight line to the current mouse location is appended with `Path2D#lineTo(...)`.
+-- Only the rectangle that encloses the segment from the previous location to the current one, expanded by more than half of the stroke width, is repainted with `repaint(Rectangle)`.
+- `paintComponent(...)` is overridden to draw all the `Path2D` objects saved in the list.
+-- `updateUI()` is called from the `JPanel` constructor before the fields are initialized, so the list is created lazily in `getList()` when it is first needed.
+}}
 
 * Reference [#reference]
 - [[MemoryImageSourceで配列から画像を生成>Swing/MemoryImageSource]]

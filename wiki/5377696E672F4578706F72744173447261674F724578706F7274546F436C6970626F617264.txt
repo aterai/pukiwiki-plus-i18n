@@ -2,31 +2,47 @@
 category: swing
 folder: ExportAsDragOrExportToClipboard
 title: JListでマウスドラッグとクリップボード経由のアイテム移動が可能かを個別に設定する
+title-en: Individually configure whether JList items can be moved by mouse dragging or via the clipboard
 tags: [TransferHandler, DragAndDrop, JList]
 author: aterai
 pubdate: 2023-05-29T04:25:09+09:00
 description: TransferHandlerを設定したJListでマウスドラッグ、またはクリップボード経由のアイテム移動を許可するかどうかを切り替えます。
+summary-ja: TransferHandlerを設定したJListでマウスドラッグ、またはクリップボード経由のアイテム移動を許可するかどうかを切り替えます。
+summary-en: Toggles whether to allow moving items by mouse dragging or via the clipboard in a JList with a TransferHandler set.
 image: https://drive.google.com/uc?id=1wp4ANGfODIJb47xCpCoT7OSVL7783dR8
 ---
 * Summary [#summary]
 `TransferHandler`を設定した`JList`でマウスドラッグ、またはクリップボード経由のアイテム移動を許可するかどうかを切り替えます。
 
+#en{{
+Toggles whether to allow moving items by mouse dragging or via the clipboard in a `JList` with a `TransferHandler` set.
+}}
+
 #download(https://drive.google.com/uc?id=1wp4ANGfODIJb47xCpCoT7OSVL7783dR8)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+private static boolean isEnabled(JComponent c, String key) {
+  return Objects.equals(c.getClientProperty(key), Boolean.TRUE);
+}
+
+@Override public boolean importData(TransferSupport info) {
+  JList<?> target = (JList<?>) info.getComponent();
+  // Drops are always accepted, pastes only if the client property is set
+  boolean canImport = info.isDrop() || isEnabled(target, CLIPBOARD_IMPORT);
+  return canImport && importListData(info, target);
+}
+
 @Override public void exportAsDrag(
     JComponent comp, InputEvent e, int action) {
-  Object o = comp.getClientProperty("canExportAsDrag");
-  if (Objects.equals(o, Boolean.TRUE)) {
+  if (isEnabled(comp, DRAG_EXPORT)) {
     super.exportAsDrag(comp, e, action);
   }
 }
 
 @Override public void exportToClipboard(
     JComponent comp, Clipboard clip, int action) {
-  Object o = comp.getClientProperty("canExportToClipboard");
-  if (Objects.equals(o, Boolean.TRUE)) {
+  if (isEnabled(comp, CLIPBOARD_EXPORT)) {
     super.exportToClipboard(comp, clip, action);
   }
 }
@@ -35,19 +51,41 @@ image: https://drive.google.com/uc?id=1wp4ANGfODIJb47xCpCoT7OSVL7783dR8
 * Description [#description]
 - `canExportAsDrag`
 -- マウスドラッグによるリストアイテム移動の可・不可を切り替える
--- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/TransferHandler.html#exportAsDrag-javax.swing.JComponent-java.awt.event.InputEvent-int- TransferHandler#exportAsDrag(...)]をオーバーライドしてドラッグ元の`JList`に`ClientProperty`で`canExportAsDrag`が設定されているかどうかで判断
+-- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/TransferHandler.html#exportAsDrag-javax.swing.JComponent-java.awt.event.InputEvent-int- TransferHandler#exportAsDrag(...)]をオーバーライドしてドラッグ元の`JList`に`ClientProperty`で`canExportAsDrag`が`Boolean.TRUE`に設定されているかどうかで判断
 -- ドラッグ開始可能かを判断し、ドロップ可能かは無関係
 - `canExportToClipboard`
 -- リストアイテムをKBD{Ctrl+C}でコピー、KBD{Ctrl+X}のカットが可能かを切り替える
--- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/TransferHandler.html#exportToClipboard-javax.swing.JComponent-java.awt.datatransfer.Clipboard-int- TransferHandler#exportToClipboard(...)]をオーバーライドしてコピー(カット)元の`JList`に`ClientProperty`で`canExportToClipboard`が設定されているかどうかで判断
+-- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/TransferHandler.html#exportToClipboard-javax.swing.JComponent-java.awt.datatransfer.Clipboard-int- TransferHandler#exportToClipboard(...)]をオーバーライドしてコピー(カット)元の`JList`に`ClientProperty`で`canExportToClipboard`が`Boolean.TRUE`に設定されているかどうかで判断
 -- KBD{Ctrl+V}でのペーストの可・不可は`TransferHandler#exportToClipboard(...)`のオーバーライドでは設定できない
 - `canImportFromClipboard`
 -- リストアイテムをKBD{Ctrl+V}でペースト可能かを切り替える
--- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/TransferHandler.html#importData-javax.swing.TransferHandler.TransferSupport- TransferHandler#importData(TransferHandler.TransferSupport)]をオーバーライドして、`TransferHandler.TransferSupport#isDrop() == true`ではない、かつペースト先の`JList`に`ClientProperty`で`canImportFromClipboard`が設定されているかどうかで判断
---- `TransferHandler#importData(JComponent, Transferable)`や`TransferHandler#canImport(TransferHandler.TransferSupport)`、`TransferHandler#canImport(JComponent, DataFlavor[])`メソッドはマウスでのドラッグ＆ドロップ時にのみ実行されてペースト時には実行されない
+-- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/TransferHandler.html#importData-javax.swing.TransferHandler.TransferSupport- TransferHandler#importData(TransferHandler.TransferSupport)]をオーバーライドして、`TransferHandler.TransferSupport#isDrop() == true`(マウスでのドロップ)の場合は常にインポートを許可、それ以外(ペースト)の場合はペースト先の`JList`に`ClientProperty`で`canImportFromClipboard`が`Boolean.TRUE`に設定されているかどうかで判断
+--- `TransferHandler#importData(JComponent, Transferable)`や`TransferHandler#canImport(TransferHandler.TransferSupport)`、`TransferHandler#canImport(JComponent, DataFlavor[])`メソッドはマウスでのドラッグ＆ドロップ時にのみ実行されてKBD{Ctrl+V}でのペースト時には実行されない
+-- ポップアップメニューの`paste`は`Clipboard#getContents(...)`が`null`を返す場合があるため、`null`チェックを行ってから`TransferHandler#importData(JComponent, Transferable)`を実行する
+
+#en{{
+- `canExportAsDrag`
+    - Toggles whether list items can be moved by mouse dragging
+    - Overrides [https://docs.oracle.com/javase/8/docs/api/javax/swing/TransferHandler.html#exportAsDrag-javax.swing.JComponent-java.awt.event.InputEvent-int- TransferHandler#exportAsDrag(...)] and decides based on whether the `canExportAsDrag` client property of the drag source `JList` is set to `Boolean.TRUE`
+    - This only decides whether a drag can start; it has nothing to do with whether a drop is possible
+- `canExportToClipboard`
+    - Toggles whether list items can be copied with KBD{Ctrl+C} or cut with KBD{Ctrl+X}
+    - Overrides [https://docs.oracle.com/javase/8/docs/api/javax/swing/TransferHandler.html#exportToClipboard-javax.swing.JComponent-java.awt.datatransfer.Clipboard-int- TransferHandler#exportToClipboard(...)] and decides based on whether the `canExportToClipboard` client property of the copy (cut) source `JList` is set to `Boolean.TRUE`
+    - Whether pasting with KBD{Ctrl+V} is allowed cannot be controlled by overriding `TransferHandler#exportToClipboard(...)`
+- `canImportFromClipboard`
+    - Toggles whether list items can be pasted with KBD{Ctrl+V}
+    - Overrides [https://docs.oracle.com/javase/8/docs/api/javax/swing/TransferHandler.html#importData-javax.swing.TransferHandler.TransferSupport- TransferHandler#importData(TransferHandler.TransferSupport)]: an import is always allowed when `TransferHandler.TransferSupport#isDrop() == true` (a mouse drop); otherwise (a paste) it decides based on whether the `canImportFromClipboard` client property of the paste target `JList` is set to `Boolean.TRUE`
+        - `TransferHandler#importData(JComponent, Transferable)`, `TransferHandler#canImport(TransferHandler.TransferSupport)`, and `TransferHandler#canImport(JComponent, DataFlavor[])` are called only on mouse drag and drop, not on a paste with KBD{Ctrl+V}
+    - The `paste` item in the popup menu checks for `null` before calling `TransferHandler#importData(JComponent, Transferable)`, because `Clipboard#getContents(...)` may return `null`
+}}
 
 ----
 - 以下のように空のアクションを設定することでコピー、カット、ペーストのみ無効にする方法もある
+
+#en{{
+- Alternatively, only copy, cut, and paste can be disabled by setting empty actions as shown below
+}}
+
 #code{{
 ActionMap am = list.getActionMap();
 Action empty = new AbstractAction() {

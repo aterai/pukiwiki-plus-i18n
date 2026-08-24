@@ -2,10 +2,13 @@
 category: swing
 folder: CenteredMultiRowCellEditor
 title: JTextPaneで中央揃え、行折返し可能なリストセルエディタを作成する
+title-en: Create a list cell editor with center alignment and line wrapping using JTextPane
 tags: [JTextPane, JList, JWindow]
 author: aterai
 pubdate: 2021-03-01T00:02:34+09:00
-description: JTextPaneで中央揃え、行折返し可能なエディタを作成し、JFrameに追加してリストセルの編集に使用します。
+description: JTextPaneで中央揃え、行折返し可能なエディタを作成し、JWindowに追加してリストセルの編集に使用します。
+summary-ja: JTextPaneで中央揃え、行折返し可能なエディタを作成し、JWindowに追加してリストセルの編集に使用します。
+summary-en: Creates a center-aligned, line-wrapping editor with JTextPane, adds it to a JWindow, and uses it to edit list cells.
 image: https://drive.google.com/uc?id=1rvx8N6fXs-31JKGBXFSd18bMepyvmIqN
 hreflang:
     href: https://java-swing-tips.blogspot.com/2021/02/create-jlist-heavyweight-cell-editor.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTextPane`で中央揃え、行折返し可能なエディタを作成し、`JWindow`に追加してリストセルの編集に使用します。
+
+#en{{
+Creates a center-aligned, line-wrapping editor with `JTextPane`, adds it to a `JWindow`, and uses it to edit list cells.
+}}
 
 #download(https://drive.google.com/uc?id=1rvx8N6fXs-31JKGBXFSd18bMepyvmIqN)
 
@@ -45,11 +52,39 @@ class WrapLabelView extends LabelView {
 -- 行折返し設定が存在しないので、折り返し可能な`LabelView`を作成、使用する`EditorKit`を設定する必要がある
 --- [https://stackoverflow.com/questions/30590031/jtextpane-line-wrap-behavior java - JTextPane line wrap behavior - Stack Overflow]
 -- 中央揃えは本文のパラグラフ属性に`StyleConstants.ALIGN_CENTER`を設定することで実現可能
+
+#en{{
+- `JTextArea`
+    - `JTextArea#setLineWrap(true)` can be used to enable line wrapping
+    - The text is left-aligned by default and `JTextArea#setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT)` can right-align it, but center alignment cannot be configured
+        - Classes such as `javax.swing.text.WrappedPlainView.WrappedLine` are package private, which makes them hard to customize
+- `JTextPane`
+    - There is no line wrapping setting, so a wrappable `LabelView` must be created and an `EditorKit` that uses it must be installed
+        - [java - JTextPane line wrap behavior - Stack Overflow](https://stackoverflow.com/questions/30590031/jtextpane-line-wrap-behavior)
+    - Center alignment can be achieved by setting `StyleConstants.ALIGN_CENTER` as the paragraph attribute of the body
+}}
+
 #code{{
 StyledDocument doc = textPane.getStyledDocument();
 SimpleAttributeSet center = new SimpleAttributeSet();
 StyleConstants.setAlignment(center, StyleConstants.ALIGN_CENTER);
 doc.setParagraphAttributes(0, doc.getLength(), center, false);
+}}
+
+- エディタのサイズと位置
+-- 折り返し行数が変化するたびに`DocumentListener`から`Window#pack()`を実行してエディタのサイズを更新
+--- 編集開始時に`JTextPane#setBounds(...)`でセル幅に固定しているため、`Window#pack()`で変化するのは高さのみ
+-- ダブルクリックの判定領域は`EditableList#getEditorHeight()`で求めた`1`行分の高さを使用
+--- `JTextPane#getPreferredSize()`を使用すると、前回の編集で残った複数行のテキストの分だけ判定領域が広がってしまう
+-- セルが選択されていない状態で`Enter`キーが押された場合は`JList#getCellBounds(...)`が`null`を返すため、編集を開始せずに終了
+
+#en{{
+- Size and location of the editor
+    - Every time the number of wrapped lines changes, a `DocumentListener` calls `Window#pack()` to update the size of the editor
+        - The width is fixed to the cell width with `JTextPane#setBounds(...)` when editing starts, so `Window#pack()` only changes the height
+    - The double-click hit area uses the height of a single line, computed by `EditableList#getEditorHeight()`
+        - Using `JTextPane#getPreferredSize()` would enlarge that area by the multiple lines of text left over from the previous editing session
+    - If `Enter` is pressed while no cell is selected, `JList#getCellBounds(...)` returns `null`, so editing does not start
 }}
 
 * Reference [#reference]

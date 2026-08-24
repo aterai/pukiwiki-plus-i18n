@@ -2,10 +2,13 @@
 category: swing
 folder: MultipleButtonsInTableCell
 title: JTableのセルに複数のJButtonを配置する
+title-en: Place multiple JButtons in a JTable cell
 tags: [JTable, TableCellEditor, TableCellRenderer, JButton, JPanel, ActionListener]
 author: aterai
 pubdate: 2009-10-05T12:57:02+09:00
 description: JTableのセル内にクリック可能な複数のJButtonを配置します。
+summary-ja: JTableのセル内にクリック可能な複数のJButtonを配置します。
+summary-en: Places multiple clickable JButtons in a JTable cell.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQRygoYeI/AAAAAAAAAfU/-Sr9o7PsQkM/s800/MultipleButtonsInTableCell.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2009/10/multiple-jbuttons-in-jtable-cell.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JTable`のセル内にクリック可能な複数の`JButton`を配置します。
+
+#en{{
+Places multiple clickable `JButton`s in a `JTable` cell.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQRygoYeI/AAAAAAAAAfU/-Sr9o7PsQkM/s800/MultipleButtonsInTableCell.png)
 
@@ -121,6 +128,15 @@ class ButtonsEditor extends ButtonsPanel
 -- そのため`JTable#updateUI()`をオーバーライドしてセルエディタ自体を再作成するなどの対応が必要
 - このサンプルでは、`Component`を継承(`TableCellEditor`を実装)するセルエディタを作成し、`AbstractCellEditor`から必要なメソッドをコピーして回避している
 
+#en{{
+In the example above, a `JPanel` with `2` `JButton`s is created for each of the `CellRenderer` and the `CellEditor`. The `JButton`s for the `CellRenderer` are used only for display, so the `Action`s to perform after a click are set only on the `JButton`s for the `CellEditor`.
+
+- When the `LookAndFeel` or the like is updated, the cell renderers and cell editors (which are not child components of the `JTable`) are updated by, for example, calling the `SwingUtilities#updateRendererOrEditorUI()` method in the `JTable#updateUI()` method
+    - A cell editor that extends `AbstractCellEditor` extends neither `Component` nor `DefaultCellEditor`, so it does not follow changes to the `LookAndFeel`
+    - It is therefore necessary to, for example, override `JTable#updateUI()` to recreate the cell editor itself
+- In this example, this is avoided by creating a cell editor that extends `Component` (and implements `TableCellEditor`) and copying the required methods from `AbstractCellEditor`
+}}
+
 #code{{
 // SwingUtilities#updateRendererOrEditorUI()
 static void updateRendererOrEditorUI(Object rendererOrEditor) {
@@ -144,6 +160,11 @@ static void updateRendererOrEditorUI(Object rendererOrEditor) {
 - `JSpinner`(`2`つの`JButton`と`JTextField`の組み合わせ)を`CellEditor`に使用する
 -- [[JTableのCellEditorにJPanelを使用して複数コンポーネントを配置>Swing/PanelCellEditorRenderer]]に移動
 
+#en{{
+- Using a `JSpinner` (a combination of `2` `JButton`s and a `JTextField`) as the `CellEditor`
+    - Moved to [[JTableのCellEditorにJPanelを使用して複数コンポーネントを配置>Swing/PanelCellEditorRenderer]]
+}}
+
 * Reference [#reference]
 - [[JTableのセルにJButtonを追加して行削除>Swing/DeleteButtonInCell]]
 - [[JTableのセルにHyperlinkを表示>Swing/HyperlinkInTableCell]]
@@ -151,7 +172,7 @@ static void updateRendererOrEditorUI(Object rendererOrEditor) {
 - [[JTableのセル中にJRadioButtonを配置>Swing/RadioButtonsInTableCell]]
 - [[JTableのCellにJCheckBoxを複数配置する>Swing/CheckBoxesInTableCell]]
 - [https://bugs.openjdk.org/browse/JDK-8138667 &#91;JDK-8138667&#93; java.lang.IllegalAccessError: tried to access method (for a protected method) - Java Bug System]
--- `Java 8`で`EventQueue.invokeLater( () -> fireEditingStopped() );`ではなく`EventQueue.invokeLater(ButtonsEditor.this::fireEditingStopped);`のようなコードを実行すると`IllegalAccessError`になる場合がある
+-- `Java 8`で`EventQueue.invokeLater(() -> fireEditingStopped());`ではなく`EventQueue.invokeLater(ButtonsEditor.this::fireEditingStopped);`のようなコードを実行すると`IllegalAccessError`になる場合がある
 -- `Java 9`で修正済
 
 * Comment [#comment]

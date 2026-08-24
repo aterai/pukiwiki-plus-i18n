@@ -2,28 +2,36 @@
 category: swing
 folder: ResizingColumnAndTable
 title: JTableのリサイズで最後のTableColumnのみリサイズする
+title-en: Resize only the last TableColumn when resizing a JTable
 tags: [JTable, JTableHeader, TableColumn]
 author: aterai
 pubdate: 2014-05-26T00:01:15+09:00
 description: JTableがリサイズされた場合、最後にあるTableColumnがその幅の変更を吸収するように設定します。
+summary-ja: JTableがリサイズされた場合、最後にあるTableColumnがその幅の変更を吸収するように設定します。
+summary-en: When a JTable is resized, the last TableColumn is configured to absorb the change in width.
 image: https://lh4.googleusercontent.com/-uhbVwRqsa2g/U4HyPhrI8PI/AAAAAAAACF8/OJXWaFVxavE/s800/ResizingColumnAndTable.png
 ---
 * Summary [#summary]
 `JTable`がリサイズされた場合、最後にある`TableColumn`がその幅の変更を吸収するように設定します。主に[https://stackoverflow.com/questions/23201818/jtable-columns-doesnt-resize-probably-when-jframe-resize java - JTable columns doesnt resize probably when JFrame resize - Stack Overflow]の回答からソースを引用しています。
 
+#en{{
+When a `JTable` is resized, the last TableColumn is configured to absorb the change in width.
+}}
+
 #download(https://lh4.googleusercontent.com/-uhbVwRqsa2g/U4HyPhrI8PI/AAAAAAAACF8/OJXWaFVxavE/s800/ResizingColumnAndTable.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private final JTable table = new JTable(100, 3) {
+JTable resizeTable = new JTable(100, 3) {
   @Override public void doLayout() {
-    Optional.ofNullable(getTableHeader()).ifPresent(h -> {
-      if (Objects.isNull(h.getResizingColumn())
-          && getAutoResizeMode() == AUTO_RESIZE_LAST_COLUMN) {
-        TableColumnModel tcm = getColumnModel();
-        h.setResizingColumn(tcm.getColumn(tcm.getColumnCount() - 1));
-      }
-    });
+    if (getAutoResizeMode() == AUTO_RESIZE_LAST_COLUMN) {
+      Optional.ofNullable(getTableHeader()).ifPresent(header -> {
+        if (Objects.isNull(header.getResizingColumn())) {
+          TableColumnModel cm = getColumnModel();
+          header.setResizingColumn(cm.getColumn(cm.getColumnCount() - 1));
+        }
+      });
+    }
     super.doLayout();
   }
 };
@@ -36,6 +44,15 @@ private final JTable table = new JTable(100, 3) {
 -- [https://bugs.openjdk.org/browse/JDK-8234071 &#91;JDK-8234071&#93; JTable.AUTO_RESIZE_LAST_COLUMN acts like AUTO_RESIZE_ALL_COLUMNS - Java Bug System]で修正され%%るかも？%%、`Java 24`では最後の列の幅のみ変化するようになった
 - 列を入れ替えた場合でも表示上最後にある`TableColumn`がリサイズされる
 - 以下のように`JTable#doLayout()`をオーバーライドではなく`JTable`または`JTableHeader`に`ComponentListener`を追加しても同様の動作になるが、リサイズ開始時に最後の`TableColumn`にも幅の変更が適用されてしまうため微妙に幅が変化してしまう場合がある(先に`JTable#doLayout()`が実行される)
+
+#en{{
+In the sample above, `JTable#doLayout()` is overridden and `JTableHeader.setResizingColumn(...)` is set so that, when the `JTable` and `JTableHeader` are resized along with the `JFrame`, the last `TableColumn` absorbs the entire width change.
+
+- Even with `table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);` set, if the `JTableHeader` itself is resized (e.g. because the parent `JFrame` width changes), all `TableColumn`s change width evenly
+-- This %%may be%% fixed by [https://bugs.openjdk.org/browse/JDK-8234071 &#91;JDK-8234071&#93; JTable.AUTO_RESIZE_LAST_COLUMN acts like AUTO_RESIZE_ALL_COLUMNS - Java Bug System]; as of `Java 24`, only the width of the last column changes
+- Even after reordering columns, the `TableColumn` that is displayed last is the one that gets resized
+- Adding a `ComponentListener` to the `JTable` or `JTableHeader` instead of overriding `JTable#doLayout()`, as shown below, achieves a similar result, but the width can change slightly at the start of a resize because the width change is also applied to the last `TableColumn` before that (`JTable#doLayout()` runs first)
+}}
 
 #code{{
 JTable table2 = new JTable(100, 3);
@@ -60,6 +77,8 @@ table2.getTableHeader().addComponentListener(new ComponentAdapter() {
 - [https://stackoverflow.com/questions/23201818/jtable-columns-doesnt-resize-probably-when-jframe-resize java - JTable columns doesnt resize probably when JFrame resize - Stack Overflow]
 - [https://stackoverflow.com/questions/16368343/jtable-resize-only-selected-column-when-container-size-changes java - JTable resize only selected column when container size changes - Stack Overflow]
 - [https://bugs.openjdk.org/browse/JDK-8234071 &#91;JDK-8234071&#93; JTable.AUTO_RESIZE_LAST_COLUMN acts like AUTO_RESIZE_ALL_COLUMNS - Java Bug System]
+- [https://bugs.openjdk.org/browse/JDK-8387267 &#91;JDK-8387267&#93; Editor for the last column in JTable is hard to activate after AUTO_RESIZE_LAST_COLUMN was configured - Java Bug System]
+-- [https://github.com/openjdk/jdk/pull/31704 8387267: Editor for the last column in JTable is hard to activate after AUTO_RESIZE_LAST_COLUMN was configured by prsadhuk ・ Pull Request #31704 ・ openjdk/jdk]
 
 * Comment [#comment]
 #comment

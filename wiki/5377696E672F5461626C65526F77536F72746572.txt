@@ -2,14 +2,21 @@
 category: swing
 folder: TableRowSorter
 title: TableRowSorterでJTableのソート
+title-en: Sort a JTable with TableRowSorter
 tags: [JTable, TableRowSorter, JTableHeader]
 author: aterai
 pubdate: 2007-02-12T18:36:03+09:00
 description: JDK 6で導入されたTableRowSorterを利用してJTableの行を降順、昇順にソートします。
+summary-ja: JDK 6で導入されたTableRowSorterを利用してJTableの行を降順、昇順にソートします。
+summary-en: Sorts the rows of a JTable in descending and ascending order by using the TableRowSorter introduced in JDK 6.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTUnbg2jyI/AAAAAAAAAmU/-7yjlGSjBmo/s800/TableRowSorter.png
 ---
 * Summary [#summary]
 `JDK 6`で導入された`TableRowSorter`を利用して`JTable`の行を降順、昇順にソートします。
+
+#en{{
+Sorts the rows of a `JTable` in descending and ascending order by using the `TableRowSorter` introduced in `JDK 6`.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTUnbg2jyI/AAAAAAAAAmU/-7yjlGSjBmo/s800/TableRowSorter.png)
 
@@ -24,7 +31,14 @@ table.setRowSorter(sorter);
 * Description [#description]
 `JDK 6`では`JTable`に`TableRowSorter`を設定することでカラムヘッダのクリックによる行ソートが行えます。
 
-- 以下のように`JTable#autoCreateRowSorter(true)`メソッドを使用した場合も、`JTable`が自動的に`RowSorter`を作成してソートが可能になる
+- 以下のように`JTable#setAutoCreateRowSorter(true)`メソッドを使用した場合も、`JTable`が自動的に`RowSorter`を作成してソートが可能になる
+
+#en{{
+In `JDK 6`, setting a `TableRowSorter` on a `JTable` makes it possible to sort the rows by clicking a column header.
+
+- If the `JTable#setAutoCreateRowSorter(true)` method is used as follows, the `JTable` automatically creates a `RowSorter` and can also be sorted
+}}
+
 #code{{
 JTable table = new JTable(model);
 table.setAutoCreateRowSorter(true);
@@ -52,6 +66,28 @@ table.setAutoCreateRowSorter(true);
 ----
 - `TableModel`に要素を追加した後で`table.setRowSorter(sorter);`とすると、`IndexOutOfBoundsException`: `Invalid range`がモデルへの追加、削除、編集中に別の行クリックなどで発生する
 -- 以下のサンプルの場合`model.fireTableDataChanged()`メソッドを`table.setRowSorter(sorter)`の後で呼び出すと回避可能
+
+#en{{
+- By default, header clicks on a `TableRowSorter` switch the sort order between descending and ascending, not between descending, ascending, and the initial state as in `TableSorter.java`
+    - In the example on this page, clicking the button placed at `BorderLayout.SOUTH` returns the table to the initial state by passing `null` to `DefaultRowSorter#setSortKeys(List)`
+- Returning to the initial state with "KBD{Shift}+header click", like `JXTable` of `SwingLabs`
+    - [[TableRowSorterのSortKeysをクリアする>Swing/ClearSortingState]]
+- Cycling through descending, ascending, and the initial state with header clicks, like `TableSorter.java`
+    - [[TableRowSorterのソートをヘッダクリックで昇順、降順、初期状態に変更>Swing/TriStateSorting]]
+
+- %%Sorting with a secondary key does not seem to exist in the `TableRowSorter` version, so `TableSorter.java` may still be needed in some cases.%%
+- `TableRowSorter` can also sort by multiple keys, as `TableSorter.java` can
+    - See the comment by syo at the bottom of the page
+- By default, up to `3` sort keys are kept in the order in which they were clicked, but only the latest sort key is marked in the header
+    - Reference: [http://syo.cocolog-nifty.com/freely/2006/08/table_616d.html Sorting the contents of a Table (in Japanese)]
+- [https://tips4java.wordpress.com/2010/08/29/multisort-table-header-cell-renderer/ Multisort Table Header Cell Renderer « Java Tips Weblog]
+    - Includes an example that displays the secondary and later keys in a lighter color
+- [[JTableの複数キーを使ったソートをヘッダに表示する>Swing/MultisortHeaderRenderer]]
+    - Adds the state of the sort keys as text
+
+- If `table.setRowSorter(sorter);` is called after elements are added to the `TableModel`, an `IndexOutOfBoundsException`: `Invalid range` occurs when, for example, another row is clicked while the model is being added to, deleted from, or edited
+    - In the following example, this can be avoided by calling the `model.fireTableDataChanged()` method after `table.setRowSorter(sorter)`
+}}
 
 #code{{
 import java.awt.*;
@@ -97,6 +133,11 @@ public class RowSorterTest extends JPanel {
 
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/RowSorter.html RowSorter (Java Platform SE 8)]
 > `RowSorter`の具象実装は、`TableModel`、`ListModel`などのモデルを参照する必要があります。`JTable`や`JList`などのビュークラスも、モデルを参照します。順序の依存性を回避するため、`RowSorter`実装がモデル上にリスナーをインストールしないようにしてください。モデルが変更されると、ビュークラスが`RowSorter`を呼び出します。例えば、`TableModel` `JTable` で行が更新された場合、`rowsUpdated`が呼び出されます。モデルが変更されると、ビューは、`modelStructureChanged`、`allRowsChanged`、`rowsInserted`、`rowsDeleted`、`rowsUpdated`のいずれかのメソッドを呼び出します。
+
+#en{{
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/RowSorter.html RowSorter (Java Platform SE 8)]
+    - A concrete `RowSorter` implementation has to refer to a model such as a `TableModel` or `ListModel`, and view classes such as `JTable` and `JList` refer to the model too. To avoid depending on the order of notifications, a `RowSorter` implementation should not install listeners on the model. Instead, the view class notifies the `RowSorter` when the model changes; for example, `rowsUpdated` is called when a row of the `TableModel` is updated in a `JTable`. Depending on the change, the view calls one of `modelStructureChanged`, `allRowsChanged`, `rowsInserted`, `rowsDeleted`, and `rowsUpdated`.
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/table/TableRowSorter.html TableRowSorter (Java Platform SE 8)]

@@ -2,14 +2,21 @@
 category: swing
 folder: MouseWheelTabCycling
 title: JTabbedPaneのタブ選択をマウスホイールで変更する
+title-en: Change the JTabbedPane tab selection with the mouse wheel
 tags: [JTabbedPane, MouseWheelListener, ActionMap]
 author: aterai
 pubdate: 2020-06-15T02:56:24+09:00
 description: JTabbedPaneのタブ選択をマウスホイールの上下回転で変更します。
+summary-ja: JTabbedPaneのタブ選択をマウスホイールの上下回転で変更します。
+summary-en: Change the tab selection of a JTabbedPane by rotating the mouse wheel up or down.
 image: https://drive.google.com/uc?id=1o0WYONVZxnE60UMRtEN7JBE5NOsbpwTI
 ---
 * Summary [#summary]
 `JTabbedPane`のタブ選択をマウスホイールの上下回転で変更します。
+
+#en{{
+Change the tab selection of a `JTabbedPane` by rotating the mouse wheel up or down.
+}}
 
 #download(https://drive.google.com/uc?id=1o0WYONVZxnE60UMRtEN7JBE5NOsbpwTI)
 
@@ -51,6 +58,23 @@ private class TabWheelHandler implements MouseWheelListener {
 --- たとえば`SCROLL_TAB_LAYOUT`レイアウトでタブ配置位置が`TOP`の`JTabbedPane`の場合、左右カーソルキーでタブ選択は変更可能だが上下キーは無反応
 --- `WRAP_TAB_LAYOUT`レイアウトでタブ配置位置が`TOP`の`JTabbedPane`の場合、左右カーソルキーでタブ選択は同一ラン内でタブ選択が変更可能(先頭から末尾へのループなどは不可)、上下キーは上下のタブランへの移動になる
 - `scroll tabs`をチェックすると`scrollTabsForwardAction|scrollTabsBackwardAction`アクションを使用してタブ選択は実行せずにタブエリアのスクロールのみホイール回転で実行する
+
+#en{{
+In the example above, a `MouseWheelListener` that selects the previous tab when the wheel is rotated up and the next tab when it is rotated down is added to the `JTabbedPane`.
+
+- The tab selection is changed by wheel rotation only when the mouse cursor is over the tab area
+    - Unlike moving the tab selection with the cursor keys, the selection can be changed even when the tab does not have focus, as long as the mouse cursor is over the tab area
+    - Reference: [[JTabbedPane間でタブのドラッグ＆ドロップ移動>Swing/DnDExportTabbedPane]]
+- Rotating the wheel while holding down the KBD{Ctrl} key moves the tab selection in the opposite direction
+- The `navigateNext` and `navigatePrevious` actions are obtained from the `ActionMap` of the `JTabbedPane`, and the `actionPerformed` method is executed according to the wheel rotation direction
+    - This allows the tab selection to move from the last tab to the first, or from the first tab to the last
+    - Tabs disabled with `JTabbedPane#setEnabledAt(index, false)` are automatically skipped
+        - If `JTabbedPane#setSelectedIndex(index)` is used, disabled tabs are also selected
+    - Unlike `navigateRight|navigateLeft|navigateUp|navigateDown`, which are assigned to the cursor keys, the `navigateNext|navigatePrevious` actions can change the tab selection regardless of the tab placement
+        - For example, in a `JTabbedPane` with `SCROLL_TAB_LAYOUT` and the tab placement `TOP`, the Left and Right cursor keys can change the tab selection, but the Up and Down keys do nothing
+        - In a `JTabbedPane` with `WRAP_TAB_LAYOUT` and the tab placement `TOP`, the Left and Right cursor keys can change the tab selection within the same run (without wrapping from the last tab to the first), and the Up and Down keys move to the tab run above or below
+- When `scroll tabs` is checked, the `scrollTabsForwardAction|scrollTabsBackwardAction` actions are used so that wheel rotation only scrolls the tab area without changing the tab selection
+}}
 
 * Reference [#reference]
 - [[JTabbedPane間でタブのドラッグ＆ドロップ移動>Swing/DnDExportTabbedPane]]

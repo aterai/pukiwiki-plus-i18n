@@ -2,10 +2,13 @@
 category: swing
 folder: FastRemoveOfListItems
 title: JListからの大量アイテム削除を高速化する
+title-en: Speed up the deletion of large numbers of items from JList
 tags: [JList, ListModel, AbstractListModel, DefaultListModel, SpringLayout]
 author: aterai
 pubdate: 2018-03-19T16:16:24+09:00
 description: JListのListModelからの大量のアイテムを高速に削除する方法をテストします。
+summary-ja: JListのListModelからの大量のアイテムを高速に削除する方法をテストします。
+summary-en: This tests a fast method for deleting a large number of items from a JList's ListModel.
 image: https://drive.google.com/uc?id=1w4uURJH6pPCGk68BT_XlCjxnZQlOxv1n7w
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/04/move-large-numbers-of-items-to-another.html
@@ -14,31 +17,59 @@ hreflang:
 * Summary [#summary]
 `JList`の`ListModel`からの大量のアイテムを高速に削除する方法をテストします。
 
+#en{{
+This tests a fast method for deleting a large number of items from a `JList`'s `ListModel`.
+}}
+
 #download(https://drive.google.com/uc?id=1w4uURJH6pPCGk68BT_XlCjxnZQlOxv1n7w)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static <E> void move1(JList<E> from, JList<E> to) {
-  ListSelectionModel sm = from.getSelectionModel();
-  int[] selectedIndices = from.getSelectedIndices();
+class ArrayListModel<E> extends AbstractListModel<E> {
+  private final List<E> items = new ArrayList<>();
 
-  DefaultListModel<E> fromModel = (DefaultListModel<E>) from.getModel();
-  DefaultListModel<E> toModel = (DefaultListModel<E>) to.getModel();
-  List<E> unselectedValues = new ArrayList<>();
-  for (int i = 0; i < fromModel.getSize(); i++) {
-    if (!sm.isSelectedIndex(i)) {
-      unselectedValues.add(fromModel.getElementAt(i));
+  public void add(E element) {
+    int index = items.size();
+    items.add(element);
+    fireIntervalAdded(this, index, index);
+  }
+
+  public void addAll(Collection<? extends E> elements) {
+    int firstAddedIndex = items.size();
+    items.addAll(elements);
+    int lastAddedIndex = items.size() - 1;
+    if (lastAddedIndex >= firstAddedIndex) {
+      // Notify only the actually-appended range.
+      fireIntervalAdded(this, firstAddedIndex, lastAddedIndex);
     }
   }
-  if (selectedIndices.length > 0) {
-    for (int i: selectedIndices) {
-      toModel.addElement(fromModel.get(i));
+
+  public E remove(int index) {
+    E removedElement = items.get(index);
+    items.remove(index);
+    fireIntervalRemoved(this, index, index);
+    return removedElement;
+  }
+
+  public void remove(int... selectedIndices) {
+    if (selectedIndices.length > 0) {
+      // JList re-reads values from the model when it repaints, so the displayed
+      // content stays correct even though the notified range doesn't
+      // exactly match the literal set of removed positions.
+      int max = selectedIndices.length - 1;
+      for (int i = max; i >= 0; i--) {
+        items.remove(selectedIndices[i]);
+      }
+      fireIntervalRemoved(this, selectedIndices[0], selectedIndices[max]);
     }
-    fromModel.clear();
-    // unselectedValues.forEach(fromModel::addElement);
-    DefaultListModel<E> model = new DefaultListModel<>();
-    unselectedValues.forEach(model::addElement);
-    from.setModel(model);
+  }
+
+  @Override public E getElementAt(int index) {
+    return items.get(index);
+  }
+
+  @Override public int getSize() {
+    return items.size();
   }
 }
 }}
@@ -52,34 +83,63 @@ private static <E> void move1(JList<E> from, JList<E> to) {
 -- このインデックス配列を`for`文で末尾からループし、移動元の`DefaultListModel`から`remove(idx)`でアイテムを削除
 -- `DefaultListModel#remove(idx)`内で実行される`AbstractListModel#fireIntervalRemoved(...)`が遅いため、アイテムを大量に削除する場合非常に時間が掛かる
 -- `DefaultListModel#removeAllElements()`で全削除、`JList`の選択モードが`ListSelectionModel.MULTIPLE_INTERVAL_SELECTION`で`DefaultListModel#removeRange(...)`メソッドで範囲削除が可能な場合、`AbstractListModel#fireIntervalRemoved(...)`は最後に一回呼ばれるだけなので高速
+
 - `clear + addElement`(`20000`件)
 -- 移動元の`JList`で選択されていないアイテムを別の`ArrayList`に保存
 -- 移動元の`JList`の選択インデックス配列を`for`ループで回して移動元の`DefaultListModel`へ`addElement(...)`でコピー
 -- `DefaultListModel#clear()`で移動元の`JList`をクリア
 -- 保存していた未選択アイテムリストから移動元の`JList`にアイテムを復元
 -- `AbstractListModel#fireIntervalRemoved(...)`は`DefaultListModel#clear()`で一回呼ばれるだけなので高速
--- リストの先頭の`1`件を選択して移動すると時間がかかる
---- 先頭を含まない場合は高速
---- `DefaultListModel`を新規生成して入れ替えれば高速
+-- たとえば左リストから`(10000,10005,10010)`の`3`つ以外を選択して右リストに移動後、右リストのすべてのアイテムを選択して左リストに戻そうとすると非常に遅くフリーズしたようになる
+-- 既に画面上に表示中の`JList`にアタッチ済みの生きたモデルに`addElement`で`1`件追加するたびに`fireIntervalAdded`が発火し、`k`件(今回の例では`20,000`件中`19,997`件)分のコストが積み上がって重くなっている
+-- `DefaultListModel`に`Java 11`で追加された`addAll(Collection)`メソッドを使用して置き換えるようにすれば、移動先へのイベント発火回数が`O(k)`→`O(1)`になって改善する
+--- [https://bugs.openjdk.org/browse/JDK-8201289 &#91;JDK-8201289&#93; DefaultListModel and DefaultComboBoxModel should support addAll (Collection c) - Java Bug System]
+
 - `addAll + remove`(`20000`件)
 -- `AbstractListModel`を継承するリストモデルを作成
 -- `DefaultListModel`で使用している`Vector`ではなく`ArrayList`をアイテムの保持に使用
 -- 選択アイテムのインデックス配列を引数にしてまとめて削除を実行するメソッドを追加
 --- `AbstractListModel#fireIntervalRemoved(...)`は最後に一回呼ばれるだけなので高速
-#code{{
-public void remove(int... selectedIndices) {
-  if (selectedIndices.length > 0) {
-    int max = selectedIndices.length - 1;
-    for (int i = max; i >= 0; i--) {
-      delegate.remove(selectedIndices[i]);
-    }
-    fireIntervalRemoved(this, selectedIndices[0], selectedIndices[max]);
-  }
-}
+--- %%末尾側から連続区間ごとにまとめて削除するよう変更した%% `1`つおき選択(偶数番目を`10000`件)して移動するような最悪ケースで遅くなるので最後に一回呼ぶ用法に戻した
+--- この場合`selectedIndices[0]..selectedIndices[max]`という区間(実際に削除された位置の集合とは一致しない)を`fireIntervalRemoved`で通知するが、`JList`はこのイベントを変化した領域取得のヒントとして扱うため特に問題ない
+
+#en{{
+The above example places two `JList`s, each holding a large number of items, side by side, and tests moving the selected items between them with the "`>`" and "`<`" buttons.
+
+- `default remove` (`5000` items)
+    - Gets the indices of the items selected in the source `JList` via the `JList#getSelectedIndices()` method
+    - Loops over this index array with a `for` loop, fetches each item from the source `DefaultListModel` with `get(idx)`, and copies it to the destination `DefaultListModel` via `addElement(...)`
+    - Loops over this index array from the tail with a `for` loop, removing each item from the source `DefaultListModel` with `remove(idx)`
+    - `AbstractListModel#fireIntervalRemoved(...)`, which runs inside `DefaultListModel#remove(idx)`, is slow, so removing a large number of items takes a very long time
+    - Removing everything at once with `DefaultListModel#removeAllElements()`, or removing a range at once with `DefaultListModel#removeRange(...)` when the `JList`'s selection mode is `ListSelectionModel.MULTIPLE_INTERVAL_SELECTION`, is fast, because `AbstractListModel#fireIntervalRemoved(...)` is only called once at the end
+
+- `clear + addElement` (`20000` items)
+    - Saves the items *not* selected in the source `JList` into a separate `ArrayList`
+    - Loops over the source `JList`'s selected-index array with a `for` loop and copies each item into the destination `DefaultListModel` via `addElement(...)`
+    - Clears the source `JList` with `DefaultListModel#clear()`
+    - Restores the source `JList`'s items from the saved list of unselected items
+    - Fast, because `AbstractListModel#fireIntervalRemoved(...)` is only called once, by `DefaultListModel#clear()`
+    - For example, select everything except three items ? `(10000,10005,10010)` ? in the left list and move it to the right list, then select all the items in the right list and try to move them back to the left list: this becomes extremely slow and looks like it has frozen
+    - The destination model is a live model already attached to a `JList` that's visible on screen, so every single `addElement` call fires `fireIntervalAdded`, and that per-call cost accumulates over `k` calls (`19,997` of the `20,000` items in this example), which is what makes it heavy
+    - Replacing this with the `addAll(Collection)` method added to `DefaultListModel` in `Java 11` fixes it, since it cuts the number of event firings on the destination side from `O(k)` down to `O(1)`
+        - [&#91;JDK-8201289&#93; DefaultListModel and DefaultComboBoxModel should support addAll (Collection c) - Java Bug System](https://bugs.openjdk.org/browse/JDK-8201289)
+
+- `addAll + remove` (`20000` items)
+    - Creates a list model that extends `AbstractListModel`
+    - Uses an `ArrayList` to hold the items, instead of the `Vector` that `DefaultListModel` uses internally
+    - Adds a method that takes the array of selected indices as an argument and removes them all in a single call
+        - Fast, because `AbstractListModel#fireIntervalRemoved(...)` is only called once, at the end
+        - ~~Changed to batch the removal by contiguous runs of indices from the tail~~ ? that turned out to be slow in the worst case, such as selecting every other item (e.g. `10000` even-numbered items) and moving them, so it was reverted back to just calling `fireIntervalRemoved` once at the end
+        - In that case the range `selectedIndices[0]..selectedIndices[max]` (which doesn't match the actual set of removed positions) is what gets notified via `fireIntervalRemoved`, but since `JList` only treats this event as a hint for which region to re-fetch rather than an exact description, that's not a problem
 }}
 
 ----
 - `JTable`でも大量の行を高速に削除する場合は、同様の方法を取る必要がある
+
+#en{{
+- The same approach is needed to quickly remove a large number of rows from a `JTable` too
+}}
+
 #code{{
 List<Vector> unselectedRows = new ArrayList<>(model.getRowCount());
 ListSelectionModel sm = table.getSelectionModel();
@@ -100,12 +160,25 @@ unselectedRows.forEach(model::addRow);
 -- 中央の`JButton`を縦に配置した`Box.createVerticalBox()`: 親パネルの幅の`10%`
 --- 中央の幅を固定にする場合は、[[Componentの3列配置、中央幅固定、左右均等引き伸ばしを行うLayoutManagerを作成する>Swing/ThreeColumnLayout]]のような方法がある
 
+#en{{
+- The left/right `JList`s and the center `JButton`s are laid out using `SpringLayout`
+    - [Using SpringLayout](SpringLayout.html)
+    - Left/right `JList`: `40%` of the parent panel's width
+    - The `Box.createVerticalBox()` that stacks the center `JButton`s vertically: `10%` of the parent panel's width
+        - To fix the center width instead, an approach such as [Creating a LayoutManager that arranges Components in three columns, with a fixed center width and the sides stretched evenly](ThreeColumnLayout.html) is available
+}}
+
 ----
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#setValueIsAdjusting-boolean- JList#setValueIsAdjusting(boolean)]は`ListSelectionModel`用なので`ListModel`のアイテム削除には無関係
+
+#en{{
+- [JList#setValueIsAdjusting(boolean)](https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#setValueIsAdjusting-boolean-) is for `ListSelectionModel`, so it's unrelated to removing items from a `ListModel`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/DefaultListModel.html DefaultListModel (Java Platform SE 8)]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/AbstractListModel.html AbstractListModel (Java Platform SE 8)]
+- [https://bugs.openjdk.org/browse/JDK-8201289 &#91;JDK-8201289&#93; DefaultListModel and DefaultComboBoxModel should support addAll (Collection c) - Java Bug System]
 
 * Comment [#comment]
 #comment

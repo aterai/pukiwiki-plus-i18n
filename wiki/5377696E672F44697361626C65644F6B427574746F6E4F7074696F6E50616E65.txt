@@ -2,10 +2,13 @@
 category: swing
 folder: DisabledOkButtonOptionPane
 title: JOptionPaneのOKボタンを文字列が入力されるまで選択不可に設定する
+title-en: Disable the OK button in JOptionPane until a string is entered
 tags: [JOptionPane, DefaultButton, JTextField, DocumentListener]
 author: aterai
 pubdate: 2020-04-13T00:57:30+09:00
 description: JOptionPaneのConfirmDialogに表示されるOKボタンを文字列が入力されるまで選択不可に設定します。
+summary-ja: JOptionPaneのConfirmDialogに表示されるOKボタンを文字列が入力されるまで選択不可に設定します。
+summary-en: Disable the OK button displayed in the JOptionPane's ConfirmDialog until a string is entered.
 image: https://drive.google.com/uc?id=1blPT1pPi2dsuRd88JceWb8mITDHT9Yd1
 hreflang:
     href: https://java-swing-tips.blogspot.com/2020/05/disable-joptionpane-ok-button-until.html
@@ -14,87 +17,97 @@ hreflang:
 * Summary [#summary]
 `JOptionPane`の`ConfirmDialog`に表示される`OK`ボタンを文字列が入力されるまで選択不可に設定します。
 
+#en{{
+Disable the `OK` button displayed in the `JOptionPane`'s `ConfirmDialog` until a string is entered.
+}}
+
 #download(https://drive.google.com/uc?id=1blPT1pPi2dsuRd88JceWb8mITDHT9Yd1)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JPanel panel2 = new JPanel(new GridLayout(2, 1));
-JTextField field2 = new JTextField();
-Border enabledBorder = field2.getBorder();
-Insets i = enabledBorder.getBorderInsets(field2);
+JTextField field = new JTextField();
+JLabel label = new JLabel(" ");
+label.setForeground(Color.RED);
+JPanel panel = new JPanel(new GridLayout(2, 1));
+panel.add(field);
+panel.add(label);
+Border enabledBorder = field.getBorder();
+Insets i = enabledBorder.getBorderInsets(field);
 Border disabledBorder = BorderFactory.createCompoundBorder(
     BorderFactory.createLineBorder(Color.RED),
     BorderFactory.createEmptyBorder(i.top - 1, i.left - 1, i.bottom - 1, i.right - 1));
 String disabledMessage = "Text is required to create ...";
-JLabel label2 = new JLabel(" ");
-label2.setForeground(Color.RED);
-panel2.add(field2);
-panel2.add(label2);
-if (field2.getText().isEmpty()) {
-  field2.setBorder(disabledBorder);
-  label2.setText(disabledMessage);
-}
-field2.addHierarchyListener(e -> {
+Runnable verifier = () -> {
+  boolean verified = !field.getText().isEmpty();
+  field.setBorder(verified ? enabledBorder : disabledBorder);
+  label.setText(verified ? " " : disabledMessage);
+  // The root pane is null until the field is added to the dialog
+  Optional.ofNullable(field.getRootPane())
+      .map(JRootPane::getDefaultButton)
+      .ifPresent(b -> b.setEnabled(verified));
+};
+verifier.run();
+// The OK button becomes the default button when the dialog is created,
+// so it can be disabled here every time the dialog is shown
+field.addHierarchyListener(e -> {
   Component c = e.getComponent();
   if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && c.isShowing()) {
-    EventQueue.invokeLater(c::requestFocusInWindow);
+    EventQueue.invokeLater(() -> {
+      c.requestFocusInWindow();
+      verifier.run();
+    });
   }
 });
-field2.getDocument().addDocumentListener(new DocumentListener() {
-  private void update() {
-    boolean verified = !field2.getText().isEmpty();
-    JButton b = field2.getRootPane().getDefaultButton();
-    if (verified) {
-      b.setEnabled(true);
-      field2.setBorder(enabledBorder);
-      label2.setText(" ");
-    } else {
-      b.setEnabled(false);
-      field2.setBorder(disabledBorder);
-      label2.setText(disabledMessage);
+field.getDocument().addDocumentListener(new AbstractVerifyDocumentListener() {
+  @Override protected void update() {
+    verifier.run();
+  }
+});
+JButton button = new JButton(makeAction(field, panel));
+// ...
+
+private AbstractAction makeAction(JTextField field, Component c) {
+  return new AbstractAction("show") {
+    @Override public void actionPerformed(ActionEvent e) {
+      Component p = log.getRootPane();
+      int ret = JOptionPane.showConfirmDialog(
+          p, c, "Input text", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+      if (ret == JOptionPane.OK_OPTION) {
+        log.setText(field.getText());
+      }
     }
-  }
-
-  @Override public void insertUpdate(DocumentEvent e) {
-    update();
-  }
-
-  @Override public void removeUpdate(DocumentEvent e) {
-    update();
-  }
-
-  @Override public void changedUpdate(DocumentEvent e) {
-    update();
-  }
-});
-JButton button2 = new JButton("show");
-button2.addActionListener(e -> {
-  Component p2 = log.getRootPane();
-  EventQueue.invokeLater(() -> {
-    JButton b = field2.getRootPane().getDefaultButton();
-    if (b != null && field2.getText().isEmpty()) {
-      b.setEnabled(false);
-    }
-  });
-  int ret = JOptionPane.showConfirmDialog(
-      p2, panel2, "Input text", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-  if (ret == JOptionPane.OK_OPTION) {
-    log.setText(field2.getText());
-  }
-});
+  };
+}
 }}
 
 * Description [#description]
 - 文字列入力用の`JTextField`を作成
 - `HierarchyListener`を`JTextField`に追加し、`ConfirmDialog`が開いたときの初期フォーカスをデフォルトボタンからこの`JTextField`に移動
 -- [[JOptionPaneのデフォルトフォーカス>Swing/OptionPaneDefaultFocus]]
+-- `ConfirmDialog`の`OK`ボタンは`JOptionPane`がダイアログに追加された時点でデフォルトボタンに設定されるので、この`HierarchyListener`内で`JTextField`が空なら`OK`ボタンを選択不可に設定
+-- `ConfirmDialog`は開くたびに作成されるため、再表示時も同様に`OK`ボタンの状態を更新する
 - `DocumentListener`を`JTextField`のドキュメントに追加して`JTextField`に入力があれば`OK`ボタンの選択可・不可を切り替える
 -- `ConfirmDialog`の`OK`ボタンは`JTextField#getRootPane()#getDefaultButton()`などで取得可能
--- このサンプルでは`JTextField`の`Border`なども切り替えている
+-- `JTextField`がダイアログに追加される前は`JRootPane`が`null`になるので注意が必要
+-- このサンプルでは`JTextField`の`Border`や警告用`JLabel`の文字列なども切り替えている
 - `JOptionPane.showConfirmDialog(...)`のメッセージに`JTextField`を含むコンポーネントを設定して`ConfirmDialog`を開く
+
+#en{{
+- Create a `JTextField` for text input
+- Add a `HierarchyListener` to the `JTextField` to move the initial focus from the default button to this `JTextField` when the `ConfirmDialog` opens
+    - [[JOptionPaneのデフォルトフォーカス>Swing/OptionPaneDefaultFocus]]
+    - The `OK` button of the `ConfirmDialog` is set as the default button when the `JOptionPane` is added to the dialog, so this `HierarchyListener` disables the `OK` button if the `JTextField` is empty
+    - Since a new `ConfirmDialog` is created each time it opens, the state of the `OK` button is also updated when it is reopened
+- Add a `DocumentListener` to the `JTextField`'s document to enable or disable the `OK` button depending on whether the `JTextField` has any input
+    - The `OK` button of the `ConfirmDialog` can be obtained with `JTextField#getRootPane()#getDefaultButton()`, etc.
+    - Note that `JRootPane` is `null` until the `JTextField` is added to the dialog
+    - This example also switches the `Border` of the `JTextField` and the warning text of the `JLabel`
+- Open the `ConfirmDialog` with a component containing the `JTextField` set as the message of `JOptionPane.showConfirmDialog(...)`
+}}
 
 * Reference [#reference]
 - [[JOptionPaneのデフォルトフォーカス>Swing/OptionPaneDefaultFocus]]
+- [[JPasswordFieldへの入力エラーを左右に振動することでフィードバックする>Swing/ErrorShake]]
 
 * Comment [#comment]
 #comment

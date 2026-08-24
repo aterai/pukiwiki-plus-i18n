@@ -2,14 +2,21 @@
 category: swing
 folder: ToolTipOnMouseOverOfWord
 title: JTextArea内の単語上にマウスカーソルでJToolTipを表示する
+title-en: Display a JToolTip when the mouse cursor is over a word in a JTextArea
 tags: [JTextArea, JToolTip, JTextComponent]
 author: aterai
 pubdate: 2024-03-25T02:42:05+09:00
 description: JTextArea内でマウスカーソルが乗った単語の開始オフセットなどをJToolTipで表示します。
+summary-ja: JTextArea内でマウスカーソルが乗った単語の開始オフセットなどをJToolTipで表示します。
+summary-en: Displays the start offset and other information of the word under the mouse cursor in a JTextArea in a JToolTip.
 image: https://drive.google.com/uc?id=1G7tL6PLzVdyUZ9P6PlMM1sFE1QngbLup
 ---
 * Summary [#summary]
 `JTextArea`内でマウスカーソルが乗った単語の開始オフセットなどを`JToolTip`で表示します。
+
+#en{{
+Displays the start offset and other information of the word under the mouse cursor in a `JTextArea` in a `JToolTip`.
+}}
 
 #download(https://drive.google.com/uc?id=1G7tL6PLzVdyUZ9P6PlMM1sFE1QngbLup)
 
@@ -22,10 +29,11 @@ JTextArea textArea = new JTextArea(txt) {
     String tipText = super.getToolTipText(e);
     try {
       int start = Utilities.getWordStart(this, pos);
-      int end = Utilities.getWordEnd(this, start);
+      int end = Utilities.getWordEnd(this, pos);
       String word = getText(start, end - start);
-      // Java 11: if (!word.isBlank()) {
-      if (!word.trim().isEmpty()) { // if (!checkTrimEmpty(word)) {
+      // The blank area after the end of the document is mapped to its length
+      // Java 11: if (... && !word.isBlank()) {
+      if (pos < getDocument().getLength() && !isBlank(word)) {
         tipText = String.format("%s(%d-%d)", word, start, end);
       }
     } catch (BadLocationException ex) {
@@ -34,6 +42,10 @@ JTextArea textArea = new JTextArea(txt) {
     return tipText;
   }
 };
+
+private static boolean isBlank(String str) {
+  return str.codePoints().allMatch(Character::isWhitespace);
+}
 }}
 
 * Description [#description]
@@ -42,7 +54,19 @@ JTextArea textArea = new JTextArea(txt) {
 -- `Utilities.getWordStart(textArea, offset)`で指定したオフセット近くの単語の開始オフセットを取得
 -- `Utilities.getWordEnd(textArea, offset)`で指定したオフセット近くの単語の終了オフセットを取得
 -- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/JTextComponent.html#getText-int-int- JTextComponent#getText(offs, len)]で単語文字列を取得
--- 取得した文字列が空白のみや空でなければ`ToolTipText`として使用する
+-- 取得した文字列が空白のみや空でなければ、開始オフセットと終了オフセットを付けて`ToolTipText`として使用する
+-- ドキュメント末尾より後ろの余白では`JTextComponent#viewToModel(Point)`がドキュメントの長さを返し、`Utilities.getWordStart(...)`で最後の単語が取得されてしまうため、オフセットがドキュメントの長さ未満の場合のみ`ToolTipText`を設定する
+
+#en{{
+- Override `JTextArea#getToolTipText(MouseEvent)` to get the word with the following steps
+    - Get the offset from the beginning of the document at the mouse cursor location (`MouseEvent.getPoint()`) with `JTextComponent#viewToModel(Point)`
+    - Get the start offset of the word near the specified offset with `Utilities.getWordStart(textArea, offset)`
+    - Get the end offset of the word near the specified offset with `Utilities.getWordEnd(textArea, offset)`
+    - Get the word string with [https://docs.oracle.com/javase/8/docs/api/javax/swing/text/JTextComponent.html#getText-int-int- JTextComponent#getText(offs, len)]
+    - If the obtained string is neither empty nor whitespace only, use it with its start and end offsets as the `ToolTipText`
+    - In the blank area after the end of the document, `JTextComponent#viewToModel(Point)` returns the document length and `Utilities.getWordStart(...)` finds the last word, so the `ToolTipText` is set only when the offset is less than the document length
+}}
+
 ----
 - `Utilities.getWordStart(...)`などの内部で`BreakIterator.getWordInstance(c.getLocale())`を使用しているので日本語環境で実行すれば記号、漢字、ひらがな、カタカナなどの区切りで単語を取得可能
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/Utilities.html#getWordStart-javax.swing.text.JTextComponent-int- Utilities#getWordStart(...)]、[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/Utilities.html#getWordEnd-javax.swing.text.JTextComponent-int- Utilities#getWordEnd(...)]、[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/Utilities.html#getNextWord-javax.swing.text.JTextComponent-int- Utilities#getNextWord(...)]などのドキュメントすべてに「`BreakIterator.getWordInstance()`を使用すると、実際に語を取得できます。」と記述されているが意味がよく分からない
@@ -50,6 +74,13 @@ JTextArea textArea = new JTextArea(txt) {
 -- 「実際の単語取得には BreakIterator.getWordInstance() を使用しています。」ぐらいの意味？
 - `Utilities.getWordStart(...)`などの内部では`BreakIterator.getWordInstance(c.getLocale())`を使用して単語を取得してからその開始オフセット、終了オフセットを取得している
 -- そのため`Utilities.getWordStart(...)`、`Utilities.getWordEnd(...)`、`JTextComponent#getText(...)`を実行しなくても一回の`BreakIterator.getWordInstance(c.getLocale())`で最寄りの単語とその開始オフセット、終了オフセットが取得可能
+
+#en{{
+- `Utilities.getWordStart(...)` and similar methods internally use `BreakIterator.getWordInstance(c.getLocale())`, so in a Japanese environment, words can be obtained by breaking at symbols, kanji, hiragana, katakana, and so on
+- The documentation of [https://docs.oracle.com/javase/8/docs/api/javax/swing/text/Utilities.html#getWordStart-javax.swing.text.JTextComponent-int- Utilities#getWordStart(...)], [https://docs.oracle.com/javase/8/docs/api/javax/swing/text/Utilities.html#getWordEnd-javax.swing.text.JTextComponent-int- Utilities#getWordEnd(...)], [https://docs.oracle.com/javase/8/docs/api/javax/swing/text/Utilities.html#getNextWord-javax.swing.text.JTextComponent-int- Utilities#getNextWord(...)], and others all say "Uses BreakIterator.getWordInstance() to actually get the words.", but its Japanese translation is hard to understand
+- `Utilities.getWordStart(...)` and similar methods internally get the word with `BreakIterator.getWordInstance(c.getLocale())` and then get its start and end offsets
+    - Therefore, the nearest word and its start and end offsets can be obtained with a single `BreakIterator.getWordInstance(c.getLocale())` without calling `Utilities.getWordStart(...)`, `Utilities.getWordEnd(...)`, and `JTextComponent#getText(...)`
+}}
 
 * Reference [#reference]
 - [[JTextAreaで単語選択を実行した場合の区切り文字を変更する>Swing/SelectWordAction]]

@@ -1,0 +1,290 @@
+---
+category: swing
+folder: DropdownTimepicker
+title: JPopupMenu内にJListを配置してドロップダウン時刻ピッカーを作成する
+title-en: Place a JList inside a JPopupMenu to create a dropdown time picker
+tags: [JPopupMenu, JFormattedTextField, JScrollPane, JList, OverlayLayout, Calendar]
+author: aterai
+pubdate: 2026-06-08T00:42:05+09:00
+description: JPopupMenu内に配置した3つのJListで「hh:mm aa」形式の時刻を選択可能な時刻ピッカーを作成します。
+summary-ja: JPopupMenu内に配置した3つのJListで「hh:mm aa」形式の時刻を選択可能な時刻ピッカーを作成します。
+summary-en: Three JLists placed within JPopupMenu create a time picker that allows selection of times in the `hh:mm aa` format.
+image: https://drive.google.com/uc?id=1jkFpOKo15sAb4jhKYwc1NnpZvFcK1edY
+---
+* Summary [#summary]
+`JPopupMenu`内に配置した`3`つの`JList`で「`hh:mm aa`」形式の時刻を選択可能な時刻ピッカーを作成します。
+
+#en{{
+Three `JList`s placed within `JPopupMenu` create a time picker that allows selection of times in the `hh:mm aa` format.
+}}
+
+#download(https://drive.google.com/uc?id=1jkFpOKo15sAb4jhKYwc1NnpZvFcK1edY)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class TimePickerPopup extends JPopupMenu {
+  private final TimePickerField owner;
+  private final JList<String> hourList;
+  private final JList<String> minList;
+  private final JList<String> ampmList;
+  private final List<String> hourModel;
+  private final List<String> minModel;
+
+  protected TimePickerPopup(TimePickerField owner) {
+    super();
+    this.owner = owner;
+
+    hourModel = IntStream.rangeClosed(1, 12)
+        .mapToObj(h -> String.format("%02d", h))
+        .collect(Collectors.toList());
+    minModel = IntStream.range(0, 60)
+        .mapToObj(m -> String.format("%02d", m))
+        .collect(Collectors.toList());
+
+    hourList = createList(hourModel.toArray(new String[0]));
+    minList = createList(minModel.toArray(new String[0]));
+    ampmList = createList(TimePickerField.getAmPmStrings());
+
+    JPanel listsPanel = new JPanel(new GridBagLayout());
+    listsPanel.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
+
+    GridBagConstraints c = new GridBagConstraints();
+    c.fill = GridBagConstraints.BOTH;
+    c.weightx = 1d;
+    c.weighty = 1d;
+    c.insets = new Insets(0, 2, 0, 2);
+
+    c.gridx = GridBagConstraints.RELATIVE;
+    Locale loc = Locale.getDefault();
+    String hourLabel = ChronoField.HOUR_OF_DAY.getDisplayName(loc);
+    listsPanel.add(createColumn(hourLabel, hourList, true), c);
+
+    String minLabel = ChronoField.MINUTE_OF_HOUR.getDisplayName(loc);
+    listsPanel.add(createColumn(minLabel, minList, true), c);
+
+    String ampmLabel = getAmpmLabel(loc);
+    listsPanel.add(createColumn(ampmLabel, ampmList, false), c);
+
+    JPanel root = new JPanel(new BorderLayout(0, 0));
+    root.add(listsPanel, BorderLayout.CENTER);
+    root.add(createFooter(), BorderLayout.SOUTH);
+
+    setLayout(new BorderLayout());
+    add(root);
+
+    addPopupMenuListener(new PopupMenuListener() {
+      @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+        synchronizeFromField(owner.getTimeText());
+        Point p = popupMenuLocation();
+        if (p != null) {
+          setInvoker(owner);
+          setLocation(p.x, p.y);
+        }
+      }
+
+      @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+        // No operation needed
+      }
+
+      @Override public void popupMenuCanceled(PopupMenuEvent e) {
+        // No operation needed
+      }
+    });
+  }
+
+  private Point popupMenuLocation() {
+    Component invoker = getInvoker();
+    if (invoker == null || !invoker.isShowing()) {
+      return null;
+    }
+    Point p = owner.getLocationOnScreen();
+    p.y += owner.getHeight();
+    return p;
+  }
+
+  @Override public void show(Component invoker, int x, int y) {
+    setInvoker(invoker);
+    Point p = popupMenuLocation();
+    if (p != null) {
+      setLocation(p.x, p.y);
+      setVisible(true);
+    } else {
+      super.show(invoker, x, y);
+    }
+  }
+
+  private static String getAmpmLabel(Locale loc) {
+    String ampmRaw = ChronoField.AMPM_OF_DAY.getDisplayName(loc);
+    String ampmLabel;
+    boolean b1 = !Objects.equals(ampmRaw, "AmPmOfDay");
+    boolean b2 = !Objects.equals(ampmRaw, "AMPM_OF_DAY");
+    if (ampmRaw != null && !ampmRaw.isEmpty() && b1 && b2) {
+      ampmLabel = ampmRaw;
+    } else {
+      String[] ap2 = DateFormatSymbols.getInstance(loc).getAmPmStrings();
+      ampmLabel = ap2[0] + "/" + ap2[1];
+    }
+    return ampmLabel;
+  }
+
+  @Override public Dimension getPreferredSize() {
+    Dimension d = super.getPreferredSize();
+    d.width = 220;
+    return d;
+  }
+
+  @Override public final void setLayout(LayoutManager mgr) {
+    super.setLayout(mgr);
+  }
+
+  @Override public final Component add(Component comp) {
+    return super.add(comp);
+  }
+
+  private JList<String> createList(String... model) {
+    JList<String> list = new JList<>(model);
+    list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    list.setFixedCellHeight(20);
+    list.setFocusable(true);
+    list.setCellRenderer(new DefaultListCellRenderer() {
+      @Override public Component getListCellRendererComponent(
+          JList<?> l, Object val, int idx, boolean sel, boolean focus) {
+        super.getListCellRendererComponent(l, val, idx, sel, focus);
+        setHorizontalAlignment(CENTER);
+        Border border = BorderFactory.createEmptyBorder(1, 4, 1, 4);
+        setBorder(border);
+        return this;
+      }
+    });
+    return list;
+  }
+
+  private JPanel createColumn(String label, JList<String> list, boolean alwaysScroll) {
+    JLabel lbl = new JLabel(label, SwingConstants.CENTER);
+    lbl.setBorder(BorderFactory.createEmptyBorder(0, 0, 2, 0));
+    Component sp;
+    if (alwaysScroll) {
+      sp = new TranslucentScrollPane(list);
+    } else {
+      sp = new JScrollPane(list) {
+        @Override public void updateUI() {
+          super.updateUI();
+          setHorizontalScrollBarPolicy(HORIZONTAL_SCROLLBAR_NEVER);
+        }
+      };
+    }
+    JPanel col = new JPanel(new BorderLayout(0, 1));
+    col.setOpaque(false);
+    col.add(lbl, BorderLayout.NORTH);
+    col.add(sp);
+    return col;
+  }
+
+  private JPanel createFooter() {
+    JButton resetBtn = new JButton("Now");
+    resetBtn.addActionListener(e ->
+        synchronizeFromField(TimePickerField.getNowString()));
+    JButton okBtn = new JButton("OK");
+    okBtn.addActionListener(e -> applyAndClose());
+    JPanel footer = new JPanel(new FlowLayout(FlowLayout.TRAILING, 6, 1));
+    footer.add(resetBtn);
+    footer.add(okBtn);
+    return footer;
+  }
+
+  public void synchronizeFromField(String text) {
+    int[] t = TimePickerField.parseTime(text);
+    int hour = t[0]; // 1..12
+    int min = t[1]; // 0..59
+    int ampm = t[2]; // 0=AM, 1=PM
+    int hourIndex = Math.min(Math.max(hour - 1, 0), 11);
+    hourList.setSelectedIndex(hourIndex);
+    minList.setSelectedIndex(min);
+    ampmList.setSelectedIndex(ampm);
+    EventQueue.invokeLater(() -> {
+      scrollToSelected(hourList);
+      scrollToSelected(minList);
+      scrollToSelected(ampmList);
+    });
+  }
+
+  private void scrollToSelected(JList<?> list) {
+    int idx = list.getSelectedIndex();
+    if (idx >= 0) {
+      Rectangle cell = list.getCellBounds(idx, idx);
+      if (cell != null) {
+        Rectangle vis = list.getVisibleRect();
+        vis.y = Math.max(0, cell.y + cell.height / 2 - vis.height / 2);
+        list.scrollRectToVisible(vis);
+      }
+    }
+  }
+
+  private void applyAndClose() {
+    int hourIndex = hourList.getSelectedIndex();
+    int minuteIndex = minList.getSelectedIndex();
+    int ampmIndex = ampmList.getSelectedIndex();
+    String hour = hourIndex >= 0 ? hourModel.get(hourIndex) : "12";
+    String min = minuteIndex >= 0 ? minModel.get(minuteIndex) : "00";
+    String[] ampmStrings = TimePickerField.getAmPmStrings();
+    String ampm = ampmIndex == 1 ? ampmStrings[1] : ampmStrings[0];
+    owner.applyTime(hour + ":" + min + " " + ampm.toUpperCase(Locale.ENGLISH));
+    setVisible(false);
+  }
+}
+}}
+
+* Description [#description]
+`JFormattedTextField`の右端にドロップダウン用`JButton`を重ねて配置し、`3`つの等幅`JList`を水平配置した`JPopupMenu`から時刻を選択できるピッカーを作成します。
+
+- `JFormattedTextField`:
+-- `OverlayLayout`を親`JPanel`に設定して`JFormattedTextField`の右端の領域にドロップダウン起動用`JButton`を重ねて配置
+--- [[OverlayLayoutの使用>Swing/OverlayLayout]]
+-- `MaskFormatter`に %%「`##:## **`」%% 「`##:## UU`」形式のマスクを設定して時刻の入力、表示を制限
+- `JButton`:
+-- `JButton#setComponentPopupMenu(...)`で設定され、`WindowsLookAndFeel`などの環境でボタンが右クリックされた場合でも、マウスポインタの位置ではなく左クリックと同様に親`JPanel`の左下端を基準とした適正位置へ配置されるよう`JPopupMenu#show()`メソッドや`PopupMenuListener`内で表示座標を補正
+-- 可視化直前に`JPopup#synchronizeFromField()`を呼び出し、`JFormattedTextField`の時刻を`JPopupMenu`内に配置した`JList`の表示する時刻と同期
+- `JPopupMenu`:
+-- `JPopupMenu`のメイン領域には、時(`01..12`)、分(`00..59`)、`AM/PM`(ロケール対応表示名)を個別に選択可能な`3`つの`JList`を`GridBagLayout`で横一列に配置
+-- 時・分の領域には垂直スクロールバーを常時表示
+-- ポップアップが表示される直前に、現在テキストフィールドに保持されている時刻文字列を解析し、各`JList`の選択状態を同期
+-- `ChronoField`、`DateFormatSymbols`を使用して実行環境のロケール(日本語環境なら「午前/午後」、英語環境なら「`AM/PM`」など)に合致した表示ラベルやリスト要素へ切り替え可能に設定
+- `JScrollPane(JList)`:
+-- 時・分用の縦スクロールバーは常時表示、`AM/PM`用は非表示なので`3`つの列幅の推奨サイズが不均等になるが、これを回避して等幅でレイアウトするため縦`JScrollBar`を`JViewport`(`JList`)の上に重ねて半透明描画するカスタム`JScrollPane`を使用している
+--- [[JScrollBarをJTable上に重ねて表示するJScrollPaneを作成する>Swing/OverlappedScrollBar]]
+-- 時刻の同期後、選択された時・分要素が可能なかぎりスクロール領域の中央付近へ表示されるよう`JList#scrollRectToVisible(...)`を用いてビューポート位置を調整している
+
+#en{{
+Place a dropdown button on top of a `JFormattedTextField` and create a picker that allows time selection from a locale-aware `JPopupMenu` containing three `JList` components.
+
+- `JFormattedTextField`:
+    - Set `OverlayLayout` on the parent `JPanel` and overlay a dropdown-launching `JButton` on the right edge of the `JFormattedTextField`.
+        - [Using OverlayLayout](OverlayLayout.html)
+    - Configure a `MaskFormatter` with the mask format `##:## **` to restrict time input and display.
+
+- `JButton`:
+    - Configure with `JButton#setComponentPopupMenu(...)`, and adjust the display coordinates in `JPopupMenu#show()` or within a `PopupMenuListener` so that, even when the button is right-clicked in environments such as `WindowsLookAndFeel`, the popup is displayed at the proper position relative to the lower-left corner of the parent `JPanel`, just as with a left-click, rather than at the mouse pointer location.
+    - Immediately before displaying the popup, call `JPopup#synchronizeFromField()` to synchronize the time in the `JFormattedTextField` with the time shown by the `JList` components inside the `JPopupMenu`.
+
+- `JPopupMenu`:
+    - In the main area of the popup, place three horizontally aligned `JList` components using `GridBagLayout` for selecting hours (`01..12`), minutes (`00..59`), and `AM/PM` (locale-aware display names) independently.
+    - Always display vertical scroll bars for the hour and minute sections.
+    - Just before the popup becomes visible, parse the current time string stored in the text field and synchronize the selection state of each `JList`.
+    - Use `ChronoField` and `DateFormatSymbols` so that display labels and list elements automatically match the runtime locale (for example, `午前/午後` in a Japanese environment or `AM/PM` in an English environment).
+
+- `JScrollPane(JList)`:
+    - Since the vertical scroll bars for hours and minutes are always visible while the `AM/PM` list has none, the preferred widths of the three columns would otherwise differ. To avoid this and maintain equal-width columns, a custom `JScrollPane` is used that overlays a vertically oriented `JScrollBar` on top of the `JViewport` (`JList`) with semi-transparent rendering.
+        - [Creating a JScrollPane That Displays a JScrollBar Over a JTable](OverlappedScrollBar.html)
+    - After synchronization, adjust the viewport position using `JList#scrollRectToVisible(...)` so that the selected hour and minute items appear as close to the center of the scrollable area as possible.
+}}
+
+* Reference [#reference]
+- [[JFormattedTextFieldと増減用JButtonを組み合わせて時間選択コンポーネントを作成する>Swing/TimePicker]]
+- [[OverlayLayoutの使用>Swing/OverlayLayout]]
+- [[JScrollBarをJTable上に重ねて表示するJScrollPaneを作成する>Swing/OverlappedScrollBar]]
+- [[JPanelに描画したダイヤルのハンドルをマウスドラッグで回転し時刻を選択する>Swing/DialTimePicker]]
+- [[JPanelにドラムロール式の時刻選択コンポーネントを作成しマウスホイールで操作する>Swing/WheelTimePicker]]
+
+* Comment [#comment]
+#comment
+#comment

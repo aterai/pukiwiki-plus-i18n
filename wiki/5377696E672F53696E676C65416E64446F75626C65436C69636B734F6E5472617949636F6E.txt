@@ -2,14 +2,21 @@
 category: swing
 folder: SingleAndDoubleClicksOnTrayIcon
 title: TrayIconがシングルまたはダブルクリックされたかを区別する
+title-en: Distinguish between single and double clicks on a TrayIcon
 tags: [SystemTray, TrayIcon, JPopupMenu, MouseListener]
 author: aterai
 pubdate: 2024-10-14T17:42:19+09:00
 description: TrayIconがマウスでシングルクリックされたか、ダブルクリックされたかを区別して開くウィンドウを切り替えます。
+summary-ja: TrayIconがマウスでシングルクリックされたか、ダブルクリックされたかを区別して開くウィンドウを切り替えます。
+summary-en: Distinguishes whether a TrayIcon was single-clicked or double-clicked with the mouse and opens a different window accordingly.
 image: https://drive.google.com/uc?id=1idiEouAZmnYlDXavCugINT9wzbkTSz-z
 ---
 * Summary [#summary]
 `TrayIcon`がマウスでシングルクリックされたか、ダブルクリックされたかを区別して開くウィンドウを切り替えます。
+
+#en{{
+Distinguishes whether a `TrayIcon` was single-clicked or double-clicked with the mouse and opens a different window accordingly.
+}}
 
 #download(https://drive.google.com/uc?id=1idiEouAZmnYlDXavCugINT9wzbkTSz-z)
 
@@ -18,38 +25,60 @@ image: https://drive.google.com/uc?id=1idiEouAZmnYlDXavCugINT9wzbkTSz-z
 JDialog tmp = new JDialog();
 tmp.setUndecorated(true);
 tmp.setAlwaysOnTop(true);
+JPopupMenu lnfPopup = new JPopupMenu();
+lnfPopup.setLayout(new BorderLayout());
+lnfPopup.add(LookAndFeelUtils.createLookAndFeelBox(lnfPopup));
+lnfPopup.pack();
+// Hide the temporary parent window when the single-click window is closed
+lnfPopup.addPopupMenuListener(new TemporaryParentPopupListener(tmp));
 Point loc = new Point();
-Image image = makeDefaultTrayImage();
-TrayIcon icon = new TrayIcon(image, "TRAY", null);
+TrayIcon icon = new TrayIcon(TrayIconUtils.createDefaultImage(), "TRAY", null);
 icon.addMouseListener(new TrayIconPopupMenuHandler(popup, tmp));
 icon.addMouseListener(new MouseAdapter() {
-  private final Timer timer = new Timer(500, e -> {
-    ((Timer) e.getSource()).stop();
-    openLookAndFeelBox(lnf, tmp, loc);
-  });
+  // Wait a little to see if a second click follows before treating it as a single click
+  private final Timer timer = createSingleClickTimer(
+      () -> openLookAndFeelBox(lnfPopup, tmp, loc));
 
   @Override public void mousePressed(MouseEvent e) {
     loc.setLocation(e.getPoint());
-    if (SwingUtilities.isLeftMouseButton(e)) {
-      timer.setDelay(500);
-      timer.setRepeats(false);
-      timer.start();
-    }
+    iconPressed(e, timer);
   }
 
   @Override public void mouseClicked(MouseEvent e) {
-    boolean isDoubleClick = e.getClickCount() >= 2;
-    if (SwingUtilities.isLeftMouseButton(e) && isDoubleClick) {
-      timer.stop();
-      lnf.setVisible(false);
-      frame.setVisible(true);
-    }
+    iconClicked(e, timer, lnfPopup, frame);
   }
 });
 try {
   SystemTray.getSystemTray().add(icon);
 } catch (AWTException ex) {
   throw new IllegalStateException(ex);
+}
+// ...
+private static Timer createSingleClickTimer(Runnable singleClickAction) {
+  Timer timer = new Timer(CLICK_DELAY, e -> singleClickAction.run());
+  timer.setRepeats(false);
+  return timer;
+}
+
+private static void iconPressed(MouseEvent e, Timer timer) {
+  if (SwingUtilities.isLeftMouseButton(e)) {
+    timer.start();
+  }
+}
+
+private static void iconClicked(MouseEvent e, Timer timer, JPopupMenu lnfPopup, Frame frame) {
+  boolean isDoubleClick = e.getClickCount() >= 2;
+  if (SwingUtilities.isLeftMouseButton(e) && isDoubleClick) {
+    timer.stop();
+    lnfPopup.setVisible(false);
+    showFrame(frame);
+  }
+}
+
+private static void showFrame(Frame frame) {
+  // The frame is disposed while still in the ICONIFIED state, so restore it first
+  frame.setExtendedState(Frame.NORMAL);
+  frame.setVisible(true);
 }
 }}
 
@@ -63,6 +92,24 @@ try {
 --- 指定時間後にシングルクリック向けのウィンドウ(`JPopupMenu`で作成)を開く
 -- `MouseListener#mouseClicked(...)`ではダブルクリックのみ検知してシングルクリック用の`Timer`をストップし、ダブルクリック向けのウィンドウ(`JFrame`)を開く
 --- シングルクリックの場合ここでは何も実行しない
+--- `JFrame`はアイコン化された状態のまま破棄されているので、`Frame#setExtendedState(Frame.NORMAL)`で通常状態に戻してから表示する
+- `JPopupMenu`の表示位置を指定するため、装飾なしの一時的な`JDialog`を親として使用
+-- `PopupMenuListener`で`JPopupMenu`が閉じたらこの一時的な`JDialog`も非表示にする
+
+#en{{
+- Use `javax.swing.JPopupMenu` instead of `java.awt.PopupMenu` as the popup menu opened by right-clicking the `TrayIcon`
+    - [[TrayIconでJPopupMenuを使用する>Swing/TrayIconPopupMenu]]
+- Use a `<table>` tag in the `JMenuItem` titles to show help on the type of mouse click instead of `mnemonics` or `accelerators`
+- Add a `MouseListener` for left mouse button clicks to the `TrayIcon`, separate from the `MouseListener` for showing the `JPopupMenu`
+    - [[TrayIconのダブルクリック>Swing/ClickTrayIcon]]
+    - In `MouseListener#mousePressed(...)`, start a `Timer` with repeats disabled (`Timer#setRepeats(false)`)
+        - After the specified delay, it opens the window for a single click (created with a `JPopupMenu`)
+    - `MouseListener#mouseClicked(...)` detects only double clicks, stops the single-click `Timer`, and opens the window for a double click (`JFrame`)
+        - For a single click, nothing is done here
+        - Since the `JFrame` was disposed while still iconified, it is restored to the normal state with `Frame#setExtendedState(Frame.NORMAL)` before being shown
+- An undecorated temporary `JDialog` is used as the parent to specify the location of the `JPopupMenu`
+    - A `PopupMenuListener` hides this temporary `JDialog` when the `JPopupMenu` is closed
+}}
 
 * Reference [#reference]
 - [[TrayIconのダブルクリック>Swing/ClickTrayIcon]]

@@ -2,35 +2,106 @@
 category: swing
 folder: RoundDownToHalfSpinner
 title: JSpinnerの数値を0.5単位で切り捨てる
+title-en: Round down the JSpinner value to the nearest 0.5
 tags: [JSpinner, JFormattedTextField]
 author: aterai
 pubdate: 2025-02-10T03:12:04+09:00
-description: JSpinnerに表示する数値を0.5単位で切り捨て、または二捨三入するよう設定します。
+description: JSpinnerに表示する数値を0.5単位で切り捨て、または二捨三入・七捨八入するよう設定します。
+summary-ja: JSpinnerに表示する数値を0.5単位で切り捨て、または二捨三入・七捨八入するよう設定します。
+summary-en: Set the number displayed in a JSpinner to be rounded down, or rounded half up, to a multiple of 0.5.
 image: https://drive.google.com/uc?id=1NUCQ7kUpaVRdhJC4OGlXAQwU0x-FdRnZ
 ---
 * Summary [#summary]
-`JSpinner`に表示する数値を`0.5`単位で切り捨て、または%%四捨五入%%二捨三入・七捨八入するよう設定します。
+`JSpinner`に表示する数値を`0.5`単位で切り捨て、または二捨三入・七捨八入するよう設定します。
+
+#en{{
+Set the number displayed in a `JSpinner` to be rounded down, or rounded half up, to a multiple of `0.5`.
+}}
 
 #download(https://drive.google.com/uc?id=1NUCQ7kUpaVRdhJC4OGlXAQwU0x-FdRnZ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static DefaultFormatter makeDownFormatter() {
-  return new DefaultFormatter() {
-    @Override public Object stringToValue(String text) {
-      return roundToDown(new BigDecimal(text)).doubleValue();
-   }
+final class HalfFormatter extends DefaultFormatter {
+  private final RoundingMode roundingMode;
+  private final double minimum;
+  private final double maximum;
 
-   @Override public String valueToString(Object value) {
-      return roundToDown(BigDecimal.valueOf((Double) value)).toString();
+  /* default */ HalfFormatter(RoundingMode roundingMode, double minimum, double maximum) {
+    super();
+    this.roundingMode = roundingMode;
+    this.minimum = minimum;
+    this.maximum = maximum;
+    // DefaultFormatter overwrites typed characters by default, unlike NumberFormatter
+    setOverwriteMode(false);
+  }
+
+  @Override public Object stringToValue(String text) throws ParseException {
+    BigDecimal value;
+    try {
+      value = new BigDecimal(text.trim());
+    } catch (NumberFormatException ex) {
+      // DefaultFormatter must report invalid text as a ParseException
+      // so that JFormattedTextField can revert the edit
+      ParseException pe = new ParseException("Invalid number: " + text, 0);
+      pe.initCause(ex);
+      throw pe;
     }
-  };
+    double rounded = RoundDownToHalfSpinnerModel.roundToHalf(value, roundingMode).doubleValue();
+    // This formatter replaces the NumberEditor's one, which checks the bounds of the model
+    if (rounded < minimum || rounded > maximum) {
+      throw new ParseException("Out of range: " + text, 0);
+    }
+    return rounded;
+  }
+
+  @Override public String valueToString(Object value) throws ParseException {
+    if (!(value instanceof Number)) {
+      throw new ParseException("value is not a Number: " + value, 0);
+    }
+    double doubleValue = ((Number) value).doubleValue();
+    return RoundDownToHalfSpinnerModel.roundToHalf(
+        BigDecimal.valueOf(doubleValue), roundingMode).toString();
+  }
 }
 
-private static BigDecimal roundToDown(BigDecimal value) {
-  return value.multiply(BigDecimal.valueOf(2))
-      .setScale(0, RoundingMode.DOWN)
-      .multiply(BigDecimal.valueOf(.5));
+class RoundDownToHalfSpinnerModel extends SpinnerNumberModel {
+  public RoundDownToHalfSpinnerModel(double value, double min, double max, double step) {
+    super(roundDownToHalf(value), min, max, step);
+  }
+
+  @Override public void setValue(Object value) {
+    Double roundedValue = roundDownToHalf(requireNumber(value).doubleValue());
+    if (roundedValue.equals(getValue())) {
+      if (!roundedValue.equals(value)) {
+        // The value is unchanged, but the editor still displays the unrounded text
+        // (e.g. 8.85 when the value is 8.5), so notify it to redisplay the current value
+        fireStateChanged();
+      }
+    } else {
+      // SpinnerNumberModel#setValue(...) fires a ChangeEvent by itself
+      super.setValue(roundedValue);
+    }
+  }
+
+  private static Number requireNumber(Object value) {
+    if (value instanceof Number) {
+      return (Number) value;
+    }
+    throw new IllegalArgumentException("Value must be a Number: " + value);
+  }
+
+  private static double roundDownToHalf(double value) {
+    return roundToHalf(BigDecimal.valueOf(value), RoundingMode.DOWN).doubleValue();
+  }
+
+  // Round to a multiple of 0.5: double the value, round it to an integer
+  // with the given RoundingMode, and then halve it.
+  public static BigDecimal roundToHalf(BigDecimal value, RoundingMode roundingMode) {
+    return value.multiply(BigDecimal.valueOf(2))
+        .setScale(0, roundingMode)
+        .multiply(BigDecimal.valueOf(0.5));
+  }
 }
 }}
 
@@ -42,55 +113,53 @@ private static BigDecimal roundToDown(BigDecimal value) {
 - `Override SpinnerNumberModel`
 -- `SpinnerNumberModel#setValue(...)`メソッドをオーバーライドして値を丸め幅`0.5`単位で切り捨て
 -- コンストラクタで初回の現在値を設定する場合は`SpinnerNumberModel#setValue(...)`が使用されないので、`super(roundDownToHalf(value), min, max, step);`のように切り捨てを実行している
-#code{{
-class RoundToHalfSpinnerModel extends SpinnerNumberModel {
-  protected RoundToHalfSpinnerModel(
-      double value, double min, double max, double step) {
-    super(roundDownToHalf(value), min, max, step);
-  }
-
-  @Override public void setValue(Object value) {
-    if (value instanceof Double) {
-      Double v = roundDownToHalf((Double) value);
-      if (!v.equals(getValue())) {
-        super.setValue(v);
-        fireStateChanged();
-      }
-    } else {
-      throw new IllegalArgumentException("illegal value");
-    }
-  }
-
-  private static double roundDownToHalf(Double value) {
-    return BigDecimal.valueOf(value)
-        .multiply(BigDecimal.valueOf(2))
-        .setScale(0, RoundingMode.DOWN)
-        .multiply(BigDecimal.valueOf(.5))
-        .doubleValue();
-  }
-}
-}}
+-- `SpinnerNumberModel#setValue(...)`は値が変化した場合のみ`ChangeEvent`を発行するので、たとえば現在値が`8.5`のときに`8.85`を入力すると切り捨て後の値が現在値と同じになり、エディタに`8.85`が表示されたまま残ってしまう
+--- このため切り捨て後の値が現在値と同じで入力値とは異なる場合は、`fireStateChanged()`を実行してエディタに現在値を再表示させている
 
 - `Round down to half Formatter`
--- `JSpinner.DefaultEditor`から`JFormattedTextField`を取得して、`0.5`単位で切り捨てを実行する`DefaultFormatterFactory`を設定
+-- `JSpinner.DefaultEditor`から`JFormattedTextField`を取得して、`0.5`単位で切り捨てを実行する`DefaultFormatter`を`DefaultFormatterFactory`で設定
 -- `0.5`単位の切り捨ては、`BigDecimal`の値を`2`倍したあと`BigDecimal#setScale(0, RoundingMode.DOWN)`で小数点以下を切り捨てし、`0.5`倍することで実行している
+-- この`DefaultFormatter`は表示と入力文字列の変換のみを行うので、`SpinnerNumberModel`の現在値自体は丸められない
+--- 初期値`8.85`は`8.5`と表示されるが、モデルの値は`8.85`のままなので、矢印ボタンで増加すると`9.35`になり`9.0`と表示される
+-- `JSpinner.NumberEditor`のデフォルト`Formatter`とは異なり、`DefaultFormatter`は以下の処理を行わないので、独自に設定している
+--- `DefaultFormatter#setOverwriteMode(false)`で上書きモードを無効化
+--- 数値として解析できない文字列や、最小値・最大値の範囲外の値は`ParseException`を投げて編集を取り消す
 
 - `Round to half Formatter`
--- `JSpinner.DefaultEditor`から`JFormattedTextField`を取得して、二捨三入・七捨八入(丸め幅`0.5`単位の五捨六入？)を実行する`DefaultFormatterFactory`を設定
+-- `JSpinner.DefaultEditor`から`JFormattedTextField`を取得して、二捨三入・七捨八入(丸め幅`0.5`単位の五捨六入？)を実行する`DefaultFormatter`を`DefaultFormatterFactory`で設定
 -- `0.5`単位の二捨三入・七捨八入は、`BigDecimal`の値を`2`倍したあと`BigDecimal#setScale(0, RoundingMode.HALF_UP)`で小数点以下を四捨五入し、`0.5`倍することで実行している
--- [https://ja.wikipedia.org/wiki/%25E3%2582%25B9%25E3%2582%25A6%25E3%2582%25A7%25E3%2583%2587%25E3%2582%25A3%25E3%2583%2583%25E3%2582%25B7%25E3%2583%25A5%25E3%2583%25BB%25E3%2583%25A9%25E3%2582%25A6%25E3%2583%25B3%25E3%2583%2587%25E3%2582%25A3%25E3%2583%25B3%25E3%2582%25B0 スウェディッシュ・ラウンディング - Wikipedia]
-#code{{
-private static BigDecimal roundToUp(BigDecimal value) {
-  return value.multiply(BigDecimal.valueOf(2))
-      .setScale(0, RoundingMode.HALF_UP)
-      .multiply(BigDecimal.valueOf(.5));
-}
+-- [https://en.wikipedia.org/wiki/Cash_rounding Cash rounding - Wikipedia]
+
+#en{{
+- `Default, stepSize: 0.5`
+    - Uses the default `SpinnerNumberModel` with a step size of `0.5`
+    - Changing the value with the arrow buttons increments or decrements it by `0.5`, but a value entered directly, such as `8.85`, is not rounded to a multiple of `0.5`
+
+- `Override SpinnerNumberModel`
+    - Overrides `SpinnerNumberModel#setValue(...)` to round the value down to a multiple of `0.5`
+    - `SpinnerNumberModel#setValue(...)` is not used to set the initial value in the constructor, so the value is rounded down explicitly, as in `super(roundDownToHalf(value), min, max, step);`
+    - `SpinnerNumberModel#setValue(...)` fires a `ChangeEvent` only when the value changes, so if `8.85` is entered while the current value is `8.5`, the rounded value equals the current value and the editor keeps displaying `8.85`
+        - To avoid this, `fireStateChanged()` is called when the rounded value equals the current value but differs from the entered value, so that the editor redisplays the current value
+
+- `Round down to half Formatter`
+    - Gets the `JFormattedTextField` from the `JSpinner.DefaultEditor` and sets a `DefaultFormatter` that rounds down to a multiple of `0.5` via a `DefaultFormatterFactory`
+    - Rounding down to a multiple of `0.5` is done by doubling the `BigDecimal` value, truncating its fractional part with `BigDecimal#setScale(0, RoundingMode.DOWN)`, and multiplying the result by `0.5`
+    - This `DefaultFormatter` only converts between the value and the displayed text, so the value of the `SpinnerNumberModel` itself is not rounded
+        - The initial value `8.85` is displayed as `8.5`, but the model value remains `8.85`, so pressing the up arrow button changes it to `9.35`, which is displayed as `9.0`
+    - Unlike the default `Formatter` of `JSpinner.NumberEditor`, `DefaultFormatter` does not do the following, so they are implemented explicitly
+        - Disables the overwrite mode with `DefaultFormatter#setOverwriteMode(false)`
+        - Throws a `ParseException` for text that cannot be parsed as a number or for a value outside the minimum and maximum range, so that the edit is reverted
+
+- `Round to half Formatter`
+    - Gets the `JFormattedTextField` from the `JSpinner.DefaultEditor` and sets a `DefaultFormatter` that rounds to the nearest multiple of `0.5`, with ties rounded up, via a `DefaultFormatterFactory`
+    - This rounding is done by doubling the `BigDecimal` value, rounding it to an integer with `BigDecimal#setScale(0, RoundingMode.HALF_UP)`, and multiplying the result by `0.5`
+    - [https://en.wikipedia.org/wiki/Cash_rounding Cash rounding - Wikipedia]
 }}
 
 * Reference [#reference]
 - [[JSpinnerの上下限値をBigDecimalで比較する>Swing/BigDecimalSpinnerModel]]
 - [[JColorChooserのRGB色選択パネル内に表示される16進数カラーコードにAlpha値を追加する>Swing/ColorChooserRgbaHexCode]]
-- [https://ja.wikipedia.org/wiki/%25E3%2582%25B9%25E3%2582%25A6%25E3%2582%25A7%25E3%2583%2587%25E3%2582%25A3%25E3%2583%2583%25E3%2582%25B7%25E3%2583%25A5%25E3%2583%25BB%25E3%2583%25A9%25E3%2582%25A6%25E3%2583%25B3%25E3%2583%2587%25E3%2582%25A3%25E3%2583%25B3%25E3%2582%25B0 スウェディッシュ・ラウンディング - Wikipedia]
+- [https://en.wikipedia.org/wiki/Cash_rounding Cash rounding - Wikipedia]
 
 * Comment [#comment]
 #comment

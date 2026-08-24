@@ -2,10 +2,13 @@
 category: swing
 folder: FileSystemTreeWithCheckBox
 title: JCheckBox付きJTreeでディレクトリ構造を表示
+title-en: Display the directory structure in a JTree with JCheckBox nodes
 tags: [JTree, JCheckBox, TreeCellRenderer, TreeCellEditor, File, TreeModelListener, SwingWorker]
 author: aterai
 pubdate: 2011-08-15T15:43:03+09:00
 description: 編集可能なJCheckBoxをノードに追加したJTreeでディレクトリ構造を表示します。
+summary-ja: 編集可能なJCheckBoxをノードに追加したJTreeでディレクトリ構造を表示します。
+summary-en: This displays the directory structure using a JTree with editable JCheckBoxes added to the nodes.
 image: https://lh6.googleusercontent.com/-5ihZ2R-e4Ug/Tki-blUTxaI/AAAAAAAABA0/5KCjlm9CkSY/s800/FileSystemTreeWithCheckBox.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/08/filesystemtree-with-jcheckbox.html
@@ -14,94 +17,79 @@ hreflang:
 * Summary [#summary]
 編集可能な`JCheckBox`をノードに追加した`JTree`でディレクトリ構造を表示します。
 
+#en{{
+This displays the directory structure using a `JTree` with editable `JCheckBox`es added to the nodes.
+}}
+
 #download(https://lh6.googleusercontent.com/-5ihZ2R-e4Ug/Tki-blUTxaI/AAAAAAAABA0/5KCjlm9CkSY/s800/FileSystemTreeWithCheckBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class CheckBoxNodeEditor extends TriStateCheckBox implements TreeCellEditor {
-  private final FileSystemView fileSystemView;
+class CheckBoxNodeEditor extends AbstractCellEditor implements TreeCellEditor {
   private final JPanel panel = new JPanel(new BorderLayout());
-  private DefaultTreeCellRenderer renderer = new DefaultTreeCellRenderer();
+  private final DefaultTreeCellRenderer renderer = new DefaultTreeCellRenderer();
+  private final TriStateCheckBox checkBox = new TriStateCheckBox();
+  private final transient FileSystemView fileSystemView;
   private File file;
 
-  public CheckBoxNodeEditor(FileSystemView fileSystemView) {
+  protected CheckBoxNodeEditor(FileSystemView fileSystemView) {
     super();
     this.fileSystemView = fileSystemView;
-    this.addActionListener(new ActionListener() {
-      @Override public void actionPerformed(ActionEvent e) {
-        stopCellEditing();
-      }
-    });
+    checkBox.setOpaque(false);
+    checkBox.setFocusable(false);
+    checkBox.addActionListener(e -> stopCellEditing());
     panel.setFocusable(false);
     panel.setRequestFocusEnabled(false);
     panel.setOpaque(false);
-    panel.add(this, BorderLayout.WEST);
-    this.setOpaque(false);
+    panel.add(checkBox, BorderLayout.WEST);
   }
 
   @Override public Component getTreeCellEditorComponent(
-      JTree tree, Object value, boolean isSelected, boolean expanded,
+      JTree tree, Object value, boolean selected, boolean expanded,
       boolean leaf, int row) {
-    JLabel l = (JLabel) renderer.getTreeCellRendererComponent(
-      tree, value, true, expanded, leaf, row, true);
-    l.setFont(tree.getFont());
-    setOpaque(false);
-    if (value instanceof DefaultMutableTreeNode) {
-      this.setEnabled(tree.isEnabled());
-      this.setFont(tree.getFont());
+    Component c = renderer.getTreeCellRendererComponent(
+        tree, value, true, expanded, leaf, row, true);
+    if (value instanceof DefaultMutableTreeNode && c instanceof JLabel) {
+      checkBox.setEnabled(tree.isEnabled());
+      checkBox.setFont(tree.getFont());
       Object userObject = ((DefaultMutableTreeNode) value).getUserObject();
       if (userObject instanceof CheckBoxNode) {
         CheckBoxNode node = (CheckBoxNode) userObject;
-        if (node.status == Status.INDETERMINATE) {
-          setIcon(new IndeterminateIcon());
-        } else {
-          setIcon(null);
-        }
-        file = node.file;
+        boolean indeterminate = node.getStatus() == Status.INDETERMINATE;
+        checkBox.setIcon(indeterminate ? new IndeterminateIcon() : null);
+        file = node.getFile();
+        JLabel l = (JLabel) c;
         l.setIcon(fileSystemView.getSystemIcon(file));
         l.setText(fileSystemView.getSystemDisplayName(file));
-        setSelected(node.status == Status.SELECTED);
+        checkBox.setSelected(node.getStatus() == Status.SELECTED);
       }
-      // panel.add(this, BorderLayout.WEST);
-      panel.add(l);
-      return panel;
+      panel.add(c);
+      c = panel;
     }
-    return l;
+    c.setFont(tree.getFont());
+    return c;
   }
 
   @Override public Object getCellEditorValue() {
-    return new CheckBoxNode(file, isSelected() ? Status.SELECTED : Status.DESELECTED);
+    return new CheckBoxNode(
+        file, checkBox.isSelected() ? Status.SELECTED : Status.DESELECTED);
   }
 
   @Override public boolean isCellEditable(EventObject e) {
-    if (e instanceof MouseEvent && e.getSource() instanceof JTree) {
+    boolean editable = false;
+    if (e instanceof MouseEvent) {
       MouseEvent me = (MouseEvent) e;
-      JTree tree = (JTree) e.getSource();
-      TreePath path = tree.getPathForLocation(me.getX(), me.getY());
-      Rectangle r = tree.getPathBounds(path);
-      if (r == null) {
-        return false;
-      }
-      Dimension d = getPreferredSize();
-      r.setSize(new Dimension(d.width, r.height));
-      if (r.contains(me.getX(), me.getY())) {
-        // if (file == null && System.getProperty("java.version").startsWith("1.7.0")) {
-        //   System.out.println("XXX: Java 7, only on first run\n" + getBounds());
-        //   setBounds(new Rectangle(0, 0, d.width, r.height));
-        // }
-        return true;
-      }
+      editable = Optional.ofNullable(me.getComponent())
+          .filter(JTree.class::isInstance)
+          .map(JTree.class::cast)
+          .map(t -> t.getPathBounds(t.getPathForLocation(me.getX(), me.getY())))
+          .map(r -> {
+            r.width = checkBox.getPreferredSize().width;
+            return r.contains(me.getPoint());
+          })
+          .orElse(false);
     }
-    return false;
-  }
-
-  @Override public void updateUI() {
-    super.updateUI();
-    if (panel != null) {
-      panel.updateUI();
-    }
-    // 1.6.0_24 bug??? @see 1.7.0 DefaultTreeCellRenderer#updateUI()
-    renderer = new DefaultTreeCellRenderer();
+    return editable;
   }
 // ...
 }}
@@ -112,10 +100,31 @@ class CheckBoxNodeEditor extends TriStateCheckBox implements TreeCellEditor {
 ----
 - `TreeCellEditor#isCellEditable(...)`をオーバーライドして`JCheckBox`の領域内をクリックした場合のみ編集可能(チェックの有無を切り替えることができる)に設定
 - ラベルやアイコンなどをクリックした場合は編集状態にせずノードの展開や折り畳みができるように設定
+- `TreeModelListener`をモデルに追加して、ノードのチェック状態が変更されたら子孫ノードと祖先ノードのチェック状態も更新
+-- 子孫ノードはすべて変更されたノードと同じチェック状態に変更
+-- 祖先ノードは親ノードからルートに向かって順に、子ノードがすべて選択なら選択、すべて非選択なら非選択、それ以外なら不確定状態に変更
+-- 更新中に`DefaultTreeModel#nodeChanged(...)`で発生するイベントは`AtomicBoolean`のフラグで無視する
+- 葉ノードが選択されたら`SwingWorker`でそのディレクトリのサブディレクトリを検索して子ノードとして追加
+-- 追加する子ノードには親ノードのチェック状態を引き継ぐ
+-- 選択解除された場合にも`TreeSelectionListener`は呼ばれるので、`TreeSelectionEvent#isAddedPath()`で新たに選択された場合のみ検索する
+
+#en{{
+This example combines [[Displaying the directory structure in JTree using FileSystemView>Swing/DirectoryTree]] and [[Convert JTree leaf nodes to JCheckBoxes>Swing/CheckBoxNodeTree]].
+- Override `TreeCellEditor#isCellEditable(...)` so that the node becomes editable (its check state can be toggled) only when the click is inside the `JCheckBox` area
+- Clicking the label or the icon does not start editing, so the node can be expanded or collapsed instead
+- Add a `TreeModelListener` to the model, and when the check state of a node changes, also update the check states of its descendant and ancestor nodes
+    - All descendant nodes are set to the same check state as the changed node
+    - The ancestor nodes are updated in order from the parent toward the root: selected if all child nodes are selected, deselected if all are deselected, and indeterminate otherwise
+    - Events fired by `DefaultTreeModel#nodeChanged(...)` during the update are ignored with an `AtomicBoolean` flag
+- When a leaf node is selected, a `SwingWorker` searches the subdirectories of that directory and adds them as child nodes
+    - The added child nodes inherit the check state of the parent node
+    - Since the `TreeSelectionListener` is also called when a path is deselected, the search runs only for a newly selected path, checked with `TreeSelectionEvent#isAddedPath()`
+}}
 
 * Reference [#reference]
 - [[FileSystemViewを使ってディレクトリ構造をJTreeに表示する>Swing/DirectoryTree]]
 - [[JTreeの葉ノードをJCheckBoxにする>Swing/CheckBoxNodeTree]]
+- [[JTreeのすべてのノードにJCheckBoxを追加する>Swing/CheckBoxNodeEditor]]
 
 * Comment [#comment]
 #comment

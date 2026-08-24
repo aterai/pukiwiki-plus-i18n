@@ -1,15 +1,22 @@
 ---
 category: swing
 folder: WindowAncestor
-title: WindowAncestor(親ウィンドウ)の取得
+title: WindowAncestorを取得する
+title-en: Get the WindowAncestor
 tags: [JFrame, Window]
 author: aterai
 pubdate: 2005-05-09T21:28:35+09:00
-description: SwingUtilities.getWindowAncestor()などで、親ウィンドウを取得します。
+description: SwingUtilities.getWindowAncestorメソッドなどを使用して親ウィンドウを取得します。
+summary-ja: SwingUtilities.getWindowAncestorメソッドなどを使用して親ウィンドウを取得します。
+summary-en: Gets the parent window by using methods such as SwingUtilities.getWindowAncestor.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTWr-a0yaI/AAAAAAAAApo/Wm-nQMxDh4s/s800/WindowAncestor.png
 ---
 * Summary [#summary]
-`SwingUtilities.getWindowAncestor()`などで、親ウィンドウを取得します。
+`SwingUtilities.getWindowAncestor`メソッドなどを使用して親ウィンドウを取得します。
+
+#en{{
+Gets the parent window by using methods such as `SwingUtilities.getWindowAncestor`.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTWr-a0yaI/AAAAAAAAApo/Wm-nQMxDh4s/s800/WindowAncestor.png)
 
@@ -51,8 +58,34 @@ button.addActionListener(e -> {
 
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JOptionPane.html#getFrameForComponent-java.awt.Component- JOptionPane.getFrameForComponent(Component parentComponent)]
 -- 親の`java.awt.Frame`が返る
--- 有効な親`Frame`が無い場合は`JOptionPane.getRootFrame()`で非表示にしている`TookKit Private`なフレームが返る
+-- 有効な親`Frame`が無い場合は`JOptionPane.getRootFrame()`で非表示にしている`Toolkit Private`なフレームが返る
 -- `JOptionPane`用？
+
+#en{{
+The first ancestor window (parent window) of the component itself is obtained.
+
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingUtilities.html#getWindowAncestor-java.awt.Component- SwingUtilities.getWindowAncestor(Component c)]
+    - `SwingUtilities.windowForComponent(Component c)` is just a wrapper for this `getWindowAncestor` method
+    - Returns the parent `java.awt.Window`
+    - Returns `null` if there is no parent `Window`
+    - If the `Component` argument itself is a `Window`, returns the owner `Window` of that `Window`
+        - Returns `null` if the owner `Window` is `null`
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingUtilities.html#getRoot-java.awt.Component- SwingUtilities.getRoot(Component c)]
+    - Returns the parent `Component` (`java.awt.Window` or `java.awt.Applet`)
+        - For a `Window`, it is the first ancestor `Window` object found by `c.getParent()`, but for an `Applet`, unlike `JComponent#getTopLevelAncestor()`, it is the last ancestor `Applet` object
+    - Returns `null` if neither exists
+    - If the `Component` argument itself is a `Window`, returns it as is
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JComponent.html#getTopLevelAncestor-- JComponent#getTopLevelAncestor()]
+    - Returns the parent `Container` (`java.awt.Window` or `java.awt.Applet`) of the component itself
+    - Returns `null` if there is no parent `Container`
+    - If called from a `java.awt.Window` or `java.awt.Applet`, returns itself
+    - See the comments below
+
+- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JOptionPane.html#getFrameForComponent-java.awt.Component- JOptionPane.getFrameForComponent(Component parentComponent)]
+    - Returns the parent `java.awt.Frame`
+    - If there is no valid parent `Frame`, returns the hidden `Toolkit Private` frame of `JOptionPane.getRootFrame()`
+    - It seems to be intended for `JOptionPane`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SwingUtilities.html#getRoot-java.awt.Component- SwingUtilities.getRoot(Component c)] を追加

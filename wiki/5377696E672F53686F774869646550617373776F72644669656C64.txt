@@ -2,10 +2,13 @@
 category: swing
 folder: ShowHidePasswordField
 title: JPasswordFieldでパスワードを可視化する
+title-en: Show and hide passwords in JPasswordField
 tags: [JPasswordField, JCheckBox, JToggleButton, OverlayLayout, CardLayout]
 author: aterai
 pubdate: 2015-01-05T00:29:05+09:00
 description: JPasswordFieldに入力したパスワードの表示・非表示を切り替えるためのボタンを作成し、これを入力欄などに配置します。
+summary-ja: JPasswordFieldに入力したパスワードの表示・非表示を切り替えるためのボタンを作成し、これを入力欄などに配置します。
+summary-en: Create a button that toggles the visibility of the password entered in a JPasswordField, and place it inside the input field or next to it.
 image: https://lh4.googleusercontent.com/-zXk3TZfF_v4/VPXFdo3UBzI/AAAAAAAANzU/VfiEUdm-aUI/s800/ShowHidePasswordField.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2015/01/showhide-passwordfield-using-cardlayout.html
@@ -14,92 +17,191 @@ hreflang:
 * Summary [#summary]
 `JPasswordField`に入力したパスワードの表示・非表示を切り替えるためのボタンを作成し、これを入力欄などに配置します。
 
+#en{{
+Create a button that toggles the visibility of the password entered in a `JPasswordField`, and place it inside the input field or next to it.
+}}
+
 #download(https://lh4.googleusercontent.com/-zXk3TZfF_v4/VPXFdo3UBzI/AAAAAAAANzU/VfiEUdm-aUI/s800/ShowHidePasswordField.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JPasswordField pf = new JPasswordField(24);
-pf.setText("abcdefghijklmn");
-pf.setAlignmentX(Component.RIGHT_ALIGNMENT);
-AbstractDocument doc = (AbstractDocument) pf.getDocument();
-doc.setDocumentFilter(new ASCIIOnlyDocumentFilter());
+private static JPanel createToggleButtonPasswordPanel() {
+  JPasswordField password = createPasswordField();
+  AbstractButton button = EyeButtonUtils.createEyeToggleButton();
+  button.addActionListener(e -> {
+    boolean b = ((AbstractButton) e.getSource()).isSelected();
+    setPasswordVisible(password, b);
+  });
+  JPanel p = createOverlayPanel();
+  p.add(button);
+  p.add(password);
+  return p;
+}
 
-AbstractButton b = new JToggleButton(new AbstractAction() {
-  @Override public void actionPerformed(ActionEvent e) {
-    AbstractButton c = (AbstractButton) e.getSource();
-    pf.setEchoChar(c.isSelected()
-      ? '\u0000'
-      : (Character) UIManager.get("PasswordField.echoChar"));
-  }
-});
-b.setFocusable(false);
-b.setOpaque(false);
-b.setContentAreaFilled(false);
-b.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4));
-b.setAlignmentX(Component.RIGHT_ALIGNMENT);
-b.setAlignmentY(Component.CENTER_ALIGNMENT);
-b.setIcon(new EyeIcon(Color.BLUE));
-b.setRolloverIcon(new EyeIcon(Color.DARK_GRAY));
-b.setSelectedIcon(new EyeIcon(Color.BLUE));
-b.setRolloverSelectedIcon(new EyeIcon(Color.BLUE));
-b.setToolTipText("show/hide passwords");
+private static void setPasswordVisible(JPasswordField password, boolean visible) {
+  // An echo character of 0 displays the text as typed, like a JTextField
+  char echoChar = visible ? 0 : (Character) UIManager.get(ECHO_CHAR_KEY);
+  password.setEchoChar(echoChar);
+}
 
-JPanel panel = new JPanel() {
-  @Override public boolean isOptimizedDrawingEnabled() {
-    return false;
+private static JPanel createOverlayPanel() {
+  JPanel p = new JPanel() {
+    @Override public boolean isOptimizedDrawingEnabled() {
+      return false;
+    }
+  };
+  p.setLayout(new OverlayLayout(p));
+  return p;
+}
+
+private static JPasswordField createPasswordField() {
+  JPasswordField pf = new JPasswordField(24) {
+    @Override public void updateUI() {
+      super.updateUI();
+      // Once JPasswordField#setEchoChar(...) is called, the new LookAndFeel no longer
+      // installs its own echo character, so reapply it while the password is hidden
+      Object echoChar = UIManager.get(ECHO_CHAR_KEY);
+      if (echoCharIsSet() && echoChar instanceof Character) {
+        setEchoChar((Character) echoChar);
+      }
+    }
+  };
+  pf.setText("1234567890");
+  pf.setAlignmentX(RIGHT_ALIGNMENT);
+  return pf;
+}
+
+// ...
+final class EyeButtonUtils {
+  private EyeButtonUtils() {
+    /* Singleton */
   }
-};
-panel.setLayout(new OverlayLayout(panel));
-panel.add(b);
-panel.add(pf);
+
+  public static AbstractButton createEyeToggleButton() {
+    AbstractButton b = new JToggleButton() {
+      @Override public void updateUI() {
+        super.updateUI();
+        // WindowsToggleButtonUI replaces even a non-UIResource border with an XP border,
+        // so reapply the empty border every time the LookAndFeel is changed
+        setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4));
+      }
+    };
+    configureEyeButton(b);
+    return b;
+  }
+
+  public static AbstractButton createEyeButton() {
+    AbstractButton b = new JButton() {
+      @Override public void updateUI() {
+        super.updateUI();
+        // WindowsButtonUI also replaces the border with an XP border
+        setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4));
+      }
+    };
+    configureEyeButton(b);
+    return b;
+  }
+
+  private static void configureEyeButton(AbstractButton b) {
+    b.setFocusable(false);
+    // WindowsButtonUI enlarges an even preferred size to an odd one when the focus is painted
+    b.setFocusPainted(false);
+    b.setOpaque(false);
+    b.setContentAreaFilled(false);
+    b.setAlignmentX(Component.RIGHT_ALIGNMENT);
+    b.setAlignmentY(Component.CENTER_ALIGNMENT);
+    b.setIcon(new EyeIcon(Color.BLUE));
+    b.setRolloverIcon(new EyeIcon(Color.DARK_GRAY));
+    b.setSelectedIcon(new EyeIcon(Color.BLUE));
+    b.setRolloverSelectedIcon(new EyeIcon(Color.BLUE));
+    b.setToolTipText("show/hide passwords");
+  }
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`JPasswordField#setEchoChar(...)`メソッドの値に`\u0000`(`0`)を設定して入力したパスワードを可視状態に切り替えるためのボタンを追加しています。
+上記のサンプルでは、`JPasswordField#setEchoChar(...)`メソッドで`\u0000`(`0`)をエコー文字に設定して、入力したパスワードを可視状態に切り替えるボタンを追加しています。
 
 - `BorderLayout + JCheckBox`:
 -- `BorderLayout`で`JPasswordField`の下にパスワード表示非表示切り替え用の`JCheckBox`を配置
 - `OverlayLayout + JToggleButton`:
---  `OverlayLayout`で`JPasswordField`内の右端にパスワード表示非表示切り替え用の`JToggleButton`を配置
+-- `OverlayLayout`で`JPasswordField`内の右端にパスワード表示非表示切り替え用の`JToggleButton`を配置
 -- `JPasswordField`と`JToggleButton`を配置する`JPanel`に`OverlayLayout`を設定し、マウスカーソルでこのレイアウトの`z`軸が入れ替わらないように`JPanel#isOptimizedDrawingEnabled()`が常に`false`を返すようオーバーライド
+-- 非表示に戻す場合は`UIManager.get("PasswordField.echoChar")`で取得した`LookAndFeel`既定のエコー文字を再設定
+-- `JPasswordField#setEchoChar(...)`を一度でも実行するとエコー文字が設定済みとなり、`LookAndFeel`を変更してもそのエコー文字が更新されなくなる
+--- このため`JPasswordField#updateUI()`をオーバーライドし、パスワード非表示中なら`UIManager.get("PasswordField.echoChar")`で取得した`LookAndFeel`のエコー文字を再設定するよう変更
+-- `WindowsLookAndFeel`の`WindowsToggleButtonUI`や`WindowsButtonUI`は`UIResource`ではない`Border`が設定されていても`XP`用の`Border`で置き換えるため、一度`WindowsLookAndFeel`に切り替えるとそれ以降の`LookAndFeel`ではデフォルトの`Border`が使用されてボタンの内余白が大きくなる
+--- このため`JToggleButton#updateUI()`などをオーバーライドし、`LookAndFeel`変更のたびに`EmptyBorder`を再設定するよう変更
+--- `WindowsButtonUI`はフォーカス描画が有効な場合、推奨サイズが偶数なら奇数に拡大するので、`AbstractButton#setFocusPainted(false)`でフォーカス描画を無効化
 - `CardLayout + JTextField(can copy) + ...`:
--- 同じ`Document`を使用する`JPasswordField`と`JTextField`を`CardLayout`を設定した`JPanel`を作成
+-- 同じ`Document`を使用する`JPasswordField`と`JTextField`を`CardLayout`を設定した`JPanel`に追加
 -- `OverlayLayout`を設定した`JPanel`に上記の`JPanel`と`JToggleButton`を配置し、`JPasswordField`などの内部右端にボタンが表示されるように設定
 -- `JTextField`をそのまま使用しているので表示中の文字列を選択してコピー可能
+
+#en{{
+In the sample above, a button is added that makes the entered password visible by setting the echo character to `\u0000` (`0`) with the `JPasswordField#setEchoChar(...)` method.
+
+- `BorderLayout + JCheckBox`:
+    - A `JCheckBox` for showing/hiding the password is placed below the `JPasswordField` with a `BorderLayout`
+- `OverlayLayout + JToggleButton`:
+    - A `JToggleButton` for showing/hiding the password is placed at the right end inside the `JPasswordField` with an `OverlayLayout`
+    - An `OverlayLayout` is set on the `JPanel` that holds the `JPasswordField` and the `JToggleButton`, and `JPanel#isOptimizedDrawingEnabled()` is overridden to always return `false` so that the `z` order of this layout is not swapped by the mouse cursor
+    - To hide the password again, the default echo character of the `LookAndFeel` obtained with `UIManager.get("PasswordField.echoChar")` is set back
+    - Once `JPasswordField#setEchoChar(...)` is called, the echo character is marked as set and is no longer updated when the `LookAndFeel` changes
+        - Therefore, override `JPasswordField#updateUI()` to reapply the echo character of the `LookAndFeel` obtained with `UIManager.get("PasswordField.echoChar")` while the password is hidden
+    - `WindowsToggleButtonUI` and `WindowsButtonUI` of the `WindowsLookAndFeel` replace the `Border` with an XP `Border` even if a non-`UIResource` `Border` is set, so once the `WindowsLookAndFeel` is applied, the default `Border` of each subsequent `LookAndFeel` is used and the margins of the button become larger
+        - Therefore, override `JToggleButton#updateUI()` and others to reapply the `EmptyBorder` every time the `LookAndFeel` changes
+        - `WindowsButtonUI` enlarges an even preferred size to an odd one when focus painting is enabled, so disable it with `AbstractButton#setFocusPainted(false)`
+- `CardLayout + JTextField(can copy) + ...`:
+    - A `JPasswordField` and a `JTextField` that share the same `Document` are added to a `JPanel` with a `CardLayout`
+    - The above `JPanel` and a `JToggleButton` are placed in a `JPanel` with an `OverlayLayout` so that the button is displayed at the right end inside the `JPasswordField` and others
+    - Since a plain `JTextField` is used, the displayed string can be selected and copied
+}}
+
 #code{{
-JPasswordField pf3 = new JPasswordField(24);
-pf3.setText("abcdefghijklmn");
-AbstractDocument doc = (AbstractDocument) pf3.getDocument();
-JTextField tf3 = new JTextField(24);
-tf3.setFont(FONT);
-tf3.enableInputMethods(false);
-tf3.setDocument(doc);
+JPasswordField password = createPasswordField();
+JTextField textField = new JTextField(24);
+textField.setFont(FONT);
+textField.enableInputMethods(false);
+// Share the Document so that both fields always display the same text
+textField.setDocument(password.getDocument());
 
-final CardLayout cardLayout = new CardLayout();
-final JPanel p3 = new JPanel(cardLayout);
-p3.setAlignmentX(Component.RIGHT_ALIGNMENT);
-p3.add(pf3, PasswordField.HIDE.toString());
-p3.add(tf3, PasswordField.SHOW.toString());
-
-AbstractButton b3 = new JToggleButton(new AbstractAction() {
-  @Override public void actionPerformed(ActionEvent e) {
-    AbstractButton c = (AbstractButton) e.getSource();
-    PasswordField s = c.isSelected() ? PasswordField.SHOW
-                                     : PasswordField.HIDE;
-    cardLayout.show(p3, s.toString());
+CardLayout visibilityLayout = new CardLayout();
+JPanel cardPanel = new JPanel(visibilityLayout) {
+  @Override public void updateUI() {
+    super.updateUI();
+    setAlignmentX(RIGHT_ALIGNMENT);
   }
+};
+cardPanel.add(password, PasswordVisibility.HIDDEN.toString());
+cardPanel.add(textField, PasswordVisibility.VISIBLE.toString());
+
+AbstractButton button = EyeButtonUtils.createEyeToggleButton();
+button.addActionListener(e -> {
+  boolean b = ((AbstractButton) e.getSource()).isSelected();
+  PasswordVisibility s = b ? PasswordVisibility.VISIBLE : PasswordVisibility.HIDDEN;
+  visibilityLayout.show(cardPanel, s.toString());
 });
 }}
+
 - `press and hold down the mouse button`:
---  `OverlayLayout`で`JPasswordField`内の右端にパスワード表示非表示切り替え用の`JButton`を配置
---  この`JButton`に`MouseListener`を追加してマウスでクリックしている間はパスワードを表示するように設定
+-- `OverlayLayout`で`JPasswordField`内の右端にパスワード表示非表示切り替え用の`JButton`を配置
+-- この`JButton`に`MouseListener`を追加してマウスボタンを押している間だけパスワードを表示するように設定
+
+#en{{
+- `press and hold down the mouse button`:
+    - A `JButton` for showing/hiding the password is placed at the right end inside the `JPasswordField` with an `OverlayLayout`
+    - A `MouseListener` is added to this `JButton` so that the password is displayed only while the mouse button is held down
+}}
+
 #code{{
-b4.addMouseListener(new MouseAdapter() {
+button.addMouseListener(new MouseAdapter() {
   @Override public void mousePressed(MouseEvent e) {
-    pf4.setEchoChar('\u0000');
+    setPasswordVisible(password, true);
   }
+
   @Override public void mouseReleased(MouseEvent e) {
-    pf4.setEchoChar((Character) UIManager.get("PasswordField.echoChar"));
+    setPasswordVisible(password, false);
   }
 });
 }}
@@ -110,6 +212,14 @@ b4.addMouseListener(new MouseAdapter() {
 -- `CardLayout`を使って`JTextField`を表示する方法は一旦削除したが、表示中のパスワードをコピー可能なので残しておくことにした
 --- [[JPasswordFieldでCutとCopyを可能にする>Swing/PasswordFieldCutCopyAllowed]]
 - ボタンをクリックしている間だけパスワードを表示するサンプルを追加
+
+#en{{
+- Added a sample that uses `passwordField.setEchoChar((char) 0);`
+    - As described in [https://docs.oracle.com/javase/8/docs/api/javax/swing/JPasswordField.html#setEchoChar-char- JPasswordField#setEchoChar(...) (Java Platform SE 8)], setting the echo character to `0` displays the text as it is typed, just like a standard `JTextField`, so the password string can be shown with `passwordField.setEchoChar((char) 0);`
+    - The approach that displays a `JTextField` with a `CardLayout` was once removed, but it is kept because the displayed password can be copied
+        - [[Enabling Cut and Copy with JPasswordField>Swing/PasswordFieldCutCopyAllowed]]
+- Added a sample that displays the password only while the button is being pressed
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JPasswordField.html#setEchoChar-char- JPasswordField#setEchoChar(...) (Java Platform SE 8)]

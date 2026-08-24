@@ -2,10 +2,13 @@
 category: swing
 folder: DnDLayerTabbedPane
 title: JLayerを使ってJTabbedPaneのタブの挿入位置を描画する
+title-en: Use JLayer to draw the tab insertion position in a JTabbedPane
 tags: [JLayer, JTabbedPane, DragAndDrop, TransferHandler, JWindow, JLabel]
 author: aterai
 pubdate: 2012-01-23T18:01:31+09:00
 description: JLayerを使って、タブのドラッグ＆ドロップでの移動先をJTabbedPane上に描画します。
+summary-ja: JLayerを使って、タブのドラッグ＆ドロップでの移動先をJTabbedPane上に描画します。
+summary-en: Using JLayer, the drop destination of a tab being dragged and dropped is drawn on a JTabbedPane.
 image: https://lh3.googleusercontent.com/-xX0rzgauC5c/Txz4AxE_u2I/AAAAAAAABIM/jHQdxU1yP9g/s800/DnDLayerTabbedPane.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2012/01/sharing-tabs-between-2-jframes.html
@@ -14,49 +17,60 @@ hreflang:
 * Summary [#summary]
 `JLayer`を使って、タブのドラッグ＆ドロップでの移動先を`JTabbedPane`上に描画します。
 
+#en{{
+Using `JLayer`, the drop destination of a tab being dragged and dropped is drawn on a `JTabbedPane`.
+}}
+
 #download(https://lh3.googleusercontent.com/-xX0rzgauC5c/Txz4AxE_u2I/AAAAAAAABIM/jHQdxU1yP9g/s800/DnDLayerTabbedPane.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class DropLocationLayerUI extends LayerUI<DnDTabbedPane> {
-  private static final int LINEWIDTH = 3;
-  private final Rectangle lineRect = new Rectangle();
+  private static final int LINE_SZ = 3;
+
   @Override public void paint(Graphics g, JComponent c) {
     super.paint(g, c);
     if (c instanceof JLayer) {
-      JLayer layer = (JLayer) c;
+      JLayer<?> layer = (JLayer<?>) c;
       DnDTabbedPane tabbedPane = (DnDTabbedPane) layer.getView();
-      DnDTabbedPane.DropLocation loc = tabbedPane.getDropLocation();
-      if (loc != null && loc.isDroppable() && loc.getIndex() >= 0) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        g2.setComposite(
-            AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .5f));
-        g2.setColor(Color.RED);
-        initLineRect(tabbedPane, loc);
-        g2.fill(lineRect);
-        g2.dispose();
-      }
+      Optional.ofNullable(tabbedPane.getDropLocation())
+          .filter(loc -> loc.getIndex() >= 0)
+          .ifPresent(loc -> {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .5f));
+            g2.setPaint(Color.RED);
+            g2.fill(getLineRect(tabbedPane, loc));
+            g2.dispose();
+          });
     }
   }
 
-  private void initLineRect(JTabbedPane tabbedPane, DnDTabbedPane.DropLocation loc) {
+  private static Rectangle getLineRect(
+      JTabbedPane tabbedPane, DnDTabbedPane.DropLocation loc) {
     int index = loc.getIndex();
-    int a = index == 0 ? 0 : 1;
-    Rectangle r = tabbedPane.getBoundsAt(a * (index - 1));
-    if (tabbedPane.getTabPlacement() == JTabbedPane.TOP
-        || tabbedPane.getTabPlacement() == JTabbedPane.BOTTOM) {
-      lineRect.setBounds(
-        r.x - LINE_WIDTH / 2 + r.width * a, r.y, LINE_WIDTH, r.height);
-    } else {
-      lineRect.setBounds(
-        r.x, r.y - LINE_WIDTH / 2 + r.height * a, r.width, LINE_WIDTH);
-    }
+    int a = Math.min(index, 1); // index == 0 ? 0 : 1;
+    Rectangle r = tabbedPane.getBoundsAt(Math.max(index - 1, 0));
+    return DnDTabbedPane.isTopBottomTabPlacement(tabbedPane.getTabPlacement())
+        ? new Rectangle(r.x - LINE_SZ / 2 + r.width * a, r.y, LINE_SZ, r.height)
+        : new Rectangle(r.x, r.y - LINE_SZ / 2 + r.height * a, r.width, LINE_SZ);
   }
 }
 }}
 
 * Description [#description]
 上記のサンプルでは、[[JTabbedPaneのタブをドラッグ＆ドロップ>Swing/DnDTabbedPane]]や、[[JTabbedPane間でタブのドラッグ＆ドロップ移動>Swing/DnDExportTabbedPane]]のように`GlassPane`を使用する代わりに、`JDK 1.7.0`で導入された`JLayer`を使用してタブの挿入先を描画しています。`JLayer`を使用することで別ウィンドウにある`JTabbedPane`へのタブ移動などの描画が簡単になります。
+
+- 挿入位置を示す線は`LayerUI#paint(...)`内で`DnDTabbedPane.DropLocation`から求めた`Rectangle`を塗り潰して描画
+-- `getLineRect(...)`は`Rectangle`を新規作成して返すため、複数の`JLayer`で同じ`LayerUI`を共有しても状態が混ざらない
+-- `DropLocation#getIndex()`が`0`の場合は先頭タブの左辺、それ以外は`index - 1`番目のタブの右辺が線の位置になる
+
+#en{{
+In the sample above, instead of using a `GlassPane` as in [[Drag and drop tabs in a JTabbedPane>Swing/DnDTabbedPane]] and [[Drag and drop tabs between JTabbedPanes>Swing/DnDExportTabbedPane]], the tab insertion position is drawn with `JLayer`, which was introduced in `JDK 1.7.0`. Using `JLayer` makes it easy to draw a tab being moved to a `JTabbedPane` that lives in another window.
+
+- The line that indicates the insertion position is drawn in `LayerUI#paint(...)` by filling a `Rectangle` computed from the `DnDTabbedPane.DropLocation`
+-- `getLineRect(...)` creates and returns a new `Rectangle`, so its state is never mixed up even when several `JLayer`s share the same `LayerUI`
+-- When `DropLocation#getIndex()` is `0` the line is placed on the left edge of the first tab, otherwise on the right edge of the tab at `index - 1`
+}}
 
 ----
 メニューバーからドラッグ中の半透明タブイメージの描画方法を切り替えてテストできます。
@@ -70,25 +84,39 @@ class DropLocationLayerUI extends LayerUI<DnDTabbedPane> {
 -- 表示位置のオフセットが`(0, 0)`の場合、`DragOver`イベントが元の`JFrame`に伝わらない？
 --- オフセットが`(0, 0)`でも、`JLabel#contains(...)`が常に`false`なら問題なし
 
+#en{{
+The way the translucent tab image is painted while dragging can be switched from the menu bar for testing.
+
+- `Lightweight`
+-- Painted with the `TransferHandler#setDragImage(...)` method introduced in `JDK 1.7.0`
+-- Not visible outside the window
+- `Heavyweight`
+-- Displayed by adding a `JLabel` to a translucent `JWindow`
+-- Also visible outside the window
+-- When the offset of the display position is `(0, 0)`, does the `DragOver` event fail to reach the original `JFrame`?
+--- Even with an offset of `(0, 0)`, there is no problem as long as `JLabel#contains(...)` always returns `false`
+}}
+
 #code{{
 private final JLabel label = new JLabel() {
+  // Free the pixel: GHOST drag and drop, over multiple windows
+  // https://free-the-pixel.blogspot.com/2010/04/ghost-drag-and-drop-over-multiple.html
   @Override public boolean contains(int x, int y) {
     return false;
   }
 };
 private final JWindow dialog = new JWindow();
-public TabTransferHandler() {
+
+protected TabTransferHandler() {
+  super();
   dialog.add(label);
   // dialog.setAlwaysOnTop(true); // Web Start
   dialog.setOpacity(.5f);
-  // com.sun.awt.AWTUtilities.setWindowOpacity(dialog, .5f); // JDK 1.6.0
-  DragSource.getDefaultDragSource().addDragSourceMotionListener(
-      new DragSourceMotionListener() {
-    @Override public void dragMouseMoved(DragSourceDragEvent dsde) {
-      Point pt = dsde.getLocation();
-      pt.translate(5, 5); // offset
-      dialog.setLocation(pt);
-    }
+  // AWTUtilities.setWindowOpacity(dialog, .5f); // JDK 1.6.0
+  DragSource.getDefaultDragSource().addDragSourceMotionListener(e -> {
+    Point pt = e.getLocation();
+    pt.translate(5, 5); // offset
+    dialog.setLocation(pt);
   });
 // ...
 }}
@@ -96,10 +124,12 @@ public TabTransferHandler() {
 * Reference [#reference]
 - [[JTabbedPaneのタブをドラッグ＆ドロップ>Swing/DnDTabbedPane]]
 - [[JTabbedPane間でタブのドラッグ＆ドロップ移動>Swing/DnDExportTabbedPane]]
-- [http://free-the-pixel.blogspot.com/2010/04/ghost-drag-and-drop-over-multiple.html Free the pixel: GHOST drag and drop, over multiple windows]
+- [https://free-the-pixel.blogspot.com/2010/04/ghost-drag-and-drop-over-multiple.html Free the pixel: GHOST drag and drop, over multiple windows]
 
 * Comment [#comment]
 #comment
-- `JFrame`の外にドロップした場合は、新しいフレームと`JTabbedPane`を作成して表示したいけど、KBD{Esc}キーや右クリックでのキャンセルと区別がつかない？ので、難しそう。 -- &user(aterai); &new{2012-01-25 (水) 19:57:10};
+- `JFrame`の外にドロップした場合は、新しいフレームと`JTabbedPane`を作成して表示したいが、KBD{Esc}キーや右クリックでのキャンセルと区別がつかない？ので、%%難しそう。%%以下のリンク先のような制限がある。 -- &user(aterai); &new{2012-01-25 (水) 19:57:10};
+-- [[JTabbedPaneのタブがフレーム外にドロップされたら新規JFrameを作成する>Swing/DragDropEndNewFrame]]
+-- [[JTabbedPaneのタブのドラッグアウトで新規JFrameの作成と空JFrameの破棄を実行する>Swing/DockAndUndockTabs]]
 
 #comment

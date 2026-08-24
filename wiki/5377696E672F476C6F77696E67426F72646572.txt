@@ -1,0 +1,275 @@
+---
+category: swing
+folder: GlowingBorder
+title: EmptyBorderの余白に沿って光グラデーションが周回するアニメーションを描画する
+title-en: Draw an animation where a glowing gradient rotates along the margins of an EmptyBorder
+tags: [EmptyBorder, Animation, Border, Graphics, SwingWorker]
+author: aterai
+pubdate: 2026-06-29T02:42:16+09:00
+description: EmptyBorderの余白をコニックグラデーションで塗りつぶし、これを角丸の枠図形で切り抜き、光る枠線が周回するアニメーションを描画します。
+summary-ja: EmptyBorderの余白をコニックグラデーションで塗りつぶし、これを角丸の枠図形で切り抜き、光る枠線が周回するアニメーションを描画します。
+summary-en: Fills the margin of an EmptyBorder with a conic gradient and clips it into a rounded rectangle to create a glowing, rotating border animation.
+image: https://drive.google.com/uc?id=1eXQaEUeh2EA1_2iPACrvcJiXO1Jk11_3
+---
+* Summary [#summary]
+`EmptyBorder`の余白をコニックグラデーションで塗りつぶし、これを角丸の枠図形で切り抜き、光る枠線が周回するアニメーションを描画します。
+
+#en{{
+Fills the margin of an `EmptyBorder` with a conic gradient and clips it into a rounded rectangle to create an animation where a glowing border rotates around the component.
+}}
+
+#download(https://drive.google.com/uc?id=1eXQaEUeh2EA1_2iPACrvcJiXO1Jk11_3)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class GlowingBorder extends EmptyBorder {
+  private static final float STROKE = 1f;
+  private static final float ARC = 16f;
+  private static final float ORIGIN_X = .50f;
+  private static final float ORIGIN_Y = .50f;
+  private static final double ROTATION_SPEED = 1d / 120d;
+  private static final float[] FRACTIONS = {0f, .04f, .13f, .22f, 1f};
+  // VS Code input field background color style
+  private static final Color INPUT_BG_COLOR = new Color(0x25_25_26);
+  // VS Code default border color style
+  private static final Color BORDER_COLOR = new Color(0x3C_3C_3C);
+  private static final Color[] COLORS = {
+      new Color(0x00_00_7A_CC, true),
+      new Color(0xBF_00_7A_CC, true),
+      new Color(0xFF_4F_C1_FF, true),
+      new Color(0xBF_00_5F_B8, true),
+      new Color(0x00_00_5F_B8, true),
+  };
+  private final AtomicReference<BufferedImage> frameBuffer = new AtomicReference<>(null);
+  private final AtomicBoolean isWorkerBusy = new AtomicBoolean(false);
+  private final Rectangle cachedBounds = new Rectangle();
+  private final Rectangle scanRect = new Rectangle();
+  private double currentAngle;
+
+  protected GlowingBorder(int top, int left, int bottom, int right) {
+    super(top, left, bottom, right);
+  }
+
+  public void requestNextFrame() {
+    currentAngle += ROTATION_SPEED * 2 * Math.PI;
+    if (isWorkerBusy.compareAndSet(false, true)) {
+      new SwingWorker<BufferedImage, Void>() {
+        @Override protected BufferedImage doInBackground() {
+          return cachedBounds.isEmpty() || scanRect.isEmpty()
+              ? null
+              : renderFrame(cachedBounds, scanRect, currentAngle);
+        }
+
+        @Override protected void done() {
+          try {
+            BufferedImage img = get();
+            if (img != null) {
+              frameBuffer.set(img);
+            }
+          } catch (InterruptedException | ExecutionException ignored) {
+            Thread.currentThread().interrupt();
+            Toolkit.getDefaultToolkit().beep();
+          } finally {
+            isWorkerBusy.set(false);
+          }
+        }
+      }.execute();
+    }
+  }
+
+  // Eliminate jaggies without clipping with two-stage synthesis of Src + SrcAtop.
+  @Override public void paintBorder(
+      Component c, Graphics g, int x, int y, int width, int height) {
+    Shape outer = new RoundRectangle2D.Float(
+        x, y, width - 1f, height - 1f, ARC, ARC);
+    Shape inner = new RoundRectangle2D.Float(
+        x + STROKE,
+        y + STROKE,
+        width - STROKE * 2 - 1f,
+        height - STROKE * 2 - 1f,
+        Math.max(2f, ARC - STROKE * 2),
+        Math.max(2f, ARC - STROKE * 2));
+    Area borderMask = new Area(outer);
+    borderMask.subtract(new Area(inner));
+
+    // AABB cache update (only when size changes)
+    if (width != cachedBounds.width || height != cachedBounds.height) {
+      Rectangle2D bounds = borderMask.getBounds2D();
+      // Add 1px margin to prevent AA edges from being clipped
+      scanRect.x = Math.max(0, (int) Math.floor(bounds.getX()) - 1);
+      scanRect.y = Math.max(0, (int) Math.floor(bounds.getY()) - 1);
+      int scanX2 = Math.min(width, (int) Math.ceil(bounds.getMaxX()) + 1);
+      int scanY2 = Math.min(height, (int) Math.ceil(bounds.getMaxY()) + 1);
+      scanRect.width = scanX2 - scanRect.x;
+      scanRect.height = scanY2 - scanRect.y;
+      cachedBounds.width = width;
+      cachedBounds.height = height;
+      frameBuffer.set(null);
+    }
+
+    // [1] Paint borderMask on offscreen with Src
+    // Src: dst = src (completely replaces existing content)
+    // Inside the borderMask: white with alpha=255, outside the shape: leave alpha=0
+    BufferedImage offscreen = new BufferedImage(
+        width, height, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g2 = offscreen.createGraphics();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setComposite(AlphaComposite.Src);
+    g2.fill(borderMask);
+
+    // [2] Overlay the base color and light with SrcAtop
+    // SrcAtop: dst.alpha does not change, src rides only in the area where dst.alpha>0
+    // → Draw only inside the borderMask (alpha=255),
+    //   outside the shape (alpha=0) remains unchanged
+    g2.setComposite(AlphaComposite.SrcAtop);
+    g2.setColor(INPUT_BG_COLOR);
+    g2.fill(borderMask);
+
+    g2.setColor(BORDER_COLOR);
+    g2.draw(outer);
+    g2.draw(inner);
+
+    BufferedImage frame = frameBuffer.get();
+    if (frame != null) {
+      g2.drawImage(frame, x, y, null);
+    }
+    g2.dispose();
+
+    // [3] Combine offscreen into original g using drawImage
+    g.drawImage(offscreen, 0, 0, null);
+  }
+
+  // Scan a rectangle within AABB of Border.
+  // The scan range `r` is the rectangle obtained from getBounds2D() of borderMask.
+  // Perform conic calculation by scanning all pixels within this rectangle.
+  private static BufferedImage renderFrame(
+      Rectangle f, Rectangle r, double startAngle) {
+    int fw = f.width;
+    int fh = f.height;
+    BufferedImage img = new BufferedImage(fw, fh, BufferedImage.TYPE_INT_ARGB);
+    BufferedImage layer = new BufferedImage(
+        fw, fh, BufferedImage.TYPE_INT_ARGB);
+    int cx = (int) (ORIGIN_X * fw);
+    int cy = (int) (ORIGIN_Y * fh);
+    for (int py = r.y; py < r.y + r.height; py++) {
+      for (int px = r.x; px < r.x + r.width; px++) {
+        double angle = Math.atan2(py - cy, px - cx) - startAngle;
+        double v = angle / (2 * Math.PI);
+        double t = (v % 1.0 + 1.0) % 1.0;
+        int layerArgb = interpolateColorRgb(t);
+        if ((layerArgb >>> 24) == 0) {
+          continue;
+        }
+        layer.setRGB(px, py, layerArgb);
+      }
+    }
+
+    Graphics2D g2 = img.createGraphics();
+    try {
+      g2.setComposite(AlphaComposite.SrcOver);
+      g2.drawImage(layer, 0, 0, null);
+    } finally {
+      g2.dispose();
+    }
+    return img;
+  }
+
+  private static int interpolateColorRgb(double t) {
+    int rgb = 0;
+    int last = FRACTIONS.length - 1;
+    if (t >= FRACTIONS[last]) {
+      rgb = COLORS[last].getRGB();
+    } else if (t > FRACTIONS[0]) {
+      int i = 0;
+      while (t > FRACTIONS[i + 1]) {
+        i++;
+      }
+      float ratio = (float) ((t - FRACTIONS[i]) / (FRACTIONS[i + 1] - FRACTIONS[i]));
+      rgb = interpolateArgb(COLORS[i].getRGB(), COLORS[i + 1].getRGB(), ratio);
+    }
+    return rgb;
+  }
+
+  private static int interpolateArgb(int c0, int c1, float t) {
+    int a = lerp((c0 >>> 24) & 0xFF, (c1 >>> 24) & 0xFF, t);
+    int r = lerp((c0 >>> 16) & 0xFF, (c1 >>> 16) & 0xFF, t);
+    int g = lerp((c0 >>> 8) & 0xFF, (c1 >>> 8) & 0xFF, t);
+    int b = lerp(c0 & 0xFF, c1 & 0xFF, t);
+    return (a << 24) | (r << 16) | (g << 8) | b;
+  }
+
+  // lerp: Linear Interpolation
+  private static int lerp(int a, int b, float t) {
+    return Math.round(a + (b - a) * t);
+    // Java 21: return Math.round(Math.fma(b - a, t, a));
+  }
+}
+}}
+
+* Description [#description]
+このサンプルのグラデーションとアニメーションは[https://codepen.io/jh3y/pen/poxVPqo Button Shimmer Tricks ✨]のボーダーアニメーションを参考にしています。
+その他の全体の配色などは`Visual Studio Code`を参考にしています。
+
+- エディタ背景色: `#1E1E1E`
+- 入力フィールドのデフォルト境界線色: `#3C3C3C`
+- チャット入力や進捗表示等で用いられるアクセントブルー: `#007ACC` / `#4FC1FF`
+
+- コニックグラデーション(円錐グラデーション):
+-- `Java 2D`の標準`API`には線形の`LinearGradientPaint`や放射状の`RadialGradientPaint`は用意されているが、中心点から扇状に色が変化する`ConicGradient`(円錐グラデーション)は存在しない
+-- そのため、このサンプルでは以下の手順でピクセル単位のコニック計算を行ってグラデーションを自前で生成している
+- 1. 対象領域内の各ピクセル`(px, py)`に対して、中心点からの角度を`Math.atan2(py - cy, px - cx)`で算出
+-- [[JPanelに色相環を描画する>Swing/ColorWheel]]
+- 2. 現在のアニメーション角度(`startAngle`)を差し引き、`0.0 .. 1.0`の比率`t`に正規化
+- 3. `interpolateColorRgb(t)`メソッドを用いて、定義されたカラーキーフレーム(`FRACTIONS`と`COLORS`)間を線形補間(`lerp`)してピクセル色を決定
+-- `FRACTIONS`は`{0f, .04f, .13f, .22f, 1f}`と不等間隔なので、`t`が属する区間はループで探索する必要がある
+-- `COLORS`のアルファ値は`0x00`->`0xBF`->`0xFF`->`0xBF`->`0x00`と変化するため、`t=.13`付近が最も明るく、`t=.22 .. 1.0`が長いフェードアウト区間になる
+
+- ソフトクリップによるアンチエイリアス:
+-- `Graphics2D#setClip(Shape)`を用いて角丸矩形のような複雑な形状で描画領域を切り抜くと、輪郭部分にアンチエイリアスが適用されず、ジャギーが発生してしまう
+-- このサンプルでは`AlphaComposite.Src`と`AlphaComposite.SrcAtop`の`2`段階の`AlphaComposite`を組み合わせたソフトクリップ効果を使用することで回避している
+--- [[JPanelに色相環を描画する>Swing/ColorWheel]]
+- 1. `AlphaComposite.Src`: 一度完全に透明な`BufferedImage`(オフスクリーンバッファ)を用意し、そこにアンチエイリアスを有効にした状態でボーダー形状の`borderMask`を塗りつぶす
+-- これにより、角丸の輪郭部だけがなめらかな透明度(アルファ値)を持ったマスクを生成する
+- 2. `AlphaComposite.SrcAtop`: 合成モードを`SrcAtop`に切り替えて、下地色や自前でレンダリングした光の画像を上書き
+-- `SrcAtop`は、すでに書き込まれているピクセルのアルファ値を維持したまま上書きするため、`1.`で作成されたなめらかなエッジのアルファ情報がそのまま引き継がれ、ジャギーのない角丸ボーダーが描画される
+
+#en{{
+- The animation in this sample is based on the border animation from [Button Shimmer Tricks ✨](https://codepen.io/jh3y/pen/poxVPqo)
+
+- The overall color scheme and light gradients are based on `Visual Studio Code`, as follows:
+    - Editor background color: `#1E1E1E`
+    - Default border color for input fields: `#3C3C3C`
+    - Accent blue used for chat input, progress indicators, etc.: `#007ACC` / `#4FC1FF`
+
+- Conic gradient:
+    - While the standard `Java 2D` API provides `LinearGradientPaint` and `RadialGradientPaint`, it does not include `ConicGradient`, which creates a gradient that changes in a fan-shaped pattern from a central point
+    - Therefore, this sample generates the gradient manually by performing pixel-by-pixel conic calculations using the following steps:
+- 1. For each pixel `(px, py)` within the target area, calculate the angle from the center point using `Math.atan2(py - cy, px - cx)`
+    - [Drawing a Color Wheel on a JPanel](ColorWheel.html)
+- 2. Subtract the current animation angle (`startAngle`) and normalize to a ratio `t` in the range `0.0 .. 1.0`
+- 3. Use the `interpolateColorRgb(t)` method to determine the pixel color by linearly interpolating (`lerp`) between the defined color keyframes (`FRACTIONS` and `COLORS`)
+    - Since `FRACTIONS` (`{0f, .04f, .13f, .22f, 1f}`) is not evenly spaced, the segment containing `t` must be located with a loop
+    - The alpha values in `COLORS` run `0x00`->`0xBF`->`0xFF`->`0xBF`->`0x00`, so the glow peaks around `t=.13` and the `t=.22 .. 1.0` range is a long fade-out
+
+- Anti-aliasing with soft clipping:
+    - When the drawing area is clipped to a complex shape, such as a rounded rectangle, using `Graphics2D#setClip(Shape)`, anti-aliasing is not applied to the outline, resulting in jagged edges
+    - This sample avoids this issue by using a soft-clipping effect that combines two levels of `AlphaComposite`: `AlphaComposite.Src` and `AlphaComposite.SrcAtop`
+        - [Drawing a Color Wheel on a JPanel](ColorWheel.html)
+- 1. `AlphaComposite.Src`: First, prepare a completely transparent `BufferedImage` (off-screen buffer), then fill it with the border shape `borderMask` while anti-aliasing is enabled.
+    - This generates a mask where only the rounded corners have smooth transparency (alpha values).
+- 2. `AlphaComposite.SrcAtop`: Switch the blending mode to `SrcAtop` to overwrite the background color or a custom-rendered light image
+    - Since `SrcAtop` overwrites while preserving the alpha values of pixels that have already been written, the alpha information for the smooth edges created in `1.` is carried over as-is, resulting in a jagged-free, rounded-corner border
+}}
+
+* Reference [#reference]
+- [https://codepen.io/jh3y/pen/poxVPqo Button Shimmer Tricks ✨]
+-- via: [https://x.com/jh3yy/status/1656423856276488192 Xユーザーのjhey ʕ•ᴥ•ʔさん: CSS Tip ✨ Button shimmers are a cool use case for container queries 🤓]
+-- via: [https://coliss.com/articles/build-websites/operation/css/css-button-shimmer-tricks.html CSSでこんな実装ができるとは！ 美しい光がきらり✨とボーダーに沿って回転するボタン -Button Shimmer Tricks | コリス]
+- [https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Images/Using_gradients Using CSS gradients - CSS | MDN]
+- [[JPanelに色相環を描画する>Swing/ColorWheel]]
+- [[LinearGradientPaintで角丸図形から作成したBorderを描画する>Swing/RoundGradientBorder]]
+
+* Comment [#comment]
+#comment
+#comment

@@ -2,10 +2,13 @@
 category: swing
 folder: NotificationBadge
 title: JLabel内のアイコンにJLayerを使用してバッジを表示する
+title-en: Display a badge on the icon of a JLabel using JLayer
 tags: [JLayer, JLabel, Icon, Font]
 author: aterai
 pubdate: 2020-07-13T00:17:27+09:00
 description: JLabelに設定されたアイコンの上にJLayerを使用してバッジを表示します。
+summary-ja: JLabelに設定されたアイコンの上にJLayerを使用してバッジを表示します。
+summary-en: Uses JLayer to display a badge over the icon set in a JLabel.
 image: https://drive.google.com/uc?id=1EAKtyqN5V1bT8MKesW7z3M9tR5TnVcMP
 hreflang:
     href: https://java-swing-tips.blogspot.com/2020/07/show-badge-using-jlayer-for-icon-in.html
@@ -14,13 +17,17 @@ hreflang:
 * Summary [#summary]
 `JLabel`に設定されたアイコンの上に`JLayer`を使用してバッジを表示します。
 
+#en{{
+Uses `JLayer` to display a badge over the icon set in a `JLabel`.
+}}
+
 #download(https://drive.google.com/uc?id=1EAKtyqN5V1bT8MKesW7z3M9tR5TnVcMP)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class BadgeLayerUI extends LayerUI<BadgeLabel> {
-  private static final int BADGE_SIZE = 17;
   private static final Point OFFSET = new Point(6, 2);
+  private static final Color BADGE_BACKGROUND = new Color(0xAA_FF_16_16, true);
   private final Rectangle viewRect = new Rectangle();
   private final Rectangle iconRect = new Rectangle();
   private final Rectangle textRect = new Rectangle();
@@ -29,9 +36,11 @@ class BadgeLayerUI extends LayerUI<BadgeLabel> {
     super.paint(g, c);
     if (c instanceof JLayer) {
       Graphics2D g2 = (Graphics2D) g.create();
-      g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+      g2.setRenderingHint(
+          RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
       iconRect.setBounds(0, 0, 0, 0);
       textRect.setBounds(0, 0, 0, 0);
+
       BadgeLabel label = (BadgeLabel) ((JLayer<?>) c).getView();
       SwingUtilities.calculateInnerArea(label, viewRect);
       SwingUtilities.layoutCompoundLabel(
@@ -46,16 +55,30 @@ class BadgeLayerUI extends LayerUI<BadgeLabel> {
           viewRect,
           iconRect,
           textRect,
-          label.getIconTextGap()
-      );
+          label.getIconTextGap());
 
-      int x = iconRect.x + iconRect.width - BADGE_SIZE + OFFSET.x;
-      int y = iconRect.y + iconRect.height - BADGE_SIZE + OFFSET.y;
-      g2.translate(x, y);
-      Icon badge = new BadgeIcon(label.getCounter(), Color.WHITE, new Color(0xAA_32_16_16, true));
-      badge.paintIcon(label, g2, 0, 0);
+      Icon badge = getBadgeIcon(label.getCount());
+      Point pt = label.getBadgePosition().getLocation(iconRect, badge, OFFSET);
+      badge.paintIcon(label, g2, pt.x, pt.y);
       g2.dispose();
     }
+  }
+
+  protected Icon getBadgeIcon(int count) {
+    return new BadgeIcon(count, Color.WHITE, BADGE_BACKGROUND);
+  }
+}
+
+class BadgeIconLayerUI extends BadgeLayerUI {
+  private static final Color BADGE_BACKGROUND = new Color(0xAA_16_16_16, true);
+
+  @Override protected Icon getBadgeIcon(int count) {
+    return new BadgeIcon(count, Color.WHITE, BADGE_BACKGROUND) {
+      @Override protected Shape getBadgeShape() {
+        return new RoundRectangle2D.Double(
+            0d, 0d, getIconWidth() - 1d, getIconHeight() - 1d, 5d, 5d);
+      }
+    };
   }
 }
 }}
@@ -64,64 +87,89 @@ class BadgeLayerUI extends LayerUI<BadgeLabel> {
 - `JLabel`に`JLayer`を設定して`JLabel`本体ではなく内部の`Icon`領域の指定した角付近に`Badge`を表示する
 -- `JLabel`内部の`Icon`領域は`SwingUtilities.layoutCompoundLabel(...)`メソッドで取得可能
 --- 参考: [[JLabelのアイコンとテキストのどちらにマウスカーソルがあるかを調査する>Swing/LayoutCompoundLabel]]
+-- `Badge`の表示位置は`BadgePosition`列挙型(`NORTH_WEST`、`NORTH_EAST`、`SOUTH_EAST`、`SOUTH_WEST`)で指定
 -- オフセットとして`x`軸方向に`6px`、`y`軸方向に`2px`ずらして`Badge`を表示しているので`JLabel`にそれ以上の余白を設定する必要がある
 -- `JLabel`にテキストも表示する場合は上記のオフセットを考慮して`IconTextGap`を設定しないとテキストと`Badge`が重なる場合がある
-- `Badge`用のアイコンは`17x17`の固定サイズで`RoundRectangle2D`か`Ellipse2D`を使用して作成
--- 値が`0`の場合は`Badge`は表示しない
--- 表示する数字が`4`桁以上になる場合はすべて`1K`に設定
---- `Java 12`では[https://docs.oracle.com/javase/jp/12/docs/api/java.base/java/text/NumberFormat.html#getCompactNumberInstance(java.util.Locale,java.text.NumberFormat.Style) NumberFormat.getCompactNumberInstance(...) (Java SE 12 & JDK 12)]が使用可能
--- 表示する数字が`3`桁になる場合は`66%`の変形をかけて長体に設定
+- `Badge`用のアイコンは`17x17`の固定サイズで`Ellipse2D`(上段)か`RoundRectangle2D`(下段)を使用して作成
+-- 図形の幅と高さを`1px`小さくして、輪郭線がアイコン領域からはみ出さないよう設定
+-- 文字列はその図形の中央に配置
+-- 値が`0`以下の場合は`Badge`は表示しない
+-- 表示する数字が`4`桁以上になる場合は`1000`で割って`K`を付加(最大`99K`)
+--- `Java 12`以降では[https://docs.oracle.com/javase/jp/12/docs/api/java.base/java/text/NumberFormat.html#getCompactNumberInstance(java.util.Locale,java.text.NumberFormat.Style) NumberFormat.getCompactNumberInstance(...) (Java SE 12 & JDK 12)]が使用可能
+-- 表示する文字列が`3`文字以上になる場合は`66%`の変形をかけて長体に設定
 --- 参考: [[Fontに長体をかけてJTextAreaで使用する>Swing/CondensedFontLabel]]
+
+#en{{
+- A `JLayer` is set on the `JLabel` to draw a `Badge` near the specified corner of the internal `Icon` area rather than the `JLabel` itself.
+-- The `Icon` area inside the `JLabel` can be obtained with `SwingUtilities.layoutCompoundLabel(...)`.
+-- The position of the `Badge` is specified with the `BadgePosition` enum (`NORTH_WEST`, `NORTH_EAST`, `SOUTH_EAST`, `SOUTH_WEST`).
+-- The `Badge` is shifted by `6px` along the `x` axis and `2px` along the `y` axis, so the `JLabel` needs a border at least that large.
+-- If the `JLabel` also shows text, set `IconTextGap` with this offset in mind, otherwise the text and the `Badge` may overlap.
+- The `Badge` icon has a fixed size of `17x17` and is drawn with an `Ellipse2D` (top row) or a `RoundRectangle2D` (bottom row).
+-- The shape is made `1px` smaller in width and height so that its outline does not extend beyond the icon bounds.
+-- The text is centered within the shape.
+-- If the value is `0` or less, the `Badge` is not displayed.
+-- Numbers with `4` or more digits are divided by `1000` and suffixed with `K` (up to `99K`).
+--- On `Java 12` and later, `NumberFormat.getCompactNumberInstance(...)` can be used instead.
+-- If the text is `3` or more characters long, it is condensed horizontally to `66%`.
+}}
+
 #code{{
 class BadgeIcon implements Icon {
-  private final Color badgeBgc;
-  private final Color badgeFgc;
+  private static final int SIZE = 17;
   private final int value;
+  private final Color foreground;
+  private final Color background;
 
-  protected BadgeIcon(int value, Color fgc, Color bgc) {
+  protected BadgeIcon(int value, Color foreground, Color background) {
     this.value = value;
-    this.badgeFgc = fgc;
-    this.badgeBgc = bgc;
+    this.foreground = foreground;
+    this.background = background;
+  }
+
+  protected Shape getBadgeShape() {
+    // Subtract 1px so that the outline stroke stays within the icon bounds
+    return new Ellipse2D.Double(0d, 0d, getIconWidth() - 1d, getIconHeight() - 1d);
+  }
+
+  protected Shape getTextShape(Graphics2D g2) {
+    // Java 12:
+    // NumberFormat fmt = NumberFormat.getCompactNumberInstance(
+    //    Locale.US, NumberFormat.Style.SHORT);
+    // String txt = fmt.format(value);
+    String txt = value < 1_000 ? Integer.toString(value) : Math.min(value / 1_000, 99) + "K";
+    AffineTransform at = txt.length() < 3 ? null : AffineTransform.getScaleInstance(.66, 1d);
+    return new TextLayout(txt, g2.getFont(), g2.getFontRenderContext()).getOutline(at);
   }
 
   @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-    if (value <= 0) {
-      return;
-    }
-    int w = getIconWidth();
-    int h = getIconHeight();
-    Graphics2D g2 = (Graphics2D) g.create();
-    g2.translate(x, y);
-    RoundRectangle2D badge = new RoundRectangle2D.Double(0, 0, w, h, 6, 6);
-    g2.setPaint(badgeBgc);
-    g2.fill(badge);
-    g2.setPaint(badgeBgc.darker());
-    g2.draw(badge);
+    if (value > 0) {
+      Graphics2D g2 = (Graphics2D) g.create();
+      g2.translate(x, y);
+      Shape badge = getBadgeShape();
+      g2.setPaint(background);
+      g2.fill(badge);
+      g2.setPaint(background.darker());
+      g2.draw(badge);
 
-    g2.setPaint(badgeFgc);
-    FontRenderContext frc = g2.getFontRenderContext();
-    // Java 12:
-    // NumberFormat fmt = NumberFormat.getCompactNumberInstance(
-    //     Locale.US, NumberFormat.Style.SHORT);
-    // String txt = fmt.format(value);
-    String txt = value > 999 ? "1K" : Objects.toString(value);
-    AffineTransform at = txt.length() < 3 ? null : AffineTransform.getScaleInstance(.66, 1d);
-    Shape shape = new TextLayout(txt, g2.getFont(), frc).getOutline(at);
-    Rectangle2D b = shape.getBounds();
-    Point2D p = new Point2D.Double(
-        b.getX() + b.getWidth() / 2d, b.getY() + b.getHeight() / 2d);
-    AffineTransform toCenterAT = AffineTransform.getTranslateInstance(
-        w / 2d - p.getX(), h / 2d - p.getY());
-    g2.fill(toCenterAT.createTransformedShape(shape));
-    g2.dispose();
+      g2.setPaint(foreground);
+      Shape shape = getTextShape(g2);
+      Rectangle2D b = shape.getBounds2D();
+      Rectangle2D r = badge.getBounds2D();
+      double tx = r.getCenterX() - b.getCenterX();
+      double ty = r.getCenterY() - b.getCenterY();
+      AffineTransform toCenterAt = AffineTransform.getTranslateInstance(tx, ty);
+      g2.fill(toCenterAt.createTransformedShape(shape));
+      g2.dispose();
+    }
   }
 
   @Override public int getIconWidth() {
-    return 17;
+    return SIZE;
   }
 
   @Override public int getIconHeight() {
-    return 17;
+    return SIZE;
   }
 }
 }}

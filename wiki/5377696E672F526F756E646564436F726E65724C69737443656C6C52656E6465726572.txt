@@ -2,14 +2,21 @@
 category: swing
 folder: RoundedCornerListCellRenderer
 title: JComboBoxのドロップダウンリストでアイテム選択状態表示をラウンド矩形に変更する
+title-en: Paint the item selection in the drop-down list of a JComboBox as a rounded rectangle
 tags: [JComboBox, JList, ListCellRenderer]
 author: aterai
 pubdate: 2024-02-19T03:05:38+09:00
 description: JComboBoxで使用するドロップダウンリストのアイテム選択状態表示をラウンド矩形に変更するListCellRendererを作成します。
+summary-ja: JComboBoxで使用するドロップダウンリストのアイテム選択状態表示をラウンド矩形に変更するListCellRendererを作成します。
+summary-en: Creates a ListCellRenderer that paints the item selection in the drop-down list used by a JComboBox as a rounded rectangle.
 image: https://drive.google.com/uc?id=1rMdApPD-7KgcOs2jLFTbRXqcI_SUe6IR
 ---
 * Summary [#summary]
 `JComboBox`で使用するドロップダウンリストのアイテム選択状態表示をラウンド矩形に変更する`ListCellRenderer`を作成します。
+
+#en{{
+Creates a `ListCellRenderer` that paints the item selection in the drop-down list used by a `JComboBox` as a rounded rectangle.
+}}
 
 #download(https://drive.google.com/uc?id=1rMdApPD-7KgcOs2jLFTbRXqcI_SUe6IR)
 
@@ -21,8 +28,8 @@ class RoundedCornerListCellRenderer<E> implements ListCellRenderer<E> {
     @Override protected void paintComponent(Graphics g) {
       if (getIcon() != null) {
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                            RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(
+            RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setPaint(getBackground());
         Rectangle r = SwingUtilities.calculateInnerArea(this, null);
         g2.fill(new RoundRectangle2D.Float(r.x, r.y, r.width, r.height, 10f, 10f));
@@ -41,11 +48,14 @@ class RoundedCornerListCellRenderer<E> implements ListCellRenderer<E> {
         list, value, index, isSelected, cellHasFocus);
     if (c instanceof JLabel) {
       JLabel label = (JLabel) c;
-      label.setOpaque(false);
+      // index < 0: the display area of the JComboBox, its UI sets the selection colors
+      // when focused, so the background must be painted to keep the text readable
+      label.setOpaque(index < 0 && isSelected);
       label.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
       label.setIconTextGap(0);
       label.setIcon(index >= 0 ? GAP : null);
-      // Nimbus DerivedColor bug?
+      // Nimbus ignores a UIResource foreground such as DerivedColor$UIResource,
+      // so convert it to a plain Color
       Color fgc = isSelected
           ? new Color(list.getSelectionForeground().getRGB())
           : list.getForeground();
@@ -71,12 +81,31 @@ class GapIcon implements Icon {
 }}
 
 * Description [#description]
-- `DefaultListCellRenderer#paintComponent(...)`をオーバーライドしてアイテム選択時(このサンプルでは左余白として使用している`Icon`が設定されている場合)選択状態表示を矩形ではなくラウンド矩形で描画するよう変更
+- `DefaultListCellRenderer#paintComponent(...)`をオーバーライドしてドロップダウンリストのセル(このサンプルでは左余白として使用している`Icon`が設定されている場合)の背景を矩形ではなくラウンド矩形で描画するよう変更
+-- 選択されていないセルのラウンド矩形は`JList`の背景色と同色で描画されるため、アイテム選択状態のみラウンド矩形で表示される
 -- `JLabel#setOpaque(false)`でセルの背景を描画しないよう設定し、ラウンド矩形の上にアイテムテキストのみ描画する必要がある
 -- ラウンド矩形とアイテムのテキストの間隔は空のアイコンと`JLabel#setIconTextGap(...)`で調整
-- `NimbusLookAndFeel`で`SynthComboBoxRenderer`ではなく`DefaultListCellRenderer`を使用すると`JList#getSelectionBackground()`が`DerivedColor`を返すので選択文字色が黒になってしまう？
--- このサンプルでは`new Color(JList#getSelectionForeground()#getRGB())`と`DerivedColor`を`Color`に変換してレンダラーに渡すことで回避している
+- 編集不可の`JComboBox`の表示領域(`index`が`-1`)にはアイコンを設定せず、通常の`DefaultListCellRenderer`と同様に描画
+-- `JComboBox`がフォーカスを持つ場合、`LookAndFeel`によっては文字色が選択文字色になるため、背景を描画しないと文字が読めなくなる場合がある(例: `Windows Classic`では白背景に白文字になる)
+-- このサンプルでは表示領域が選択状態の場合のみ`JLabel#setOpaque(true)`で選択背景色を描画することで回避している
+- `NimbusLookAndFeel`で`SynthComboBoxRenderer`ではなく`DefaultListCellRenderer`を使用すると選択文字色が黒になってしまう
+-- `JList#getSelectionForeground()`が返す`DerivedColor`は`UIResource`を実装しているため、`JLabel#setForeground(...)`で設定しても無視される
+-- このサンプルでは`new Color(list.getSelectionForeground().getRGB())`で`DerivedColor`を`Color`に変換して文字色に設定することで回避している
 -- [[NimbusLookAndFeelでセル選択色をJListから取得するよう変更する>Swing/RendererUseListColors]]
+
+#en{{
+- Override `DefaultListCellRenderer#paintComponent(...)` so that the background of each cell in the drop-down list (in this example, when the `Icon` used as the left margin is set) is painted as a rounded rectangle instead of a rectangle
+    - The rounded rectangle of an unselected cell is painted in the same color as the `JList` background, so only the item selection appears as a rounded rectangle
+    - The default cell background must be disabled with `JLabel#setOpaque(false)` so that only the item text is painted on top of the rounded rectangle
+    - The gap between the rounded rectangle and the item text is adjusted with an empty icon and `JLabel#setIconTextGap(...)`
+- No icon is set for the display area of a non-editable `JComboBox` (where `index` is `-1`), so it is painted in the same way as with a normal `DefaultListCellRenderer`
+    - When the `JComboBox` has focus, some `LookAndFeel`s use the selection foreground color for the text, which may be unreadable if the background is not painted (e.g. white text on a white background in `Windows Classic`)
+    - This example avoids this by using `JLabel#setOpaque(true)` to paint the selection background color only when the display area is in the selected state
+- In `NimbusLookAndFeel`, using `DefaultListCellRenderer` instead of `SynthComboBoxRenderer` makes the selected text color black
+    - The `DerivedColor` returned by `JList#getSelectionForeground()` implements `UIResource`, so it is ignored even if it is set with `JLabel#setForeground(...)`
+    - This example avoids this by converting the `DerivedColor` to a `Color` with `new Color(list.getSelectionForeground().getRGB())` and setting it as the text color
+    - [[NimbusLookAndFeelでセル選択色をJListから取得するよう変更する>Swing/RendererUseListColors]]
+}}
 
 * Reference [#reference]
 - [[JComboBoxのドロップダウンリストでの選択背景色を変更する>Swing/ComboBoxSelectionBackground]]

@@ -2,14 +2,21 @@
 category: swing
 folder: DispatchEvent
 title: AWTEventを取得して入力イベントを監視
+title-en: Get AWTEvents to monitor input events
 tags: [AWTEvent, Toolkit, AWTEventListener]
 author: aterai
 pubdate: 2008-02-11T21:32:38+09:00
 description: AWTEventを取得して、マウスやキーボードの入力イベントを監視します。
+summary-ja: AWTEventを取得して、マウスやキーボードの入力イベントを監視します。
+summary-en: Gets AWTEvents to monitor mouse and keyboard input events.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTLPUOE2MI/AAAAAAAAAXQ/5qrFGk7E5GM/s800/DispatchEvent.png
 ---
 * Summary [#summary]
 `AWTEvent`を取得して、マウスやキーボードの入力イベントを監視します。
+
+#en{{
+Gets `AWTEvent`s to monitor mouse and keyboard input events.
+}}
 
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTLPUOE2MI/AAAAAAAAAXQ/5qrFGk7E5GM/s800/DispatchEvent.png)
 
@@ -52,6 +59,17 @@ JButton button = new JButton(new AbstractAction("Connect") {
 -- `AWTEvent`が発生した時に`timer.restart();`でタイマーをリセット
 -- 時間がきたら`Toolkit.getDefaultToolkit().removeAWTEventListener`で`AWTEvent`を取り除く
 -- `JDK 1.7.0`以上の場合、[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/LayerUI.html LayerUI (Java Platform SE 8)]で同様の処理が可能
+
+#en{{
+In the example above, an `AWTEventListener` is set on the `Toolkit` to close the connection (nothing is actually done) if there is no mouse or keyboard input for a certain period of time (`10` seconds).
+
+- Based on [https://tips4java.wordpress.com/2008/10/24/application-inactivity/ Application Inactivity « Java Tips Weblog], this example was changed to use `Toolkit.getDefaultToolkit().addAWTEventListener(AWTEventListener)` as follows instead of `Toolkit.getDefaultToolkit().getSystemEventQueue().push(eventQueue)`
+    - Starts the `timer` with `timer.setRepeats(false);` (it fires only once)
+    - Sets an `AWTEventListener` with `Toolkit.getDefaultToolkit().addAWTEventListener`
+    - Resets the timer with `timer.restart();` when an `AWTEvent` occurs
+    - Removes the `AWTEvent` listener with `Toolkit.getDefaultToolkit().removeAWTEventListener` when the time is up
+    - In `JDK 1.7.0` and later, the same can be done with [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/LayerUI.html LayerUI (Java Platform SE 8)]
+}}
 
 * Reference [#reference]
 - [https://tips4java.wordpress.com/2008/10/24/application-inactivity/ Application Inactivity « Java Tips Weblog]

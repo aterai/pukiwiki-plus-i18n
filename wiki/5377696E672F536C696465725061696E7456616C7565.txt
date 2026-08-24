@@ -2,14 +2,21 @@
 category: swing
 folder: SliderPaintValue
 title: JSliderの上部に現在値を常時表示する
+title-en: Always display the current value at the top of a JSlider
 tags: [JSlider, LookAndFeel, SynthLookAndFeel, NimbusLookAndFeel, GTKLookAndFeel]
 author: aterai
 pubdate: 2021-09-27T00:10:53+09:00
 description: JSliderのノブの上部などに現在値を常時表示するよう設定します。
+summary-ja: JSliderのノブの上部などに現在値を常時表示するよう設定します。
+summary-en: Always display the current value, for example above the knob of a JSlider.
 image: https://drive.google.com/uc?id=1_If8hmAB7ec08-gyZvzCvFP5vEDfjGtT
 ---
 * Summary [#summary]
 `JSlider`のノブの上部などに現在値を常時表示するよう設定します。
+
+#en{{
+Always display the current value, for example above the knob of a `JSlider`.
+}}
 
 #download(https://drive.google.com/uc?id=1_If8hmAB7ec08-gyZvzCvFP5vEDfjGtT)
 
@@ -37,11 +44,28 @@ slider.putClientProperty("Nimbus.Overrides", d);
 - `Slider.paintValue`
 -- `Slider.paintValue`を`true`に設定した`UIDefaults`を`JSlider#putClientProperty("Nimbus.Overrides", UIDefaults)`で設定して現在値を表示
 -- `UIManager.put("Slider.paintValue", Boolean.TRUE)`ですべての`JSlider`の現在値表示を変更することも可能
--- `Slider.paintValue`が`true`で`JSlider`の現在値表示する場合、あとで親コンテナのレイアウトを再評価しないと`JSlider`のサイズが正しく描画されないバグ？がある
+-- `Slider.paintValue`が`true`で`JSlider`の現在値を表示する場合、あとで親コンテナのレイアウトを再評価しないと`JSlider`のサイズが正しく描画されないバグ？がある
 --- 上記のサンプルでは`EventQueue.invokeLater(...)`を使用してあとで`revalidate()`と`repaint()`を実行して回避
 - `Show ToolTip`
 -- `JToolTip`を使用してノブのドラッグ中のみ現在値を表示
 -- [[JSliderのノブをドラッグ中にToolTipで値を表示>Swing/SliderToolTips]]
+
+#en{{
+- `Default`
+    - A `LookAndFeel` that extends `SynthLookAndFeel` can display the current value at the top of the `JSlider` with `Slider.paintValue`
+    - In `MetalLookAndFeel` and others that extend `BasicLookAndFeel`, the `Slider.paintValue` setting has no effect, and the current value of the `JSlider` cannot be displayed with it
+    - For a horizontal `JSlider`, the value is displayed dynamically above the knob; for a vertical `JSlider`, it is displayed at a fixed position above the track instead of the knob
+    - The default of `Slider.paintValue` in `GTKLookAndFeel` is `true`, and the current value is displayed
+    - The default of `Slider.paintValue` in `NimbusLookAndFeel` is `false`, and the current value is not displayed
+- `Slider.paintValue`
+    - Displays the current value by setting `UIDefaults` in which `Slider.paintValue` is `true` with `JSlider#putClientProperty("Nimbus.Overrides", UIDefaults)`
+    - The current value display of all `JSlider`s can also be changed with `UIManager.put("Slider.paintValue", Boolean.TRUE)`
+    - When `Slider.paintValue` is `true` and the current value of the `JSlider` is displayed, there seems to be a bug where the `JSlider` is not painted at the correct size unless the layout of the parent container is revalidated later
+        - The example above avoids this by executing `revalidate()` and `repaint()` later with `EventQueue.invokeLater(...)`
+- `Show ToolTip`
+    - Uses a `JToolTip` to display the current value only while the knob is being dragged
+    - [[JSliderのノブをドラッグ中にToolTipで値を表示>Swing/SliderToolTips]]
+}}
 
 * Reference [#reference]
 - [[JPopupMenuに追加したJSliderの表示・非表示をチェックボックスで切り替える>Swing/SliderMenuItem]]

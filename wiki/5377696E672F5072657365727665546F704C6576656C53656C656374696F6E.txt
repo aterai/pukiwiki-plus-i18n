@@ -2,14 +2,21 @@
 category: swing
 folder: PreserveTopLevelSelection
 title: JMenuBar内のJMenuをキャンセルした場合にその選択状態を維持する
+title-en: Preserve the selection state of a JMenu in a JMenuBar when it is canceled
 tags: [JMenu, JMenuBar, Focus, LookAndFeel]
 author: aterai
 pubdate: 2019-06-24T15:54:33+09:00
 description: JMenuBar直下のJMenuをキャンセルで閉じた場合にその選択状態を維持するかどうかを設定します。
+summary-ja: JMenuBar直下のJMenuをキャンセルで閉じた場合にその選択状態を維持するかどうかを設定します。
+summary-en: Set whether to preserve the selection state of a JMenu directly under a JMenuBar when it is closed by canceling.
 image: https://drive.google.com/uc?id=1T6g79tQY4xA9kVjE53DiRWGIfHgIQs6p
 ---
 * Summary [#summary]
 `JMenuBar`直下の`JMenu`をキャンセルで閉じた場合にその選択状態を維持するかどうかを設定します。
+
+#en{{
+Set whether to preserve the selection state of a `JMenu` directly under a `JMenuBar` when it is closed by canceling.
+}}
 
 #download(https://drive.google.com/uc?id=1T6g79tQY4xA9kVjE53DiRWGIfHgIQs6p)
 
@@ -46,6 +53,25 @@ preserveTopLevelSelectionCheck.addActionListener(e ->
 --- `MotifLookAndFeel`の場合サブメニューをキャンセルするとすべての`JPopupMenu`が閉じる
 --- `UIManager.put("Menu.cancelMode", "hideLastSubmenu");`で最後の`JPopupMenu`のみ閉じるよう切り替え可能
 --- [[JMenuから開いたJPopupMenuをキャンセルした場合の動作を変更する>Swing/MenuCancelMode]]
+
+#en{{
+In the example above, you can switch and test whether the selection state of a `JMenu` directly under the `JMenuBar` is preserved when the `JPopupMenu` opened from it is canceled and closed with the KBD{ESC} key.
+
+- `WindowsLookAndFeel`
+    - The initial value of `UIManager.getLookAndFeelDefaults().getBoolean("Menu.preserveTopLevelSelection")` is `Boolean.TRUE`
+    - When a `JPopupMenu` opened from a `JMenu` directly under the `JMenuBar` is closed by canceling, the selection state of that `JMenu` is preserved
+        - Pressing the KBD{ESC} key again in this state, for example, clears the selection
+    - When canceled with a mouse click, the selection of the `JMenu` is always cleared, regardless of the `Menu.preserveTopLevelSelection` setting
+    - When a submenu is canceled, the selection state of the `JMenu` is always preserved, regardless of the `Menu.preserveTopLevelSelection` setting
+- Any other `LookAndFeel` (`MetalLookAndFeel`, `NimbusLookAndFeel`, and others)
+    - The initial value of `UIManager.getLookAndFeelDefaults().getBoolean("Menu.preserveTopLevelSelection")` is `false`
+    - When a `JPopupMenu` opened from a `JMenu` directly under the `JMenuBar` is closed by canceling, the selection of that `JMenu` is cleared
+    - If `UIManager.put("Menu.preserveTopLevelSelection", Boolean.TRUE)` is set, the selection state of the `JMenu` is preserved, as in `WindowsLookAndFeel`
+    - When a submenu is canceled, the selection state of the `JMenu` is always preserved, regardless of the `Menu.preserveTopLevelSelection` setting
+        - In `MotifLookAndFeel`, canceling a submenu closes every `JPopupMenu`
+        - This can be switched to close only the last `JPopupMenu` with `UIManager.put("Menu.cancelMode", "hideLastSubmenu");`
+        - [[JMenuから開いたJPopupMenuをキャンセルした場合の動作を変更する>Swing/MenuCancelMode]]
+}}
 
 * Reference [#reference]
 - [[DisabledなJMenuItemのハイライトをテスト>Swing/DisabledAreNavigable]]

@@ -2,87 +2,118 @@
 category: swing
 folder: MoveRow
 title: JTableの行を移動
+title-en: Move JTable rows
 tags: [JTable, JPopupMenu, JToolBar]
 author: aterai
 pubdate: 2004-02-23
 description: ツールバーや、ポップアップメニューを使って、JTableの行を上下に移動します。
+summary-ja: ツールバーや、ポップアップメニューを使って、JTableの行を上下に移動します。
+summary-en: Moves rows of a JTable up and down by using a toolbar or popup menu.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTQMwXadCI/AAAAAAAAAfM/mZbfFQ513GI/s800/MoveRow.png
 ---
 * Summary [#summary]
 ツールバーや、ポップアップメニューを使って、`JTable`の行を上下に移動します。
+
+#en{{
+Moves rows of a `JTable` up and down by using a toolbar or popup menu.
+}}
 
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTQMwXadCI/AAAAAAAAAfM/mZbfFQ513GI/s800/MoveRow.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class DownAction extends AbstractAction {
-  public DownAction(String str) {
-    super(str);
+  private final JTable table;
+
+  protected DownAction(String label, JTable table) {
+    super(label);
+    this.table = table;
   }
 
   @Override public void actionPerformed(ActionEvent e) {
-    downActionPerformed(e);
+    if (table.isEditing()) {
+      table.getCellEditor().stopCellEditing();
+    }
+    TableModel model = table.getModel();
+    int[] selectedRows = table.getSelectedRows();
+    if (model instanceof RowDataModel && selectedRows.length != 0) {
+      boolean isShiftDown = (e.getModifiers() & ActionEvent.SHIFT_MASK) != 0;
+      moveDown((RowDataModel) model, selectedRows, isShiftDown);
+    }
+  }
+
+  private void moveDown(RowDataModel model, int[] selectedRows, boolean jumpToEnd) {
+    int firstRow = selectedRows[0];
+    int lastRow = selectedRows[selectedRows.length - 1];
+    int rowCount = model.getRowCount();
+    if (lastRow < rowCount - 1) {
+      int selectionStart = jumpToEnd ? rowCount - selectedRows.length : firstRow + 1;
+      int selectionEnd = jumpToEnd ? rowCount - 1 : lastRow + 1;
+      model.moveRow(firstRow, lastRow, selectionStart);
+      table.setRowSelectionInterval(selectionStart, selectionEnd);
+      // Scroll to the last selected row, since the rows are moving down.
+      Rectangle visibleRect = table.getCellRect(selectionEnd, 0, true);
+      table.scrollRectToVisible(visibleRect);
+    }
   }
 }
 
-private void downActionPerformed(ActionEvent e) {
-  System.out.println("-------- 下へ --------");
-  if (table.isEditing()) {
-    table.getCellEditor().stopCellEditing();
-  }
-  int[] pos = table.getSelectedRows();
-  if (pos.length == 0) {
-    return;
-  }
-  RowDataModel model = (RowDataModel) table.getModel();
-  boolean isShiftDown = (e.getModifiers() & ActionEvent.SHIFT_MASK) != 0;
-  if (isShiftDown) { // Jump to the end
-    model.moveRow(pos[0], pos[pos.length - 1], model.getRowCount() - pos.length);
-    table.setRowSelectionInterval(model.getRowCount() - pos.length, model.getRowCount() - 1);
-  } else {
-    if (pos[pos.length - 1] == model.getRowCount() - 1) {
-      return;
-    }
-    model.moveRow(pos[0], pos[pos.length - 1], pos[0] + 1);
-    table.setRowSelectionInterval(pos[0] + 1, pos[pos.length - 1] + 1);
-  }
-  Rectangle r = table.getCellRect(model.getRowCount() - 1, 0, true);
-  table.scrollRectToVisible(r);
-}
+final class TablePopupMenu extends JPopupMenu {
+  private final transient Action createAction;
+  private final transient Action deleteAction;
+  private final transient Action upAction;
+  private final transient Action downAction;
+  private final JTable table;
 
-public void showRowPop(MouseEvent e) {
-  int row     = table.rowAtPoint(e.getPoint());
-  int count   = table.getSelectedRowCount();
-  int[] ilist = table.getSelectedRows();
-  boolean flg = true;
-  for (int i = 0; i < ilist.length; i++) {
-    if (ilist[i] == row) {
-      flg = false;
-      break;
-    }
+  /* default */ TablePopupMenu(JTable table) {
+    super();
+    this.table = table;
+
+    createAction = new RowDataCreateAction("add", table);
+    deleteAction = new DeleteAction("delete", table);
+    upAction = new UpAction("up", table);
+    downAction = new DownAction("down", table);
+
+    add(createAction);
+    addSeparator();
+    add(deleteAction);
+    addSeparator();
+    add(upAction);
+    add(downAction);
   }
-  if (row > 0 && flg) table.setRowSelectionInterval(row, row);
-  JPopupMenu pop = new JPopupMenu();
-  Action act = new TestCreateAction("追加", null);
-  act.setEnabled(count == 1);
-  pop.add(act);
-  pop.addSeparator();
-  act = new DeleteAction("削除", null);
-  act.setEnabled(row >= 0);
-  pop.add(act);
-  pop.addSeparator();
-  act = new UpAction("上へ");
-  act.setEnabled(count > 0);
-  pop.add(act);
-  act = new DownAction("下へ");
-  act.setEnabled(count > 0);
-  pop.add(act);
-  pop.show(e.getComponent(), e.getX(), e.getY());
+
+  @Override public void show(Component c, int x, int y) {
+    int row = table.rowAtPoint(new Point(x, y));
+    if (row >= 0 && !table.isRowSelected(row)) {
+      table.setRowSelectionInterval(row, row);
+    }
+    // Count the selected rows after the selection has been updated above,
+    // otherwise the up and down items stay disabled on the first right-click.
+    int count = table.getSelectedRowCount();
+    createAction.setEnabled(count <= 1);
+    deleteAction.setEnabled(row >= 0);
+    upAction.setEnabled(count > 0);
+    downAction.setEnabled(count > 0);
+
+    super.show(c, x, y);
+  }
 }
 }}
 
 * Description [#description]
 上記のサンプルでは、`DefaultTableModel#moveRow(...)`メソッドを使用して選択した行を上下に動かしています。KBD{Shift}キーを押しながらツールバーの移動ボタンを押すとそれぞれ、先頭、末尾に移動します。
+
+- 移動後は`JTable#setRowSelectionInterval(...)`で移動した行を再選択し、`JTable#scrollRectToVisible(...)`でその行が表示されるようにスクロール
+- `JPopupMenu#show(...)`をオーバーライドし、右クリックした行が未選択の場合はその行を選択してから、選択行数に応じて各メニュー項目の有効、無効を切り替え
+- ツールバーの`OK`ボタンをクリックすると、現在の行の並びで`No.`列の番号を振り直し、ヘッダのソート状態を初期化
+
+#en{{
+In the example above, the selected rows are moved up and down with the `DefaultTableModel#moveRow(...)` method. Pressing a move button on the toolbar while holding down the KBD{Shift} key moves the rows to the beginning or end, respectively.
+
+- After the move, the moved rows are selected again with `JTable#setRowSelectionInterval(...)`, and the table is scrolled with `JTable#scrollRectToVisible(...)` so that they are visible
+- `JPopupMenu#show(...)` is overridden to select the right-clicked row if it is not selected yet, and then to enable or disable each menu item according to the number of selected rows
+- Clicking the `OK` button on the toolbar renumbers the `No.` column in the current row order and resets the sort state of the header
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/table/DefaultTableModel.html#moveRow-int-int-int- DefaultTableModel#moveRow(int, int, int) (Java Platform SE 8)]

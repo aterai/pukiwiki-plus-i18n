@@ -1,0 +1,111 @@
+---
+category: swing
+folder: GradientPaletteProgressBar
+title: JProgressBarにUIを設定してインジケータの色を変更
+title-en: Set UI in JProgressBar and change the indicator color
+tags: [JProgressBar, PixelGrabber, LinearGradientPaint]
+author: aterai
+pubdate: 2012-10-08T15:21:36+09:00
+description: JProgressBarのインジケータの色を進行に応じてパレットから取得した色に変更します。
+summary-ja: JProgressBarのインジケータの色を進行に応じてパレットから取得した色に変更します。
+summary-en: Change the color of the JProgressBar indicator according to the progress, using a color picked from a palette.
+image: https://drive.google.com/uc?id=1gcSRjlMX6fNaJSeFcqcy_zShuvs3951Mmg
+hreflang:
+    href: https://java-swing-tips.blogspot.com/2015/05/dynamically-change-color-of.html
+    lang: en
+---
+* Summary [#summary]
+`JProgressBar`のインジケータの色を進行に応じてパレットから取得した色に変更します。
+
+#en{{
+Change the color of the `JProgressBar` indicator according to the progress, using a color picked from a palette.
+}}
+
+#download(https://drive.google.com/uc?id=1gcSRjlMX6fNaJSeFcqcy_zShuvs3951Mmg)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class GradientPaletteProgressBarUI extends BasicProgressBarUI {
+  private final int[] palette = createGradientPalette();
+
+  private static int[] createGradientPalette() {
+    int width = 100;
+    BufferedImage image = new BufferedImage(width, 1, BufferedImage.TYPE_INT_RGB);
+    Graphics2D g2 = image.createGraphics();
+    Point2D start = new Point2D.Float();
+    Point2D end = new Point2D.Float(width - 1f, 0f);
+    float[] dist = {0f, .5f, 1f};
+    Color[] colors = {Color.RED, Color.YELLOW, Color.GREEN};
+    g2.setPaint(new LinearGradientPaint(start, end, dist, colors));
+    g2.fillRect(0, 0, width, 1);
+    g2.dispose();
+    // BufferedImage#getRGB(...) reads the pixels directly,
+    // so PixelGrabber and its InterruptedException handling are unnecessary
+    return image.getRGB(0, 0, width, 1, null, 0, width);
+  }
+
+  private static Color getColorFromPalette(int[] palette, float pos) {
+    if (pos < 0f || pos > 1f) {
+      throw new IllegalArgumentException("Parameter outside of expected range");
+    }
+    // pos == 1f gives palette.length, so clamp it to the last index
+    int index = Math.min((int) (palette.length * pos), palette.length - 1);
+    // Color(int) ignores the alpha bits of the TYPE_INT_RGB pixel
+    return new Color(palette[index]);
+    // translucent
+    // int pix = palette[index] & 0x00_FF_FF_FF | (0x64 << 24);
+    // return new Color(pix, true);
+  }
+
+  @Override public void paintDeterminate(Graphics g, JComponent c) {
+    Rectangle r = SwingUtilities.calculateInnerArea(progressBar, null);
+    if (r != null && !r.isEmpty()) {
+      Insets b = progressBar.getInsets(); // area for border
+      // amount of progress to draw
+      int amountFull = getAmountFull(b, r.width, r.height);
+      if (progressBar.getOrientation() == SwingConstants.HORIZONTAL) {
+        g.setColor(getColorFromPalette(palette, amountFull / (float) r.width));
+        // fill from the right edge in a right-to-left orientation,
+        // same as BasicProgressBarUI
+        boolean ltr = progressBar.getComponentOrientation().isLeftToRight();
+        int x = ltr ? r.x : r.x + r.width - amountFull;
+        g.fillRect(x, r.y, amountFull, r.height);
+      } else { // VERTICAL
+        g.setColor(getColorFromPalette(palette, amountFull / (float) r.height));
+        g.fillRect(r.x, r.y + r.height - amountFull, r.width, amountFull);
+      }
+      // Deal with possible text painting
+      if (progressBar.isStringPainted()) {
+        paintString(g, r.x, r.y, r.width, r.height, amountFull, b);
+      }
+    }
+  }
+}
+}}
+
+* Description [#description]
+上記のサンプルでは高さ`1px`の画像をパレットとして予め作成し、それから`JProgressBar`の進捗に応じた色を取得して`BasicProgressBarUI#paintDeterminate(...)`内で使用することで色の変更を行なっています。
+
+- パレット用の画像は[[JSliderのスタイルを変更する>Swing/GradientTrackSlider]]と同様に`LinearGradientPaint`で塗りつぶした幅`100px`の画像を作成し、`BufferedImage#getRGB(...)`で画素値の配列に変換
+-- `PixelGrabber`を使用する方法もあるが、`BufferedImage`なら`getRGB(...)`で直接画素値を取得可能で`InterruptedException`の処理も不要
+- インジケータの描画領域は`SwingUtilities.calculateInnerArea(...)`で取得
+-- 水平方向の場合、`ComponentOrientation`が右から左なら`BasicProgressBarUI`と同様に右端から塗りつぶす
+- 不確定モードには未対応
+
+#en{{
+In the above example, an image with a height of `1px` is created in advance as a palette, and the color corresponding to the progress of the `JProgressBar` is picked from it and used in `BasicProgressBarUI#paintDeterminate(...)` to change the indicator color.
+
+- The palette image is created in the same way as [[Change the style of JSlider>Swing/GradientTrackSlider]]: a `100px` wide image filled with a `LinearGradientPaint` is converted into an array of pixel values using `BufferedImage#getRGB(...)`
+    - `PixelGrabber` can also be used, but `BufferedImage#getRGB(...)` reads the pixel values directly and does not require handling `InterruptedException`
+- The indicator painting area is obtained by `SwingUtilities.calculateInnerArea(...)`
+    - In the horizontal orientation, if the `ComponentOrientation` is right-to-left, the bar is filled from the right edge, same as `BasicProgressBarUI`
+- Indeterminate mode is not supported
+}}
+
+* Reference [#reference]
+- [http://harmoniccode.blogspot.jp/2011/05/varying-gradients.html Harmonic Code: Varying gradients...]
+- [[JSliderのスタイルを変更する>Swing/GradientTrackSlider]]
+
+* Comment [#comment]
+#comment
+#comment

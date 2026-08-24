@@ -2,14 +2,21 @@
 category: swing
 folder: ScrollTabsActionRepeater
 title: JTabbedPaneのタブスクロールボタンで連続スクロールを実行する
+title-en: Scroll tabs continuously with the tab scroll buttons of a JTabbedPane
 tags: [JTabbedPane, JButton, Timer]
 author: aterai
 pubdate: 2022-08-29T01:37:17+09:00
 description: JTabbedPaneのスクロールタブレイアウトで矢印ボタンを押下中はスクロールが持続するよう設定します。
+summary-ja: JTabbedPaneのスクロールタブレイアウトで矢印ボタンを押下中はスクロールが持続するよう設定します。
+summary-en: Keep scrolling while an arrow button is pressed in the scroll tab layout of a JTabbedPane.
 image: https://drive.google.com/uc?id=1JZt4Veeacrr1cyQxiF5JOU7oX14k-aFx
 ---
 * Summary [#summary]
 `JTabbedPane`のスクロールタブレイアウトで矢印ボタンを押下中はスクロールが持続するよう設定します。
+
+#en{{
+Keep scrolling while an arrow button is pressed in the scroll tab layout of a `JTabbedPane`.
+}}
 
 #download(https://drive.google.com/uc?id=1JZt4Veeacrr1cyQxiF5JOU7oX14k-aFx)
 
@@ -73,6 +80,16 @@ class ActionRepeatHandler extends MouseAdapter implements ActionListener {
 -- 前方または後方スクロールアクションは`JTabbedPane#getActionMap().get("scrollTabsForwardAction")`、`JTabbedPane#getActionMap().get("scrollTabsBackwardAction")`で取得
 -- [[JTabbedPane間でタブのドラッグ＆ドロップ移動>Swing/DnDExportTabbedPane]]では`JButton#doClick()`を繰り返し実行してスクロールしているが、このサンプルでは`MouseListener#mouseReleased(...)`イベントで`Timer`を中断しているのでこの方法は使用できない
 -- 代わりに`Timer`の`ActionEvent`を`JTabbedPane`の`ActionEvent`に変換して`Action#actionPerformed(ActionEvent)`を実行している
+
+#en{{
+- Unlike the arrow keys or the arrow buttons of a `JScrollBar`, the tab scroll buttons of a `JTabbedPane` with `SCROLL_TAB_LAYOUT` do not support continuous scrolling by holding them down
+- The child components of the `JTabbedPane` are searched to get the forward and backward scroll buttons, and a `MouseListener` and an `ActionListener` are added to each of them
+- A `Timer` is started in `MouseListener#mousePressed(...)`, and the corresponding forward or backward scroll action is executed repeatedly while `JButton#getModel()#isPressed()` indicates that the button is pressed
+    - The repeat interval is set to `60ms`, the same as `private final static int scrollSpeedThrottle = 60;` in `BasicScrollBarUI`
+    - The forward and backward scroll actions are obtained with `JTabbedPane#getActionMap().get("scrollTabsForwardAction")` and `JTabbedPane#getActionMap().get("scrollTabsBackwardAction")`
+    - In [[JTabbedPane間でタブのドラッグ＆ドロップ移動>Swing/DnDExportTabbedPane]], scrolling is performed by repeatedly executing `JButton#doClick()`, but that approach cannot be used here because this example stops the `Timer` on the `MouseListener#mouseReleased(...)` event
+    - Instead, the `ActionEvent` of the `Timer` is converted to an `ActionEvent` of the `JTabbedPane` and passed to `Action#actionPerformed(ActionEvent)`
+}}
 
 * Reference [#reference]
 - [[JButtonがマウスで押されている間、アクションを繰り返すTimerを設定する>Swing/AutoRepeatTimer]]

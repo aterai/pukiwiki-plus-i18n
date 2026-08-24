@@ -2,14 +2,21 @@
 category: swing
 folder: EnumInputSelect
 title: Enum定数を選択するJRadioButtonのButtonGroupやJComboBoxを作成する
-tags: [JRadioButton, JRadioButtonMenuItem, JComboBox, JSpinner]
+title-en: Create a ButtonGroup of JRadioButtons or a JComboBox for selecting an enum constant
+tags: [Enum, JRadioButton, JRadioButtonMenuItem, JComboBox, JSpinner]
 author: aterai
 pubdate: 2023-05-01T04:13:48+09:00
 description: Enum定数の一覧からJRadioButtonのButtonGroupやJComboBox、JSpinnerなどの選択コンポーネントを作成し、指定したenum定数を取得します。
+summary-ja: Enum定数の一覧からJRadioButtonのButtonGroupやJComboBox、JSpinnerなどの選択コンポーネントを作成し、指定したenum定数を取得します。
+summary-en: Create selection components such as a ButtonGroup of JRadioButtons, a JComboBox, or a JSpinner from a list of enum constants, and get the specified enum constant.
 image: https://drive.google.com/uc?id=1rClNFi7Ho6S142h4FccGE2d0RYNZyKhA
 ---
 * Summary [#summary]
 `Enum`定数の一覧から`JRadioButton`の`ButtonGroup`や`JComboBox`、`JSpinner`などの選択コンポーネントを作成し、指定した`enum`定数を取得します。
+
+#en{{
+Create selection components such as a `ButtonGroup` of `JRadioButton`s, a `JComboBox`, or a `JSpinner` from a list of `enum` constants, and get the specified `enum` constant.
+}}
 
 #download(https://drive.google.com/uc?id=1rClNFi7Ho6S142h4FccGE2d0RYNZyKhA)
 
@@ -33,12 +40,12 @@ enum TabPlacement {
 }
 
 // ...
-JTabbedPane tabs3 = makeTabbedPane();
+JTabbedPane tabs = makeTabbedPane();
 JComboBox<TabPlacement> combo = new JComboBox<>(TabPlacement.values());
 combo.addItemListener(e -> {
   Object o = e.getItem();
   if (e.getStateChange() == ItemEvent.SELECTED && o instanceof TabPlacement) {
-    tabs3.setTabPlacement(((TabPlacement) o).getPlacement());
+    tabs.setTabPlacement(((TabPlacement) o).getPlacement());
   }
 });
 }}
@@ -50,25 +57,42 @@ combo.addItemListener(e -> {
 
 - `JRadioButtonMenuItem`、`JRadioButton`
 -- `enum`定数の名前をボタンのアクションコマンドに設定し、`ItemListener`で選択されたボタンのアクションコマンドを取得して`TabPlacement.valueOf(...)`で対応する`enum`定数を取得
+
+#en{{
+- A `TabPlacement` `enum` is created to replace the constants that set the tab placement of a `JTabbedPane`
+    - The list of constants is obtained with `TabPlacement.values()` and used to create the selection components below
+    - The tab placement of the `JTabbedPane` can be changed by passing the original `int` constant, obtained from the `enum` constant specified with these components, to `JTabbedPane#setTabPlacement(int)`
+
+- `JRadioButtonMenuItem`, `JRadioButton`
+    - The name of the `enum` constant is set as the action command of the button; an `ItemListener` gets the action command of the selected button, and the corresponding `enum` constant is obtained with `TabPlacement.valueOf(...)`
+}}
+
 #code{{
-JTabbedPane tabs1 = makeTabbedPane();
+JTabbedPane tabs = makeTabbedPane();
 JMenu menu = new JMenu("JMenu");
-ButtonGroup bg1 = new ButtonGroup();
-ItemListener handler1 = e -> {
-  if (e.getStateChange() == ItemEvent.SELECTED) {
-    String name = bg1.getSelection().getActionCommand();
-    tabs1.setTabPlacement(TabPlacement.valueOf(name).getPlacement());
-  }
-};
+ButtonGroup bg = new ButtonGroup();
+ItemListener handler = makeItemListener(tabs, bg);
 Arrays.asList(TabPlacement.values()).forEach(tp -> {
   String name = tp.name();
   boolean selected = tp == TabPlacement.TOP;
-  JMenuItem item = new JRadioButtonMenuItem(name, selected);
-  item.addItemListener(handler1);
+  JRadioButtonMenuItem item = new JRadioButtonMenuItem(name, selected);
+  item.addItemListener(handler);
   item.setActionCommand(name);
   menu.add(item);
-  bg1.add(item);
+  bg.add(item);
 });
+JMenuBar mb = new JMenuBar();
+mb.add(menu);
+// ...
+private static ItemListener makeItemListener(JTabbedPane tabs, ButtonGroup bg) {
+  return e -> {
+    // The ButtonGroup selection is already updated when the SELECTED event is fired
+    if (e.getStateChange() == ItemEvent.SELECTED) {
+      String name = bg.getSelection().getActionCommand();
+      tabs.setTabPlacement(TabPlacement.valueOf(name).getPlacement());
+    }
+  };
+}
 }}
 
 - `JComboBox<TabPlacement>`
@@ -76,25 +100,99 @@ Arrays.asList(TabPlacement.values()).forEach(tp -> {
 -- `JComboBox<TabPlacement>`に`ItemListener`を設定し、`ItemEvent#getItem()`で`enum`定数を取得
 -- `JRadioButton`のサンプルと同様に`enum`定数の名前を`ItemEvent#getItem()#toString()`で取得し、`TabPlacement.valueOf(...)`で対応する`enum`定数を取得する方法もある
 -- 選択インデックスから`JComboBox<TabPlacement>#getItemAt(idx)`で直接`enum`定数を取得する方法もある
+
+#en{{
+- `JComboBox<TabPlacement>`
+    - Creates a `ComboBoxModel<TabPlacement>` from the array of constants obtained with `TabPlacement.values()`, and creates a `JComboBox<TabPlacement>` from it
+    - Adds an `ItemListener` to the `JComboBox<TabPlacement>` and gets the `enum` constant with `ItemEvent#getItem()`
+    - As in the `JRadioButton` example, it is also possible to get the name of the `enum` constant with `ItemEvent#getItem()#toString()` and then get the corresponding `enum` constant with `TabPlacement.valueOf(...)`
+    - It is also possible to get the `enum` constant directly from the selected index with `JComboBox<TabPlacement>#getItemAt(idx)`
+}}
+
 #code{{
+JTabbedPane tabs = makeTabbedPane();
 JComboBox<TabPlacement> combo = new JComboBox<>(TabPlacement.values());
 combo.addItemListener(e -> {
-  if (e.getStateChange() == ItemEvent.SELECTED) {
-    // String n = e.getItem().toString();
-    // tabs3.setTabPlacement(TabPlacement.valueOf(n).getPlacement());
-    int idx = combo.getSelectedIndex();
-    tabs3.setTabPlacement(combo.getItemAt(idx).getPlacement());
+  Object o = e.getItem();
+  if (e.getStateChange() == ItemEvent.SELECTED && o instanceof TabPlacement) {
+    tabs.setTabPlacement(((TabPlacement) o).getPlacement());
+    // String name = e.getItem().toString();
+    // tabs.setTabPlacement(TabPlacement.valueOf(name).getPlacement());
+    // int idx = combo.getSelectedIndex();
+    // tabs.setTabPlacement(combo.getItemAt(idx).getPlacement());
   }
 });
+}}
+
+- `Enum#toString()`のオーバーライド
+-- `JComboBox`の表示には`Enum#toString()`の戻り値が使用されるので、これをオーバーライドすると定数名の代わりにユーザーに分かりやすい名前を表示可能
+-- `JComboBox#getItemAt(JComboBox#getSelectedIndex())`で取得した`enum`定数は、キャストせずに`switch`文の分岐に使用可能
+-- 各定数でメソッドをオーバーライドして処理を実装すれば、`switch`文による分岐は不要になる
+-- `Enum#toString()`をオーバーライドした場合、その戻り値は`Enum.valueOf(...)`では使用できないので、定数名が必要な場合は`Enum#name()`を使用する
+
+#en{{
+- Overriding `Enum#toString()`
+    - A `JComboBox` displays the return value of `Enum#toString()`, so overriding it makes it possible to display user-friendly names instead of the constant names
+    - The `enum` constant obtained with `JComboBox#getItemAt(JComboBox#getSelectedIndex())` can be used in a `switch` statement without casting
+    - If each constant overrides a method to implement its own processing, no `switch` statement is needed
+    - When `Enum#toString()` is overridden, its return value cannot be used with `Enum.valueOf(...)`, so use `Enum#name()` when the constant name is required
+}}
+
+#code{{
+enum SortAlgorithm {
+  INSERTION("Insertion Sort"),
+  SELECTION("Selection Sort"),
+  HEAP("Heap Sort");
+  private final String description;
+
+  SortAlgorithm(String description) {
+    this.description = description;
+  }
+
+  @Override public String toString() {
+    return description;
+  }
+}
+// ...
+JComboBox<SortAlgorithm> combo = new JComboBox<>(SortAlgorithm.values());
+// ...
+SortAlgorithm algorithm = combo.getItemAt(combo.getSelectedIndex());
+switch (algorithm) {
+  case INSERTION:
+    insertionSort(n);
+    break;
+  case SELECTION:
+    selectionSort(n);
+    break;
+  case HEAP:
+    heapSort(n);
+    break;
+  default:
+    throw new AssertionError("Unknown SortAlgorithm: " + algorithm);
+}
 }}
 
 - `JSpinner`
 -- `TabPlacement.values()`で取得した定数配列から`SpinnerListModel`を作成して`JSpinner`を作成
 -- `JSpinner`に`ChangeListener`を設定し、`SpinnerListModel#getValue()`で`enum`定数を取得
+-- `SpinnerListModel`の次の値は配列の後ろの要素になるため、デフォルトでは上矢印ボタンで定義順が後の定数に移動する
+-- このサンプルでは`JSpinner#getNextValue()`と`JSpinner#getPreviousValue()`をオーバーライドして入れ替え、上矢印ボタンで定義順が前の定数に移動するよう設定
+-- エディタの`JTextField`は`setEditable(false)`で直接入力を禁止
+
+#en{{
+- `JSpinner`
+    - Creates a `SpinnerListModel` from the array of constants obtained with `TabPlacement.values()`, and creates a `JSpinner` from it
+    - Adds a `ChangeListener` to the `JSpinner` and gets the `enum` constant with `SpinnerListModel#getValue()`
+    - The next value of a `SpinnerListModel` is the following element of the array, so by default the up arrow button moves to the constant defined after the current one
+    - In this example, `JSpinner#getNextValue()` and `JSpinner#getPreviousValue()` are overridden to swap their results, so that the up arrow button moves to the constant defined before the current one
+    - Direct input is disabled by calling `setEditable(false)` on the `JTextField` of the editor
+}}
+
 #code{{
-JTabbedPane tabs4 = makeTabbedPane();
-SpinnerListModel model4 = new SpinnerListModel(TabPlacement.values());
-JSpinner spinner = new JSpinner(model4) {
+JTabbedPane tabs = makeTabbedPane();
+SpinnerListModel model = new SpinnerListModel(TabPlacement.values());
+JSpinner spinner = new JSpinner(model) {
+  // Swap next and previous so that the up arrow selects the preceding constant
   @Override public Object getNextValue() {
     return super.getPreviousValue();
   }
@@ -103,16 +201,17 @@ JSpinner spinner = new JSpinner(model4) {
     return super.getNextValue();
   }
 };
+((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setEditable(false);
 spinner.addChangeListener(e -> {
-  Object o = model4.getValue();
+  Object o = model.getValue();
   if (o instanceof TabPlacement) {
-    tabs4.setTabPlacement(((TabPlacement) o).getPlacement());
+    tabs.setTabPlacement(((TabPlacement) o).getPlacement());
   }
 });
 }}
 
 * Reference [#reference]
-- [[JComboBoxのモデルとしてenumを使用する>Swing/SortingAnimations]]
+- [[SwingWorkerを使用してソートアルゴリズムをアニメーション表示する>Swing/SortingAnimations]]
 
 * Comment [#comment]
 #comment

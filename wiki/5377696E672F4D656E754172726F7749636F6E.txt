@@ -2,14 +2,21 @@
 category: swing
 folder: MenuArrowIcon
 title: JMenuのArrowIconを変更する
+title-en: Change the ArrowIcon of a JMenu
 tags: [JMenu, Icon, LookAndFeel]
 author: aterai
 pubdate: 2018-05-07T15:33:15+09:00
 description: JMenuの右端に表示されるArrowIconの形状や選択色などを変更します。
+summary-ja: JMenuの右端に表示されるArrowIconの形状や選択色などを変更します。
+summary-en: Change the shape, selection color, and other attributes of the ArrowIcon displayed at the right end of a JMenu.
 image: https://drive.google.com/uc?id=1hLKnZ5Zcz3tP7v6YtwXYj0Gd8CKvno8r6w
 ---
 * Summary [#summary]
 `JMenu`の右端に表示される`ArrowIcon`の形状や選択色などを変更します。
+
+#en{{
+Change the shape, selection color, and other attributes of the `ArrowIcon` displayed at the right end of a `JMenu`.
+}}
 
 #download(https://drive.google.com/uc?id=1hLKnZ5Zcz3tP7v6YtwXYj0Gd8CKvno8r6w)
 
@@ -54,6 +61,13 @@ class ArrowIcon implements Icon {
 上記のサンプルでは、`UIManager.put("Menu.arrowIcon", new Icon() {...})`を使用して`JMenu`が使用する`ArrowIcon`を変更しています。
 
 - `Icon#paintIcon(...)`メソッドをオーバーライドして`JMenu`が選択されている場合は色を変更
+
+#en{{
+In the example above, the `ArrowIcon` used by `JMenu` is changed using `UIManager.put("Menu.arrowIcon", new Icon() {...})`.
+
+- Overrides the `Icon#paintIcon(...)` method to change the color when the `JMenu` is selected
+}}
+
 #code{{
 if (c instanceof AbstractButton && ((AbstractButton) c).getModel().isSelected()) {
   g2.setPaint(Color.WHITE);
@@ -61,14 +75,29 @@ if (c instanceof AbstractButton && ((AbstractButton) c).getModel().isSelected())
   g2.setPaint(Color.GRAY);
 }
 }}
+
 - `WindowsLookAndFeel`で`JMenu`が選択されてサブメニューが表示されたときに`ArrowIcon`と重ならないようにアイコンの右側に余白を設定
 - `NimbusLookAndFeel`では`UIManager.put("Menu.arrowIcon", new Icon() {...})`は無効、かつ`JMenuBar`に追加されている`JMenu`に`Menu.arrowIcon`が不正に表示されてしまう？
 - 以下のように`UIManager.getLookAndFeelDefaults()`でアイコンを設定すると`NimbusLookAndFeel`でも有効だが、`JMenuBar`に追加されている`JMenu`に`Menu.arrowIcon`が不正に表示されてしまう現象は同じ
+
+#en{{
+- A margin is added to the right side of the icon so that the `ArrowIcon` does not overlap the submenu displayed when the `JMenu` is selected in `WindowsLookAndFeel`
+- In `NimbusLookAndFeel`, `UIManager.put("Menu.arrowIcon", new Icon() {...})` has no effect, and the `Menu.arrowIcon` seems to be displayed incorrectly on a `JMenu` added to the `JMenuBar`
+- Setting the icon with `UIManager.getLookAndFeelDefaults()` as follows also works in `NimbusLookAndFeel`, but the `Menu.arrowIcon` is still displayed incorrectly on a `JMenu` added to the `JMenuBar`
+}}
+
 #code{{
 UIManager.getLookAndFeelDefaults().put("Menu.arrowIcon", new ArrowIcon());
 }}
+
 - `NimbusLookAndFeel`などの場合、個別に`JMenu#putClientProperty("Nimbus.Overrides", ...)`でアイコンを変更することで回避可能
 - 親が`JMenuBar`のコンポーネントにアイコンが設定されている場合は非表示にすることで回避可能
+
+#en{{
+- In `NimbusLookAndFeel` and others, this can be avoided by changing the icon individually with `JMenu#putClientProperty("Nimbus.Overrides", ...)`
+- It can also be avoided by not painting the icon when it is set on a component whose parent is a `JMenuBar`
+}}
+
 #code{{
 class ArrowIcon implements Icon {
   @Override public void paintIcon(Component c, Graphics g, int x, int y) {

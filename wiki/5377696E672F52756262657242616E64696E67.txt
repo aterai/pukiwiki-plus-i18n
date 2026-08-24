@@ -2,10 +2,13 @@
 category: swing
 folder: RubberBanding
 title: JListのアイテムを範囲指定で選択
+title-en: Select items in JList by specifying a range
 tags: [JList, MouseListener, MouseMotionListener]
 author: aterai
 pubdate: 2006-08-14T01:35:31+09:00
 description: JListのアイテムをラバーバンドで範囲指定して選択します。
+summary-ja: JListのアイテムをラバーバンドで範囲指定して選択します。
+summary-en: Select the items in JList by using the rubber band to define a range.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTSd-lu2aI/AAAAAAAAAi0/AQTsBqR1OUc/s800/RubberBanding.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/10/using-rubber-band-selection-in-jlist.html
@@ -14,89 +17,140 @@ hreflang:
 * Summary [#summary]
 `JList`のアイテムをラバーバンドで範囲指定して選択します。
 
+#en{{
+Select the items in `JList` by using the rubber band to define a range.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTSd-lu2aI/AAAAAAAAAi0/AQTsBqR1OUc/s800/RubberBanding.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class RubberBandSelectionList<E extends ListItem> extends JList<E> {
-  private static final AlphaComposite ALPHA =
-    AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .1f);
-  private RubberBandListCellRenderer<E> renderer;
-  private Color polygonColor;
-  public RubberBandSelectionList(ListModel<E> model) {
+  private transient RubberBandingListener handler;
+  private Color rubberBandColor;
+  private final Path2D rubberBand = new Path2D.Double();
+
+  protected RubberBandSelectionList(ListModel<E> model) {
     super(model);
   }
 
   @Override public void updateUI() {
-    setSelectionForeground(null);
-    setSelectionBackground(null);
+    setSelectionForeground(null); // Nimbus
+    setSelectionBackground(null); // Nimbus
     setCellRenderer(null);
-    if (renderer == null) {
-      renderer = new RubberBandListCellRenderer<E>();
-    } else {
-      removeMouseMotionListener(renderer);
-      removeMouseListener(renderer);
-    }
+    removeMouseListener(handler);
+    removeMouseMotionListener(handler);
     super.updateUI();
-    EventQueue.invokeLater(() -> {
-      setCellRenderer(renderer);
-      addMouseMotionListener(renderer);
-      addMouseListener(renderer);
-      setLayoutOrientation(JList.HORIZONTAL_WRAP);
-      setVisibleRowCount(0);
-      setFixedCellWidth(62);
-      setFixedCellHeight(62);
-      setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-    });
-    Color c = getSelectionBackground();
-    int r = c.getRed();
-    int g = c.getGreen();
-    int b = c.getBlue();
-    polygonColor = r > g ? r > b ? new Color(r, 0, 0) : new Color(0, 0, b)
-                         : g > b ? new Color(0, g, 0) : new Color(0, 0, b);
+
+    rubberBandColor = makeRubberBandColor(getSelectionBackground());
+    setLayoutOrientation(HORIZONTAL_WRAP);
+    setVisibleRowCount(0);
+    setFixedCellWidth(74);
+    setFixedCellHeight(64);
+    setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+
+    setCellRenderer(new ListItemListCellRenderer<>());
+    handler = new RubberBandingListener();
+    addMouseMotionListener(handler);
+    addMouseListener(handler);
   }
 
   @Override protected void paintComponent(Graphics g) {
     super.paintComponent(g);
-    if (renderer != null && renderer.polygon != null) {
-      Graphics2D g2 = (Graphics2D) g.create();
-      g2.setPaint(getSelectionBackground());
-      g2.draw(renderer.polygon);
-      g2.setComposite(ALPHA);
-      g2.setPaint(polygonColor);
-      g2.fill(renderer.polygon);
-      g2.dispose();
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(getSelectionBackground());
+    g2.draw(rubberBand);
+    g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .1f));
+    g2.setPaint(rubberBandColor);
+    g2.fill(rubberBand);
+    g2.dispose();
+  }
+
+  private static Color makeRubberBandColor(Color c) {
+    int r = c.getRed();
+    int g = c.getGreen();
+    int b = c.getBlue();
+    // Keep only the dominant RGB component of the selection background.
+    // Color(int) is 0xRRGGBB, so red is shifted by 16 bits and green by 8 bits.
+    int max = Math.max(Math.max(r, g), b);
+    if (max == r) {
+      max <<= 16;
+    } else if (max == g) {
+      max <<= 8;
+    }
+    return new Color(max);
+  }
+
+  private final class RubberBandingListener extends MouseAdapter {
+    private final Point startPoint = new Point();
+
+    @Override public void mouseDragged(MouseEvent e) {
+      JList<?> list = (JList<?>) e.getComponent();
+      list.setFocusable(true);
+      Point endPoint = e.getPoint();
+      rubberBand.reset();
+      rubberBand.moveTo(startPoint.x, startPoint.y);
+      rubberBand.lineTo(endPoint.x, startPoint.y);
+      rubberBand.lineTo(endPoint.x, endPoint.y);
+      rubberBand.lineTo(startPoint.x, endPoint.y);
+      rubberBand.closePath();
+
+      // A Path2D is used instead of a Rectangle so that a zero-width or
+      // zero-height rubber band (a straight line) still intersects the cells.
+      int[] indices = IntStream.range(0, list.getModel().getSize())
+          .filter(i -> rubberBand.intersects(list.getCellBounds(i, i)))
+          .toArray();
+      list.setSelectedIndices(indices);
+      list.repaint();
+    }
+
+    @Override public void mouseReleased(MouseEvent e) {
+      rubberBand.reset();
+      Component c = e.getComponent();
+      c.setFocusable(true);
+      c.repaint();
+    }
+
+    @Override public void mousePressed(MouseEvent e) {
+      JList<?> list = (JList<?>) e.getComponent();
+      Point pt = e.getPoint();
+      int index = list.locationToIndex(pt);
+      // getCellBounds(...) returns null if the list is empty (index == -1)
+      Rectangle r = list.getCellBounds(index, index);
+      if (r != null && r.contains(pt)) {
+        list.setFocusable(true);
+      } else {
+        list.clearSelection();
+        list.getSelectionModel().setAnchorSelectionIndex(-1);
+        list.getSelectionModel().setLeadSelectionIndex(-1);
+        list.setFocusable(false);
+      }
+      startPoint.setLocation(pt);
+      list.repaint();
     }
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`JList`にマウスリスナーを設定してドラッグに応じた矩形を描画しています。
+上記のサンプルでは、`JList`にマウスリスナーを設定してドラッグに応じたラバーバンド矩形を描画し、その矩形と重なるアイテムを選択しています。
 
-- `JList`内のアイテムの配置は`JList#setLayoutOrientation(JList.HORIZONTAL_WRAP)`メソッドを使っているため水平方向で整列される
-- ラバーバンド矩形内部に重なるアイテムアイコンを検索しそれを`JList#setSelectedIndices(int[])`で選択状態に変更
--- %%選択範囲が矩形にならずに直線になっている場合は別途その直線と交差するアイテムを選択%% `Polygon`ではなく`Path2D`を使用することでこれを回避
--- `JDK 1.8.0`以降なら以下を`l.setSelectedIndices(IntStream.range(0, l.getModel().getSize()).filter(i -> p.intersects(l.getCellBounds(i, i))).toArray());`で置き換え可能
+- `JList#setLayoutOrientation(JList.HORIZONTAL_WRAP)`、`JList#setVisibleRowCount(0)`を設定して`JList`内のアイテムを水平方向に折り返して整列
+- `MouseMotionListener#mouseDragged(...)`でドラッグ開始位置と現在位置からラバーバンド矩形を作成し、`JList#getCellBounds(i, i)`で取得したセル領域と交差するアイテムのインデックスを`JList#setSelectedIndices(int[])`で選択状態に変更
+-- ラバーバンドを`Polygon`や`Rectangle`ではなく`Path2D`で作成することで、幅または高さが`0`の直線状の選択範囲でもその直線と交差するアイテムを選択可能
+- `MouseListener#mousePressed(...)`でセルの外側がクリックされた場合は選択を解除し、アンカーとリードの選択インデックスも`-1`にリセット
+- `JList#paintComponent(...)`をオーバーライドし、ラバーバンドの輪郭を選択背景色で描画、内部を選択背景色の`RGB`成分で最大のものだけを残した色を半透明で塗りつぶし
+- 選択状態のアイテムアイコンは`RGBImageFilter`で青成分を半分にした画像を使用
 
-#code{{
-private int[] getIntersectsIcons(JList l, Shape p) {
-  ListModel model = l.getModel();
-  List<Integer> list = new ArrayList<>(model.getSize());
-  for (int i = 0; i < model.getSize(); i++) {
-    Rectangle r = l.getCellBounds(i, i);
-    if (p.intersects(r)) {
-      list.add(i);
-    }
-  }
-  // JDK 1.8.0以降のstreamでList<Integer>をプリミティブなint配列に変換:
-  // return list.stream().mapToInt(i -> i).toArray();
-  int[] il = new int[list.size()];
-  for (int i = 0; i < list.size(); i++) {
-    il[i] = list.get(i);
-  }
-  return il;
-}
+#en{{
+In the above example, a mouse listener is added to the `JList` to paint a rubber band rectangle that follows the mouse drag, and the items overlapping that rectangle are selected.
+
+- `JList#setLayoutOrientation(JList.HORIZONTAL_WRAP)` and `JList#setVisibleRowCount(0)` are set so that the items in the `JList` are arranged horizontally and wrapped
+- In `MouseMotionListener#mouseDragged(...)`, a rubber band rectangle is created from the drag start point and the current point, and the indices of the items whose cell bounds obtained by `JList#getCellBounds(i, i)` intersect it are selected with `JList#setSelectedIndices(int[])`
+    - Creating the rubber band with `Path2D` instead of `Polygon` or `Rectangle` makes it possible to select the items that intersect a straight-line selection whose width or height is `0`
+- In `MouseListener#mousePressed(...)`, if the outside of the cells is clicked, the selection is cleared and the anchor and lead selection indices are reset to `-1`
+- `JList#paintComponent(...)` is overridden to draw the outline of the rubber band in the selection background color and fill its interior translucently with a color that keeps only the largest `RGB` component of the selection background color
+- The icon of a selected item uses an image whose blue component is halved by an `RGBImageFilter`
 }}
 
 * Reference [#reference]

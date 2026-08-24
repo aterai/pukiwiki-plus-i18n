@@ -2,10 +2,13 @@
 category: swing
 folder: FilterListItems
 title: JListのアイテムをフィルタリングして表示
+title-en: Filter the items displayed in a JList
 tags: [JList, ListCellRenderer, Pattern]
 author: aterai
 pubdate: 2016-09-05T00:18:48+09:00
 description: JListのアイテムのタイトル文字列に対して、正規表現による表示フィルタリングを実行します。
+summary-ja: JListのアイテムのタイトル文字列に対して、正規表現による表示フィルタリングを実行します。
+summary-en: Filters the items displayed in a JList by matching their title strings against a regular expression.
 image: https://drive.google.com/uc?id=1po5ebXxijKnGitb-gGFQv-USKEVDS9IaBQ
 hreflang:
     href: https://java-swing-tips.blogspot.com/2016/11/filtering-jlist-items-by-regex.html
@@ -14,47 +17,53 @@ hreflang:
 * Summary [#summary]
 `JList`のアイテムのタイトル文字列に対して、正規表現による表示フィルタリングを実行します。
 
+#en{{
+Filters the items displayed in a `JList` by matching their title strings against a regular expression.
+}}
+
 #download(https://drive.google.com/uc?id=1po5ebXxijKnGitb-gGFQv-USKEVDS9IaBQ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-DefaultListModel<ListItem> model = new DefaultListModel<>();
-JList<ListItem> list = new JList<ListItem>(model) {
+private final DefaultListModel<ListItem> model = new DefaultListModel<>();
+private final JList<ListItem> list = new JList<ListItem>(model) {
   @Override public void updateUI() {
-    setSelectionForeground(null);
-    setSelectionBackground(null);
+    setSelectionForeground(null); // Nimbus
+    setSelectionBackground(null); // Nimbus
     setCellRenderer(null);
     super.updateUI();
-    setLayoutOrientation(JList.HORIZONTAL_WRAP);
+    setLayoutOrientation(HORIZONTAL_WRAP);
     setVisibleRowCount(0);
     setFixedCellWidth(82);
     setFixedCellHeight(64);
     setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-    setCellRenderer(new ListItemListCellRenderer<ListItem>());
-    getSelectionModel().setSelectionMode(
-        ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+    setCellRenderer(new ListItemListCellRenderer<>());
+    getSelectionModel().setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
   }
 };
+// ...
 
-private Optional<Pattern> getPattern() {
+private static Optional<Pattern> getPattern(String regex) {
+  Optional<Pattern> op;
   try {
-    return Optional.ofNullable(field.getText())
-        .filter(s -> !s.isEmpty()).map(Pattern::compile);
+    // An empty pattern matches every item, so clearing the field restores the whole list
+    op = Optional.of(Pattern.compile(regex));
   } catch (PatternSyntaxException ex) {
-    return Optional.empty();
+    op = Optional.empty();
   }
+  return op;
 }
 
-private void filter() {
-  getPattern().ifPresent(pattern -> {
-    List<ListItem> selected = list.getSelectedValuesList();
+public void filter(String txt) {
+  List<ListItem> selected = list.getSelectedValuesList();
+  getPattern(txt).ifPresent(pattern -> {
     model.clear();
     Stream.of(defaultModel)
-        .filter(item -> pattern.matcher(item.title).find()).forEach(model::addElement);
-    for (ListItem item : selected) {
-      int i = model.indexOf(item);
-      list.addSelectionInterval(i, i);
-    }
+        .filter(item -> pattern.matcher(item.getTitle()).find())
+        .forEach(model::addElement);
+    selected.stream()
+        .map(model::indexOf)
+        .forEach(i -> list.addSelectionInterval(i, i));
   });
 }
 }}
@@ -62,7 +71,17 @@ private void filter() {
 * Description [#description]
 上記のサンプルでは、[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#HORIZONTAL_WRAP 水平ニュースペーパー・スタイルレイアウト]を設定した`JList`で、アイテム(セル)のタイトル文字列が`JTextField`に入力したパターンにマッチするかどうかによる表示のフィルタリングを行っています。
 
+- `JTextField`が空の場合は空のパターンがすべてのアイテムに一致するため、全アイテムを表示
+- 正規表現が不正な場合は直前の表示を維持
 - `JList`デフォルトのセルを垂直方向に`1`列に並べたレイアウトでフィルタリングを行う場合は、ヘッダを非表示にした`JTable`と`RowFilter`で代用可能
+
+#en{{
+In the example above, the items (cells) displayed in a `JList` that uses the [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#HORIZONTAL_WRAP horizontal newspaper-style layout] are filtered by whether their title strings match the pattern entered in the `JTextField`.
+
+- If the `JTextField` is empty, all items are displayed because an empty pattern matches every item
+- If the regular expression is invalid, the currently displayed items are kept
+- To filter items in the default `JList` layout, where cells are arranged in `1` vertical column, a `JTable` with a hidden header and a `RowFilter` can be used instead
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#HORIZONTAL_WRAP JList#HORIZONTAL_WRAP (Java Platform SE 8)]

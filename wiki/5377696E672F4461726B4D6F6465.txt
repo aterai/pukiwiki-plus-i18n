@@ -2,10 +2,13 @@
 category: swing
 folder: DarkMode
 title: JEditorPaneのStyleSheetをLight・Darkテーマに合わせて切り替える
+title-en: Switch the StyleSheet of a JEditorPane to match the Light or Dark theme
 tags: [JEditorPane, StyleSheet, LookAndFeel, Toolkit, PropertyChangeListener]
 author: aterai
 pubdate: 2025-04-07T09:41:23+09:00
 description: JEditorPaneのStyleSheetを起動時のシステムテーマがLightかDarkかなどに応じて切り替えるよう設定します。
+summary-ja: JEditorPaneのStyleSheetを起動時のシステムテーマがLightかDarkかなどに応じて切り替えるよう設定します。
+summary-en: Switches the StyleSheet of a JEditorPane depending on whether the system theme at startup is Light or Dark.
 image: https://drive.google.com/uc?id=1rNhaj-mqEkjn2ntU4yNaMPj-DJOdzBfW
 hreflang:
     href: https://java-swing-tips.blogspot.com/2025/04/switch-jeditorpanes-stylesheet-to-light.html
@@ -14,13 +17,15 @@ hreflang:
 * Summary [#summary]
 `JEditorPane`の`StyleSheet`を起動時のシステムテーマが`Light`か`Dark`かなどに応じて切り替えるよう設定します。
 
+#en{{
+Switches the `StyleSheet` of a `JEditorPane` depending on whether the system theme at startup is `Light` or `Dark`.
+}}
+
 #download(https://drive.google.com/uc?id=1rNhaj-mqEkjn2ntU4yNaMPj-DJOdzBfW)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-public static void updateTheme(JEditorPane editor) {
-  updateTheme(editor, isDarkMode());
-}
+public static final String GNOME_THEME_NAME = "gnome.Net/ThemeName";
 
 public static void updateTheme(JEditorPane editor, boolean isDark) {
   EditorKit kit = editor.getEditorKit();
@@ -48,40 +53,38 @@ public static boolean isDarkMode() {
   } else if (os.contains("linux")) {
     isDark = isLinuxDarkMode();
   } else if (os.contains("mac")) {
-    isDark = isMackDarkMode();
+    isDark = isMacDarkMode();
   } else {
     isDark = false;
   }
   return isDark;
 }
 
-public static String getProcessOutput(String... cmd)
-      throws IOException, InterruptedException {
+public static String getProcessOutput(List<String> cmd) throws IOException {
   ProcessBuilder builder = new ProcessBuilder(cmd);
   builder.redirectErrorStream(true);
-  Process p = builder.start();
-  String str;
-  try (BufferedReader pr = new BufferedReader(
-            new InputStreamReader(p.getInputStream()))) {
-    str = pr.lines().collect(Collectors.joining(System.lineSeparator()));
+  Process process = builder.start();
+  // Reading until EOF also waits for the process to finish writing its output
+  try (BufferedReader reader = new BufferedReader(
+      new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+    return reader.lines().collect(Collectors.joining(System.lineSeparator()));
   }
-  return str;
 }
 
 public static boolean isWindowsDarkMode() {
-  String[] cmd = {
-      "powershell.exe",
-      "Get-ItemPropertyValue",
-      "-Path",
-      "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-      "-Name",
-      "AppsUseLightTheme;"
-  };
+  // reg.exe starts much faster than powershell.exe
+  List<String> cmd = Arrays.asList(
+      "reg",
+      "query",
+      "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+      "/v",
+      "AppsUseLightTheme"
+  );
   boolean isDarkMode;
   try {
-    String str = getProcessOutput(cmd).trim();
-    isDarkMode = Objects.equals("0", str);
-  } catch (IOException | InterruptedException ex) {
+    // The output looks like: "    AppsUseLightTheme    REG_DWORD    0x0"
+    isDarkMode = getProcessOutput(cmd).trim().endsWith("0x0");
+  } catch (IOException ex) {
     Logger.getGlobal().severe(ex::getMessage);
     isDarkMode = false;
   }
@@ -90,11 +93,15 @@ public static boolean isWindowsDarkMode() {
 
 public static boolean isLinuxDarkMode() {
   Toolkit tk = Toolkit.getDefaultToolkit();
-  Object theme = tk.getDesktopProperty("gnome.Net/ThemeName");
-  return Objects.toString(theme).contains("dark");
+  return isDarkThemeName(tk.getDesktopProperty(GNOME_THEME_NAME));
 }
 
-public static boolean isMackDarkMode() {
+// e.g. Yaru-dark, Adwaita-dark, HighContrastInverse is not supported
+public static boolean isDarkThemeName(Object themeName) {
+  return Objects.toString(themeName).toLowerCase(Locale.ENGLISH).contains("dark");
+}
+
+public static boolean isMacDarkMode() {
   return false;
 }
 
@@ -138,28 +145,64 @@ public static StyleSheet makeDarkStyleSheet() {
 * Description [#description]
 - `OS`が`Windows`の場合、個人用設定の色をライト、ダークで切り替えても`Swing`アプリ側でそのイベントを取得できない
 -- `Windows 7`などでは[[DesktopPropertyの変更を監視する>Swing/DesktopProperty]]のように`Toolkit`に`PropertyChangeListener`を追加することで画面の配色変更を取得可能だったが、`Windows 10`や`Windows 11`では動作しない？
--- このサンプルでは、起動時や`JRadioButtonMenuItem`でテーマを手動切り替えしたときに、レジストリから`HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize`の値を取得して`0`の場合は`Dark`テーマと判断し、`StyleSheet`の切り替えを実行
+-- このサンプルでは、起動時や`LookAndFeel`の変更時、`JRadioButtonMenuItem`で`System`を選択したときに、`reg query`コマンドでレジストリから`HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize`の`AppsUseLightTheme`の値を取得して`0x0`の場合は`Dark`テーマと判断し、`StyleSheet`の切り替えを実行
+--- `powershell.exe`の`Get-ItemPropertyValue`でも同じ値を取得可能だが、`reg.exe`の方が起動が速い
+--- `HTMLEditorKit#setStyleSheet(...)`後に`JEditorPane#setEditorKit(...)`を実行すると`Document`が空の新規`Document`に置き換えられるので、`JEditorPane#setPage(...)`で`HTML`を再読み込みして新しい`StyleSheet`を適用している
 -- [https://www.tenforums.com/tutorials/24038-change-default-app-windows-mode-light-dark-theme-windows-10-a.html Change Default App & Windows Mode to Light or Dark Theme in Windows 10 | Tutorials]
 -- [https://gist.github.com/HanSolo/7cf10b86efff8ca2845bf5ec2dd0fe1d Detector: A plain Java class that offers some utility methods to detect dark theme on MacOS and Windows · GitHub]
 
 - `OS`が`Linux(Ubuntu+gnome)`の場合、設定の外観、スタイルをデフォルト(ライト)、ダークで切り替えると、`Swing`アプリ側でもそのイベントを取得可能
 -- `GTKLookAndFeel`はデフォルトでスタイル切り替えが発生すると`SynthTheme`を切り替えて各コンポーネントの配色を変更している
+--- [https://docs.oracle.com/javase/8/docs/technotes/guides/swing/1.4/Post1.4.html#gtk GTK+ look and feel - Swing Changes Since Java 2 SDK, v1.4]
 --- [https://docs.oracle.com/javase/jp/6/technotes/guides/swing/1.4/Post1.4.html#gtk GTK+ の Look & Feel - Java 2 SDK, v1.4 からの Swing の変更点]
--- そのため以下のように`Toolkit`にデスクトッププロパティを`gnome.Net/ThemeName`として`PropertyChangeListener`を追加すればスタイル切り替えイベントを取得可能で、このサンプルではテーマ名に`dark`が含まれる場合は`Dark`テーマと判断し`StyleSheet`の切り替えを実行している
+-- そのため以下のように`Toolkit`にデスクトッププロパティを`gnome.Net/ThemeName`として`PropertyChangeListener`を追加すればスタイル切り替えイベントを取得可能で、このサンプルではテーマ名に大文字小文字を無視して`dark`が含まれる場合は`Dark`テーマと判断し`StyleSheet`の切り替えを実行している
+--- この`PropertyChangeListener`は`EDT`以外のスレッドから通知される場合があるので、`StyleSheet`の切り替えは`EventQueue.invokeLater(...)`で`EDT`上で実行する
+
+#en{{
+- On `Windows`, the `Swing` application cannot receive an event when the personalization color setting is switched between light and dark
+    - On `Windows 7` and similar versions, color scheme changes could be detected by adding a `PropertyChangeListener` to the `Toolkit` as in [[DesktopPropertyの変更を監視する>Swing/DesktopProperty]], but this does not seem to work on `Windows 10` or `Windows 11`?
+    - In this example, at startup, when the `LookAndFeel` is changed, or when `System` is selected with the `JRadioButtonMenuItem`, the `AppsUseLightTheme` value of `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize` is read from the registry with the `reg query` command, and if it is `0x0`, the theme is considered `Dark` and the `StyleSheet` is switched
+        - The same value can also be read with `Get-ItemPropertyValue` of `powershell.exe`, but `reg.exe` starts faster
+        - Calling `JEditorPane#setEditorKit(...)` after `HTMLEditorKit#setStyleSheet(...)` replaces the `Document` with a new empty one, so the `HTML` is reloaded with `JEditorPane#setPage(...)` to apply the new `StyleSheet`
+    - [https://www.tenforums.com/tutorials/24038-change-default-app-windows-mode-light-dark-theme-windows-10-a.html Change Default App & Windows Mode to Light or Dark Theme in Windows 10 | Tutorials]
+    - [https://gist.github.com/HanSolo/7cf10b86efff8ca2845bf5ec2dd0fe1d Detector: A plain Java class that offers some utility methods to detect dark theme on MacOS and Windows · GitHub]
+- On `Linux (Ubuntu+gnome)`, when the appearance style in the settings is switched between default (light) and dark, the `Swing` application can also receive the event
+    - By default, `GTKLookAndFeel` switches its `SynthTheme` and changes the colors of each component when the style changes
+        - [https://docs.oracle.com/javase/8/docs/technotes/guides/swing/1.4/Post1.4.html#gtk GTK+ look and feel - Swing Changes Since Java 2 SDK, v1.4]
+        - [https://docs.oracle.com/javase/jp/6/technotes/guides/swing/1.4/Post1.4.html#gtk GTK+ の Look & Feel - Java 2 SDK, v1.4 からの Swing の変更点]
+    - Therefore, the style change event can be received by adding a `PropertyChangeListener` to the `Toolkit` for the desktop property `gnome.Net/ThemeName` as shown below, and this example considers the theme `Dark` and switches the `StyleSheet` if the theme name contains `dark`, ignoring case
+        - This `PropertyChangeListener` may be notified on a thread other than the `EDT`, so the `StyleSheet` is switched on the `EDT` with `EventQueue.invokeLater(...)`
+}}
+
 #code{{
-String key = "gnome.Net/ThemeName";
+String key = ThemeUtils.GNOME_THEME_NAME;
 Toolkit.getDefaultToolkit().addPropertyChangeListener(key, e -> {
-  if (sys.isSelected()) {
-    boolean dark = Objects.toString(e.getNewValue()).contains("dark");
-    ThemeUtils.updateTheme(editor, dark);
-    loadHtml(editor);
-  }
+  boolean isDark = ThemeUtils.isDarkThemeName(e.getNewValue());
+  // This listener may be notified on the AWT toolkit thread, not on the EDT
+  EventQueue.invokeLater(() -> {
+    if (sys.isSelected()) {
+      applyTheme(editor, isDark);
+    }
+  });
 });
+
+// ...
+private static void applyTheme(JEditorPane editor, boolean isDark) {
+  ThemeUtils.updateTheme(editor, isDark);
+  // Reload the page since setEditorKit(...) replaces the document with an empty one
+  loadHtml(editor);
+}
 }}
 
 - `OS`が`Mac`の場合には、このサンプルは未対応だが、以下のサイトの方法で対応可能
 -- [https://github.com/Dansoftowner/jSystemThemeDetector Dansoftowner/jSystemThemeDetector: Java library for detecting that the (desktop) operating system uses dark UI theme or not]
 -- [https://gist.github.com/HanSolo/7cf10b86efff8ca2845bf5ec2dd0fe1d Detector: A plain Java class that offers some utility methods to detect dark theme on MacOS and Windows · GitHub]
+
+#en{{
+- On `Mac`, this example does not support theme detection, but it can be supported with the methods on the following sites
+    - [https://github.com/Dansoftowner/jSystemThemeDetector Dansoftowner/jSystemThemeDetector: Java library for detecting that the (desktop) operating system uses dark UI theme or not]
+    - [https://gist.github.com/HanSolo/7cf10b86efff8ca2845bf5ec2dd0fe1d Detector: A plain Java class that offers some utility methods to detect dark theme on MacOS and Windows · GitHub]
+}}
 
 * Reference [#reference]
 - [https://github.com/Dansoftowner/jSystemThemeDetector Dansoftowner/jSystemThemeDetector: Java library for detecting that the (desktop) operating system uses dark UI theme or not]
@@ -169,7 +212,9 @@ Toolkit.getDefaultToolkit().addPropertyChangeListener(key, e -> {
 - [https://www.tenforums.com/tutorials/24038-change-default-app-windows-mode-light-dark-theme-windows-10-a.html Change Default App & Windows Mode to Light or Dark Theme in Windows 10 | Tutorials]
 - [https://raw.githack.com/google/code-prettify/master/styles/index.html Prettify Themes Gallery]
 - [[DesktopPropertyの変更を監視する>Swing/DesktopProperty]]
-- [https://docs.oracle.com/javase/jp/6/technotes/guides/swing/1.4/Post1.4.html#gtk GTK+ の Look & Feel - Java 2 SDK, v1.4 からの Swing の変更点]
+- [https://docs.oracle.com/javase/8/docs/technotes/guides/swing/1.4/Post1.4.html#gtk GTK+ look and feel - Swing Changes Since Java 2 SDK, v1.4]
+-- 日本語版はなぜか`Java 8`ではなく`Java 1.6`の`technotes`しか残っていない？
+-- [https://docs.oracle.com/javase/jp/6/technotes/guides/swing/1.4/Post1.4.html#gtk GTK+ の Look & Feel - Java 2 SDK, v1.4 からの Swing の変更点]
 
 * Comment [#comment]
 #comment

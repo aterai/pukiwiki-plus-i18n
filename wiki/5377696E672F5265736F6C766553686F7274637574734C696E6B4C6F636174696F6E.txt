@@ -2,65 +2,100 @@
 category: swing
 folder: ResolveShortcutsLinkLocation
 title: JTreeで表示したフォルダ構造でWindowsのlnkショートカット先に移動する
+title-en: Navigate to the target of a Windows .lnk shortcut in a folder tree displayed with JTree
 tags: [JFileChooser, JTree, File, WindowsLookAndFeel]
 author: aterai
 pubdate: 2025-06-09T00:31:20+09:00
 description: JTreeを使用して作成したフォルダ構造のTreeNodeがWindowsのlnkショートカットの場合、JFileChooserのShellFolderを利用してリンク先フォルダに移動可能にします。
+summary-ja: JTreeを使用して作成したフォルダ構造のTreeNodeがWindowsのlnkショートカットの場合、JFileChooserのShellFolderを利用してリンク先フォルダに移動可能にします。
+summary-en: Makes it possible to navigate to the target folder when a TreeNode in a folder structure displayed with JTree is a Windows .lnk shortcut, using the ShellFolder that JFileChooser uses internally.
 image: https://drive.google.com/uc?id=1GJkQrkphv_RF2UiMWmc-6wkSimFmnpQu
 ---
 * Summary [#summary]
 `JTree`を使用して作成したフォルダ構造の`TreeNode`が`Windows`の`lnk`ショートカットの場合、`JFileChooser`の`ShellFolder`を利用してリンク先フォルダに移動可能にします。
 
+#en{{
+Makes it possible to navigate to the target folder when a `TreeNode` in a folder structure displayed with `JTree` is a Windows `.lnk` shortcut, using the `ShellFolder` that `JFileChooser` uses internally.
+}}
+
 #download(https://drive.google.com/uc?id=1GJkQrkphv_RF2UiMWmc-6wkSimFmnpQu)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private File getRealFile8(File file) {
+// Java 8: sun.awt.shell.ShellFolder
+// Java 9 or later: --add-exports=java.desktop/sun.awt.shell=ALL-UNNAMED
+private static Optional<File> resolveLinkLocation(File file) {
+  Optional<File> location;
   try {
-    ShellFolder sf = ShellFolder.getShellFolder(file);
-    if (sf.isLink()) {
-      file = sf.getLinkLocation();
-    }
+    sun.awt.shell.ShellFolder sf = sun.awt.shell.ShellFolder.getShellFolder(file);
+    location = Optional.ofNullable(sf.isLink() ? sf.getLinkLocation() : file);
   } catch (FileNotFoundException ex) {
-    file = null;
+    location = Optional.empty();
   }
-  return file;
+  return location;
 }
 
-// private File getRealFile9(File file) {
-//   if (fileSystemView.isLink(file)) {
-//     try {
-//       file = fileSystemView.getLinkLocation(file);
-//     } catch (FileNotFoundException ex) {
-//       file = null;
-//     }
+// // Java 9 or later: FileSystemView#isLink(File), FileSystemView#getLinkLocation(File)
+// private Optional<File> resolveLinkLocation(File file) {
+//   Optional<File> location;
+//   try {
+//     boolean isLink = fileSystemView.isLink(file);
+//     location = Optional.ofNullable(isLink ? fileSystemView.getLinkLocation(file) : file);
+//   } catch (FileNotFoundException ex) {
+//     location = Optional.empty();
 //   }
-//   return file;
+//   return location;
 // }
 
-// private File getRealFile(File file) {
-//   String version = System.getProperty("java.specification.version");
-//   if (Double.parseDouble(version) >= 9.0) {
-//     file = getRealFile9(file);
-//   } else {
-//     file = getRealFile8(file);
-//   }
-//   return file;
-// }
+@Override public void valueChanged(TreeSelectionEvent e) {
+  Object c = e.getSource();
+  Object o = e.getPath().getLastPathComponent();
+  if (e.isAddedPath() && c instanceof JTree && o instanceof DefaultMutableTreeNode) {
+    DefaultMutableTreeNode node = (DefaultMutableTreeNode) o;
+    Object userObject = node.getUserObject();
+    if (node.isLeaf() && userObject instanceof File) {
+      resolveLinkLocation((File) userObject)
+          .filter(File::isDirectory)
+          .ifPresent(dir -> insertBackground((JTree) c, dir, node));
+    }
+  }
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、[[FileSystemViewを使ってディレクトリ構造をJTreeに表示する>Swing/DirectoryTree]]のように`JTree`を使用してディレクトリ構造を表示した場合でも`JFileChooser`と同様に`Windows`環境で作成された`lnk`ショートカットのリンク先を参照可能になるよう設定しています。
+上記のサンプルでは、[[FileSystemViewを使ってディレクトリ構造をJTreeに表示する>Swing/DirectoryTree]]のように`JTree`を使用してディレクトリ構造を表示した場合でも`JFileChooser`と同様に`Windows`環境で作成された`lnk`ショートカットのリンク先フォルダを展開可能になるよう設定しています。
 
+- `TreeSelectionListener`で選択された子ノードをもたない`TreeNode`の`File`がリンクファイルの場合はリンク先を取得し、それがディレクトリなら`SwingWorker`でその子ディレクトリを`TreeNode`として追加
+-- `TreeSelectionEvent#isAddedPath()`で選択が追加された場合のみ処理し、選択解除時の不要なディレクトリ読み込みを回避
+-- リンク先が取得できない、または存在しない場合は`Optional.empty()`として何もしない
 - `Java 8`とそれ以前の場合:
 -- `ShellFolder#isLink()`でリンクファイルかどうかをチェック可能
 -- `ShellFolder#getLinkLocation()`で指定されたリンクファイルが参照する通常のファイル(`ShellFolder`)を取得可能
--- `WindowsLoodAndFeel`環境の`JFileChooser`では`ShellFolder`を実装した`sun.awt.shell.Win32ShellFolder2`でリンク先ファイルを取得している
+-- `WindowsLookAndFeel`環境の`JFileChooser`では`ShellFolder`を実装した`sun.awt.shell.Win32ShellFolder2`でリンク先ファイルを取得している
 - `Java 9`以降の場合:
 -- [https://docs.oracle.com/javase/jp/9/docs/api/javax/swing/filechooser/FileSystemView.html#isLink-java.io.File- FileSystemView#isLink(File)]でリンクファイルかどうかをチェック可能
 -- [https://docs.oracle.com/javase/jp/9/docs/api/javax/swing/filechooser/FileSystemView.html#getLinkLocation-java.io.File- FileSystemView#getLinkLocation(File)]で指定されたリンクファイルが参照する通常のファイルを取得可能
 -- [https://bugs.openjdk.org/browse/JDK-8081722 &#91;JDK-8081722&#93; Provide public access to sun.awt.shell.ShellFolder methods which are required for implementing javax.swing.JFileChooser - Java Bug System]
 -- `Java 9`以降で`ShellFolder#getLinkLocation()`を使用する場合は`--add-exports=java.desktop/sun.awt.shell=ALL-UNNAMED`としてパッケージ`sun.awt.shell`をエクスポートする必要がある
+- `TreeCellRenderer`で設定したファイルパスのツールチップを表示するため、`ToolTipManager.sharedInstance().registerComponent(tree)`で`JTree`を`ToolTipManager`に登録
+
+#en{{
+In the above example, a `JTree` displays the directory structure as in [[FileSystemViewを使ってディレクトリ構造をJTreeに表示する>Swing/DirectoryTree]], and, as with `JFileChooser`, the target folder of a `.lnk` shortcut created on Windows can be expanded.
+
+- When the `File` of a selected `TreeNode` that has no child nodes is a link file, the `TreeSelectionListener` resolves its target and, if it is a directory, adds its subdirectories as `TreeNode`s using a `SwingWorker`
+    - Only selections that are added are processed by checking `TreeSelectionEvent#isAddedPath()`, which avoids loading directories unnecessarily when a path is deselected
+    - If the link target cannot be resolved or does not exist, `Optional.empty()` is returned and nothing is done
+- Java 8 and earlier:
+    - `ShellFolder#isLink()` checks whether a file is a link file
+    - `ShellFolder#getLinkLocation()` returns the regular file (`ShellFolder`) that the link file refers to
+    - In the `WindowsLookAndFeel`, `JFileChooser` resolves the link target with `sun.awt.shell.Win32ShellFolder2`, an implementation of `ShellFolder`
+- Java 9 and later:
+    - [https://docs.oracle.com/javase/9/docs/api/javax/swing/filechooser/FileSystemView.html#isLink-java.io.File- FileSystemView#isLink(File)] checks whether a file is a link file
+    - [https://docs.oracle.com/javase/9/docs/api/javax/swing/filechooser/FileSystemView.html#getLinkLocation-java.io.File- FileSystemView#getLinkLocation(File)] returns the regular file that the link file refers to
+    - [https://bugs.openjdk.org/browse/JDK-8081722 &#91;JDK-8081722&#93; Provide public access to sun.awt.shell.ShellFolder methods which are required for implementing javax.swing.JFileChooser - Java Bug System]
+    - To use `ShellFolder#getLinkLocation()` in Java 9 and later, the `sun.awt.shell` package must be exported with `--add-exports=java.desktop/sun.awt.shell=ALL-UNNAMED`
+- To show the file path tooltip set by the `TreeCellRenderer`, the `JTree` is registered with `ToolTipManager.sharedInstance().registerComponent(tree)`
+}}
 
 * Reference [#reference]
 - [[FileSystemViewを使ってディレクトリ構造をJTreeに表示する>Swing/DirectoryTree]]

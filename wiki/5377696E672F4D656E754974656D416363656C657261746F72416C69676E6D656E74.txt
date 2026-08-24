@@ -2,10 +2,13 @@
 category: swing
 folder: MenuItemAcceleratorAlignment
 title: JMenuItemのAccelerator表示を右揃えにする
-tags: [JMenuItem, Locale, KeyEvent, ResourceBundle, Alignment, GridBagLayout]
+title-en: Right-align the display of the Accelerator in JMenuItem
+tags: [JMenuItem, KeyStroke, InputMap, ActionMap, KeyEvent, Alignment, LookAndFeel]
 author: aterai
 pubdate: 2013-09-30T05:06:53+09:00
 description: JMenuItemのAccelerator表示を右揃えに変更します。
+summary-ja: JMenuItemのAccelerator表示を右揃えに変更します。
+summary-en: This changes the alignment of the JMenuItem's Accelerator display to the right.
 image: https://lh5.googleusercontent.com/-vl8nnt_tGvQ/UkhDq1YV-VI/AAAAAAAAB2o/B0-hGdv35Ns/s800/MenuItemAcceleratorAlignment.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2014/10/jmenuitem-accelerator-text-alignment.html
@@ -14,65 +17,186 @@ hreflang:
 * Summary [#summary]
 `JMenuItem`の`Accelerator`表示を右揃えに変更します。
 
+#en{{
+This changes the alignment of the `JMenuItem`'s `Accelerator` display to the right.
+}}
+
 #download(https://lh5.googleusercontent.com/-vl8nnt_tGvQ/UkhDq1YV-VI/AAAAAAAAB2o/B0-hGdv35Ns/s800/MenuItemAcceleratorAlignment.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-public static void paintAccText(
-  Graphics g, MenuItemLayoutHelper lh, MenuItemLayoutHelper.LayoutResult lr,
-  Color disabledForeground, Color acceleratorForeground,
-  Color acceleratorSelectionForeground) {
-  if (!lh.getAccText().equals("")) {
-    ButtonModel model = lh.getMenuItem().getModel();
-    g.setFont(lh.getAccFontMetrics().getFont());
-    if (!model.isEnabled()) {
-      // *** paint the accText disabled
-      if (disabledForeground != null) {
-        g.setColor(disabledForeground);
-        SwingUtilities2.drawString(
-          lh.getMenuItem(), g, lh.getAccText(),
-          lr.getAccRect().x,
-          lr.getAccRect().y + lh.getAccFontMetrics().getAscent());
-      } else {
-        g.setColor(lh.getMenuItem().getBackground().brighter());
-        SwingUtilities2.drawString(
-          lh.getMenuItem(), g, lh.getAccText(),
-          lr.getAccRect().x,
-          lr.getAccRect().y + lh.getAccFontMetrics().getAscent());
-        g.setColor(lh.getMenuItem().getBackground().darker());
-        SwingUtilities2.drawString(
-          lh.getMenuItem(), g, lh.getAccText(),
-          lr.getAccRect().x - 1,
-          lr.getAccRect().y + lh.getFontMetrics().getAscent() - 1);
-      }
-    } else {
-      // *** paint the accText normally
-      if (model.isArmed() ||
-          (lh.getMenuItem() instanceof JMenu && model.isSelected())) {
-        g.setColor(acceleratorSelectionForeground);
-      } else {
-        g.setColor(acceleratorForeground);
-      }
-      SwingUtilities2.drawString(
-        lh.getMenuItem(), g, lh.getAccText(),
-        // lr.getAccRect().x, >>>
-        lh.getViewRect().x + lh.getViewRect().width
-        - lh.getMenuItem().getIconTextGap() - lr.getAccRect().width,
-        // <<<
-        lr.getAccRect().y + lh.getAccFontMetrics().getAscent());
+class RightAlignedAcceleratorItem extends JMenuItem {
+  private static final String ACTION_KEY = "doClick";
+  private final KeyStroke accelerator;
+
+  protected RightAlignedAcceleratorItem(String text, KeyStroke accelerator) {
+    super(text);
+    // JMenuItem#setAccelerator(...) is intentionally not called, so the
+    // LookAndFeel never paints the accelerator text by itself.
+    this.accelerator = accelerator;
+    // The binding is registered in the component's own InputMap/ActionMap,
+    // which survive updateUI() (a LookAndFeel only replaces their UI parent
+    // maps), so registering it once here is enough.
+    initAcceleratorBinding();
+  }
+
+  // JMenuBar#processKeyBinding(...) searches the whole menu hierarchy
+  // recursively, so a WHEN_IN_FOCUSED_WINDOW binding also works for a
+  // JMenuItem inside a JPopupMenu that is not showing.
+  private void initAcceleratorBinding() {
+    if (accelerator == null) {
+      return;
     }
+    getActionMap().put(ACTION_KEY, new AbstractAction() {
+      @Override public void actionPerformed(ActionEvent e) {
+        doClick(0);
+      }
+    });
+    getInputMap(WHEN_IN_FOCUSED_WINDOW).put(accelerator, ACTION_KEY);
+  }
+
+  // @see javax.swing.plaf.basic.BasicMenuItemUI#getAcceleratorText()
+  private String getAcceleratorText() {
+    StringBuilder buf = new StringBuilder();
+    if (Objects.nonNull(accelerator)) {
+      String delimiter = Optional
+          .ofNullable(UIManager.getString("MenuItem.acceleratorDelimiter"))
+          .orElse("+");
+      int modifiers = accelerator.getModifiers();
+      if (modifiers > 0) {
+        buf.append(InputEvent.getModifiersExText(modifiers)).append(delimiter);
+      }
+      int keyCode = accelerator.getKeyCode();
+      if (keyCode == 0) {
+        buf.append(accelerator.getKeyChar());
+      } else {
+        buf.append(KeyEvent.getKeyText(keyCode));
+      }
+    }
+    return buf.toString();
+  }
+
+  private Font getAcceleratorFont() {
+    return Optional
+        .ofNullable(UIManager.getFont("MenuItem.acceleratorFont"))
+        .orElseGet(this::getFont);
+  }
+
+  // NimbusLookAndFeel does not define MenuItem.acceleratorForeground and so on,
+  // so fall back to the Synth style keys and then to the item's own foreground.
+  private Color getAcceleratorColor() {
+    ButtonModel model = getModel();
+    Color color;
+    if (model.isEnabled()) {
+      color = model.isArmed() || isSelected()
+          ? getUiColor("MenuItem.acceleratorSelectionForeground",
+              "MenuItem[MouseOver].textForeground")
+          : getUiColor("MenuItem.acceleratorForeground", "MenuItem[Enabled].textForeground");
+    } else {
+      color = getUiColor("MenuItem.disabledForeground", "MenuItem[Disabled].textForeground");
+    }
+    return Optional.ofNullable(color).orElseGet(this::getForeground);
+  }
+
+  private static Color getUiColor(String basicKey, String synthKey) {
+    return Optional
+        .ofNullable(UIManager.getColor(basicKey))
+        .orElseGet(() -> UIManager.getColor(synthKey));
+  }
+
+  @Override public Dimension getPreferredSize() {
+    Dimension d = super.getPreferredSize();
+    String txt = getAcceleratorText();
+    if (Objects.nonNull(d) && !txt.isEmpty()) {
+      // Reserve the room the LookAndFeel would have used for the accelerator
+      d.width += getIconTextGap() + getFontMetrics(getAcceleratorFont()).stringWidth(txt);
+    }
+    return d;
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    String txt = getAcceleratorText();
+    if (txt.isEmpty()) {
+      return;
+    }
+    Graphics2D g2 = (Graphics2D) g.create();
+    Object hints = Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints");
+    if (hints instanceof Map<?, ?>) {
+      g2.addRenderingHints((Map<?, ?>) hints);
+    }
+    g2.setFont(getAcceleratorFont());
+    g2.setColor(getAcceleratorColor());
+    FontMetrics fm = g2.getFontMetrics();
+    Insets i = getInsets();
+    int gap = getIconTextGap();
+    // ComponentOrientation.RIGHT_TO_LEFT is also taken into account
+    int x = getComponentOrientation().isLeftToRight()
+        ? getWidth() - i.right - gap - fm.stringWidth(txt)
+        : i.left + gap;
+    int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
+    g2.drawString(txt, x, y);
+    g2.dispose();
   }
 }
 }}
 
 * Description [#description]
-- `Default`(かつ左から右に文字が流れる言語(`Component#getComponentOrientation()#isLeftToRight() == true`)の場合)
--- `WindowsLookAndFeel`環境のデフォルトでは`Accelerator`は左寄せ
--- %%デフォルトの`Ubuntu`%% `SynthLookAndFeel`を継承する`NimbusLookAndFeel`や`GTKLookAndFeel`の場合、`Accelerator`は右寄せ
--- `SynthLookAndFeel`では`MenuItem.alignAcceleratorText`の設定で`Accelerator`の字揃えを簡単に変更可能
---- デフォルトは`UIManager.put("MenuItem.alignAcceleratorText", Boolean.FALSE)`で右寄せ
---- `UIManager.put("MenuItem.alignAcceleratorText", Boolean.TRUE);`などで左寄せ
---- `MetalLookAndFeel`や`WindowsLookAndFeel`などでは効果なし
+- `Default`: `JMenuItem#setAccelerator(...)`を使用する通常の`JMenuItem`
+-- `Accelerator`の字揃えは`LookAndFeel`依存
+--- `MetalLookAndFeel`、`WindowsLookAndFeel`環境のデフォルトでは左寄せ
+--- `SynthLookAndFeel`を継承する`NimbusLookAndFeel`や`GTKLookAndFeel`の場合は右寄せ
+- `RightAlign`: `LookAndFeel`に関係なく`Accelerator`を右寄せで表示する`JMenuItem`
+-- `JMenuItem#setAccelerator(...)`を呼び出さないので、`LookAndFeel`側は`Accelerator`文字列を描画しない
+--- 代わりに`getInputMap(WHEN_IN_FOCUSED_WINDOW)`と`getActionMap()`にキーバインドを自前で登録してショートカットを有効にする
+--- `JMenuBar#processKeyBinding(...)`がメニュー階層を再帰的に検索するため、`JPopupMenu`が非表示でも`WHEN_IN_FOCUSED_WINDOW`のキーバインドが機能する
+-- `paintComponent(...)`で`super.paintComponent(g)`の後に`Accelerator`文字列を右寄せで描画
+-- `getPreferredSize()`で`Accelerator`文字列の幅を加算し、`JPopupMenu`の幅を確保
+
+#en{{
+- `Default`: A normal `JMenuItem` that uses `JMenuItem#setAccelerator(...)`
+    - The alignment of the `Accelerator` text depends on the `LookAndFeel`
+        - It is left-aligned by default in `MetalLookAndFeel`, `WindowsLookAndFeel`, and so on
+        - It is right-aligned in `NimbusLookAndFeel`, `GTKLookAndFeel`, and other subclasses of `SynthLookAndFeel`
+- `RightAlign`: A `JMenuItem` that displays the `Accelerator` right-aligned regardless of the `LookAndFeel`
+    - Since `JMenuItem#setAccelerator(...)` is not called, the `LookAndFeel` does not paint the `Accelerator` text
+        - Instead, the key binding is registered manually in `getInputMap(WHEN_IN_FOCUSED_WINDOW)` and `getActionMap()` to enable the shortcut
+        - Because `JMenuBar#processKeyBinding(...)` searches the menu hierarchy recursively, a `WHEN_IN_FOCUSED_WINDOW` key binding works even while the `JPopupMenu` is not showing
+    - The `Accelerator` text is painted right-aligned in `paintComponent(...)` after `super.paintComponent(g)`
+    - `getPreferredSize()` adds the width of the `Accelerator` text to reserve the width of the `JPopupMenu`
+}}
+
+----
+- 注意点
+-- キーバインドはコンポーネント自身の`InputMap`、`ActionMap`に登録しているので、`LookAndFeel`を切り替えても(`updateUI()`は`UI`用の親マップのみ置き換えるため)削除されない
+--- このためコンストラクタで一度登録するだけでよく、`updateUI()`をオーバーライドして再登録する必要はない
+--- `JMenuItem`のコンストラクタは`accelerator`フィールドの代入前に`updateUI()`を呼び出すため、`updateUI()`内だけで登録するとショートカットが機能しない点にも注意
+-- `JMenuItem#setAccelerator(...)`を使用しないため、`JMenuItem#getAccelerator()`は`null`を返す
+--- `Action`の`Action.ACCELERATOR_KEY`などと連携する場合は別途対応が必要
+-- `NimbusLookAndFeel`は`MenuItem.acceleratorForeground`などを定義していないため、`MenuItem[Enabled].textForeground`のような`Synth`用のキーへのフォールバックが必要
+
+#en{{
+- Notes
+    - The key binding is registered in the component's own `InputMap` and `ActionMap`, so it is not removed when the `LookAndFeel` is switched (`updateUI()` only replaces the parent maps for the `UI`)
+        - Therefore it is enough to register it once in the constructor, and there is no need to override `updateUI()` to register it again
+        - Note that the constructor of `JMenuItem` calls `updateUI()` before the `accelerator` field is assigned, so registering it only inside `updateUI()` would leave the shortcut not working
+    - Since `JMenuItem#setAccelerator(...)` is not used, `JMenuItem#getAccelerator()` returns `null`
+        - Additional work is required to make it cooperate with `Action.ACCELERATOR_KEY` of an `Action`, and so on
+    - `NimbusLookAndFeel` does not define `MenuItem.acceleratorForeground` and so on, so a fallback to `Synth` keys such as `MenuItem[Enabled].textForeground` is required
+}}
+
+----
+- `SynthLookAndFeel`の場合は`MenuItem.alignAcceleratorText`で字揃えを変更可能
+-- デフォルトは`UIManager.put("MenuItem.alignAcceleratorText", Boolean.FALSE)`で右寄せ
+-- `UIManager.put("MenuItem.alignAcceleratorText", Boolean.TRUE);`などで左寄せ
+-- この設定は`MetalLookAndFeel`や`WindowsLookAndFeel`などでは効果なし
+
+#en{{
+- In the case of `SynthLookAndFeel`, the alignment can be changed with `MenuItem.alignAcceleratorText`
+    - The default is `UIManager.put("MenuItem.alignAcceleratorText", Boolean.FALSE)`, which is right-aligned
+    - `UIManager.put("MenuItem.alignAcceleratorText", Boolean.TRUE);` and so on makes it left-aligned
+    - This setting has no effect in `MetalLookAndFeel`, `WindowsLookAndFeel`, and so on
+}}
 
 #code{{
 UIManager.put("CheckBoxMenuItem.alignAcceleratorText", Boolean.FALSE);
@@ -81,93 +205,46 @@ UIManager.put("MenuItem.alignAcceleratorText", Boolean.FALSE);
 UIManager.put("RadioButtonMenuItem.alignAcceleratorText", Boolean.FALSE);
 }}
 
-- `RightAcc`
--- `BasicMenuItemUI#paintMenuItem(...)`メソッドをオーバーライドして、`JMenuItem`の`Accelerator`を左寄せではなく右寄せで表示
--- `Web Start`で実行すると`java.security.AccessControlException: access denied ("java.lang.RuntimePermission" "accessClassInPackage.sun.swing")`と例外が発生してメニューが表示されない
--- `sun.swing.MenuItemLayoutHelper`や、`sun.swing.MenuItemLayoutHelper.LayoutResult`などの内部所有の`API`を使用しているので、今後も使用できるか不明
--- `paintText(...)`、`paintCheckIcon(...)`、`paintIcon(...)`、`paintArrowIcon(...)`などの`BasicMenuItemUI`のプライベートなメソッドをほぼそのままコピーして使用している
--- `ComponentOrientation.RIGHT_TO_LEFT`が設定されて、文字列が右から左に配置される場合は考慮していない
-
 ----
-- `EastAcc`
--- `Windows 7`環境の`WindowsLookAndFeel`でのみ正常に動作？
--- `JMenuItem`に`GridBagLayout`を設定し、`c.anchor = GridBagConstraints.EAST;`で、`Accelerator`文字列を設定した`JLabel`を配置
--- 本来の`Accelerator`文字列は、`UIManager.put("MenuItem.acceleratorForeground", background);`などで背景色と同化して非表示
--- 参考: [[JMenuItemの内部にJButtonを配置する>Swing/ButtonsInMenuItem]]
-#code{{
-private static JMenuItem makeMenuItem2(JMenuItem mi) {
-  final JLabel label = new JLabel(MenuItemUIHelper.getAccText(mi, "+"));
-  label.setOpaque(true);
-  JMenuItem item = new JMenuItem(mi.getText()) {
-    @Override public void updateUI() {
-      super.updateUI();
-      if (getUI() instanceof WindowsMenuItemUI) {
-        setUI(new WindowsMenuItemUI() {
-          @Override protected void installDefaults() {
-            super.installDefaults();
-            acceleratorForeground = UIManager.getColor("MenuItem.background");
-            acceleratorSelectionForeground = acceleratorForeground;
-          }
-        });
-      }
-    }
-  };
+- `JDK 9`以降、以下の内部`API`を使用する方法は`java.desktop`モジュールからエクスポートされていないため`--add-exports java.desktop/sun.swing=ALL-UNNAMED`などを指定しないとコンパイルできない
+-- `sun.swing.MenuItemLayoutHelper`、`sun.swing.SwingUtilities2`、`com.sun.java.swing.plaf.windows.WindowsMenuItemUI`など
+-- `BasicMenuItemUI#paintMenuItem(...)`をオーバーライドして`Accelerator`を右寄せ描画する旧実装はこれらに依存していたため、上記の`paintComponent(...)`を使用する方法に変更
+-- `--add-exports java.desktop/sun.swing=ALL-UNNAMED`などを指定する回避法は、内部`API`のため将来も使用できるかは不明
 
-  GridBagConstraints c = new GridBagConstraints();
-  item.setLayout(new GridBagLayout());
-  c.gridheight = 1;
-  c.gridwidth  = 1;
-  c.gridy = 0;
-  c.gridx = 0;
-  c.insets = new Insets(0, 0, 0, 4);
-
-  c.weightx = 1d;
-  c.fill = GridBagConstraints.HORIZONTAL;
-  item.add(Box.createHorizontalGlue(), c);
-  c.gridx = 1;
-  c.fill = GridBagConstraints.NONE;
-  c.weightx = 0d;
-  c.anchor = GridBagConstraints.EAST;
-  item.add(label, c);
-
-  item.setMnemonic(mi.getMnemonic());
-  item.setAccelerator(mi.getAccelerator());
-  return item;
-}
+#en{{
+- Since `JDK 9`, the approach that uses the following internal `API` does not compile without specifying an option such as `--add-exports java.desktop/sun.swing=ALL-UNNAMED`, because they are not exported from the `java.desktop` module
+    - `sun.swing.MenuItemLayoutHelper`, `sun.swing.SwingUtilities2`, `com.sun.java.swing.plaf.windows.WindowsMenuItemUI`, and so on
+    - The previous implementation that overrode `BasicMenuItemUI#paintMenuItem(...)` to paint the `Accelerator` right-aligned depended on these, so it has been changed to the approach using `paintComponent(...)` above
+    - Since the workaround of specifying `--add-exports java.desktop/sun.swing=ALL-UNNAMED` and so on relies on internal `API`, it is unclear whether it will remain usable in the future
 }}
 
 ----
 - `JMenuItem`の`Accelerator`が`JMenuItem#setLocale(Locale.ENGLISH)`としても変化しない
 -- [https://bugs.openjdk.org/browse/JDK-6292739 Bug ID: JDK-6292739 Locale change at runtime doesn't affect text displayed for accelerator keys]
-- `JDK 1.7.0`から`Locale.getLocale()`が`Locale.JAPAN`などの場合、`KeyEvent#getKeyText(...)`で取得できる文字列が翻訳されている
+- `JDK 1.7.0`から`Locale.getDefault()`が`Locale.JAPAN`などの場合、`KeyEvent#getKeyText(...)`で取得できる文字列が翻訳されている
 -- 例: `Space`が「スペース」
-- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/KeyEvent.html#getKeyText-int- KeyEvent#getKeyText(int) (Java Platform SE 8)]では、「これらの文字列は`awt.properties`ファイルを変更することによりローカライズが可能です。」となっているが、`%JAVA_HOME%/jre/lib/rt.jar`内に`sun/awt/resources/awt.class`などの優先順位が高いクラスがあるため、`awt_ja.properties`などを作成しても読み込まれない
--- `-Xbootclasspath/p:`などで、`rt.jar`より先に以下のような`sun.awt.resources.awt_ja.class`を読み込むよう指定
-#code{{
-package sun.awt.resources;
-import java.util.ListResourceBundle;
-// ant package
-// cd target
-// "%JAVA_HOME%\bin\java" -Xbootclasspath/p:example.jar -jar example.jar
-// Class names should begin with an uppercase character
-@SuppressWarnings({"PMD.ClassNamingConventions", "checkstyle:typename"})
-public final class awt_ja extends ListResourceBundle {
-  @Override protected Object[][] getContents() {
-    System.out.println("awt_ja");
-    return new Object[][] {
-      {"AWT.space", "XXXXX"}
-    };
-  }
-}
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/KeyEvent.html#getKeyText-int- KeyEvent#getKeyText(int) (Java Platform SE 8)]では、「これらの文字列は`awt.properties`ファイルを変更することによりローカライズが可能です。」となっているが、`sun.awt.resources.awt`は`java.desktop`モジュールに含まれるため、`awt_ja.properties`などを作成しても読み込まれない
+-- `JDK 8`以前は`-Xbootclasspath/p:`で`rt.jar`より優先して`sun.awt.resources.awt_ja`を読み込ませる方法があったが、`JDK 9`以降このオプションは廃止された
+-- `JDK 9`以降は`--patch-module java.desktop=...`が必要
+
+#en{{
+- The `Accelerator` of `JMenuItem` does not change even with `JMenuItem#setLocale(Locale.ENGLISH)`
+    - [https://bugs.openjdk.org/browse/JDK-6292739 Bug ID: JDK-6292739 Locale change at runtime doesn't affect text displayed for accelerator keys]
+- Since `JDK 1.7.0`, when `Locale.getDefault()` is `Locale.JAPAN` and so on, the string obtained with `KeyEvent#getKeyText(...)` is translated
+    - For example, `Space` becomes `スペース`
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/event/KeyEvent.html#getKeyText-int- KeyEvent#getKeyText(int) (Java Platform SE 8)] says that these strings can be localized by changing the `awt.properties` file, but since `sun.awt.resources.awt` is included in the `java.desktop` module, creating `awt_ja.properties` and so on does not load it
+    - Before `JDK 8`, `-Xbootclasspath/p:` could be used to load `sun.awt.resources.awt_ja` with priority over `rt.jar`, but this option was removed in `JDK 9`
+    - `--patch-module java.desktop=...` is required in `JDK 9` and later
 }}
 
 * Reference [#reference]
-- [https://community.oracle.com/thread/1364746 Swing - Localized Accelorator Keys]
 - [[JMenuItemの内部にJButtonを配置する>Swing/ButtonsInMenuItem]]
 - [[JMenuItemのAccelerator表示を変更する>Swing/MenuItemAcceleratorFont]]
+- [https://community.oracle.com/thread/1364746 Swing - Localized Accelorator Keys]
 
 * Comment [#comment]
 #comment
 - `JMenuItem`に`GridBagLayout`を設定して右寄せする方法を追加。 -- &user(aterai); &new{2014-11-30 (日) 17:57:58};
+- 内部`API`を使用しない実装に変更し、`LookAndFeel`切り替えメニューを追加。 -- &user(aterai); &new{2026-11-11 (日) 13:51:33};
 
 #comment

@@ -2,10 +2,13 @@
 category: swing
 folder: PauseResumeSwingWorker
 title: SwingWorkerの一時停止と再開
+title-en: Pause and resume a SwingWorker
 tags: [SwingWorker, JProgressBar, JTextArea]
 author: aterai
 pubdate: 2011-07-25T14:41:32+09:00
 description: SwingWorkerで処理の一時停止と再開を行います。
+summary-ja: SwingWorkerで処理の一時停止と再開を行います。
+summary-en: Pauses and resumes a background task running in a SwingWorker.
 image: https://lh6.googleusercontent.com/-3BCjKLnQbGM/Ti0AQV5nkwI/AAAAAAAAA_s/RY75ol3pFak/s800/PauseResumeSwingWorker.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/07/pause-and-resume-swingworker.html
@@ -14,119 +17,103 @@ hreflang:
 * Summary [#summary]
 `SwingWorker`で処理の一時停止と再開を行います。
 
+#en{{
+Pauses and resumes a background task running in a `SwingWorker`.
+}}
+
 #download(https://lh6.googleusercontent.com/-3BCjKLnQbGM/Ti0AQV5nkwI/AAAAAAAAA_s/RY75ol3pFak/s800/PauseResumeSwingWorker.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class RunAction extends AbstractAction {
-  public RunAction() {
-    super("run");
+class BackgroundTask extends SwingWorker<String, Progress> {
+  // written on the EDT and read on the worker thread
+  private final AtomicBoolean paused = new AtomicBoolean();
+  private final Random random = new Random();
+
+  @Override protected String doInBackground() throws InterruptedException {
+    int current = 0;
+    int lengthOfTask = 12;
+    publishProgress(ProgressType.LOG, "Length Of Task: " + lengthOfTask);
+    publishProgress(ProgressType.LOG, "\n------------------------------\n");
+    while (current < lengthOfTask && !isCancelled()) {
+      convertFileToSomething();
+      current++;
+      publishProgress(ProgressType.TOTAL, 100 * current / lengthOfTask);
+    }
+    publishProgress(ProgressType.LOG, "\n");
+    return "Done";
   }
 
-  @Override public void actionPerformed(ActionEvent evt) {
-    JProgressBar bar1 = new JProgressBar(0, 100);
-    JProgressBar bar2 = new JProgressBar(0, 100);
-    runButton.setEnabled(false);
-    canButton.setEnabled(true);
-    pauseButton.setEnabled(true);
-    statusPanel.removeAll();
-    statusPanel.add(bar1, BorderLayout.NORTH);
-    statusPanel.add(bar2, BorderLayout.SOUTH);
-    statusPanel.revalidate();
-    worker = new SwingWorker<String, Progress>() {
-      private final Random r = new Random();
-      @Override public String doInBackground() {
-        int current = 0;
-        int lengthOfTask = 12; //filelist.size();
-        publish(new Progress(Component.LOG, "Length Of Task: " + lengthOfTask));
-        publish(new Progress(Component.LOG, "\n---------------------------\n"));
-        while (current < lengthOfTask && !isCancelled()) {
-          publish(new Progress(Component.LOG, "*"));
-          if (!bar1.isDisplayable()) {
-            return "Disposed";
-          }
-          try {
-            convertFileToSomething();
-          } catch (InterruptedException ie) {
-            return "Interrupted";
-          }
-          publish(new Progress(Component.TOTAL, 100 * current / lengthOfTask));
-          current++;
-        }
-        publish(new Progress(Component.LOG, "\n"));
-        return "Done";
+  protected void convertFileToSomething() throws InterruptedException {
+    boolean markerVisible = true;
+    int current = 0;
+    int lengthOfTask = 10 + random.nextInt(50);
+    publishProgress(ProgressType.LOG, "*");
+    while (current <= lengthOfTask && !isCancelled()) {
+      if (paused.get()) {
+        Thread.sleep(500);
+        markerVisible = !markerVisible;
+        publishProgress(ProgressType.PAUSE, markerVisible);
+        continue;
       }
-
-      private void convertFileToSomething() throws InterruptedException {
-        boolean flag = false;
-        int current = 0;
-        int lengthOfTask = 10 + r.nextInt(50);
-        while (current <= lengthOfTask && !isCancelled()) {
-          if (isPaused) {
-            try {
-              Thread.sleep(500);
-            } catch (InterruptedException ie) {
-              return;
-            }
-            publish(new Progress(Component.PAUSE, flag));
-            flag ^= true;
-            continue;
-          }
-          int iv = 100 * current / lengthOfTask;
-          Thread.sleep(20);
-          publish(new Progress(Component.FILE, iv + 1));
-          current++;
-        }
+      if (!markerVisible) {
+        // restore the marker hidden by blinking when resumed
+        markerVisible = true;
+        publishProgress(ProgressType.PAUSE, true);
       }
-
-      @Override protected void process(java.util.List<Progress> chunks) {
-        for (Progress s: chunks) {
-          switch (s.component) {
-            case TOTAL: bar1.setValue((Integer) s.value); break;
-            case FILE:  bar2.setValue((Integer) s.value); break;
-            case LOG:   area.append((String) s.value); break;
-            case PAUSE: {
-              if ((Boolean) s.value) {
-                area.append("*");
-              } else {
-                try {
-                  Document doc = area.getDocument();
-                  doc.remove(doc.getLength() - 1, 1);
-                } catch (Exception ex) {
-                  ex.printStackTrace();
-                }
-              }
-              break;
-            }
-          }
-        }
-      }
-
-      @Override public void done() {
-        // ...
-      }
-    };
-    worker.execute();
+      doSomething(100 * current / lengthOfTask);
+      current++;
+    }
   }
+
+  public boolean isPaused() {
+    return paused.get();
+  }
+
+  public void togglePaused() {
+    // only called on the EDT, so get-then-set is not a race
+    paused.set(!paused.get());
+  }
+
+  protected void doSomething(int progress) throws InterruptedException {
+    Thread.sleep(20);
+    publishProgress(ProgressType.FILE, progress);
+  }
+
+  private void publishProgress(ProgressType type, Object value) {
+    publish(new Progress(type, value));
+  }
+  // ...
 }
 
 // ...
-private boolean isPaused = false;
-class PauseAction extends AbstractAction {
-  public PauseAction() {
-    super("pause");
+pauseButton.addActionListener(e -> {
+  JButton b = (JButton) e.getSource();
+  if (Objects.nonNull(worker)) {
+    b.setText(worker.isCancelled() || worker.isPaused() ? TXT_PAUSE : TXT_RESUME);
+    worker.togglePaused();
+  } else {
+    b.setText(TXT_PAUSE);
   }
-
-  @Override public void actionPerformed(ActionEvent evt) {
-    isPaused = (worker != null && !worker.isCancelled() && !isPaused);
-    JButton b = (JButton) evt.getSource();
-    b.setText(isPaused ? "resume" : "pause");
-  }
-}
+});
 }}
 
 * Description [#description]
-上記のサンプルでは、`SwingWorker#doInBackground()`内のループで一時停止のフラグを参照し、一時停止状態の場合は本来の処理(上記のサンプルではカウントアップするだけ)を行わずに`Thread.sleep(...)`と停止中を表現するコンポーネントの更新(`JTextArea`の文字列を点滅)のみ繰り返す`SwingWorker`を使用しています。
+- `SwingWorker#doInBackground()`内のループで一時停止フラグを参照し、一時停止中は本来の処理(このサンプルではカウントアップするだけ)を行わず、`Thread.sleep(...)`と一時停止中であることを示す表示の更新のみを繰り返す
+-- 一時停止中は`500ms`ごとに`JTextArea`末尾の`*`を追加、削除して点滅させる
+-- 再開時に`*`が削除された状態であれば、元に戻してから処理を再開する
+-- 一時停止中に`cancel`ボタンをクリックすると`SwingWorker#cancel(true)`で`Thread.sleep(...)`に割り込みが発生し、処理が中断される
+- 一時停止フラグはイベントディスパッチスレッドで更新し、ワーカースレッドで参照するため、`AtomicBoolean`(または`volatile`修飾子)を使用してスレッド間で変更が確実に見えるよう設定
+- 進捗状況やログ、一時停止中の点滅などは`ProgressType`と値の組み合わせで`SwingWorker#publish(...)`し、`SwingWorker#process(...)`でまとめてイベントディスパッチスレッド上で`JProgressBar`や`JTextArea`に反映する
+
+#en{{
+- The loop in `SwingWorker#doInBackground()` checks a pause flag; while paused, it skips the actual work (which only counts up in this example) and just repeats `Thread.sleep(...)` and updates an indicator showing that the task is paused.
+-- While paused, the `*` at the end of the `JTextArea` is added and removed every `500ms` to make it blink.
+-- If the `*` has been removed when the task is resumed, it is restored before processing continues.
+-- Clicking the `cancel` button while paused interrupts `Thread.sleep(...)` via `SwingWorker#cancel(true)`, stopping the task.
+- The pause flag is updated on the Event Dispatch Thread and read on the worker thread, so an `AtomicBoolean` (or the `volatile` modifier) is used to guarantee that changes are visible across threads.
+- Progress, log messages, and the blinking pause indicator are sent via `SwingWorker#publish(...)` as pairs of a `ProgressType` and a value, and `SwingWorker#process(...)` applies them in batches to the `JProgressBar` and `JTextArea` on the Event Dispatch Thread.
+}}
 
 * Reference [#reference]
 - [[SwingWorkerを使った処理の中断と進捗状況表示>Swing/SwingWorker]]

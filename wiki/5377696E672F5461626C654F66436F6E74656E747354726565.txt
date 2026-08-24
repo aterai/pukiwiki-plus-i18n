@@ -2,10 +2,13 @@
 category: swing
 folder: TableOfContentsTree
 title: JTreeで目次を作成する
+title-en: Create a table of contents with a JTree
 tags: [JTree, DefaultTreeCellRenderer, BasicStroke]
 author: aterai
 pubdate: 2013-12-30T00:12:31+09:00
 description: JTreeのノードにリーダーとページ番号を追加表示して目次を作成します。
+summary-ja: JTreeのノードにリーダーとページ番号を追加表示して目次を作成します。
+summary-en: Creates a table of contents by displaying leaders and page numbers next to the nodes of a JTree.
 image: https://lh4.googleusercontent.com/-uecZSLw75K4/UsAxPx9ol2I/AAAAAAAAB9M/TcD_QI2Ex_Y/s800/TableOfContentsTree.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2014/01/use-jtree-as-table-of-contents.html
@@ -14,28 +17,30 @@ hreflang:
 * Summary [#summary]
 `JTree`のノードにリーダーとページ番号を追加表示して目次を作成します。
 
+#en{{
+Creates a table of contents by displaying leaders and page numbers next to the nodes of a `JTree`.
+}}
+
 #download(https://lh4.googleusercontent.com/-uecZSLw75K4/UsAxPx9ol2I/AAAAAAAAB9M/TcD_QI2Ex_Y/s800/TableOfContentsTree.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class TableOfContentsTreeCellRenderer extends DefaultTreeCellRenderer {
-  private static BasicStroke READER = new BasicStroke(
-    1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
-    1f, new float[] { 1f }, 0f);
-  private String pn;
-  private Point pnPt = new Point();
-  private int rxs, rxe, ry;
-  private boolean isSynth = false;
-  private final JPanel p = new JPanel(new BorderLayout()) {
+  public static final BasicStroke LEADER = new BasicStroke(
+      1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1f, new float[] {1f}, 0f);
+  private int pageNumber = -1;
+  private int baseline;
+  private int leaderStart;
+  // The following x coordinates are in the JTree coordinate system
+  private int leaderEnd;
+  private int rightEdge;
+  private boolean isSynth;
+  private final JPanel renderer = new JPanel(new BorderLayout()) {
     @Override protected void paintComponent(Graphics g) {
       super.paintComponent(g);
-      if (pn != null) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        g2.setColor(isSynth ? getForeground() : getTextNonSelectionColor());
-        g2.drawString(pn, pnPt.x - getX(), pnPt.y);
-        g2.setStroke(READER);
-        g2.drawLine(rxs, pnPt.y, rxe - getX(), pnPt.y);
-        g2.dispose();
+      if (pageNumber >= 0) {
+        Color color = isSynth ? getForeground() : getTextNonSelectionColor();
+        drawLeader(g, getX(), color);
       }
     }
 
@@ -46,52 +51,67 @@ class TableOfContentsTreeCellRenderer extends DefaultTreeCellRenderer {
     }
   };
 
-  public TableOfContentsTreeCellRenderer() {
-    super();
-    p.setOpaque(false);
+  // The renderer panel is placed at the node location (offsetX), so convert
+  // the x coordinates from the JTree coordinate system to the panel's one
+  private void drawLeader(Graphics g, int offsetX, Color color) {
+    String str = Integer.toString(pageNumber);
+    int right = rightEdge - offsetX;
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setColor(color);
+    g2.drawString(str, right - g2.getFontMetrics().stringWidth(str), baseline);
+    g2.setStroke(LEADER);
+    g2.drawLine(leaderStart, baseline, leaderEnd - offsetX, baseline);
+    g2.dispose();
   }
 
   @Override public void updateUI() {
     super.updateUI();
     isSynth = getUI().getClass().getName().contains("Synth");
     if (isSynth) {
-      //System.out.println("XXX: FocusBorder bug?, JDK 1.7.0, Nimbus start LnF");
+      // System.out.println("XXX: FocusBorder bug?, JDK 1.7.0, Nimbus start LnF");
       setBackgroundSelectionColor(new Color(0x0, true));
     }
   }
 
-  @Override public Component getTreeCellRendererComponent(
-      JTree tree, Object value, boolean selected, boolean expanded,
-      boolean leaf, int row, boolean hasFocus) {
-    JLabel l = (JLabel) super.getTreeCellRendererComponent(
+  @Override public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected, boolean expanded, boolean leaf, int row, boolean hasFocus) {
+    Component c = super.getTreeCellRendererComponent(
         tree, value, selected, expanded, leaf, row, hasFocus);
-    if (value instanceof DefaultMutableTreeNode) {
-      DefaultMutableTreeNode n = (DefaultMutableTreeNode) value;
-      Object o = n.getUserObject();
-      if (o instanceof TableOfContents) {
-        TableOfContents toc = (TableOfContents) o;
-        FontMetrics metrics = l.getFontMetrics(l.getFont());
-        int gap = l.getIconTextGap();
-        int h = l.getPreferredSize().height;
-        Insets ins = tree.getInsets();
+    return Optional.ofNullable(value)
+        .filter(DefaultMutableTreeNode.class::isInstance)
+        .map(DefaultMutableTreeNode.class::cast)
+        .map(DefaultMutableTreeNode::getUserObject)
+        .filter(TableOfContents.class::isInstance)
+        .map(TableOfContents.class::cast)
+        .map(toc -> {
+          pageNumber = toc.getPage();
+          return getRendererComponent(tree, c);
+        })
+        .orElseGet(() -> {
+          pageNumber = -1;
+          return c;
+        });
+  }
 
-        p.removeAll();
-        p.add(l, BorderLayout.WEST);
-        if (isSynth) p.setForeground(l.getForeground());
-
-        pn = String.format("%3d", toc.page);
-        pnPt.x = tree.getWidth() - metrics.stringWidth(pn) - gap;
-        pnPt.y = (h + metrics.getAscent()) / 2;
-
-        rxs = l.getPreferredSize().width + gap;
-        rxe = tree.getWidth() - ins.right - metrics.stringWidth("000") - gap;
-        ry  = h / 2;
-
-        return p;
-      }
+  private Component getRendererComponent(JTree tree, Component c) {
+    renderer.removeAll();
+    renderer.add(c, BorderLayout.WEST);
+    // Use the same font as the node to measure and draw the page number
+    renderer.setFont(c.getFont());
+    if (isSynth) {
+      renderer.setForeground(c.getForeground());
     }
-    pn = null;
-    return l;
+    int gap = c instanceof JLabel ? ((JLabel) c).getIconTextGap() : 0;
+    Dimension d = c.getPreferredSize();
+    d.height = tree.isFixedRowHeight() ? tree.getRowHeight() : d.height;
+    baseline = c.getBaseline(d.width, d.height);
+    leaderStart = d.width + gap;
+    // Exclude the tree insets (e.g. TitledBorder) so that the page number
+    // does not overlap the border
+    rightEdge = tree.getWidth() - tree.getInsets().right - gap;
+    int pageNumMaxWidth = c.getFontMetrics(c.getFont()).stringWidth("000");
+    leaderEnd = rightEdge - pageNumMaxWidth - gap;
+    renderer.setOpaque(false);
+    return renderer;
   }
 }
 }}
@@ -104,20 +124,42 @@ class TableOfContentsTreeCellRenderer extends DefaultTreeCellRenderer {
 --- `JTree`のノードの幅には、最初に表示された時にキャッシュされたものが使用されるため、`JTable`や`JList`のレンダラーのように`LayoutManager`を使ったセル内でのレイアウトが使用できない
 --- `JTree`をリサイズした場合、右寄せが維持できない
 --- 代わりに、ラップした`JPanel`の`paintComponent(...)`メソッドをオーバーライドして、ノードに続けてリーダー、`JTree`の右端付近にページ番号を表示
+--- ページ番号は`JTree`の内余白(`TitledBorder`など)を除いた右端に右寄せで描画
 -- ページ番号などをクリックしてノードを展開可能
 -- `JTree`に十分な幅がなく、ノードとページ番号が重なる場合などは考慮していない
 - 右: `JTree#paintComponent(...)`
 -- `JTree#paintComponent(...)`をオーバーライドし、ノードとは別にリーダーとページ番号を直接`JTree`上に描画
--- `JTree#getRowBounds(int)`で取得したノードのセル領域が表示中の場合だけ処理を行う
+-- `JTree#getClosestRowForLocation(...)`で表示領域の先頭行と末尾行を取得し、その範囲内で`JTree#getRowBounds(int)`で取得したノードのセル領域が表示中の場合だけ処理を行う
 -- ページ番号などをクリックしてもノードを展開しない
 -- `JTree`に十分なサイズがなく、ノードとページ番号が重なる場合などは考慮していない
 
+#en{{
+- Left: `TreeCellRenderer`
+    - Overrides `DefaultTreeCellRenderer` and wraps the `JLabel` used for the default rendering in a `JPanel` that is wider than the `JTree`
+        - Overrides `JTree#getScrollableTracksViewportWidth()` to always return `true` so that the scroll bar is not displayed
+        - Reference: [https://community.oracle.com/thread/1357473 JTree cell width question | Oracle Forums]
+        - The width of a `JTree` node is cached when the node is first displayed, so, unlike the renderers of `JTable` and `JList`, a `LayoutManager` cannot be used to lay out components within the cell
+        - Right alignment cannot be maintained when the `JTree` is resized
+        - Instead, the `paintComponent(...)` method of the wrapping `JPanel` is overridden to draw the leader after the node and the page number near the right edge of the `JTree`
+        - The page number is right-aligned to the right edge of the `JTree` excluding its insets (`TitledBorder`, etc.)
+    - Nodes can be expanded by clicking the page number and so on
+    - Cases in which the `JTree` is not wide enough and the node overlaps the page number are not considered
+- Right: `JTree#paintComponent(...)`
+    - Overrides `JTree#paintComponent(...)` to draw the leaders and page numbers directly on the `JTree`, separately from the nodes
+    - Gets the first and last rows of the visible area with `JTree#getClosestRowForLocation(...)`, and within that range processes a node only if its cell area obtained with `JTree#getRowBounds(int)` is visible
+    - Clicking the page number and so on does not expand the node
+    - Cases in which the `JTree` is not large enough and the node overlaps the page number are not considered
+}}
+
 #code{{
-JTree tree2 = new JTree(makeModel()) {
-  private boolean isSynth = false;
-  private final BasicStroke reader = new BasicStroke(
-    1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
-    1f, new float[] { 1f }, 0f);
+class TableOfContentsTree extends JTree {
+  protected static final BasicStroke LEADER = new BasicStroke(
+      1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1f, new float[] {1f}, 0f);
+  private boolean isSynth;
+
+  protected TableOfContentsTree(TreeModel model) {
+    super(model);
+  }
 
   @Override public void updateUI() {
     super.updateUI();
@@ -125,84 +167,72 @@ JTree tree2 = new JTree(makeModel()) {
     isSynth = getUI().getClass().getName().contains("Synth");
   }
 
-  private Rectangle getVisibleRowsRect() {
-    Insets i = getInsets();
-    Rectangle visRect = getVisibleRect();
-    if (visRect.x == 0 && visRect.y == 0 && visRect.width == 0 &&
-        visRect.height == 0 && getVisibleRowCount() > 0) {
-      // The tree doesn't have a valid bounds yet. Calculate
-      // based on visible row count.
-      visRect.width = 1;
-      visRect.height = getRowHeight() * getVisibleRowCount();
-    } else {
-      visRect.x -= i.left;
-      visRect.y -= i.top;
-    }
-    // we should consider a non-visible area above
-    Component component = SwingUtilities.getUnwrappedParent(this);
-    if (component instanceof JViewport) {
-      component = component.getParent();
-      if (component instanceof JScrollPane) {
-        JScrollPane pane = (JScrollPane) component;
-        JScrollBar bar = pane.getHorizontalScrollBar();
-        if (bar != null && bar.isVisible()) {
-          int height = bar.getHeight();
-          visRect.y -= height;
-          visRect.height += height;
-        }
-      }
-    }
-    return visRect;
-  }
-
   @Override protected void paintComponent(Graphics g) {
+    // Clear the whole area, since the leaders and page numbers are drawn
+    // outside the node bounds
     g.setColor(getBackground());
     g.fillRect(0, 0, getWidth(), getHeight());
     super.paintComponent(g);
+    Rectangle rect = getVisibleRect();
+    // Only the rows within the visible area need to be painted
+    int firstRow = getClosestRowForLocation(rect.x, rect.y);
+    int lastRow = getClosestRowForLocation(rect.x, rect.y + rect.height - 1);
+    if (firstRow < 0) {
+      return;
+    }
     Graphics2D g2 = (Graphics2D) g.create();
-    FontMetrics fm = g.getFontMetrics();
-    int pnmaxWidth = fm.stringWidth("000");
-    Insets ins   = getInsets();
-    Rectangle rect = getVisibleRowsRect();
-    for (int i = 0; i < getRowCount(); i++) {
+    int pageNumMaxWidth = g2.getFontMetrics().stringWidth("000");
+    int maxX = (int) SwingUtilities.calculateInnerArea(this, null).getMaxX();
+    for (int i = firstRow; i <= lastRow; i++) {
       Rectangle r = getRowBounds(i);
       if (rect.intersects(r)) {
-        TreePath path = getPathForRow(i);
-        if (isSynth && isRowSelected(i)) {
-          TreeCellRenderer tcr = getCellRenderer();
-          if (tcr instanceof DefaultTreeCellRenderer) {
-            DefaultTreeCellRenderer renderer = (DefaultTreeCellRenderer) tcr;
-            g2.setColor(renderer.getTextSelectionColor());
-          }
-        } else {
-          g2.setColor(getForeground());
-        }
-        DefaultMutableTreeNode node =
-          (DefaultMutableTreeNode) path.getLastPathComponent();
-        Object o = node.getUserObject();
-        if (o instanceof TableOfContents) {
-          TableOfContents toc = (TableOfContents) o;
-          String pn = "" + toc.page;
-          int x = getWidth() - 1 - fm.stringWidth(pn) - ins.right;
-          int y = r.y + (r.height + fm.getAscent()) / 2;
-          g2.drawString(pn, x, y);
-
-          int gap = 5;
-          int x2  = getWidth() - 1 - pnmaxWidth - ins.right;
-          Stroke s = g2.getStroke();
-          g2.setStroke(reader);
-          g2.drawLine(r.x + r.width + gap, y, x2 - gap, y);
-          g2.setStroke(s);
-        }
+        drawLeader(g2, pageNumMaxWidth, maxX, r, i);
       }
     }
     g2.dispose();
   }
-};
+
+  private void drawLeader(Graphics2D g2, int pageNumMaxWidth, int maxX, Rectangle r, int row) {
+    Object node = getPathForRow(row).getLastPathComponent();
+    Object o = node instanceof DefaultMutableTreeNode
+        ? ((DefaultMutableTreeNode) node).getUserObject() : null;
+    TreeCellRenderer tcr = getCellRenderer();
+    if (o instanceof TableOfContents && tcr instanceof Component) {
+      String pageNumber = Integer.toString(((TableOfContents) o).getPage());
+      g2.setPaint(getPageNumberColor(row, tcr));
+
+      int x1 = maxX - g2.getFontMetrics().stringWidth(pageNumber);
+      // int y = (int) (.5 + r.y + (r.height + fm.getAscent()) * .5);
+      int y = r.y + ((Component) tcr).getBaseline(r.width, r.height);
+      g2.drawString(pageNumber, x1, y);
+
+      int gap = 5;
+      int x2 = maxX - pageNumMaxWidth;
+      Stroke s = g2.getStroke();
+      g2.setStroke(LEADER);
+      g2.drawLine(r.x + r.width + gap, y, x2 - gap, y);
+      g2.setStroke(s);
+    }
+  }
+
+  private Paint getPageNumberColor(int row, TreeCellRenderer renderer) {
+    Paint paint;
+    if (isSynth && isRowSelected(row) && renderer instanceof DefaultTreeCellRenderer) {
+      paint = ((DefaultTreeCellRenderer) renderer).getTextSelectionColor();
+    } else {
+      paint = getForeground();
+    }
+    return paint;
+  }
+}
 }}
 
 ----
 - `NimbusLookAndFeel`等の場合、ノード選択時にリーダーとページ番号の文字色を変更するよう設定
+
+#en{{
+- In `NimbusLookAndFeel` and others, the text color of the leader and page number is changed when the node is selected
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1357473 JTree cell width question | Oracle Forums]

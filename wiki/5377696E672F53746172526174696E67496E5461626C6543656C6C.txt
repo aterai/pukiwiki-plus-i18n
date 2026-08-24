@@ -1,0 +1,228 @@
+---
+category: swing
+folder: StarRatingInTableCell
+title: JTableのセルで5段階評価の★を表示、編集する
+title-en: Display and edit a five-star rating in JTable cells
+tags: [JTable, TableCellRenderer, TableCellEditor, Path2D, Icon]
+author: aterai
+pubdate: 2026-12-21T01:32:43+09:00
+description: JTableのセルレンダラーでPath2Dで作成した星型図形を使用して小数点付きの5段階評価を描画し、セルエディタで星型アイコンをクリックして評価を変更します。
+summary-ja: JTableのセルレンダラーでPath2Dで作成した星型図形を使用して小数点付きの5段階評価を描画し、セルエディタで星型アイコンをクリックして評価を変更します。
+summary-en: Draws a fractional five-star rating with star shapes created by Path2D in a JTable cell renderer, and changes the rating by clicking the star icons in a cell editor.
+image: https://drive.google.com/uc?id=1d5igmayCJmocnLABwwSLDQmWGy321b_q
+---
+* Summary [#summary]
+`JTable`のセルレンダラーで`Path2D`で作成した星型図形を使用して小数点付きの`5`段階評価を描画し、セルエディタで星型アイコンをクリックして評価を変更します。
+
+#en{{
+Draws a fractional five-star rating with star shapes created by `Path2D` in a `JTable` cell renderer, and changes the rating by clicking the star icons in a cell editor.
+}}
+
+#download(https://drive.google.com/uc?id=1d5igmayCJmocnLABwwSLDQmWGy321b_q)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+final class StarShape {
+  public static final int VERTEX_COUNT = 5;
+
+  private StarShape() {
+    /* Singleton */
+  }
+
+  /**
+   * Returns a star whose center is (cx, cy) and whose first outer vertex points up.
+   * The inner radius is half the outer radius, as in the GeneralPath example.
+   */
+  public static Shape create(double cx, double cy, double outerRadius) {
+    double innerRadius = outerRadius / 2d;
+    double step = Math.PI / VERTEX_COUNT;
+    // start at -PI / 2 instead of rotating the path with an AffineTransform afterward
+    double start = -Math.PI / 2d;
+    Path2D path = new Path2D.Double();
+    path.moveTo(cx, cy - outerRadius);
+    for (int i = 1; i < VERTEX_COUNT * 2; i++) {
+      // odd indices are the inner (concave) vertices
+      double r = i % 2 == 0 ? outerRadius : innerRadius;
+      double angle = start + step * i;
+      path.lineTo(cx + r * Math.cos(angle), cy + r * Math.sin(angle));
+    }
+    path.closePath();
+    return path;
+  }
+}
+
+class FiveStarRatingRenderer extends JComponent implements TableCellRenderer {
+  private static final Color STAR_COLOR = new Color(0xFF_4F_00);
+  private static final int GAP = 2;
+  private double rating;
+
+  @Override public Component getTableCellRendererComponent(
+      JTable table, Object value, boolean isSelected, boolean hasFocus,
+      int row, int column) {
+    rating = value instanceof Number ? ((Number) value).doubleValue() : 0d;
+    rating = Math.max(0d, Math.min(RatingBar.MAX, rating));
+    setFont(table.getFont());
+    setBackground(
+      isSelected ? table.getSelectionBackground() : table.getBackground());
+    setForeground(
+      isSelected ? table.getSelectionForeground() : table.getForeground());
+    setToolTipText(String.format("%.2f", rating));
+    return this;
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(getBackground());
+    g2.fillRect(0, 0, getWidth(), getHeight());
+    g2.setRenderingHint(
+      RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+    double radius = StarIcons.SIZE / 2d - .5;
+    double pitch = StarIcons.SIZE + GAP;
+    double cx = 4d + StarIcons.SIZE / 2d;
+    double cy = getHeight() / 2d;
+    Path2D stars = new Path2D.Double();
+    for (int i = 0; i < RatingBar.MAX; i++) {
+      stars.append(StarShape.create(cx + pitch * i, cy, radius), false);
+    }
+
+    // A pentagram is narrower than its circumscribed circle,
+    // so the fill width is measured from the visual bounds of a single star
+    Rectangle2D r = StarShape.create(cx, cy, radius).getBounds2D();
+    double fillWidth = getFillWidth(r.getWidth(), pitch);
+    Rectangle2D clip = new Rectangle2D.Double(
+        r.getX(), r.getY(), fillWidth, r.getHeight());
+    g2.setPaint(STAR_COLOR);
+    Shape oldClip = g2.getClip();
+    g2.clip(clip);
+    g2.fill(stars);
+    g2.setClip(oldClip);
+
+    g2.setPaint(Color.LIGHT_GRAY);
+    g2.draw(stars);
+
+    // numeric value on the right side of the stars
+    paintValue(
+      g2, (float) (r.getX() + pitch * (RatingBar.MAX - 1) + r.getWidth() + 6d));
+    g2.dispose();
+  }
+
+  /**
+   * Returns the width to be filled, measured from the left edge of the first star:
+   * whole stars (pitch) for the integer part,
+   * and a fraction of the star width for the decimal part.
+   */
+  private double getFillWidth(double starWidth, double pitch) {
+    int ip = (int) rating;
+    return pitch * ip + starWidth * (rating - ip);
+  }
+
+  private void paintValue(Graphics2D g2, float x) {
+    g2.setPaint(getForeground());
+    g2.setFont(getFont());
+    FontMetrics fm = g2.getFontMetrics();
+    float y = (getHeight() + fm.getAscent() - fm.getDescent()) / 2f;
+    g2.drawString(String.format("%.1f", rating), x, y);
+  }
+}
+
+class RatingEditor extends AbstractCellEditor implements TableCellEditor {
+  private final RatingBar editor;
+  private int prev;
+
+  protected RatingEditor(StarIcons stars, int gap) {
+    super();
+    editor = new RatingBar(stars, gap);
+    editor.setOpaque(true);
+    editor.addMouseListener(new MouseAdapter() {
+      @Override public void mouseReleased(MouseEvent e) {
+        int lv = editor.getLevelAt(e.getPoint());
+        boolean inside = editor.contains(e.getPoint());
+        if (SwingUtilities.isLeftMouseButton(e) && inside && lv > 0) {
+          editor.setLevel(lv == prev ? 0 : lv);
+          stopCellEditing();
+        } else {
+          cancelCellEditing();
+        }
+      }
+    });
+  }
+
+  @Override public Component getTableCellEditorComponent(
+      JTable table, Object value, boolean isSelected, int row, int column) {
+    prev = value instanceof Integer ? (Integer) value : 0;
+    editor.setLevel(prev);
+    editor.setRolloverLevel(-1);
+    editor.setBackground(table.getSelectionBackground());
+    return editor;
+  }
+
+  @Override public Object getCellEditorValue() {
+    return editor.getLevel();
+  }
+
+  // start editing only by left mouse click (F2 and typing keys are ignored)
+  @Override public boolean isCellEditable(EventObject e) {
+    return e instanceof MouseEvent && SwingUtilities.isLeftMouseButton((MouseEvent) e)
+        && ((MouseEvent) e).getID() == MouseEvent.MOUSE_PRESSED;
+  }
+}
+}}
+
+* Description [#description]
+上記のサンプルでは、[[GlyphVectorで作成した5段階評価の結果をラベルに描画する>Swing/FiveStarRatingLabel]]と[[RGBImageFilterでアイコンの色調を変更>Swing/RatingLabel]]の評価用コンポーネントを、`JTable`のセルレンダラーとセルエディタに適用しています。
+星はフォントの文字★や画像ではなく、[[GeneralPathなどで星型図形を作成する>Swing/GeneralPath]]の外周と内周の半径を指定する星型図形(内周の半径は外周の半径の半分)を`Path2D`で作成して描画しています。
+
+- `StarShape`
+-- 中心座標と外周の半径を指定し、外周と内周の頂点を`π/5`ずつ回転しながら交互に結んで星型図形を作成
+-- 開始角度を`-π/2`にして最初の頂点を上向きにするので、作成後に`AffineTransform`で回転する必要はない
+- `Average`列: `FiveStarRatingRenderer`(読み取り専用)
+-- `JComponent`を継承して`TableCellRenderer`を実装し、`Double`の評価値を小数点付きで描画
+-- `StarShape`で作成した`5`つの星型図形を`Path2D#append(...)`で`1`つの図形にまとめ、評価値の幅の矩形で`Clip`した領域のみ塗りつぶす
+-- 評価値の整数部の幅は星の間隔×整数部、小数部の幅は`1`つの星型図形の`Shape#getBounds2D()#getWidth()`に小数部を掛けて計算
+--- 正五芒星の横幅は外接円の直径より狭いので、アイコンサイズではなく図形の実際の幅を使用する
+-- 塗りつぶし後に`Color.LIGHT_GRAY`で星型図形のアウトラインを描画し、右側に評価値を描画
+-- 塗りつぶしの幅は星の横幅に比例するが、星の左右の先端は細いため面積は比例せず、`0.4`のような小数部では塗りつぶし領域が見た目では少なめになる
+- `Your rating`列: `RatingBar`(`Integer`の評価値を編集)
+-- `StarShape`で作成した星型図形を描画する`StarIcon`を、灰色のデフォルトと評価レベルごとに明るくなる黄色の`5`つ作成して`StarIcons`にまとめ、セルレンダラーとセルエディタで共有
+--- アウトラインがアイコンの端で切れないよう、外周の半径をアイコンサイズの半分より`0.5px`小さくしている
+-- `5`つの`JLabel`を並べるのではなく、子コンポーネントを持たない`1`つの`JComponent`に`5`つのアイコンを描画
+--- `JTable`は編集を開始したマウスイベントをセルエディタのコンポーネントに転送するので、子コンポーネントがない方がクリック位置から評価レベルを取得しやすい
+-- `RatingEditor#isCellEditable(...)`で左クリックの`MOUSE_PRESSED`の場合のみ編集を開始し、`F2`キーや文字キー入力による編集開始は無効化
+-- 転送された`mouseReleased`で評価レベルを確定し、現在と同じレベルをクリックした場合は評価を`0`に戻す、セル外でマウスを離した場合は編集をキャンセル
+-- `RolloverHandler`で`JTable`上のマウス位置をクライアントプロパティに保存し、`RatingRenderer`は編集を開始せずにマウスカーソル位置までのアイコンをロールオーバー表示
+-- `JTable`にフォーカスがある場合、数字キー`0`〜`5`で選択行の評価を直接変更可能
+
+#en{{
+In the above sample, the rating components of [[GlyphVectorで作成した5段階評価の結果をラベルに描画する>Swing/FiveStarRatingLabel]] and [[RGBImageFilterでアイコンの色調を変更>Swing/RatingLabel]] are applied to the cell renderer and the cell editor of a `JTable`.
+Instead of the ★ character of a font or an image, the stars are drawn with the star shape of [[GeneralPathなどで星型図形を作成する>Swing/GeneralPath]] that specifies the outer and inner radii (the inner radius is half the outer radius), created with `Path2D`.
+
+- `StarShape`
+    - Creates a star shape from the center coordinates and the outer radius by alternately connecting the outer and inner vertices while rotating by `π/5`
+    - The start angle is `-π/2` so that the first vertex points up, so there is no need to rotate the shape with an `AffineTransform` afterward
+- `Average` column: `FiveStarRatingRenderer` (read-only)
+    - Extends `JComponent` and implements `TableCellRenderer` to draw a `Double` rating value with its fractional part
+    - Combines the five star shapes created by `StarShape` into a single shape with `Path2D#append(...)`, and fills it only inside a rectangle `Clip` whose width corresponds to the rating value
+    - The width of the integer part is the star pitch times the integer part, and the width of the fractional part is computed by multiplying `Shape#getBounds2D()#getWidth()` of a single star shape by the fractional part
+        - The width of a regular pentagram is narrower than the diameter of its circumscribed circle, so the actual width of the shape is used instead of the icon size
+    - After filling, the outline of the star shapes is drawn with `Color.LIGHT_GRAY`, and the rating value is drawn on the right side
+    - The filled width is proportional to the width of a star, but the left and right points of a star are thin, so the filled area is not proportional; for a fractional part such as `0.4`, the filled region looks smaller than expected
+- `Your rating` column: `RatingBar` (edits an `Integer` rating value)
+    - `StarIcons` holds `StarIcon`s that paint the star shape created by `StarShape`: a gray default icon and five yellow icons that get brighter as the level goes up, and they are shared by the cell renderer and the cell editor
+        - The outer radius is `0.5px` smaller than half the icon size so that the outline is not clipped at the icon edges
+    - Instead of placing five `JLabel`s, a single `JComponent` with no child components paints the five icons
+        - `JTable` forwards the mouse event that started editing to the cell editor component, so without child components it is easier to get the rating level from the clicked position
+    - `RatingEditor#isCellEditable(...)` starts editing only on a left-button `MOUSE_PRESSED`, and disables starting edit with the `F2` key or typing keys
+    - The forwarded `mouseReleased` commits the rating level; clicking the current level again resets the rating to `0`, and releasing the mouse outside the cell cancels editing
+    - `RolloverHandler` stores the mouse location over the `JTable` as a client property, and `RatingRenderer` shows the icons up to the mouse cursor as a rollover preview without starting edit
+    - While the `JTable` has focus, the number keys `0` to `5` directly change the rating of the selected row
+}}
+
+* Reference [#reference]
+- [[GlyphVectorで作成した5段階評価の結果をラベルに描画する>Swing/FiveStarRatingLabel]]
+- [[RGBImageFilterでアイコンの色調を変更>Swing/RatingLabel]]
+- [[GeneralPathなどで星型図形を作成する>Swing/GeneralPath]]
+
+* Comment [#comment]
+#comment
+#comment

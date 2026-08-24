@@ -2,71 +2,96 @@
 category: swing
 folder: OutlineDragStroke
 title: JInternalFrameのリサイズ中に表示されるアウトラインを点線に変更する
+title-en: Change the outline displayed during JInternalFrame resizing to a dotted line
 tags: [JInternalFrame, DesktopManager, JDesktopPane, JLayer]
 author: aterai
 pubdate: 2022-01-31T01:00:12+09:00
 description: JInternalFrameのリサイズ中に表示されるアウトラインを色反転の直線から点線に変更してJLayer上に描画します。
+summary-ja: JInternalFrameのリサイズ中に表示されるアウトラインを色反転の直線から点線に変更してJLayer上に描画します。
+summary-en: The outline displayed while resizing a JInternalFrame is changed from a color-inverted straight line to a dotted line and painted on a JLayer.
 image: https://drive.google.com/uc?id=1Y3cl7vxAZV2wJi_LJTA_1ove7_kicMum
 ---
 * Summary [#summary]
 `JInternalFrame`のリサイズ中に表示されるアウトラインを色反転の直線から点線に変更して`JLayer`上に描画します。
 
+#en{{
+The outline displayed while resizing a `JInternalFrame` is changed from a color-inverted (XOR) straight line to a dotted line and painted on a `JLayer`.
+}}
+
 #download(https://drive.google.com/uc?id=1Y3cl7vxAZV2wJi_LJTA_1ove7_kicMum)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-Rectangle rubberBand = new Rectangle();
-JDesktopPane desktop = new JDesktopPane();
-desktop.setDesktopManager(new DefaultDesktopManager() {
-  @Override public void beginResizingFrame(JComponent f, int direction) {
-    desktop.setDragMode(JDesktopPane.OUTLINE_DRAG_MODE);
-    super.beginResizingFrame(f, direction);
+class OutlineResizeDesktopManager extends DefaultDesktopManager {
+  private final Rectangle rubberBand;
+
+  protected OutlineResizeDesktopManager(Rectangle rubberBand) {
+    super();
+    this.rubberBand = rubberBand;
   }
 
   @Override public void resizeFrame(JComponent f, int newX, int newY, int newWidth, int newHeight) {
-    if (desktop.getDragMode() == JDesktopPane.OUTLINE_DRAG_MODE) {
-      super.resizeFrame(f, newX, newY, 0, 0);
-      rubberBand.setBounds(newX, newY, newWidth, newHeight);
-      desktop.repaint();
-    } else {
-      super.resizeFrame(f, newX, newY, newWidth, newHeight);
-    }
+    // Do not call super.resizeFrame(...): the frame keeps its bounds while resizing,
+    // and only the rubber band is updated and painted by the LayerUI.
+    repaintRubberBand(f);
+    rubberBand.setBounds(newX, newY, newWidth, newHeight);
+    repaintRubberBand(f);
   }
 
   @Override public void endResizingFrame(JComponent f) {
-    desktop.setDragMode(JDesktopPane.LIVE_DRAG_MODE);
     if (!rubberBand.isEmpty()) {
-      super.resizeFrame(f, rubberBand.x, rubberBand.y, rubberBand.width, rubberBand.height);
+      repaintRubberBand(f);
+      setBoundsForFrame(f, rubberBand.x, rubberBand.y, rubberBand.width, rubberBand.height);
       rubberBand.setBounds(0, 0, 0, 0);
     }
     super.endResizingFrame(f);
   }
-});
+
+  private void repaintRubberBand(JComponent f) {
+    Container parent = f.getParent();
+    if (parent != null && !rubberBand.isEmpty()) {
+      // Graphics2D#draw(Rectangle) paints one pixel beyond the width and height
+      parent.repaint(rubberBand.x, rubberBand.y, rubberBand.width + 1, rubberBand.height + 1);
+    }
+  }
+}
+
+// ...
+Rectangle rubberBand = new Rectangle();
+JDesktopPane desktop = new JDesktopPane();
+desktop.setDesktopManager(new OutlineResizeDesktopManager(rubberBand));
 add(new JLayer<>(desktop, new LayerUI<JDesktopPane>() {
   @Override public void paint(Graphics g, JComponent c) {
     super.paint(g, c);
-    if (c instanceof JLayer) {
-      JDesktopPane desktop = (JDesktopPane) ((JLayer<?>) c).getView();
-      if (desktop.getDragMode() == JDesktopPane.OUTLINE_DRAG_MODE) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        g2.setPaint(Color.GRAY);
-        g2.setStroke(makeDotStroke());
-        g2.draw(rubberBand);
-        g2.dispose();
-      }
+    if (!rubberBand.isEmpty()) {
+      Graphics2D g2 = (Graphics2D) g.create();
+      g2.setPaint(Color.GRAY);
+      g2.setStroke(makeDotStroke());
+      g2.draw(rubberBand);
+      g2.dispose();
     }
   }
 }));
 }}
 
 * Description [#description]
-- `DefaultDesktopManager#beginResizingFrame(...)`をオーバーライドして`JInternalFrame`のリサイズが開始されたらドラッグスタイルを`JDesktopPane.OUTLINE_DRAG_MODE`に変更
-- `DefaultDesktopManager#resizeFrame(...)`をオーバーライドしてデフォルトのリサイズアウトラインを幅高さ`0`に変更して非表示化
--- 別途`JLayer`でアウトラインを描画するため、アウトラインの位置とサイズを`Rectangle`に記憶して`JDesktopPane#repaint()`を実行
--- `LayerUI#paint(...)`をオーバーライドして点線で上記の`Rectangle`を描画
--- `DefaultDesktopManager#resizeFrame(...)`内でアウトラインは描画されているので`JLayer`を使用せずにここで描画も実行したいが、`Graphics g = JComponent.safelyGetGraphics(desktopPane)`などのメソッドがパッケージプライベートなので使用できない
-- `DefaultDesktopManager#beginResizingFrame(...)`をオーバーライドしてドラッグスタイルを`JDesktopPane.LIVE_DRAG_MODE`に戻す
--- 記憶した`Rectangle`に`JInternalFrame`をリサイズするため最後に一回`super.resizeFrame(f, rubberBand.x, rubberBand.y, rubberBand.width, rubberBand.height)`を実行する必要がある
+- `DefaultDesktopManager#resizeFrame(...)`をオーバーライドして`super.resizeFrame(...)`を呼び出さずにリサイズ中の`JInternalFrame`の位置とサイズを変更しないよう設定
+-- `JDesktopPane.OUTLINE_DRAG_MODE`でのデフォルトアウトラインは`DefaultDesktopManager#resizeFrame(...)`内で色反転(`XOR`モード)の直線で描画されるが、このメソッドを呼び出さないのでこのアウトラインも表示されない
+-- 代わりにアウトラインの位置とサイズを`Rectangle`に記憶し、変更前後のアウトライン領域のみ`JDesktopPane#repaint(...)`で再描画する
+-- `DefaultDesktopManager#resizeFrame(...)`内でアウトラインを描画しているようにここで点線の描画も実行したいが、`Graphics g = JComponent.safelyGetGraphics(desktopPane)`などのメソッドがパッケージプライベートなので使用できない
+- `LayerUI#paint(...)`をオーバーライドして上記の`Rectangle`が空でなければ点線で描画
+- `DefaultDesktopManager#endResizingFrame(...)`をオーバーライドして記憶した`Rectangle`の位置とサイズで`DefaultDesktopManager#setBoundsForFrame(...)`を実行して`JInternalFrame`をリサイズし、`Rectangle`をクリアしてアウトラインを非表示にする
+-- リサイズ中は`DefaultDesktopManager#resizeFrame(...)`を呼び出していないので`DefaultDesktopManager#endResizingFrame(...)`内でのアウトライン位置へのリサイズは実行されない
+
+#en{{
+- Override `DefaultDesktopManager#resizeFrame(...)` without calling `super.resizeFrame(...)`, so that the location and size of the `JInternalFrame` are not changed while it is being resized
+    - In `JDesktopPane.OUTLINE_DRAG_MODE`, the default outline is drawn as a color-inverted (`XOR` mode) straight line inside `DefaultDesktopManager#resizeFrame(...)`, but since this method is not called, that outline is not displayed either
+    - Instead, the location and size of the outline are stored in a `Rectangle`, and only the outline areas before and after the change are repainted with `JDesktopPane#repaint(...)`
+    - It would be preferable to draw the dotted line right here, just as `DefaultDesktopManager#resizeFrame(...)` draws its outline, but methods such as `Graphics g = JComponent.safelyGetGraphics(desktopPane)` are package-private and cannot be used
+- Override `LayerUI#paint(...)` to draw the above `Rectangle` with a dotted line if it is not empty
+- Override `DefaultDesktopManager#endResizingFrame(...)` to resize the `JInternalFrame` to the stored `Rectangle` with `DefaultDesktopManager#setBoundsForFrame(...)`, then clear the `Rectangle` to hide the outline
+    - Since `DefaultDesktopManager#resizeFrame(...)` is not called during resizing, `DefaultDesktopManager#endResizingFrame(...)` does not resize the frame to its own outline bounds
+}}
 
 * Reference [#reference]
 - [[JInternalFrameがマウスドラッグで移動中はそのフレームを半透明に変更する>Swing/DragInternalFrameTranslucency]]

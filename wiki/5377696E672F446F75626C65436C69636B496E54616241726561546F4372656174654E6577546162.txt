@@ -2,14 +2,21 @@
 category: swing
 folder: DoubleClickInTabAreaToCreateNewTab
 title: JTabbedPaneのタブエリアをダブルクリックして新規タブを作成する
+title-en: Create a new tab by double-clicking the tab area of a JTabbedPane
 tags: [JTabbedPane, MouseListener, ActionMap]
 author: aterai
 pubdate: 2024-06-17T01:40:53+09:00
 description: JTabbedPaneのタブエリアをマウスの左ボタンでダブルクリックして新規タブを作成します。
+summary-ja: JTabbedPaneのタブエリアをマウスの左ボタンでダブルクリックして新規タブを作成します。
+summary-en: Creates a new tab when the tab area of a JTabbedPane is double-clicked with the left mouse button.
 image: https://drive.google.com/uc?id=11tTBEcjuqdSfXjTvNvg2Z5SVquiKtX_J
 ---
 * Summary [#summary]
 `JTabbedPane`のタブエリアをマウスの左ボタンでダブルクリックして新規タブを作成します。
+
+#en{{
+Creates a new tab when the tab area of a `JTabbedPane` is double-clicked with the left mouse button.
+}}
 
 #download(https://drive.google.com/uc?id=11tTBEcjuqdSfXjTvNvg2Z5SVquiKtX_J)
 
@@ -20,9 +27,9 @@ tabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
 Action addAction = new AbstractAction() {
   @Override public void actionPerformed(ActionEvent e) {
     JTabbedPane tabs = (JTabbedPane) e.getSource();
-    int cnt = tabs.getTabCount();
-    tabs.addTab("Untitled-" + cnt, new JScrollPane(new JTextArea()));
-    tabs.setSelectedIndex(cnt);
+    int count = tabs.getTabCount();
+    tabs.addTab("Untitled-" + count, new JScrollPane(new JTextArea()));
+    tabs.setSelectedIndex(count);
   }
 };
 InputMap im = tabbedPane.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
@@ -32,36 +39,97 @@ addAction.putValue(Action.ACTION_COMMAND_KEY, addKey);
 im.put(KeyStroke.getKeyStroke("ctrl N"), addKey);
 am.put(addKey, addAction);
 
+// ...
 tabbedPane.addMouseListener(new MouseAdapter() {
   @Override public void mouseClicked(MouseEvent e) {
-    boolean leftButton = e.getButton() == MouseEvent.BUTTON1;
+    boolean leftButton = SwingUtilities.isLeftMouseButton(e);
     boolean doubleClick = e.getClickCount() >= 2;
-    JTabbedPane tabs = (JTabbedPane) e.getComponent();
-    int idx = tabs.indexAtLocation(e.getX(), e.getY());
-    Rectangle r = getTabAreaBounds(tabs);
-    if (leftButton && doubleClick && idx < 0 && r.contains(e.getPoint())) {
-      Optional.ofNullable(tabs.getActionMap().get(addKey)).ifPresent(a -> {
-        ActionEvent ae = new ActionEvent(
-            tabs, ActionEvent.ACTION_PERFORMED, addKey);
-        a.actionPerformed(ae);
-      });
+    if (leftButton && doubleClick) {
+      JTabbedPane tabs = (JTabbedPane) e.getComponent();
+      boolean onTab = tabs.indexAtLocation(e.getX(), e.getY()) >= 0;
+      if (!onTab && getTabAreaBounds(tabs).contains(e.getPoint())) {
+        performTabAction(tabs, addKey);
+      }
     }
   }
 });
+
+// ...
+/* default */ static void performTabAction(JTabbedPane tabs, String key) {
+  Optional.ofNullable(tabs.getActionMap().get(key)).ifPresent(a -> {
+    ActionEvent ae = new ActionEvent(tabs, ActionEvent.ACTION_PERFORMED, key);
+    a.actionPerformed(ae);
+  });
+}
+
+private static Rectangle getTabAreaBounds(JTabbedPane tabbedPane) {
+  Rectangle r = SwingUtilities.calculateInnerArea(tabbedPane, null);
+  Component content = tabbedPane.getSelectedComponent();
+  // If there are no tabs, the entire area is treated as the tab area
+  if (content != null) {
+    Rectangle cr = content.getBounds();
+    // tabAreaInsets is defined for the TOP placement and is rotated by the UI,
+    // so its top is always the outer edge and its bottom the content side
+    Insets tabInsets = getUiInsets("TabbedPane.tabAreaInsets");
+    Insets contentInsets = getUiInsets("TabbedPane.contentBorderInsets");
+    int tabMargin = tabInsets.top + tabInsets.bottom;
+    int placement = tabbedPane.getTabPlacement();
+    if (placement == SwingConstants.TOP || placement == SwingConstants.BOTTOM) {
+      r.height -= cr.height + tabMargin + contentInsets.top + contentInsets.bottom;
+      r.y = placement == SwingConstants.TOP
+          ? r.y + tabInsets.top
+          : cr.y + cr.height + contentInsets.bottom + tabInsets.bottom;
+    } else {
+      r.width -= cr.width + tabMargin + contentInsets.left + contentInsets.right;
+      r.x = placement == SwingConstants.LEFT
+          ? r.x + tabInsets.top
+          : cr.x + cr.width + contentInsets.right + tabInsets.bottom;
+    }
+  }
+  return r;
+}
+
+// Synth-based LookAndFeels such as Nimbus may not define these insets
+private static Insets getUiInsets(String key) {
+  return Optional.ofNullable(UIManager.getInsets(key))
+      .orElseGet(() -> new Insets(0, 0, 0, 0));
+}
 }}
 
 * Description [#description]
 - 適当なタブタイトルでコンテンツが`JTextArea`のタブを`JTabbedPane`に追加する`AbstractAction`を作成し、`JTabbedPane`の`ActionMap`に追加
+-- `InputMap`でKBD{Ctrl+N}キーにも割り当てる
 -- `JPopupMenu`からの新規タブ追加もこのアクションを実行する
 - `JTabbedPane`に`MouseListener`を追加し、各タブ上を除くタブエリア内でマウス左ボタンのダブルクリックが実行されたら上記のタブ追加アクションを取得して実行
 -- `JTabbedPane#indexAtLocation(x, y)`が`-1`の場合タブ上ではない
 -- タブエリア内かどうかは`TabbedPane.tabAreaInsets`と`TabbedPane.contentBorderInsets`の余白を考慮してタブエリア領域を取得して判断
+--- `TabbedPane.tabAreaInsets`は`JTabbedPane.TOP`を基準に定義され、タブの配置に応じて回転して使用されるため、`top`は常に外側、`bottom`は常にコンテンツ側の余白になる
+--- `NimbusLookAndFeel`などこれらの余白が未定義で`UIManager.getInsets(...)`が`null`を返す場合は、余白を`0`として扱う
+--- タブが存在しない場合は`JTabbedPane`全体をタブエリアとみなす
 --- [[JTabbedPaneのTabAreaで開くJPopupMenuを設定する>Swing/TabAreaPopupMenu]]
---- `TabbedPane.contentBorderInsets`をすべて`0`にする、またはコンテンツエリアの余白をダブルクリックで新規タブ生成を許可する場合はこのチェックは不要
--- 左ボタンのクリックかどうかは`MouseEvent#getButton() == MouseEvent.BUTTON1`で判断
+--- `TabbedPane.contentBorderInsets`をすべて`0`にする、またはコンテンツエリアの余白のダブルクリックによる新規タブ生成を許可する場合はこのチェックは不要
+-- 左ボタンのクリックかどうかは`SwingUtilities.isLeftMouseButton(e)`で判断
 --- [[JTabbedPaneのタブをマウスの中ボタンクリックで閉じる>Swing/MaskForButton]]
 -- ダブルクリックかどうかは`MouseEvent#getClickCount() >= 2`で判断
 --- [[JTableのセルをダブルクリック>Swing/DoubleClick]]
+
+#en{{
+- Create an `AbstractAction` that adds a tab with an arbitrary title and a `JTextArea` as its content to the `JTabbedPane`, and add it to the `ActionMap` of the `JTabbedPane`
+    - It is also bound to the KBD{Ctrl+N} key in the `InputMap`
+    - Adding a new tab from the `JPopupMenu` also executes this action
+- Add a `MouseListener` to the `JTabbedPane`, and when the left mouse button is double-clicked in the tab area outside the tabs, get and execute the above tab-adding action
+    - If `JTabbedPane#indexAtLocation(x, y)` returns `-1`, the point is not on a tab
+    - Whether the point is in the tab area is determined by getting the tab area bounds with the `TabbedPane.tabAreaInsets` and `TabbedPane.contentBorderInsets` margins taken into account
+        - `TabbedPane.tabAreaInsets` is defined for `JTabbedPane.TOP` and is rotated according to the tab placement, so `top` is always the margin on the outer edge and `bottom` is always the margin on the content side
+        - If these margins are undefined and `UIManager.getInsets(...)` returns `null`, as in `NimbusLookAndFeel`, they are treated as `0`
+        - If there are no tabs, the entire `JTabbedPane` is treated as the tab area
+        - [[JTabbedPaneのTabAreaで開くJPopupMenuを設定する>Swing/TabAreaPopupMenu]]
+        - This check is unnecessary if all `TabbedPane.contentBorderInsets` are set to `0`, or if creating a new tab by double-clicking the margin of the content area is allowed
+    - Whether the left button was clicked is determined with `SwingUtilities.isLeftMouseButton(e)`
+        - [[JTabbedPaneのタブをマウスの中ボタンクリックで閉じる>Swing/MaskForButton]]
+    - Whether it was a double-click is determined with `MouseEvent#getClickCount() >= 2`
+        - [[JTableのセルをダブルクリック>Swing/DoubleClick]]
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブをマウスの中ボタンクリックで閉じる>Swing/MaskForButton]]

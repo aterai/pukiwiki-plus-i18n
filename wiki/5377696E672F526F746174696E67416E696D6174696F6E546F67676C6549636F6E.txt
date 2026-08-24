@@ -1,0 +1,127 @@
+---
+category: swing
+folder: RotatingAnimationToggleIcon
+title: JToggleButtonに回転アニメーション付き展開・折り畳みIconを設定する
+title-en: Set an expand/collapse icon with rotating animation on a JToggleButton
+tags: [JToggleButton, Icon, Animation, Timer]
+author: aterai
+pubdate: 2026-01-05T02:27:43+09:00
+description: JToggleButtonに選択するとアニメーション効果付きで時計回りに90度回転、選択解除で-90度回転して元の0度に戻る展開・折り畳みIconを設定します。
+summary-ja: JToggleButtonに選択するとアニメーション効果付きで時計回りに90度回転、選択解除で-90度回転して元の0度に戻る展開・折り畳みIconを設定します。
+summary-en: Set an expand/collapse icon on a JToggleButton that rotates 90 degrees clockwise with an animation when selected, and rotates -90 degrees back to its original 0-degree angle when deselected.
+image: https://drive.google.com/uc?id=1_dqsxcmsL65a7BF3Tgtv50kcoFZOI0cz
+---
+* Summary [#summary]
+`JToggleButton`に選択するとアニメーション効果付きで時計回りに`90`度回転、選択解除で`-90`度回転して元の`0`度に戻る展開・折り畳み`Icon`を設定します。
+
+#en{{
+Set an expand/collapse icon on a `JToggleButton` that rotates 90 degrees clockwise with an animation when selected, and rotates -90 degrees back to its original 0-degree angle when deselected.
+}}
+
+#download(https://drive.google.com/uc?id=1_dqsxcmsL65a7BF3Tgtv50kcoFZOI0cz)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class AnimatableIcon implements Icon {
+  private static final double EASING_RATE = .5;
+  private static final double SNAP_THRESHOLD = .5;
+  private final Icon icon;
+  private final Component parent;
+  private final Timer timer = new Timer(15, e -> updateAngle());
+  // MetalIconFactory.MenuArrowIcon casts the component passed to paintIcon() to JMenuItem.
+  private final Component menuItem = new JMenuItem();
+  private double currentAngle;
+  private double targetAngle;
+
+  protected AnimatableIcon(Icon icon, Component parent) {
+    this.icon = icon;
+    this.parent = parent;
+  }
+
+  private void updateAngle() {
+    double diff = targetAngle - currentAngle;
+    if (Math.abs(diff) < SNAP_THRESHOLD) {
+      currentAngle = targetAngle;
+      timer.stop();
+    } else {
+      currentAngle += diff * EASING_RATE;
+    }
+    parent.repaint();
+  }
+
+  public void animateTo(double angle) {
+    targetAngle = angle;
+    if (!timer.isRunning()) {
+      timer.start();
+    }
+  }
+
+  @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    // Use floating point so that an icon with an odd size rotates around its true center.
+    double cx = x + icon.getIconWidth() / 2d;
+    double cy = y + icon.getIconHeight() / 2d;
+    g2.rotate(Math.toRadians(currentAngle), cx, cy);
+    icon.paintIcon(menuItem, g2, x, y);
+    g2.dispose();
+  }
+
+  @Override public int getIconWidth() {
+    return icon.getIconWidth();
+  }
+
+  @Override public int getIconHeight() {
+    return icon.getIconHeight();
+  }
+}
+}}
+
+* Description [#description]
+- 折り畳み状態の右矢印アイコンは`Menu.arrowIcon`を使用
+-- `MetalLookAndFeel`の`Menu.arrowIcon`は`Icon#paintIcon(...)`の引数の`Component`を`JMenuItem`にキャストするため、`JToggleButton`ではなくダミーの`JMenuItem`を渡して`ClassCastException`を回避
+- アコーディオンパネルは[[JPanelをアコーディオン風に展開>Swing/AccordionPanel]]のタイトル部分を`JLabel`から`BoxLayout`を設定した`JButton`に変更して使用
+-- `JButton`の子要素として左端にタイトル文字列表示用の`JLabel`、右端に展開・折り畳み`Icon`を設定した`JToggleButton`を配置
+- `JButton`、またはその子要素の`JToggleButton`がクリックされたらアコーディオンパネルの展開・折り畳みと合わせて展開・折り畳み`Icon`の回転角度を設定してアニメーションを開始
+-- `JButton`のクリックでは`JToggleButton#setSelected(...)`で選択状態を反転するのみで、展開・折り畳みの処理は`JToggleButton`に追加した`ItemListener`でまとめて実行
+-- 回転アニメーション用の`Timer`は各`Icon`毎に作成して使用
+--- [[Timerの使用数を変更>Swing/TimerAction]]
+- 展開時はパネル全体が表示されるようにスクロール
+-- `JComponent#scrollRectToVisible(...)`の引数はそのコンポーネント自身の座標系で指定するため、親の座標系の`getBounds()`ではなく`new Rectangle(getSize())`を使用
+
+#en{{
+- The right arrow icon in the collapsed state uses `Menu.arrowIcon`
+    - The `Menu.arrowIcon` of `MetalLookAndFeel` casts the `Component` argument of `Icon#paintIcon(...)` to `JMenuItem`, so a dummy `JMenuItem` is passed instead of the `JToggleButton` to avoid a `ClassCastException`
+- The accordion panel is based on Expand and collapse JPanels like an accordion, with the title part changed from a `JLabel` to a `JButton` with a `BoxLayout`
+    - A `JLabel` for the title string is placed at the left end as a child of the `JButton`, and a `JToggleButton` with the expand/collapse `Icon` is placed at the right end
+- When the `JButton` or its child `JToggleButton` is clicked, the accordion panel is expanded or collapsed, the rotation angle of the expand/collapse `Icon` is set, and the animation starts
+    - Clicking the `JButton` only inverts the selected state with `JToggleButton#setSelected(...)`, and the expand/collapse processing is handled in one place by an `ItemListener` added to the `JToggleButton`
+    - A `Timer` for the rotation animation is created and used for each `Icon`
+        - Change the number of timers used
+- When expanded, the view scrolls so that the whole panel is visible
+    - The argument of `JComponent#scrollRectToVisible(...)` is specified in the coordinate system of the component itself, so `new Rectangle(getSize())` is used instead of `getBounds()`, which is in the coordinate system of the parent
+}}
+
+#code{{
+private void updateExpandedState(AnimatableIcon animatedIcon) {
+  boolean expanded = toggleButton.isSelected();
+  animatedIcon.animateTo(expanded ? 90d : 0d);
+  contentPanel.setVisible(expanded);
+  revalidate();
+  if (expanded) {
+    // The rectangle is relative to contentPanel itself, so getBounds() cannot be used.
+    EventQueue.invokeLater(() -> {
+      contentPanel.scrollRectToVisible(new Rectangle(contentPanel.getSize()));
+    });
+  }
+}
+}}
+
+* Reference [#reference]
+- [[JPanelをアコーディオン風に展開>Swing/AccordionPanel]]
+- [[Timerの使用数を変更>Swing/TimerAction]]
+
+* Comment [#comment]
+#comment
+#comment

@@ -2,14 +2,21 @@
 category: swing
 folder: NotPopupOverlapTaskBar
 title: JPopupMenuがTaskBarと重ならないように表示位置を調整する
+title-en: Adjust the position of a JPopupMenu so that it does not overlap the taskbar
 tags: [JPopupMenu, TaskBar]
 author: aterai
 pubdate: 2023-01-30T06:05:32+09:00
 description: JPopupMenuがTaskBarと重なる場合、マウスカーソル位置がその右下隅になるよう表示位置を調整し、内部のJMenuItemの配置も反転します。
+summary-ja: JPopupMenuがTaskBarと重なる場合、マウスカーソル位置がその右下隅になるよう表示位置を調整し、内部のJMenuItemの配置も反転します。
+summary-en: When a JPopupMenu would overlap the taskbar, adjust its position so that the mouse cursor is at its bottom-right corner, and reverse the order of the JMenuItems in it.
 image: https://drive.google.com/uc?id=1qKrSZUuSGcLCP3cebYbv07ITdlv5w2_I
 ---
 * Summary [#summary]
 `JPopupMenu`が`TaskBar`と重なる場合、マウスカーソル位置がその右下隅になるよう表示位置を調整し、内部の`JMenuItem`の配置も反転します。
+
+#en{{
+When a `JPopupMenu` would overlap the taskbar, adjust its position so that the mouse cursor is at its bottom-right corner, and reverse the order of the `JMenuItem`s in it.
+}}
 
 #download(https://drive.google.com/uc?id=1qKrSZUuSGcLCP3cebYbv07ITdlv5w2_I)
 
@@ -48,6 +55,11 @@ setComponentPopupMenu(popup);
 - `JPopupMenu`の親コンポーネントが表示されている`GraphicsConfiguration`を取得
 -- `JPopupMenu#getCurrentGraphicsConfiguration(Point)`を参考
 
+#en{{
+- The `GraphicsConfiguration` on which the parent component of the `JPopupMenu` is displayed is obtained
+    - This is based on `JPopupMenu#getCurrentGraphicsConfiguration(Point)`
+}}
+
 #code{{
 GraphicsConfiguration getCurrentGraphicsConfiguration2(Component c, Point p) {
   GraphicsConfiguration gc = null;
@@ -71,8 +83,14 @@ GraphicsConfiguration getCurrentGraphicsConfiguration2(Component c, Point p) {
 }}
 
 - 取得した`GraphicsConfiguration`からスクリーン領域を取得し`TaskBar`などの余白を除去
--- デフォルトの`JPopupMenu`では`JPopupMenu#adjustPopupLocationToFitScreen(int xPosition, int yPosition)`メソッド内で`( (SunToolkit) Toolkit.getDefaultToolkit() ).canPopupOverlapTaskBar()`が`false`の場合`TaskBar`などの余白を除去してスクリーン領域サイズを計算しているが`Windows 10`環境では常に`true`でこれを変更する方法が不明
--- このためこのサンプルでは以下のように`( (SunToolkit) Toolkit.getDefaultToolkit() ).canPopupOverlapTaskBar()`を無視して`TaskBar`領域をスクリーン領域サイズから除去している
+-- デフォルトの`JPopupMenu`では`JPopupMenu#adjustPopupLocationToFitScreen(int xPosition, int yPosition)`メソッド内で`((SunToolkit) Toolkit.getDefaultToolkit()).canPopupOverlapTaskBar()`が`false`の場合`TaskBar`などの余白を除去してスクリーン領域サイズを計算しているが`Windows 10`環境では常に`true`でこれを変更する方法が不明
+-- このためこのサンプルでは以下のように`((SunToolkit) Toolkit.getDefaultToolkit()).canPopupOverlapTaskBar()`を無視して`TaskBar`領域をスクリーン領域サイズから除去している
+
+#en{{
+- The screen bounds are obtained from the `GraphicsConfiguration`, and the insets such as the taskbar are excluded
+    - By default, the `JPopupMenu#adjustPopupLocationToFitScreen(int xPosition, int yPosition)` method calculates the screen bounds excluding insets such as the taskbar when `((SunToolkit) Toolkit.getDefaultToolkit()).canPopupOverlapTaskBar()` is `false`, but in a `Windows 10` environment it is always `true`, and it is unclear how to change this
+    - Therefore, this example ignores `((SunToolkit) Toolkit.getDefaultToolkit()).canPopupOverlapTaskBar()` and excludes the taskbar area from the screen bounds as follows
+}}
 
 #code{{
 private static Rectangle getScreenBounds(Component c, Point popupLocation) {
@@ -97,6 +115,12 @@ private static Rectangle getScreenBounds(Component c, Point popupLocation) {
 - `JPopupMenu#show(...)`をオーバーライドして取得したスクリーン領域の外に`JPopupMenu`の下辺が表示される場合は、マウスカーソル位置が`JPopupMenu`の右下隅になるよう表示位置を調整
 -- 左上隅から右下隅にマウスカーソル配置が変更されるので`JPopupMenu`内部の`JMenuItem`の配置もマウスカーソル移動距離が短くなるよう昇順から降順に変更
 -- `JPopupMenu#show(...)`内などで参照されている`popupPostionFixDisabled`は`popupPositionFixDisabled`の`typo`？
+
+#en{{
+- `JPopupMenu#show(...)` is overridden to adjust the position so that the mouse cursor is at the bottom-right corner of the `JPopupMenu` when its bottom edge would be displayed outside the obtained screen bounds
+    - Since the mouse cursor is now at the bottom-right corner instead of the top-left corner, the order of the `JMenuItem`s in the `JPopupMenu` is also changed from ascending to descending to shorten the mouse travel distance
+    - `popupPostionFixDisabled`, which is referenced in `JPopupMenu#show(...)` and elsewhere, may be a typo for `popupPositionFixDisabled`
+}}
 
 * Reference [#reference]
 - [[JPopupMenuの表示を親コンポーネント領域内のみに制限する>Swing/AdjustPopupLocation]]

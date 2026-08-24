@@ -2,10 +2,13 @@
 category: swing
 folder: StandingsTablesComparator
 title: JTableの行を複数条件でソートする
+title-en: Sort rows in a JTable using multiple criteria
 tags: [JTable, TableRowSorter, Comparator]
 author: aterai
 pubdate: 2023-10-09T09:27:32+09:00
 description: JTableの列に複数のソートキーを使用するComparatorを設定して複合ソートを実行します。
+summary-ja: JTableの列に複数のソートキーを使用するComparatorを設定して複合ソートを実行します。
+summary-en: Perform a compound sort by setting Comparators that use multiple sort keys on the columns of a JTable.
 image: https://drive.google.com/uc?id=1LcVXjsezO1iupUupSIZ29iykap7BqIrj
 hreflang:
     href: https://java-swing-tips.blogspot.com/2023/10/sort-jtable-rows-with-multiple.html
@@ -14,25 +17,32 @@ hreflang:
 * Summary [#summary]
 `JTable`の列に複数のソートキーを使用する`Comparator`を設定して複合ソートを実行します。
 
+#en{{
+Perform a compound sort by setting `Comparator`s that use multiple sort keys on the columns of a `JTable`.
+}}
+
 #download(https://drive.google.com/uc?id=1LcVXjsezO1iupUupSIZ29iykap7BqIrj)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
+JTable table = new StandingsTable(createModel());
+table.setDefaultRenderer(RowData.class, createRenderer());
+table.setAutoCreateRowSorter(true);
 RowSorter<? extends TableModel> sorter = table.getRowSorter();
 if (sorter instanceof TableRowSorter) {
   TableRowSorter<? extends TableModel> rs
       = (TableRowSorter<? extends TableModel>) sorter;
-  rs.setComparator(0, Comparator.comparing(RowData::getPosition));
+  rs.setComparator(0, Comparator.comparingInt(RowData::getPosition));
   rs.setComparator(1, Comparator.comparing(RowData::getTeam));
-  rs.setComparator(2, Comparator.comparing(RowData::getMatches));
-  rs.setComparator(3, Comparator.comparing(RowData::getWins));
-  rs.setComparator(4, Comparator.comparing(RowData::getDraws));
-  rs.setComparator(5, Comparator.comparing(RowData::getLosses));
-  rs.setComparator(6, Comparator.comparing(RowData::getGoalsFor));
-  rs.setComparator(7, Comparator.comparing(RowData::getGoalsAgainst));
-  rs.setComparator(8, Comparator.comparing(RowData::getGoalDifference));
-  rs.setComparator(9, Comparator.comparing(RowData::getPoints)
-      .thenComparing(RowData::getGoalDifference));
+  rs.setComparator(2, Comparator.comparingInt(RowData::getMatches));
+  rs.setComparator(3, Comparator.comparingInt(RowData::getWins));
+  rs.setComparator(4, Comparator.comparingInt(RowData::getDraws));
+  rs.setComparator(5, Comparator.comparingInt(RowData::getLosses));
+  rs.setComparator(6, Comparator.comparingInt(RowData::getGoalsFor));
+  rs.setComparator(7, Comparator.comparingInt(RowData::getGoalsAgainst));
+  rs.setComparator(8, Comparator.comparingInt(RowData::getGoalDifference));
+  rs.setComparator(9, Comparator.comparingInt(RowData::getPoints)
+      .thenComparingInt(RowData::getGoalDifference));
 }
 add(new JScrollPane(table));
 }}
@@ -40,11 +50,33 @@ add(new JScrollPane(table));
 * Description [#description]
 - [[JTableの水平罫線を描画する位置とその色をソート条件に応じて変更する>Swing/StandingsTables]]に以下のような修正を追加して同様の列表示が可能な順位表を作成
 -- 実際の順位やチーム名、勝ち点、得失点ではなく、これらをまとめた`RowData`を以下のように列数分コピーして`DefaultTableModel`を作成するよう変更
---- `DefaultTableModel#addRow(Collections.nCopies(10, new RowData(1, "Team", 33, 20, 7, 6, 57, 27)).toArray());`
+--- `DefaultTableModel#addRow(Collections.nCopies(model.getColumnCount(), new RowData(1, "Team", 20, 7, 6, 57, 27)).toArray());`
+--- 試合数、得失点差、勝ち点は`RowData`のフィールドとして保持せず、勝敗数や得点、失点から計算して取得
 -- `DefaultTableModel#getColumnClass(int column)`をオーバーライドして全セルの`Class<?>`が`RowData.class`となるよう設定
 -- `JTable#setDefaultRenderer(RowData.class, ...)`で各列には`RowData`ではなく`RowData`から取得した順位やチーム名、勝ち点を表示するセルレンダラーを設定
+--- `RowData#getColumnText(int column)`でモデルの列インデックスに対応する文字列を取得し、チーム名の列は左揃え、それ以外の列は中央揃えで表示
+--- 列の並べ替えに対応するため、レンダラーでは`JTable#convertColumnIndexToModel(int viewColumnIndex)`で変換したモデルの列インデックスを使用
 - `TableRowSorter#setComparator(int column, Comparator<?> comparator)`で`RowData`ではなく列に対応した順位などを`RowData`から取得してソートする`Comparator`を作成して設定
--- たとえば`9`列目の勝ち点用の`Comparator`はソートキー`RowData::getPoints`で比較し、さらに勝ち点が等しい場合は得失点差`RowData::getGoalDifference`で比較するよう設定している
+-- `int`値を比較する列には`Comparator.comparing(...)`ではなく、オートボクシングが発生しない`Comparator.comparingInt(...)`を使用
+-- たとえば`9`列目の勝ち点用の`Comparator`はソートキー`RowData::getPoints`で比較し、さらに勝ち点が等しい場合は得失点差`RowData::getGoalDifference`で比較するよう`Comparator#thenComparingInt(...)`を設定している
+- `JTable#prepareRenderer(...)`をオーバーライドして順位に応じてセルの背景色を変更
+-- 一行のすべてのセルは同じ`RowData`を保持しているので、`JTable#getValueAt(row, column)`で取得した`RowData`から順位を取得すればモデルの行、列インデックスへの変換は不要
+
+#en{{
+- Add the following changes to [[JTableの水平罫線を描画する位置とその色をソート条件に応じて変更する>Swing/StandingsTables]] to create a standings table with the same column layout
+    - Instead of the actual position, team name, points, and goal difference, create the `DefaultTableModel` by copying a `RowData` that bundles them into every column, as shown below
+        - `DefaultTableModel#addRow(Collections.nCopies(model.getColumnCount(), new RowData(1, "Team", 20, 7, 6, 57, 27)).toArray());`
+        - The number of matches, the goal difference, and the points are not stored as fields of `RowData` but are calculated from the wins, draws, losses, goals for, and goals against
+    - Override `DefaultTableModel#getColumnClass(int column)` so that the `Class<?>` of every cell is `RowData.class`
+    - Use `JTable#setDefaultRenderer(RowData.class, ...)` to set a cell renderer that displays the position, team name, points, and so on retrieved from the `RowData` in each column instead of the `RowData` itself
+        - Get the text for the model column index with `RowData#getColumnText(int column)`, and align the team name column to the left and the other columns to the center
+        - To support column reordering, the renderer uses the model column index converted with `JTable#convertColumnIndexToModel(int viewColumnIndex)`
+- Use `TableRowSorter#setComparator(int column, Comparator<?> comparator)` to set a `Comparator` for each column that sorts by the position and other values retrieved from the `RowData` rather than by the `RowData` itself
+    - For the columns that compare `int` values, use `Comparator.comparingInt(...)`, which avoids autoboxing, instead of `Comparator.comparing(...)`
+    - For example, the `Comparator` for the points in column `9` compares by the sort key `RowData::getPoints`, and when the points are equal, `Comparator#thenComparingInt(...)` is set so that it then compares by the goal difference `RowData::getGoalDifference`
+- Override `JTable#prepareRenderer(...)` to change the background color of the cells according to the position
+    - Since every cell in a row holds the same `RowData`, the position can be retrieved from the `RowData` returned by `JTable#getValueAt(row, column)` without converting to the model row and column indices
+}}
 
 * Reference [#reference]
 - [[JTableでファイルとディレクトリを別々にソート>Swing/FileDirectoryComparator]]

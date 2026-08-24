@@ -2,14 +2,21 @@
 category: swing
 folder: LineSpacing
 title: JEditorPaneやJTextPaneに行間を設定する
+title-en: Set the line spacing of a JEditorPane or JTextPane
 tags: [JEditorPane, JTextPane, StyledEditorKit]
 author: aterai
 pubdate: 2009-11-02T12:51:40+09:00
 description: JEditorPaneやJTextPaneに行間を設定します。
+summary-ja: JEditorPaneやJTextPaneに行間を設定します。
+summary-en: Sets the line spacing of a JEditorPane or JTextPane.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTPYZn_u9I/AAAAAAAAAd4/5-1ThpWwM5U/s800/LineSpacing.png
 ---
 * Summary [#summary]
 `JEditorPane`や`JTextPane`に行間を設定します。
+
+#en{{
+Sets the line spacing of a `JEditorPane` or `JTextPane`.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTPYZn_u9I/AAAAAAAAAd4/5-1ThpWwM5U/s800/LineSpacing.png)
 
@@ -17,56 +24,73 @@ image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTPYZn_u9I/AAAAAAAAAd4/5-
 #code(link){{
 class BottomInsetEditorKit extends StyledEditorKit {
   @Override public ViewFactory getViewFactory() {
-    return new ViewFactory() {
-      @Override public View create(Element elem) {
-        String kind = elem.getName();
-        if (kind != null) {
-          if (kind.equals(AbstractDocument.ContentElementName)) {
-            return new LabelView(elem);
-          } else if (kind.equals(AbstractDocument.ParagraphElementName)) {
-            return new javax.swing.text.ParagraphView(elem) {
-              @Override protected short getBottomInset() {
-                return 5;
-              }
-            };
-          } else if (kind.equals(AbstractDocument.SectionElementName)) {
-            return new BoxView(elem, View.Y_AXIS);
-          } else if (kind.equals(StyleConstants.ComponentElementName)) {
-            return new ComponentView(elem);
-          } else if (kind.equals(StyleConstants.IconElementName)) {
-            return new IconView(elem);
-          }
-        }
-        return new LabelView(elem);
-      }
-    };
+    ViewFactory defaultFactory = super.getViewFactory();
+    return elem -> AbstractDocument.ParagraphElementName.equals(elem.getName())
+        ? new BottomInsetParagraphView(elem)
+        : defaultFactory.create(elem);
+  }
+}
+
+class BottomInsetParagraphView extends ParagraphView {
+  protected BottomInsetParagraphView(Element element) {
+    super(element);
+  }
+
+  // This inset is added once per paragraph, not between its wrapped rows
+  @Override protected short getBottomInset() {
+    return 5;
   }
 }
 }}
 
 * Description [#description]
 - 上: `StyleConstants.setLineSpacing`で行間を指定した`AttributeSet`を作成し、`JTextPane#setParagraphAttributes`で設定
--- フォントサイズ相対の行間になる
+-- 行の高さに対する倍率で指定するため、フォントサイズ相対の行間になる
+-- 空の状態で段落属性を設定しておくと、あとから挿入した段落にも引き継がれる
 
-#code{{
-SimpleAttributeSet a = new SimpleAttributeSet();
-StyleConstants.setLineSpacing(a, .5f);
-// StyleConstants.setSpaceAbove(a, 5f);
-// StyleConstants.setSpaceBelow(a, 5f);
-// StyleConstants.setLeftIndent(a, 5f);
-// StyleConstants.setRightIndent(a, 5f);
-editor1.setParagraphAttributes(a, true);
-setSampleText(editor1);
+#en{{
+- Top: Creates an `AttributeSet` whose line spacing is specified with `StyleConstants.setLineSpacing` and sets it with `JTextPane#setParagraphAttributes`
+    - The value is a factor of the row height, so the line spacing is relative to the font size
+    - When the paragraph attributes are set while the document is empty, paragraphs inserted later inherit them
 }}
 
-- 下: `ParagraphView#getBottomInset`をオーバーライドして固定の行間をピクセルで指定
+#code{{
+// The line spacing is a factor of the row height, so larger fonts get wider gaps
+MutableAttributeSet paragraphAttr = new SimpleAttributeSet();
+StyleConstants.setLineSpacing(paragraphAttr, .5f);
+// StyleConstants.setSpaceAbove(paragraphAttr, 5f);
+// StyleConstants.setSpaceBelow(paragraphAttr, 5f);
+// StyleConstants.setLeftIndent(paragraphAttr, 5f);
+// StyleConstants.setRightIndent(paragraphAttr, 5f);
+JTextPane editor1 = new JTextPane();
+// Paragraphs inserted later inherit the attributes of the initial empty paragraph
+editor1.setParagraphAttributes(paragraphAttr, false);
+setSampleText(editor1, charAttr);
+}}
+
+- 下: `ParagraphView#getBottomInset`をオーバーライドして段落の下に固定の余白をピクセルで指定
 -- フォントサイズに関係なくアキ`5px`
+-- 余白は段落ごとに`1`回だけ追加されるため、折り返しで生じた段落内の行間には適用されない
+-- 段落以外の`View`の生成は`StyledEditorKit`のデフォルト`ViewFactory`に委譲
 
 ----
 - スタイルシートで`line-height`を指定しても反映されない
 -- `line-height`はモデル化されているが、現在は描画されない
 -- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/html/CSS.html 対応しているCSSプロパティ一覧 - CSS (Java Platform SE 8)]
 - ブロックレベルで`1`行だけ固定の行間を指定したい場合は`margin-bottom`が使用可能
+
+#en{{
+- Bottom: Overrides `ParagraphView#getBottomInset` to specify a fixed margin in pixels below each paragraph
+    - The gap is `5px` regardless of the font size
+    - The margin is added only once per paragraph, so it is not applied between the wrapped rows within a paragraph
+    - The creation of `View`s other than paragraphs is delegated to the default `ViewFactory` of `StyledEditorKit`
+
+- Specifying `line-height` in a style sheet has no effect
+    - `line-height` is modeled but not currently rendered
+    - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/html/CSS.html List of supported CSS properties - CSS (Java Platform SE 8)]
+- To specify a fixed line spacing for only `1` line at the block level, `margin-bottom` can be used
+}}
+
 #code{{
 StyleSheet styleSheet = new StyleSheet();
 styleSheet.addRule("body {font-size: 24pt; line-height: 2.0}");

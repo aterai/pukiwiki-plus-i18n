@@ -2,14 +2,21 @@
 category: swing
 folder: RequestFocusForVisibleComponent
 title: JTabbedPaneのタブ選択で表示状態になったタブコンポーネントにフォーカスを移動する
+title-en: Move the focus to the component made visible by selecting a JTabbedPane tab
 tags: [JTabbedPane, MouseListener, Focus]
 author: aterai
 pubdate: 2021-06-14T00:11:58+09:00
 description: JTabbedPaneのタブをマウスの左プレスで選択したとき、表示状態になったタブコンポーネントにフォーカスを移動するよう設定します。
+summary-ja: JTabbedPaneのタブをマウスの左プレスで選択したとき、表示状態になったタブコンポーネントにフォーカスを移動するよう設定します。
+summary-en: When a tab of a JTabbedPane is selected by pressing the left mouse button, move the focus to the tab component that becomes visible.
 image: https://drive.google.com/uc?id=19lig34E-Uyjig7Q_tJB-IpcHpNKl_Wgv
 ---
 * Summary [#summary]
 `JTabbedPane`のタブをマウスの左プレスで選択したとき、表示状態になったタブコンポーネントにフォーカスを移動するよう設定します。
+
+#en{{
+When a tab of a `JTabbedPane` is selected by pressing the left mouse button, move the focus to the tab component that becomes visible.
+}}
 
 #download(https://drive.google.com/uc?id=19lig34E-Uyjig7Q_tJB-IpcHpNKl_Wgv)
 
@@ -55,6 +62,21 @@ class TabSelectionMouseListener extends MouseAdapter {
 -- 現在選択されているタブ以外のタブがシングルクリックされた場合、タブ選択状態の移動後に`requestFocusForVisibleComponent`アクション(KBD{Ctrl+↓}キーでも実行可能)を実行してタブ選択で表示状態になったタブコンポーネントにフォーカスを移動
 -- 現在選択されているタブがクリックされたり、ダブルクリックなどの場合はタブにフォーカスを移動
 -- `requestFocusForVisibleComponent`アクションではなく直接`BasicTabbedPaneUI#requestFocusForVisibleComponent()`メソッドを使用したいが、まだパッケージプライベートのままなので使用できない
+
+#en{{
+- Top: `Default`
+    - In the default `JTabbedPane`, if none of its tab components has focus (the focus is on its own tab or on another component), the focus does not move even when a tab other than the currently selected one is clicked and the tab selection changes
+    - If one of its tab components has focus, the focus moves to the tab component that becomes visible when a tab is selected
+    - The tab selection can be changed by pressing the right mouse button (but not when the right mouse button is pressed while a popup menu is open)
+- Bottom: `requestFocusForVisibleComponent`
+    - Overrides `BasicTabbedPaneUI#createMouseListener()` to move the focus to the displayed tab component when a tab is selected with the mouse
+        - A similar `MouseListener` could also be added directly to the `JTabbedPane`, but then tab selection with the right mouse button could not be disabled as described below
+    - Disables tab selection by pressing the right mouse button (displaying a popup menu with a right click still works)
+    - When a tab other than the currently selected one is single-clicked, the `requestFocusForVisibleComponent` action (which can also be executed with <kbd>Ctrl+Down</kbd>) is executed after the tab selection changes to move the focus to the tab component that becomes visible
+    - When the currently selected tab is clicked, or in cases such as a double-click, the focus moves to the tab
+    - It would be preferable to use the `BasicTabbedPaneUI#requestFocusForVisibleComponent()` method directly instead of the `requestFocusForVisibleComponent` action, but it cannot be used because it is still package-private
+}}
+
 #code{{
 // REMIND(aim,7/29/98): This method should be made
 // protected in the next release where

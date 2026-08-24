@@ -1,0 +1,196 @@
+---
+category: swing
+folder: HexagonalMosaicFilter
+title: BufferedImageOpで画像に正六角形のモザイク処理を適用する
+title-en: Applying a hexagonal mosaic effect to an image using BufferedImageOp
+tags: [ImageFilter, BufferedImageOp, JSplitPane, JSlider, Graphics]
+author: aterai
+pubdate: 2026-08-24T00:23:18+09:00
+description: BufferedImageOpを実装するモザイクフィルタを作成してBufferedImageに正六角形タイルのモザイクを適用します。
+summary-ja: BufferedImageOpを実装するモザイクフィルタを作成してBufferedImageに正六角形タイルのモザイクを適用します。
+summary-en: Create a mosaic filter that implements BufferedImageOp and apply a mosaic of regular hexagon tiles to the BufferedImage.
+image: https://drive.google.com/uc?id=1hWVFhb89lag-B3G6O_IUrp9q0ZIHMUPs
+---
+* Summary [#summary]
+`BufferedImageOp`を実装するモザイクフィルタを作成して`BufferedImage`に正六角形タイルのモザイクを適用します。
+
+#en{{
+Create a mosaic filter that implements `BufferedImageOp` and apply a mosaic of regular hexagon tiles to the `BufferedImage`.
+}}
+
+#download(https://drive.google.com/uc?id=1hWVFhb89lag-B3G6O_IUrp9q0ZIHMUPs)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+// Flat-top hexagonal tiling.
+// `radius` is the circumradius of a hexagon, so its bounding
+// box satisfies: W = radius * 2, H = radius * sqrt(3)
+class HexagonalMosaicFilter implements BufferedImageOp {
+  private static final double SQRT3 = Math.sqrt(3d);
+  // Horizontal distance between the centers of
+  // two adjacent columns: radius * 3 / 2
+  private static final double COLUMN_PITCH = 3d / 2d;
+  // Pixel to axial coordinates conversion factors
+  // for a flat-top layout
+  private static final double Q_SCALE = 2d / 3d;
+  private static final double R_SCALE = 1d / 3d;
+  // Hexagons along the border are only partly visible, so the
+  // grid is one cell wider and taller on each side than the
+  // image itself
+  private static final int MARGIN = 1;
+  private final int radius;
+
+  protected HexagonalMosaicFilter(int radius) {
+    this.radius = radius;
+  }
+
+  @Override public BufferedImage filter(
+      BufferedImage src, BufferedImage dst) {
+    int width = src.getWidth();
+    int height = src.getHeight();
+    BufferedImage img = dst == null
+        ? createCompatibleDestImage(src, null)
+        : dst;
+    if (img.getWidth() != width || img.getHeight() != height) {
+      throw new IllegalArgumentException(
+          "src and dst must have the same size");
+    }
+    int columns = getGridSize(width, radius * COLUMN_PITCH);
+    int rows = getGridSize(height, radius * SQRT3);
+    int[] colors = getCellColors(src, columns, rows);
+    int[] line = new int[width];
+    for (int y = 0; y < height; y++) {
+      for (int x = 0; x < width; x++) {
+        // Every pixel belongs to exactly one hexagon, so the
+        // destination is filled completely: no antialiased
+        // seams remain between the tiles.
+        line[x] = colors[getCellIndex(x, y, columns, rows)];
+      }
+      img.setRGB(0, y, width, 1, line, 0, width);
+    }
+    return img;
+  }
+
+  // Average the source pixels per hexagon in a single pass.
+  private int[] getCellColors(
+      BufferedImage src, int columns, int rows) {
+    int width = src.getWidth();
+    int height = src.getHeight();
+    int size = columns * rows;
+    long[] sumA = new long[size];
+    long[] sumR = new long[size];
+    long[] sumG = new long[size];
+    long[] sumB = new long[size];
+    int[] count = new int[size];
+    int[] line = new int[width];
+    for (int y = 0; y < height; y++) {
+      src.getRGB(0, y, width, 1, line, 0, width);
+      for (int x = 0; x < width; x++) {
+        int i = getCellIndex(x, y, columns, rows);
+        int argb = line[x];
+        long a = (argb >>> 24) & 0xFF;
+        // Weight each color by its alpha, otherwise transparent
+        // pixels would tint the average with their meaningless
+        // color values.
+        sumA[i] += a;
+        sumR[i] += ((argb >>> 16) & 0xFF) * a;
+        sumG[i] += ((argb >>> 8) & 0xFF) * a;
+        sumB[i] += (argb & 0xFF) * a;
+        count[i]++;
+      }
+    }
+    int[] colors = new int[size];
+    for (int i = 0; i < size; i++) {
+      long a = sumA[i];
+      if (a > 0) {
+        colors[i] = (int) (a / count[i]) << 24
+            | (int) (sumR[i] / a) << 16
+            | (int) (sumG[i] / a) << 8
+            | (int) (sumB[i] / a);
+      }
+    }
+    return colors;
+  }
+
+  // Look up the hexagon that contains the given pixel:
+  // pixel -> axial coordinates -> cube rounding
+  //       -> odd-q offset coordinates
+  // https://www.redblobgames.com/grids/hexagons/
+  private int getCellIndex(int x, int y, int columns, int rows) {
+    double q = Q_SCALE * x / radius;
+    double r = R_SCALE * (SQRT3 * y - x) / radius;
+    double s = -q - r;
+    long cq = Math.round(q);
+    long cr = Math.round(r);
+    long cs = Math.round(s);
+    double dq = Math.abs(cq - q);
+    double dr = Math.abs(cr - r);
+    double ds = Math.abs(cs - s);
+    // The component with the largest rounding error is
+    // recomputed from the other two so that q + r + s == 0
+    // still holds.
+    if (dq > dr && dq > ds) {
+      cq = -cr - cs;
+    } else if (dr > ds) {
+      cr = -cq - cs;
+    }
+    int col = (int) cq + MARGIN;
+    int row = (int) (cr + ((cq - (cq & 1L)) >> 1)) + MARGIN;
+    return clamp(col, columns) + clamp(row, rows) * columns;
+  }
+}
+}}
+
+* Description [#description]
+- `BufferedImageOp`を実装して、正六角形のタイルでモザイク処理を実行する`HexagonalMosaicFilter`を作成
+-- 六角形は頂点が左右にくる`flat-topped`の向きで配置し、その外接円半径を`radius`とすると、外接矩形は幅: `radius * 2`、高さ: `radius * √3`になる
+--- [[JButtonをハニカム構造でレイアウトする>Swing/HoneycombHexagonLayout]]
+-- 隣接する列の中心間距離は`radius * 3 / 2`、行方向は`radius * √3`で、奇数列は半行分だけ下にずらす(`odd-q offset layout`)
+-- 画像の端に配置される六角形は一部しか表示されないため、セルの二次元配列は上下左右に`1`セル分の余白を追加して確保
+- 元画像の全ピクセルを`1`回だけ走査し、そのピクセルが属する六角形ごとに色を合計して平均色を求める
+-- 六角形の`Polygon`を作成してタイルごとに`Polygon#contains(...)`で内外判定をするのではなく、ピクセル座標から所属する六角形を逆算するため、ピクセル数に比例する計算量で済む
+-- 「ピクセル座標→`axial`座標→`cube rounding`→`odd-q offset`座標」の順に変換して、そのピクセルが属する六角形のセル位置を取得
+-- 色の合計はアルファ値で重み付けし、完全に透明なピクセルがもつ意味のない色成分が平均色に混ざらないよう調整
+- モザイク処理後の色は`Graphics2D#fill(Shape)`ではなく`BufferedImage#setRGB(...)`で`1`行ずつ直接書き込む
+-- `Graphics2D`で六角形を塗りつぶす場合、アンチエイリアスされた輪郭が隣接するタイルと重なるため、`AlphaComposite`の設定によってはタイルの境界に半透明の継ぎ目が残ってしまう
+-- すべてのピクセルは必ずどれか`1`つの六角形に属するので、直接書き込めば隙間も重なりも発生しない
+- モザイク処理後の`BufferedImage`は`BufferedImageOp#filter(BufferedImage, BufferedImage)`を直接呼び出して取得
+-- [[BufferedImageOpで画像にモザイク処理を適用する>Swing/MosaicImageFilter]]のように`BufferedImageFilter`、`FilteredImageSource`、`Toolkit#createImage(ImageProducer)`を経由すると画像の生成が非同期になり、`new ImageIcon(Image)`の内部で使用される`MediaTracker`が画像の読み込み完了までイベントディスパッチスレッドをブロックする
+-- このサンプルは`JSlider`で`radius`を変更するたびにフィルタを再実行するため、同期的に結果が得られる直接呼び出しを使用
+- `JSplitPane`の左側に元画像、右側にモザイク処理後の画像を表示して比較
+-- [[JSplitPaneに画像を重ねて表示し差分を比較する>Swing/ImageComparisonSplitPane]]
+-- 右側の`JComponent`は`Graphics#translate(...)`で元画像と同じ位置に描画位置を移動し、左右の画像が1枚につながって見えるよう配置
+-- `JSplitPane`のデフォルトの`Border`である`BasicBorders$SplitPaneBorder`は上辺と左辺に`SplitPane.darkShadow`色の`1px`の線を描画するため、`setBorder(BorderFactory.createEmptyBorder())`で除去
+
+#en{{
+- Create `HexagonalMosaicFilter`, which implements `BufferedImageOp` and applies a mosaic made of regular hexagon tiles
+    - The hexagons are laid out in the `flat-topped` orientation, with a vertex on the left and on the right, so if `radius` is the circumradius of a hexagon, its bounding box is `radius * 2` wide and `radius * √3` high
+        - [Laying out JButton in a honeycomb pattern](HoneycombHexagonLayout.html)
+    - The distance between the centers of two adjacent columns is `radius * 3 / 2` and the row pitch is `radius * √3`, and odd columns are shifted down by half a row (`odd-q offset layout`)
+    - Hexagons placed along the edges of the image are only partly visible, so the two-dimensional array of cells reserves an extra margin of `1` cell on each of the four sides
+- Every pixel of the source image is scanned only once, summing the colors per hexagon that each pixel belongs to in order to obtain its average color
+    - Instead of creating a `Polygon` for every hexagon and testing each tile with `Polygon#contains(...)`, the hexagon that a pixel belongs to is computed backwards from its coordinates, so the cost is only proportional to the number of pixels
+    - The conversion is performed in the order "pixel coordinates -> `axial` coordinates -> `cube rounding` -> `odd-q offset` coordinates" to obtain the cell position of the hexagon that the pixel belongs to
+    - The color sums are weighted by the alpha value, so that the meaningless color components of fully transparent pixels are not mixed into the average color
+- The colors of the mosaic are written directly, one row at a time, with `BufferedImage#setRGB(...)` instead of `Graphics2D#fill(Shape)`
+    - When hexagons are filled with `Graphics2D`, their antialiased outlines overlap the adjacent tiles, so depending on the `AlphaComposite` setting a translucent seam is left along the tile boundaries
+    - Every pixel always belongs to exactly one hexagon, so writing the colors directly produces neither gaps nor overlaps
+- The mosaic-processed `BufferedImage` is obtained by calling `BufferedImageOp#filter(BufferedImage, BufferedImage)` directly
+    - If it went through `BufferedImageFilter`, `FilteredImageSource` and `Toolkit#createImage(ImageProducer)` as in [Applying a mosaic effect to an image using BufferedImageOp](MosaicImageFilter.html), the image would be generated asynchronously, and the `MediaTracker` used inside `new ImageIcon(Image)` would block the event dispatch thread until the image had finished loading
+    - This sample re-runs the filter every time `radius` is changed with the `JSlider`, so it uses the direct call, which returns the result synchronously
+- The source image is displayed on the left side of a `JSplitPane` and the mosaic-processed image on the right side, so that they can be compared
+    - [Display images on a JSplitPane and compare the differences](ImageComparisonSplitPane.html)
+    - The `JComponent` on the right side moves its drawing position with `Graphics#translate(...)` to the same position as the source image, so that the left and right images look like a single connected picture
+    - The default `Border` of `JSplitPane`, `BasicBorders$SplitPaneBorder`, draws a `1px` line in the `SplitPane.darkShadow` color along the top and left edges, so it is removed with `setBorder(BorderFactory.createEmptyBorder())`
+}}
+
+* Reference [#reference]
+- [[BufferedImageOpで画像にモザイク処理を適用する>Swing/MosaicImageFilter]]
+- [[JSplitPaneに画像を重ねて表示し差分を比較する>Swing/ImageComparisonSplitPane]]
+- [[JButtonをハニカム構造でレイアウトする>Swing/HoneycombHexagonLayout]]
+- [https://www.redblobgames.com/grids/hexagons/ Hexagonal Grids]
+- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/image/BufferedImageOp.html BufferedImageOp (Java Platform SE 8)]
+
+* Comment [#comment]
+#comment
+#comment

@@ -2,10 +2,13 @@
 category: swing
 folder: FileDirectoryComparator
 title: JTableでファイルとディレクトリを別々にソート
+title-en: Sort files and directories separately in JTable
 tags: [JTable, RowSorter, File, Comparator, DragAndDrop, UIManager, Icon, FileSystemView]
 author: aterai
 pubdate: 2010-12-13T15:54:21+09:00
 description: JTableでファイルとディレクトリをグループ化して別々にソートし、ディレクトリグループが常に先頭になるように設定します。
+summary-ja: JTableでファイルとディレクトリをグループ化して別々にソートし、ディレクトリグループが常に先頭になるように設定します。
+summary-en: Use JTable to group files and directories, sort them separately, and configure it so that the directory group is always at the top.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQXAQuafMsI/AAAAAAAAAqU/BDQdRbMeSnE/s800/FileDirectoryComparator.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/11/jtable-group-directories-first-sorting.html
@@ -14,39 +17,36 @@ hreflang:
 * Summary [#summary]
 `JTable`でファイルとディレクトリをグループ化して別々にソートし、ディレクトリグループが常に先頭になるように設定します。
 
+#en{{
+Use JTable to group files and directories, sort them separately, and configure it so that the directory group is always at the top.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQXAQuafMsI/AAAAAAAAAqU/BDQdRbMeSnE/s800/FileDirectoryComparator.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 // > dir /O:GN
 // > ls --group-directories-first
-class FileGroupComparator extends DefaultFileComparator {
-  private static final long serialVersionUID = 1L;
-  private final JTable table;
-  public FileGroupComparator(JTable table, int column) {
-    super(column);
-    this.table = table;
-  }
+comparator = (a, b) -> {
+  int v = Boolean.compare(b.isDirectory(), a.isDirectory());
+  // Multiplying the directory-first result by the current sort direction
+  // cancels out the reversal by the RowSorter in descending order,
+  // so only the files and directories within each group are reversed.
+  return v == 0 ? baseComp.compare(a, b) : v * getSortOrderDirection(table, index);
+};
 
-  @Override public int compare(File a, File b) {
-    int flag = 1;
-    List<? extends TableRowSorter.SortKey> keys =
-        table.getRowSorter().getSortKeys();
-    if (!keys.isEmpty()) {
-      TableRowSorter.SortKey sortKey = keys.get(0);
-      if (sortKey.getColumn() == column &&
-          sortKey.getSortOrder() == SortOrder.DESCENDING) {
-        flag = -1;
-      }
-    }
-    if (a.isDirectory() && !b.isDirectory()) {
-      return -1 * flag;
-    } else if (!a.isDirectory() && b.isDirectory()) {
-      return 1 * flag;
-    } else {
-      return super.compare(a, b);
-    }
-  }
+// Get the current sort direction of the specified column
+// (ascending or unsorted: 1, descending: -1)
+private static int getSortOrderDirection(JTable table, int column) {
+  // Search the sort key of the specified column, not just the primary key,
+  // because the comparator is also used for the secondary sort keys.
+  return Optional.ofNullable(table.getRowSorter())
+      .flatMap(sorter -> sorter.getSortKeys().stream()
+          .filter(key -> key.getColumn() == column)
+          .findFirst())
+      .filter(key -> key.getSortOrder() == SortOrder.DESCENDING)
+      .map(key -> -1)
+      .orElse(1);
 }
 }}
 
@@ -54,13 +54,36 @@ class FileGroupComparator extends DefaultFileComparator {
 上記のサンプルでは、`JTable`にドラッグ＆ドロップで追加したファイルやディレクトリを以下の`3`種類の`Comparator`でソートが可能です。
 
 - `Default`
--- `File#getName()`で取得したファイル名`String`で比較
+-- `0`列目は`File#getName()`で取得したファイル名、`1`列目は`File#length()`で取得したファイルサイズ、`2`列目は`File#getAbsolutePath()`で取得したフルパスで比較
+-- 例: `Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER);`
 - `Directory < File`
--- ファイル名より先に「ディレクトリ < ファイル」で比較する`Comparator`を設定
+-- ファイル名などより先に「ディレクトリ < ファイル」で比較する`Comparator`を設定
+-- `Comparator.comparing(File::isDirectory, Comparator.reverseOrder()).thenComparing(baseComp);`
+-- `RowSorter`は降順で`Comparator`の比較結果を反転するため、昇順時はディレクトリが上、降順時はディレクトリが下に配置される
 - `Group Sorting`
--- 昇順の場合は「ディレクトリ < ファイル」、降順の場合は「ディレクトリ > ファイル」として常にディレクトリが優先される`Comparator`を設定
--- ディレクトリ同士、ファイル同士の場合はファイル名で比較する
+-- 昇順の場合は「ディレクトリ < ファイル」、降順の場合は「ディレクトリ > ファイル」として比較する`Comparator`を設定
+-- ディレクトリ同士、ファイル同士の場合はファイル名などで比較する
+-- ディレクトリ優先の比較結果に現在のソート方向を掛け合わせて`RowSorter`による降順での反転を打ち消すことで、ソート方向に関わらず常にディレクトリグループが上に配置される
+-- ソート方向は第`1`ソートキーだけでなく、`RowSorter#getSortKeys()`から対象列のソートキーを検索して取得
 -- `ls`コマンドの`--group-directories-first`オプションを付けた状態と同じソート
+
+#en{{
+In the above example, files and directories added to the `JTable` by drag and drop can be sorted with the following three types of `Comparator`.
+
+- `Default`
+    - Column `0` compares the file names obtained by `File#getName()`, column `1` compares the file sizes obtained by `File#length()`, and column `2` compares the full paths obtained by `File#getAbsolutePath()`
+    - Example: `Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER);`
+- `Directory < File`
+    - Sets a `Comparator` that compares "directory < file" before comparing file names and so on
+    - `Comparator.comparing(File::isDirectory, Comparator.reverseOrder()).thenComparing(baseComp);`
+    - Since the `RowSorter` reverses the comparison result of the `Comparator` in descending order, directories are placed at the top in ascending order and at the bottom in descending order
+- `Group Sorting`
+    - Sets a `Comparator` that compares "directory < file" in ascending order and "directory > file" in descending order
+    - Directories are compared with each other, and files with each other, by file name and so on
+    - Multiplying the directory-first comparison result by the current sort direction cancels out the reversal by the `RowSorter` in descending order, so the directory group is always placed at the top regardless of the sort direction
+    - The sort direction is obtained by searching `RowSorter#getSortKeys()` for the sort key of the target column, not just the primary sort key
+    - Same sorting as the `ls` command with the `--group-directories-first` option
+}}
 
 * Reference [#reference]
 - [[JTreeのソート>Swing/SortTree]]
@@ -69,5 +92,6 @@ class FileGroupComparator extends DefaultFileComparator {
 * Comment [#comment]
 #comment
 - `WindowsLookAndFeel`, `JDK 1.7.0`で`UIManager.getIcon("FileView.directoryIcon")`が取得できない？ので、`FileSystemView.getSystemIcon(...)`で`Icon`を取得するように変更。 -- &user(aterai); &new{2012-05-14 (月) 16:33:14};
+- `Java 8`で追加された[https://docs.oracle.com/javase/jp/8/docs/api/java/util/Comparator.html#comparing-java.util.function.Function- Comparator#comparing(...)]を使用して`Comparator`を生成するようリファクタリング。 -- &user(aterai); &new{2026-06-12 (金) 01:08:14}; 
 
 #comment

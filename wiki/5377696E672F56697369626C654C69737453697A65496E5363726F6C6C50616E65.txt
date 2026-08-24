@@ -2,14 +2,21 @@
 category: swing
 folder: VisibleListSizeInScrollPane
 title: JListがJScrollPane内に組み込まれている場合のビューポートサイズを設定する
+title-en: Set the viewport size for a JList embedded in a JScrollPane
 tags: [JList, JScrollPane, JViewport, JScrollBar]
 author: aterai
 pubdate: 2018-03-12T18:30:26+09:00
 description: JScrollPane内に組み込まれたJListを表示するために必要なビューポートの推奨サイズを設定します。
+summary-ja: JScrollPane内に組み込まれたJListを表示するために必要なビューポートの推奨サイズを設定します。
+summary-en: Set the preferred size of the viewport required to display a JList embedded in a JScrollPane.
 image: https://drive.google.com/uc?id=1ajnMnDLpv23H17jLK5NbcE3grdfYGTtWDg
 ---
 * Summary [#summary]
 `JScrollPane`内に組み込まれた`JList`を表示するために必要なビューポートの推奨サイズを設定します。
+
+#en{{
+Set the preferred size of the viewport required to display a `JList` embedded in a `JScrollPane`.
+}}
 
 #download(https://drive.google.com/uc?id=1ajnMnDLpv23H17jLK5NbcE3grdfYGTtWDg)
 
@@ -43,7 +50,7 @@ list3.setPrototypeCellValue(prototypeCellValue);
 
 - 上段: プロトタイプアイテム(`PrototypeCellValue`)が`null`
 -- `PrototypeCellValue`が`null`で`fixedCellWidth`と`fixedCellHeight`がデフォルトの`-1`
--- 高さ: `JList#getVisibleRowCount()`と`fixedCellHeight`が`0`の以下なので代わりに固定値`16`を掛けた値と`JList#getInsets()`の`top`と`bottom`を足した値になる
+-- 高さ: `JList#getVisibleRowCount()`と`fixedCellHeight`が`0`以下なので代わりに固定値`16`を掛けた値と`JList#getInsets()`の`top`と`bottom`を足した値になる
 --- 水平`JScrollBar`の高さは推奨ビューポートの高さに含まれない
 -- 上段左と上段中の幅: それぞれモデル内で最大の幅を持つアイテムの幅が推奨ビューポートの幅になる
 -- 上段右の幅: `JList#getPreferredScrollableViewportSize()`をオーバーライドして固定値`60`を推奨ビューポートの幅に設定
@@ -55,6 +62,25 @@ list3.setPrototypeCellValue(prototypeCellValue);
 -- 下段中の幅: `JList#setPrototypeCellValue(...)`で設定したプロトタイプアイテムの幅が推奨ビューポートの幅になる
 -- 下段右の幅: `JList#getPreferredScrollableViewportSize()`をオーバーライドして固定値`60`を推奨ビューポートの幅に設定
 --- 別途`JList#setPrototypeCellValue(...)`で設定したアイテムの幅で文字列が省略されているが、その幅が`60`以上なので水平`JScrollBar`が表示されている
+
+#en{{
+The example above tests the display size of a `JList` whose layout orientation is `VERTICAL` when it is embedded in a `JScrollPane`.
+
+- Top row: The prototype item (`PrototypeCellValue`) is `null`
+    - `PrototypeCellValue` is `null`, and `fixedCellWidth` and `fixedCellHeight` are the default `-1`
+    - Height: `JList#getVisibleRowCount()` multiplied by the fixed value `16`, which is used because `fixedCellHeight` is `0` or less, plus the `top` and `bottom` of `JList#getInsets()`
+        - The height of the horizontal `JScrollBar` is not included in the preferred viewport height
+    - Width of the top left and top center: The width of the widest item in each model is the preferred viewport width
+    - Width of the top right: Overrides `JList#getPreferredScrollableViewportSize()` to set the preferred viewport width to the fixed value `60`
+- Bottom row: The prototype item (`PrototypeCellValue`) is set (`MMMMMMM`)
+    - `PrototypeCellValue` exists, and `fixedCellWidth` and `fixedCellHeight` are `0` or greater
+    - Height: `JList#getVisibleRowCount()` multiplied by `JList#getFixedCellHeight()`, plus the `top` and `bottom` of `JList#getInsets()`
+    - Width of the bottom left: The width of the prototype item set with `JList#setPrototypeCellValue(...)` is the preferred viewport width
+        - The width of the vertical `JScrollBar` is not included in the preferred viewport width
+    - Width of the bottom center: The width of the prototype item set with `JList#setPrototypeCellValue(...)` is the preferred viewport width
+    - Width of the bottom right: Overrides `JList#getPreferredScrollableViewportSize()` to set the preferred viewport width to the fixed value `60`
+        - The text is truncated at the width of the item set separately with `JList#setPrototypeCellValue(...)`, but that width is `60` or greater, so the horizontal `JScrollBar` is displayed
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#getPreferredScrollableViewportSize-- JList#getPreferredScrollableViewportSize() (Java Platform SE 8)]

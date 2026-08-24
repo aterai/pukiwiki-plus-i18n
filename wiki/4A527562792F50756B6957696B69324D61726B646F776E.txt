@@ -90,23 +90,13 @@ class PukiWikiParser
     buf = []
 
     @FRONT_MATTER_REGEX ||= %r<
-      \A---[\r\n](.*?)[\r\n]---[\r\n](.*)
+      \A---[\r\n](?<frontmatter>.*?)[\r\n]---[\r\n](?<body>.*)
     >mx
-    if @FRONT_MATTER_REGEX =~ src.lstrip then
-      frontmatter = $1
-      body = $2
+    data = @FRONT_MATTER_REGEX.match(src.lstrip)
+    frontmatter = data[:frontmatter]
+    body = data[:body]
 
-#       yaml = YAML.load(frontmatter)
-#       yaml['layout']   = 'post'
-#       yaml['category'] = 'swing'
-#       yaml['folder']   = @page
-#       yaml['comments'] = true
-#       if yaml.key?('noindex') then
-#         return ''
-#       end
-#       @timestamp = yaml['pubdate'].strftime('%Y-%m-%d')
-#       head.push(yaml.to_yaml.rstrip)
-
+    if frontmatter && body then
       head.push("---")
       head.push("layout: post")
       #head.push("category: swing")
@@ -173,8 +163,8 @@ class PukiWikiParser
   def take_block(lines, marker)
     buf = []
     until lines.empty?
-      break unless marker =~ lines.first
-      if /\A\/\// =~ lines.first then
+      break unless marker.match?(lines.first)
+      if /\A\/\//.match?(lines.first) then
         lines.shift
       else
         buf.push lines.shift.sub(marker, '')
@@ -187,8 +177,8 @@ class PukiWikiParser
     buf = []
     until lines.empty?
       l = lines.shift
-      break if /\A\}\}\z/ =~ l
-      next  if /\A\#code.*\z/ =~ l
+      break if /\A\}\}\z/.match?(l)
+      next  if /\A\#code.*\z/.match?(l)
       buf.push l
     end
     buf
@@ -210,7 +200,7 @@ class PukiWikiParser
     codeblock = false
     listblock = false
     until lines.empty?
-      #break unless marker =~ lines.first
+      #break unless marker.match?(lines.first)
       #while lines.first
       case lines.first
       when /\A\/\//
@@ -238,7 +228,7 @@ class PukiWikiParser
         until lines.empty?
           l = lines.shift
           array.push l
-          break if /\A\}\}\z/ =~ l
+          break if /\A\}\}\z/.match?(l)
         end
         buf.concat array
         codeblock = true
@@ -516,12 +506,13 @@ end
 - [http://jekyllrb.com/docs/frontmatter/ Front Matter]を参考にして、ファイル先頭にページのメタ情報を`YAML`で記述しているので、これを本体の`Markdown`形式変換とは分けて処理する
 
 #code{{
-  @FRONT_MATTER_REGEX ||= %r<
-    \A---[\r\n](.*?)[\r\n]---[\r\n](.*)
-  >mx
-  if @FRONT_MATTER_REGEX =~ src.lstrip then
-    frontmatter = $1
-    body = $2
+@FRONT_MATTER_REGEX ||= %r<
+  \A---[\r\n](?<frontmatter>.*?)[\r\n]---[\r\n](?<body>.*)
+>mx
+data = @FRONT_MATTER_REGEX.match(src.lstrip)
+frontmatter = data[:frontmatter]
+body = data[:body]
+if frontmatter && body then
   #...
 }}
 

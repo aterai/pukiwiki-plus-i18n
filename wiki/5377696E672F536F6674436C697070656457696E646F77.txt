@@ -2,14 +2,21 @@
 category: swing
 folder: SoftClippedWindow
 title: Windowの縁をソフトクリッピングでなめらかにする
+title-en: Smooth the edges of the window with soft clipping
 tags: [JWindow, AlphaComposite]
 author: aterai
 pubdate: 2019-03-04T15:46:57+09:00
 description: Windowの形を図形で切り抜きした場合に生じる縁のジャギーをソフトクリッピング効果でなめらかに変更します。
+summary-ja: Windowの形を図形で切り抜きした場合に生じる縁のジャギーをソフトクリッピング効果でなめらかに変更します。
+summary-en: Smooths out the jagged edges that appear when a window is cut out with a shape by applying a soft clipping effect.
 image: https://drive.google.com/uc?id=1qfCcXJGR0gXwMZu9LI_5jSJ_rPNct5o4rg
 ---
 * Summary [#summary]
 `Window`の形を図形で切り抜きした場合に生じる縁のジャギーをソフトクリッピング効果でなめらかに変更します。
+
+#en{{
+Smooths out the jagged edges that appear when a `Window` is cut out with a shape by applying a soft clipping effect.
+}}
 
 #download(https://drive.google.com/uc?id=1qfCcXJGR0gXwMZu9LI_5jSJ_rPNct5o4rg)
 
@@ -22,7 +29,9 @@ Shape shape = new RoundRectangle2D.Float(0f, 0f, width / 2f, height / 2f, 50f, 5
 BufferedImage clippedImage = makeClippedImage(image, shape);
 
 JWindow window = new JWindow();
-window.setBackground(new Color(0x0, true));
+if (isTranslucencyCapable(window)) {
+  window.setBackground(new Color(0x0, true));
+}
 window.getContentPane().add(makePanel(clippedImage));
 window.pack();
 window.setLocationRelativeTo(((AbstractButton) e.getSource()).getRootPane());
@@ -33,15 +42,15 @@ private static BufferedImage makeClippedImage(BufferedImage source, Shape shape)
   int height = source.getHeight();
 
   BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+  // A newly created TYPE_INT_ARGB image is already fully transparent,
+  // so there is no need to clear it with AlphaComposite.Clear.
   Graphics2D g2 = image.createGraphics();
-  // g2.setComposite(AlphaComposite.Clear);
-  // g2.fillRect(0, 0, width, height);
-
   g2.setComposite(AlphaComposite.Src);
   g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-  // g2.setColor(Color.WHITE);
+  // Only the alpha channel of the (antialiased) shape matters here.
   g2.fill(shape);
 
+  // Draw the source image only where the destination is opaque (soft clipping)
   g2.setComposite(AlphaComposite.SrcAtop);
   g2.drawImage(source, 0, 0, null);
   g2.dispose();
@@ -57,9 +66,27 @@ private static BufferedImage makeClippedImage(BufferedImage source, Shape shape)
 -- 参考: [[Windowの形を変更>Swing/WindowShape]]
 - `soft clipped window`
 -- `JWindow`の背景色を完全に透明(`new Color(0x0, true)`でアルファ値が`0`)に設定
--- `Window#setShape(Shape)`メソッドは使用せず、代わりに`JWindow`の`CcontentPane`に図形(切り抜き用のラウンド矩形)と画像をソフトクリッピング効果でブレンド処理して描画(`AlphaComposite.SrcAtop`)する`JPanel`を追加
+--- `GraphicsConfiguration#isTranslucencyCapable()`で背景透明化が使用可能な環境かチェックしてから設定
+-- `Window#setShape(Shape)`メソッドは使用せず、代わりにアンチエイリアスを有効にして`AlphaComposite.Src`で図形(切り抜き用のラウンド矩形)を塗りつぶした透明画像に、`AlphaComposite.SrcAtop`で元画像を重ねて描画したソフトクリッピング画像を作成
+--- `AlphaComposite.SrcAtop`は描画先のアルファ値を保持するため、図形の縁のアンチエイリアスによる半透明部分がそのまま画像の縁に適用される
+-- この画像を描画する`JPanel`を`JWindow`の`ContentPane`に追加
 -- 参考: [https://community.oracle.com/blogs/campbell/2006/07/19/java-2d-trickery-soft-clipping campbell: Java 2D Trickery: Soft Clipping Blog | Oracle Community]
 -- 参考: [https://www.pushing-pixels.org/2008/03/03/soft-clipping-and-per-pixel-translucency-for-swing-windows.html Soft clipping and per-pixel translucency for Swing windows · Pushing Pixels]
+
+#en{{
+- `clipped window`
+    - Cuts out the `JWindow` with a round rectangle using [https://docs.oracle.com/javase/8/docs/api/java/awt/Window.html#setShape-java.awt.Shape- Window#setShape(Shape)].
+    - Jagged edges appear along the border.
+    - See also: [[Change the shape of the window>Swing/WindowShape]]
+- `soft clipped window`
+    - Sets the background color of the `JWindow` to fully transparent (`new Color(0x0, true)`, alpha value `0`).
+        - The background is set only after checking with `GraphicsConfiguration#isTranslucencyCapable()` that per-pixel translucency is supported.
+    - Instead of `Window#setShape(Shape)`, creates a soft-clipped image: the shape (a round rectangle for clipping) is filled with antialiasing enabled using `AlphaComposite.Src` on a transparent image, and then the source image is drawn over it using `AlphaComposite.SrcAtop`.
+        - Since `AlphaComposite.SrcAtop` preserves the alpha values of the destination, the semi-transparent antialiased edge of the shape is applied directly to the edge of the image.
+    - Adds a `JPanel` that draws this image to the `ContentPane` of the `JWindow`.
+    - See also: [https://community.oracle.com/blogs/campbell/2006/07/19/java-2d-trickery-soft-clipping campbell: Java 2D Trickery: Soft Clipping Blog | Oracle Community]
+    - See also: [https://www.pushing-pixels.org/2008/03/03/soft-clipping-and-per-pixel-translucency-for-swing-windows.html Soft clipping and per-pixel translucency for Swing windows ・ Pushing Pixels]
+}}
 
 ----
 - `Corretto 1.8.0_212`(`Windows 10`環境)でソフトクリッピング効果を使用すると描画がおかしくなる？
@@ -88,6 +115,17 @@ private static BufferedImage makeClippedImage(BufferedImage source, Shape shape)
  openjdk version "1.8.0_222"
  OpenJDK Runtime Environment Corretto-8.222.10.3 (build 1.8.0_222-b10)
  OpenJDK 64-Bit Server VM Corretto-8.222.10.3 (build 25.222-b10, mixed mode)
+
+#en{{
+- With `Corretto 1.8.0_212` (on `Windows 10`), rendering seems to break when the soft clipping effect is used.
+- ~~Investigating by changing the [https://docs.oracle.com/javase/8/docs/technotes/guides/2d/flags.html Java 2D system properties], but the cause is still unknown.~~
+    - The problem does not occur if the width of the clipping shape is not a multiple of `32` (the height does not seem to matter).
+    - The missing area in the screenshot above is `32px` in size.
+    - [https://github.com/corretto/corretto-8/issues/127 Java2D rendering may break when using soft clipping effects · Issue #127 · corretto/corretto-8], scheduled to be fixed in `8u222`.
+- Works correctly with `Corretto 11.0.3`.
+- Works correctly with `AdoptOpenJDK 1.8.0_212`.
+- Confirmed fixed in `Corretto 1.8.0_222`.
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/blogs/campbell/2006/07/19/java-2d-trickery-soft-clipping campbell: Java 2D Trickery: Soft Clipping Blog | Oracle Community]

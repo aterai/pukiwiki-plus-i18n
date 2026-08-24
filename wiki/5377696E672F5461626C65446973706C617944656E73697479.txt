@@ -2,14 +2,21 @@
 category: swing
 folder: TableDisplayDensity
 title: JTableの表示倍率を変更する
+title-en: Change the display scale of a JTable
 tags: [JTable, Font, JTableHeader, JCheckBox]
 author: aterai
 pubdate: 2023-11-20T00:20:43+09:00
 description: JTableのフォントサイズ、行高、セルエディタのチェックアイコンなどを拡大縮小して表示倍率を変更します。
+summary-ja: JTableのフォントサイズ、行高、セルエディタのチェックアイコンなどを拡大縮小して表示倍率を変更します。
+summary-en: Change the display scale of a JTable by scaling its font size, row height, cell editor check icons, and so on.
 image: https://drive.google.com/uc?id=1LJH0jt7I5_dk-N4MQhnkGmahNz9NMbOu
 ---
 * Summary [#summary]
 `JTable`のフォントサイズ、行高、セルエディタのチェックアイコンなどを拡大縮小して表示倍率を変更します。
+
+#en{{
+Change the display scale of a `JTable` by scaling its font size, row height, cell editor check icons, and so on.
+}}
 
 #download(https://drive.google.com/uc?id=1LJH0jt7I5_dk-N4MQhnkGmahNz9NMbOu)
 
@@ -47,6 +54,20 @@ table.setRowHeight((int) (.5f + rowHeight * x));
 -- `JTable`に適用した`Font`は`JTableHeader`には自動的に設定されないため、`JTable#getTableHeader()#setFont(font)`を別途実行する必要がある
 -- `JTableHeader`の高さは`JTableHeader`の`Font`サイズに自動的に連動して更新される
 -- `JTableHeader`に表示されるソートアイコンは`JTableHeader`の`Font`サイズを変更しても一定
+
+#en{{
+- `JTable`
+    - When a scaled `Font` is set with `JTable#setFont(...)`, the `Font` of the cell renderers changes accordingly
+    - Unlike the default cell renderers, the `Font` of the default cell editors is not updated automatically, so this example overrides `JTable#prepareEditor(...)` to apply the `Font` of the `JTable` to the cell editor
+        - Since `JTable#prepareEditor(...)` is executed before editing starts, this example cancels editing with `JTable#removeEditor()` before changing the scale
+    - The row height of the `JTable` is independent of its `Font` size, so it must be changed separately with `JTable#setRowHeight(...)` according to the scale
+    - The check icon of the `JCheckBox` used in the default `BooleanCellRenderer` and `BooleanCellEditor` does not change even if the `Font` size is changed, so this example uses the resizable icon from [[JCheckBoxのチェックアイコンを拡大縮小する>Swing/ScaledIcon]] instead
+    - The grid line thickness and the cell spacing (`JTable#getIntercellSpacing()`) remain constant even if the `Font` size of the `JTable` is changed
+- `JTableHeader`
+    - The `Font` applied to the `JTable` is not automatically set on the `JTableHeader`, so `JTable#getTableHeader()#setFont(font)` must be executed separately
+    - The height of the `JTableHeader` is automatically updated according to its `Font` size
+    - The sort icons displayed in the `JTableHeader` remain the same size even if the `Font` size of the `JTableHeader` is changed
+}}
 
 * Reference [#reference]
 - [[JCheckBoxのチェックアイコンを拡大縮小する>Swing/ScaledIcon]]

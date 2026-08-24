@@ -2,24 +2,36 @@
 category: swing
 folder: RoundedDropDownList
 title: JComboBoxのドロップダウンリストに角丸のBorderを設定する
+title-en: Setting rounded corners for a JComboBox dropdown list
 tags: [JComboBox, BasicComboPopup, JPopupMenu, Border]
 author: aterai
 pubdate: 2016-01-11T00:02:17+09:00
 description: JComboBoxからBasicComboPopupを取得し、これに角丸のBorderを設定します。
+summary-ja: JComboBoxからBasicComboPopupを取得し、これに角丸のBorderを設定します。
+summary-en: Obtains the BasicComboPopup from a JComboBox and sets a rounded corner Border on it.
 image: https://lh3.googleusercontent.com/-hO6OrwNE6O4/VpJu21j7FbI/AAAAAAAAOLA/mUBgzYUJpes/s800-Ic42/RoundedDropDownList.png
 ---
 * Summary [#summary]
 `JComboBox`から`BasicComboPopup`を取得し、これに角丸の`Border`を設定します。
 
+#en{{
+Obtains the `BasicComboPopup` from a `JComboBox` and sets a rounded corner `Border` on it.
+}}
+
 #download(https://lh3.googleusercontent.com/-hO6OrwNE6O4/VpJu21j7FbI/AAAAAAAAOLA/mUBgzYUJpes/s800-Ic42/RoundedDropDownList.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JComboBox<String> combo1 = new JComboBox<String>(makeModel()) {
+class BasicRoundedComboBox<E> extends JComboBox<E> {
   private transient PopupMenuListener listener;
+
+  protected BasicRoundedComboBox(ComboBoxModel<E> model) {
+    super(model);
+  }
+
   @Override public void updateUI() {
     removePopupMenuListener(listener);
-    UIManager.put("ComboBox.border", new RoundedCornerBorder());
+    UIManager.put(DarkComboBox.KEY, new RoundedCornerBorder());
     super.updateUI();
     setUI(new BasicComboBoxUI());
     listener = new HeavyWeightContainerListener();
@@ -28,11 +40,43 @@ JComboBox<String> combo1 = new JComboBox<String>(makeModel()) {
     if (o instanceof JComponent) {
       JComponent c = (JComponent) o;
       c.setBorder(new RoundedCornerBorder());
-      c.setForeground(FOREGROUND);
-      c.setBackground(BACKGROUND);
+      c.setForeground(DarkComboBox.FOREGROUND);
+      c.setBackground(DarkComboBox.BACKGROUND);
     }
   }
-};
+}
+
+class HeavyWeightContainerListener implements PopupMenuListener {
+  @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+    JComboBox<?> combo = (JComboBox<?>) e.getSource();
+    // The popup window is not yet available here, so defer until it is shown
+    EventQueue.invokeLater(() -> makePopupWindowTranslucent(combo));
+  }
+
+  private static void makePopupWindowTranslucent(JComboBox<?> combo) {
+    // The popup may already be closed before this deferred task runs
+    Accessible a = combo.getUI().getAccessibleChild(combo, 0);
+    if (combo.isPopupVisible() && a instanceof JPopupMenu) {
+      // https://ateraimemo.com/Swing/DropShadowPopup.html
+      Optional.ofNullable(SwingUtilities.getWindowAncestor((Component) a))
+          .filter(HeavyWeightContainerListener::isHeavyWeight)
+          .ifPresent(w -> w.setBackground(new Color(0x0, true)));
+    }
+  }
+
+  private static boolean isHeavyWeight(Window w) {
+    GraphicsConfiguration gc = w.getGraphicsConfiguration();
+    return w.getType() == Window.Type.POPUP && gc != null && gc.isTranslucencyCapable();
+  }
+
+  @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+    /* not needed */
+  }
+
+  @Override public void popupMenuCanceled(PopupMenuEvent e) {
+    /* not needed */
+  }
+}
 }}
 
 * Description [#description]
@@ -41,10 +85,26 @@ JComboBox<String> combo1 = new JComboBox<String>(makeModel()) {
 - 中:
 -- 上の`JComboBox`から`getAccessibleContext().getAccessibleChild(0)`で`BasicComboPopup`を取得し角丸の`Border`を設定
 -- `JComboBox`に`PopupMenuListener`を追加しドロップダウンリストが`JFrame`の外側にはみ出す(`HeavyWeightContainer`の`JWindow`に`JPopupMenu`が配置されている)場合は、`JWindow`の背景を透明化して角丸部分を非表示に設定
+--- `PopupMenuListener#popupMenuWillBecomeVisible(...)`の時点ではまだ`JWindow`が取得できないため`EventQueue.invokeLater(...)`で処理を遅延し、その間にドロップダウンリストが閉じられていないかも確認する
 - 下:
 -- 中の`JComboBox`と同様に`BasicComboPopup`を取得して下辺のみ角丸の`Border`を設定
 --- `JComboBox`自体には上辺のみ角丸の`Border`を設定
--- `ArrowButton`を変更
+--- ドロップダウンリスト用の`Border`では上辺を背景色で上書きして`JComboBox`と連結しているように表示
+-- `ArrowButton`を変更し、`JComboBox`上へのマウスカーソルの出入りやクリックに合わせて矢印アイコンの色や位置を変更
+
+#en{{
+- Top:
+    - Changes the background color and other properties of the `JComboBox` with `UIManager.put(...)` and sets a `BasicComboBoxUI`
+- Middle:
+    - Obtains the `BasicComboPopup` from the `JComboBox` above with `getAccessibleContext().getAccessibleChild(0)` and sets a rounded corner `Border` on it
+    - Adds a `PopupMenuListener` to the `JComboBox`, and if the dropdown list extends outside the `JFrame` (the `JPopupMenu` is placed in a `JWindow` of the `HeavyWeightContainer`), makes the `JWindow` background transparent to hide the area outside the rounded corners
+        - Since the `JWindow` cannot be obtained yet in `PopupMenuListener#popupMenuWillBecomeVisible(...)`, the process is deferred with `EventQueue.invokeLater(...)`, and it also checks that the dropdown list has not been closed in the meantime
+- Bottom:
+    - Obtains the `BasicComboPopup` in the same way as the middle `JComboBox` and sets a `Border` with only the bottom corners rounded
+        - Sets a `Border` with only the top corners rounded on the `JComboBox` itself
+        - The `Border` for the dropdown list overwrites its top edge with the background color so that it looks connected to the `JComboBox`
+    - Replaces the `ArrowButton` and changes the color and position of the arrow icon as the mouse cursor enters, exits, or clicks on the `JComboBox`
+}}
 
 * Reference [#reference]
 - [[JComboBoxの角を丸める>Swing/RoundedComboBox]]

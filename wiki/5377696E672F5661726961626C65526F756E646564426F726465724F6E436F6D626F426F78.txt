@@ -2,21 +2,32 @@
 category: swing
 folder: VariableRoundedBorderOnComboBox
 title: JComboBoxのBorderをドロップダウンリストの表示状態で切り替える
+title-en: Switch the Border of a JComboBox depending on whether its dropdown list is displayed
 tags: [JComboBox, Border, PopupMenuListener]
 author: aterai
 pubdate: 2024-03-11T02:49:30+09:00
 description: JComboBoxのBorderをドロップダウンリストの表示状態で切り替えて左右の辺が直線で描画されるよう設定します。
+summary-ja: JComboBoxのBorderをドロップダウンリストの表示状態で切り替えて左右の辺が直線で描画されるよう設定します。
+summary-en: Switches the Border of a JComboBox depending on whether its dropdown list is displayed, so that the left and right edges are drawn as straight lines.
 image: https://drive.google.com/uc?id=1srDCMSHQw2olzIC8t0q1MQjJRHhVR4y_
 ---
 * Summary [#summary]
 `JComboBox`の`Border`をドロップダウンリストの表示状態で切り替えて左右の辺が直線で描画されるよう設定します。
 
+#en{{
+Switches the `Border` of a `JComboBox` depending on whether its dropdown list is displayed, so that the left and right edges are drawn as straight lines.
+}}
+
 #download(https://drive.google.com/uc?id=1srDCMSHQw2olzIC8t0q1MQjJRHhVR4y_)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JComboBox<String> combo1 = new JComboBox<String>(model) {
+class RoundedComboBox<E> extends JComboBox<E> {
   private transient PopupMenuListener listener;
+
+  protected RoundedComboBox(ComboBoxModel<E> model) {
+    super(model);
+  }
 
   @Override public void updateUI() {
     setRenderer(null);
@@ -24,53 +35,93 @@ JComboBox<String> combo1 = new JComboBox<String>(model) {
     super.updateUI();
     setBorder(new RoundedCornerBorder());
     setRenderer(new RoundedCornerListCellRenderer());
-    setUI(new BasicComboBoxUI() {
-      // ...
-    }
+    setUI(new FlatArrowButtonComboBoxUI());
     listener = new HeavyWeightContainerListener();
     addPopupMenuListener(listener);
     Object o = getAccessibleContext().getAccessibleChild(0);
     if (o instanceof JComponent) {
-      JComponent c = (JComponent) o;
-      c.setBorder(new BottomRoundedCornerBorder());
-      c.setBackground(Color.WHITE);
+      ((JComponent) o).setBorder(new BottomRoundedCornerBorder());
     }
   }
-};
-// ...
+}
+
 class HeavyWeightContainerListener implements PopupMenuListener {
   @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
-    EventQueue.invokeLater(() -> {
-      JComboBox<?> combo = (JComboBox<?>) e.getSource();
+    JComboBox<?> combo = (JComboBox<?>) e.getSource();
+    // The popup window is not yet available here, so defer until it is shown
+    EventQueue.invokeLater(() -> updatePopupBorder(combo));
+  }
+
+  private static void updatePopupBorder(JComboBox<?> combo) {
+    // The popup may already be closed before this deferred task runs
+    if (combo.isPopupVisible()) {
       combo.setBorder(new TopRoundedCornerBorder());
       Accessible a = combo.getUI().getAccessibleChild(combo, 0);
       if (a instanceof JPopupMenu) {
-        Window w = SwingUtilities.getWindowAncestor((Component) a);
-        if (w != null && w.getType() == Window.Type.POPUP) {
-          // Popup$HeavyWeightWindow
-          w.setBackground(new Color(0x0, true));
-        }
+        Optional.ofNullable(SwingUtilities.getWindowAncestor((Component) a))
+            .filter(HeavyWeightContainerListener::isHeavyWeight)
+            .ifPresent(w -> w.setBackground(new Color(0x0, true)));
       }
-    });
+    }
+  }
+
+  private static boolean isHeavyWeight(Window w) {
+    GraphicsConfiguration gc = w.getGraphicsConfiguration();
+    return w.getType() == Window.Type.POPUP && gc != null && gc.isTranslucencyCapable();
   }
 
   @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-    JComboBox<?> combo = (JComboBox<?>) e.getSource();
-    combo.setBorder(new RoundedCornerBorder());
+    ((JComponent) e.getSource()).setBorder(new RoundedCornerBorder());
   }
 
   @Override public void popupMenuCanceled(PopupMenuEvent e) {
     /* not needed */
   }
 }
+
+class TopRoundedCornerBorder extends RoundedCornerBorder {
+  // https://ateraimemo.com/Swing/RoundedComboBox.html
+  @Override protected Area createBorderShape(double x, double y, double w, double h) {
+    // Round only the top two corners by adding a rectangle over the bottom ones
+    Area round = super.createBorderShape(x, y, w, h);
+    round.add(new Area(new Rectangle2D.Double(x, y + ARC, w, h - ARC)));
+    return round;
+  }
+}
 }}
 
 * Description [#description]
 - `JComboBox`本体には`RoundedCornerBorder`(`4`隅を丸めたラウンド矩形`Border`)を設定
+-- `Border`の形状は`createBorderShape(...)`メソッドで生成し、角丸の外側は親コンポーネントの背景色で塗りつぶす
 - `BasicComboPopup`(ドロップダウンリスト用)には`BottomRoundedCornerBorder`(左右下の`2`隅を丸めたラウンド矩形`Border`)を設定
+-- ドロップダウンリストが`HeavyWeightWindow`で表示される場合、`AlphaComposite.Clear`で領域をクリアしてから描画し、左右下の角の外側を透明にする
+-- `Graphics#clearRect(...)`は`Composite`を無視して`Graphics`の背景色で塗りつぶすため、`AlphaComposite.Clear`を設定した`fillRect(...)`を使用する
+-- `BasicComboPopup`は`BasicComboPopup#configurePopup()`で非不透明に設定されているので、`Border`の内余白(リストの周囲)はこの`Border`で塗りつぶす
+-- この塗りつぶしに`BasicComboPopup`の背景色を使用すると、`MotifLookAndFeel`などリストの背景色(`BasicComboPopup#configureList()`で`JComboBox`の背景色がコピーされる)と異なる場合にリストの周囲に別色の枠が表示されるため、`ComboPopup#getList()`で取得したリストの背景色を使用する
 - `PopupMenuListener`を`JComboBox`に追加してドロップダウンリストが開いたとき(`PopupMenuListener#popupMenuWillBecomeVisible(...)`)、`JComboBox`本体に`TopRoundedCornerBorder`(左右上の`2`隅を丸めたラウンド矩形`Border`)を設定
+-- `TopRoundedCornerBorder`は`createBorderShape(...)`をオーバーライドし、ラウンド矩形の下半分に矩形を追加して左右下の`2`隅を直角にする
 -- `JComboBox`本体の左辺とドロップダウンリストの左辺、`JComboBox`本体の右辺とドロップダウンリストの右辺が直線でつながり、本体とドロップダウンリスト全体でひとつの`RoundRectangle2D`を描画する`Border`になる
+-- この時点ではドロップダウンリストを表示する`Window`が取得できないため、`EventQueue.invokeLater(...)`で処理を遅延する
+-- 遅延処理の実行前にドロップダウンリストが閉じられた場合に`TopRoundedCornerBorder`が残らないよう、`JComboBox#isPopupVisible()`で表示状態を確認する
+-- ドロップダウンリストが半透明に対応した`HeavyWeightWindow`で表示される場合、その`Window`の背景色を透明色に変更する
 - ドロップダウンリストが閉じるとき(`PopupMenuListener#popupMenuWillBecomeInvisible(...)`)、`JComboBox`本体の`Border`を`RoundedCornerBorder`に戻す
+
+#en{{
+- `RoundedCornerBorder` (a rounded rectangle `Border` with all `4` corners rounded) is set on the `JComboBox` itself.
+    - The shape of the `Border` is created by the `createBorderShape(...)` method, and the area outside the rounded corners is filled with the background color of the parent component.
+- `BottomRoundedCornerBorder` (a rounded rectangle `Border` with only the bottom-left and bottom-right corners rounded) is set on the `BasicComboPopup` (for the dropdown list).
+    - When the dropdown list is displayed in a `HeavyWeightWindow`, the area is cleared with `AlphaComposite.Clear` before painting, so that the outside of the bottom corners becomes transparent.
+    - `Graphics#clearRect(...)` ignores the `Composite` and fills with the background color of the `Graphics`, so `fillRect(...)` with `AlphaComposite.Clear` is used instead.
+    - Since `BasicComboPopup` is made non-opaque in `BasicComboPopup#configurePopup()`, the inner margin of the `Border` (around the list) is painted only by this `Border`.
+    - If this area were filled with the background color of the `BasicComboPopup`, a frame of a different color would appear around the list when it differs from the list background (which `BasicComboPopup#configureList()` copies from the `JComboBox`), as in `MotifLookAndFeel`, so the background color of the list obtained with `ComboPopup#getList()` is used instead.
+- A `PopupMenuListener` is added to the `JComboBox`, and when the dropdown list opens (`PopupMenuListener#popupMenuWillBecomeVisible(...)`), `TopRoundedCornerBorder` (a rounded rectangle `Border` with only the top-left and top-right corners rounded) is set on the `JComboBox` itself.
+    - `TopRoundedCornerBorder` overrides `createBorderShape(...)` and adds a rectangle over the lower half of the rounded rectangle to make the bottom two corners square.
+    - The left edges and the right edges of the `JComboBox` and the dropdown list are connected by straight lines, so that the combo box and the dropdown list together are drawn as a single `RoundRectangle2D`.
+    - Since the `Window` that displays the dropdown list is not yet available at this point, the processing is deferred with `EventQueue.invokeLater(...)`.
+    - `JComboBox#isPopupVisible()` is checked so that `TopRoundedCornerBorder` does not remain if the dropdown list is closed before the deferred task runs.
+    - When the dropdown list is displayed in a translucency-capable `HeavyWeightWindow`, the background color of that `Window` is changed to a transparent color.
+- When the dropdown list closes (`PopupMenuListener#popupMenuWillBecomeInvisible(...)`), the `Border` of the `JComboBox` itself is restored to `RoundedCornerBorder`.
+}}
 
 * Reference [#reference]
 - [[JComboBoxのドロップダウンリストに角丸のBorderを設定する>Swing/RoundedDropDownList]]

@@ -2,14 +2,21 @@
 category: swing
 folder: ComboItemHeight
 title: JComboBoxの高さを変更する
+title-en: Change the height of a JComboBox
 tags: [JComboBox, ListCellRenderer]
 author: aterai
 pubdate: 2009-03-02T12:37:58+09:00
 description: JComboBox自体の高さや、ドロップダウンリスト内にあるアイテムの高さを変更します。
+summary-ja: JComboBox自体の高さや、ドロップダウンリスト内にあるアイテムの高さを変更します。
+summary-en: Changes the height of a JComboBox itself and of the items in its dropdown list.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTJ6VVptrI/AAAAAAAAAVI/x72zWGymqHk/s800/ComboItemHeight.png
 ---
 * Summary [#summary]
 `JComboBox`自体の高さや、ドロップダウンリスト内にあるアイテムの高さを変更します。
+
+#en{{
+Changes the height of a `JComboBox` itself and of the items in its dropdown list.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTJ6VVptrI/AAAAAAAAAVI/x72zWGymqHk/s800/ComboItemHeight.png)
 
@@ -38,6 +45,12 @@ combo2.setRenderer(new DefaultListCellRenderer() {
 * Description [#description]
 - `setPreferredSize`
 -- セルレンダラーに`setPreferredSize(...)`メソッドで高さを設定
+
+#en{{
+- `setPreferredSize`
+    - Sets the height on the cell renderer with the `setPreferredSize(...)` method
+}}
+
 #code{{
 JComboBox combo1 = new JComboBox(items);
 JLabel renderer1 = (JLabel) combo1.getRenderer();
@@ -49,6 +62,15 @@ renderer1.setPreferredSize(new Dimension(0, 32));
 
 - `html`
 -- `html`タグを使用してセルレンダラーに高さを指定
+
+#en{{
+- `getListCellRendererComponent`
+    - In the `getListCellRendererComponent(...)` method of the cell renderer, switches the height returned by the `getPreferredSize()` method when `index` is `0` or greater
+
+- `html`
+    - Specifies the height of the cell renderer with `html` tags
+}}
+
 #code{{
 JComboBox<String> combo3 = new JComboBox<>(items);
 combo3.setRenderer(new DefaultListCellRenderer() {
@@ -66,6 +88,12 @@ combo3.setRenderer(new DefaultListCellRenderer() {
 
 - `icon`
 -- 幅ゼロのアイコンを使用してセルレンダラーに高さを指定
+
+#en{{
+- `icon`
+    - Specifies the height of the cell renderer with a zero-width icon
+}}
+
 #code{{
 JComboBox<String> combo4 = new JComboBox<>(items);
 combo4.setRenderer(new DefaultListCellRenderer() {
@@ -94,6 +122,15 @@ combo4.setRenderer(new DefaultListCellRenderer() {
 -- 上記のサンプルも`DefaultListCellRenderer`を使用しているが、直接高さを指定しているので編集可にしてもこの状態にはならない
 -- `JComboBox#setPrototypeDisplayValue(...)`で文字列を設定していても、高さには効果がない
 -- 回答にある`BasicComboBoxRenderer`でこの状態にならない理由は、以下のように`BasicComboBoxRenderer#getPreferredSize()`をオーバーライドし、空白文字を一時的に追加してから高さを求めているため
+
+#en{{
+- If a `DefaultListCellRenderer` is set on an editable `JComboBox` and the text of a list item is empty `""`, the height of that item in the dropdown list becomes only the height of its margins (`2px`)
+    - Reference: [https://stackoverflow.com/questions/30755058/defaultlistcellrenderer-does-not-render-empty-string-correctly-when-using-an-edi java - DefaultListCellRenderer does not render empty String correctly when using an editable combo box - Stack Overflow]
+    - The example above also uses `DefaultListCellRenderer`, but this does not happen even when the `JComboBox` is editable because the height is specified directly
+    - Setting a string with `JComboBox#setPrototypeDisplayValue(...)` has no effect on the height
+    - This does not happen with the `BasicComboBoxRenderer` mentioned in the answer because it overrides `BasicComboBoxRenderer#getPreferredSize()` as follows to temporarily set a space character before calculating the height
+}}
+
 #code{{
 @Override public Dimension getPreferredSize() {
   Dimension size;

@@ -2,10 +2,13 @@
 category: swing
 folder: DraggablePopupMenu
 title: JPopupMenuにマウスドラッグで位置変更を可能にするヘッダを追加する
+title-en: Add a header to JPopupMenu that allows you to change its position by dragging with the mouse
 tags: [JPopupMenu, MouseListener, JLabel, JWindow]
 author: aterai
 pubdate: 2022-10-31T00:03:07+09:00
 description: JPopupMenuにJLabelで作成したヘッダを追加し、MouseListenerを追加してドラッグで位置変更を可能にします。
+summary-ja: JPopupMenuにJLabelで作成したヘッダを追加し、MouseListenerを追加してドラッグで位置変更を可能にします。
+summary-en: Add a header created using a JLabel to the JPopupMenu, and attach a MouseListener to enable repositioning via dragging.
 image: https://drive.google.com/uc?id=1bT2wG0hF2SSjNYBY5t23Xl-8_WCRHdPO
 hreflang:
     href: https://java-swing-tips.blogspot.com/2022/10/add-header-to-jpopupmenu-to-enable.html
@@ -14,12 +17,16 @@ hreflang:
 * Summary [#summary]
 `JPopupMenu`に`JLabel`で作成したヘッダを追加し、`MouseListener`を追加してドラッグで位置変更を可能にします。
 
+#en{{
+Add a header created using a `JLabel` to the `JPopupMenu`, and attach a `MouseListener` to enable repositioning via dragging.
+}}
+
 #download(https://drive.google.com/uc?id=1bT2wG0hF2SSjNYBY5t23Xl-8_WCRHdPO)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class PopupHeaderMouseListener extends MouseAdapter {
-  private final Point startPt = new Point();
+class DraggablePopupHeaderMouseListener extends MouseAdapter {
+  private final Point startPoint = new Point();
 
   @Override public void mousePressed(MouseEvent e) {
     if (SwingUtilities.isLeftMouseButton(e)) {
@@ -27,7 +34,7 @@ class PopupHeaderMouseListener extends MouseAdapter {
       Container popup = SwingUtilities.getAncestorOfClass(
           JPopupMenu.class, c);
       SwingUtilities.convertMouseEvent(c, e, popup);
-      startPt.setLocation(e.getPoint());
+      startPoint.setLocation(e.getPoint());
     }
   }
 
@@ -38,14 +45,14 @@ class PopupHeaderMouseListener extends MouseAdapter {
       if (w != null && w.getType() == Window.Type.POPUP) {
         // Popup$HeavyWeightWindow
         Point pt = e.getLocationOnScreen();
-        w.setLocation(pt.x - startPt.x, pt.y - startPt.y);
+        w.setLocation(pt.x - startPoint.x, pt.y - startPoint.y);
       } else {
         // Popup$LightWeightWindow
         Container popup = SwingUtilities.getAncestorOfClass(
             JPopupMenu.class, c);
         Point pt = popup.getLocationOnScreen();
         popup.setLocation(
-            pt.x - startPt.x + e.getX(), pt.y - startPt.y + e.getY());
+            pt.x - startPoint.x + e.getX(), pt.y - startPoint.y + e.getY());
       }
     }
   }
@@ -54,7 +61,7 @@ class PopupHeaderMouseListener extends MouseAdapter {
 
 * Description [#description]
 - `JPopupMenu`のデフォルトレイアウトは垂直`BoxLayout`なので、ドラッグ可能なヘッダとして使用する`JLabel`は`getMaximumSize()`をオーバーライドして最大幅を`JPopupMenu`の推奨幅以上に設定しておく
--- `JPopupMenu`の幅スペースを残さないようヘッダの幅が水平方向に引き伸ばすために必要な設定
+-- `JPopupMenu`の幅スペースを残さないようヘッダの幅を水平方向に引き伸ばすために必要な設定
 -- [[JComboBoxのドロップダウンリストにヘッダ・フッタを追加する>Swing/HeaderFooterComboPopup]]
 -- `GTKLookAndFeel`では`header.setAlignmentX(Component.CENTER_ALIGNMENT)`を設定しないとヘッダ左側に余白が生成される場合がある？
 - `JPopupMenu`が親`JFrame`外に表示されて`Popup$HeavyWeightWindow`になる場合:
@@ -63,6 +70,19 @@ class PopupHeaderMouseListener extends MouseAdapter {
 - `JPopupMenu`が親`JFrame`内に表示されて`Popup$LightWeightWindow`になる場合:
 -- `SwingUtilities.getAncestorOfClass(JPopupMenu.class, header)`で取得した`JPopupMenu`の位置を変更
 -- [[JComboBoxのドロップダウンリストの高さをマウスドラッグで変更する>Swing/DropDownHeightResizing]]
+
+#en{{
+- Since the default layout of `JPopupMenu` is a vertical `BoxLayout`, the `JLabel` used as the draggable header should override `getMaximumSize()` to set its maximum width to at least the recommended width of the `JPopupMenu`
+    - This setting is necessary so the header stretches horizontally without leaving extra width space in the `JPopupMenu`
+    - [[Add headers and footers to JComboBox dropdown lists>Swing/HeaderFooterComboPopup]]
+    - With `GTKLookAndFeel`, if `header.setAlignmentX(Component.CENTER_ALIGNMENT)` is not set, a margin may appear on the left side of the header
+- If the `JPopupMenu` is displayed outside its parent `JFrame` and becomes a `Popup$HeavyWeightWindow`:
+    - Move the parent `Window` of the `JPopupMenu`, obtained via `SwingUtilities.getWindowAncestor(header)`, to the absolute desktop location obtained via `MouseEvent#getLocationOnScreen()`
+    - [[Move the JWindow with the mouse>Swing/DragWindow]]
+- If the `JPopupMenu` is displayed inside its parent `JFrame` and becomes a `Popup$LightWeightWindow`:
+    - Change the position of the `JPopupMenu` obtained via `SwingUtilities.getAncestorOfClass(JPopupMenu.class, header)`
+    - [[Change the height of the JComboBox dropdown list by dragging with the mouse>Swing/DropDownHeightResizing]]
+}}
 
 * Reference [#reference]
 - [[JComboBoxのドロップダウンリストにヘッダ・フッタを追加する>Swing/HeaderFooterComboPopup]]

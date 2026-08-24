@@ -2,14 +2,21 @@
 category: swing
 folder: InsertNodeInto
 title: JTreeへのノード追加をテスト
+title-en: Test adding nodes to a JTree
 tags: [JTree, DefaultTreeModel, DefaultMutableTreeNode]
 author: aterai
 pubdate: 2014-02-03T12:43:56+09:00
 description: JTreeにノード追加をした場合、兄弟ノードの展開状態などがどうなるかをテストします。
+summary-ja: JTreeにノード追加をした場合、兄弟ノードの展開状態などがどうなるかをテストします。
+summary-en: Tests what happens to the expansion state of sibling nodes and so on when a node is added to a JTree.
 image: https://lh3.googleusercontent.com/-siBaGX1oXx8/Uu8JPWZaA7I/AAAAAAAAB_Y/fzV1VSKYg9I/s800/InsertNodeInto.png
 ---
 * Summary [#summary]
 `JTree`にノード追加をした場合、兄弟ノードの展開状態などがどうなるかをテストします。
+
+#en{{
+Tests what happens to the expansion state of sibling nodes and so on when a node is added to a `JTree`.
+}}
 
 #download(https://lh3.googleusercontent.com/-siBaGX1oXx8/Uu8JPWZaA7I/AAAAAAAAB_Y/fzV1VSKYg9I/s800/InsertNodeInto.png)
 
@@ -40,6 +47,19 @@ tree2.scrollPathToVisible(new TreePath(child2.getPath()));
 - `m.insertNodeInto(c, p, p.size)`
 -- `DefaultTreeModel#insertNodeInto(...)`メソッドを使用して子ノードを親ノードの指定した位置に挿入
 --- 内部で`nodesWereInserted(...)`メソッドが呼び出されて適切なイベントが生成されるので、他ノードの展開状態などは維持される
+
+#en{{
+In the example above, clicking the `add` button adds a new node at the end of the children of the root node in both the left and right `JTree`s to test how each is drawn.
+
+- `p.add(c) & m.reload(p)`
+    - Uses the `DefaultMutableTreeNode#add(...)` method to add a child node at the end of the parent node
+        - If the child node being added already has a parent, that parent-child relationship is removed (a child node can have only one parent)
+    - Notifies the model of the update with `DefaultTreeModel#reload(...)` or `DefaultTreeModel#nodeStructureChanged(DefaultMutableTreeNode)`
+        - The expansion state of all sibling nodes is reset to collapsed
+- `m.insertNodeInto(c, p, p.size)`
+    - Uses the `DefaultTreeModel#insertNodeInto(...)` method to insert the child node at the specified position of the parent node
+        - The `nodesWereInserted(...)` method is called internally and generates the appropriate event, so the expansion state of other nodes is kept
+}}
 
 * Reference [#reference]
 - [[JTreeのノード追加、削除>Swing/AddNode]]

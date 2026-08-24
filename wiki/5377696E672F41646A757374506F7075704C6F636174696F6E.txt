@@ -2,14 +2,21 @@
 category: swing
 folder: AdjustPopupLocation
 title: JPopupMenuの表示を親コンポーネント領域内のみに制限する
+title-en: Restrict JPopupMenu Display to Within the Parent Component's Area
 tags: [JPopupMenu]
 author: aterai
 pubdate: 2017-05-08T14:26:08+09:00
 description: JPopupMenuを設定したコンポーネントの表示領域内に収まるように、JPopupMenuの表示位置を調整します。
+summary-ja: JPopupMenuを設定したコンポーネントの表示領域内に収まるように、JPopupMenuの表示位置を調整します。
+summary-en: Adjusts the display position of a JPopupMenu so that it fits within the bounds of the component it is attached to.
 image: https://drive.google.com/uc?id=1P6r7-2s31EBtrsPd4FGrzQidQKTrYhS7Wg
 ---
 * Summary [#summary]
 `JPopupMenu`を設定したコンポーネントの表示領域内に収まるように、`JPopupMenu`の表示位置を調整します。
+
+#en{{
+Adjusts the display position of a `JPopupMenu` so that it fits within the bounds of the component it is attached to.
+}}
 
 #download(https://drive.google.com/uc?id=1P6r7-2s31EBtrsPd4FGrzQidQKTrYhS7Wg)
 
@@ -18,16 +25,10 @@ image: https://drive.google.com/uc?id=1P6r7-2s31EBtrsPd4FGrzQidQKTrYhS7Wg
 JPopupMenu popup = new JPopupMenu() {
   @Override public void show(Component c, int x, int y) {
     if (check.isSelected()) {
-      Point p = new Point(x, y);
-      Rectangle r = c.getBounds();
       Dimension d = getPreferredSize();
-      if (p.x + d.width > r.width) {
-        p.x -= d.width;
-      }
-      if (p.y + d.height > r.height) {
-        p.y -= d.height;
-      }
-      super.show(c, Math.max(p.x, 0), Math.max(p.y, 0));
+      int px = x + d.width > c.getWidth() ? x - d.width : x;
+      int py = y + d.height > c.getHeight() ? y - d.height : y;
+      super.show(c, Math.max(px, 0), Math.max(py, 0));
     } else {
       super.show(c, x, y);
     }
@@ -46,8 +47,22 @@ label.setComponentPopupMenu(popup);
 上記のサンプルでは、`JPopupMenu#show(...)`メソッドをオーバーライドし、`JPopupMenu`の表示位置を調整することでコンポーネント(この場合`JLabel`)の表示領域内に`JPopupMenu`全体が収まるように設定しています。
 
 - 親コンポーネントの右下で右クリックによる`JPopupMenu`の表示を行った場合、そのクリック位置に`JPopupMenu`の右下隅が重なるように表示
+-- 右端からはみ出す場合はクリック位置の`x`から`JPopupMenu`の幅を、下端からはみ出す場合は`y`から高さをそれぞれ引いて位置を反転する
+-- 反転した結果が負になる場合は`Math.max(..., 0)`で`0`に補正する
 - `JPopupMenu`のサイズが親コンポーネントの表示上のサイズより大きくなる場合は考慮していない
 -- `JPopupMenu`の高さが親コンポーネントの高さより高い場合、クリックした位置とは無関係に`JPopupMenu`の上辺が親コンポーネントの上辺と同じ位置になるよう表示
+- コンポーネントのサイズは`Rectangle`を生成する`getBounds()`ではなく、`getWidth()`と`getHeight()`で取得する
+
+#en{{
+The sample above overrides `JPopupMenu#show(...)` and adjusts the display position so that the whole `JPopupMenu` fits inside the display area of the component (here, a `JLabel`).
+
+- When the `JPopupMenu` is opened by a right click near the lower-right corner of the parent component, it is displayed so that its lower-right corner lies on the click position.
+    - If it would extend past the right edge, the `JPopupMenu` width is subtracted from the click `x`; if it would extend past the bottom edge, its height is subtracted from `y`, flipping the popup to the other side of the click position.
+    - If the flipped position becomes negative, it is clamped to `0` with `Math.max(..., 0)`.
+- The case where the `JPopupMenu` is larger than the parent component is not handled.
+    - If the `JPopupMenu` is taller than the parent component, its top edge is aligned with the top edge of the parent regardless of the click position.
+- The component size is obtained with `getWidth()` and `getHeight()` instead of `getBounds()`, which would allocate a `Rectangle`.
+}}
 
 * Reference [#reference]
 - [[TrayIconでJPopupMenuを使用する>Swing/TrayIconPopupMenu]]

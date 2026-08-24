@@ -2,44 +2,58 @@
 category: swing
 folder: TextComponentMouseListener
 title: JTextAreaをマウスで長押しして単語選択などを実行する
+title-en: Press and hold the mouse button on a JTextArea to select words, etc.
 tags: [JTextArea, MouseListener, DefaultEditorKit, JTextComponent]
 author: aterai
 pubdate: 2023-06-12T00:32:36+09:00
 description: JTextAreaにMouseListenerを追加し、マウス左ボタンの長押しで単語選択、右クリックでのフォーカス移動などの機能を追加します。
+summary-ja: JTextAreaにMouseListenerを追加し、マウス左ボタンの長押しで単語選択、右クリックでのフォーカス移動などの機能を追加します。
+summary-en: Add a MouseListener to the JTextArea to enable features such as word selection by pressing and holding the left mouse button, and focus movement by right-clicking.
 image: https://drive.google.com/uc?id=1F3ifdFQfWTnhHiZrEL5ScH5MD8wDXc9i
 ---
 * Summary [#summary]
 `JTextArea`に`MouseListener`を追加し、マウス左ボタンの長押しで単語選択、右クリックでのフォーカス移動などの機能を追加します。
+
+#en{{
+Add a `MouseListener` to the `JTextArea` to enable features such as word selection by pressing and holding the left mouse button, and focus movement by right-clicking.
+}}
 
 #download(https://drive.google.com/uc?id=1F3ifdFQfWTnhHiZrEL5ScH5MD8wDXc9i)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class TextComponentMouseHandler extends MouseAdapter {
-  private final AtomicInteger count = new AtomicInteger(0);
-  private final Timer holdTimer = new Timer(1000, null);
-  private final List<String> list = Arrays.asList(
+  private static final List<String> SELECT_ACTIONS = Arrays.asList(
       DefaultEditorKit.selectWordAction,
       DefaultEditorKit.selectLineAction,
       DefaultEditorKit.selectParagraphAction,
       DefaultEditorKit.selectAllAction);
+  private final Timer holdTimer = new Timer(1000, null);
+  // Only accessed on the EDT (mouse events and Swing Timer), so no synchronization is needed
+  private int selectionLevel;
 
-  protected TextComponentMouseHandler(JTextComponent textArea) {
+  /* default */ TextComponentMouseHandler(JTextComponent textArea) {
     super();
     holdTimer.setInitialDelay(500);
-    holdTimer.addActionListener(e -> {
-      Timer timer = (Timer) e.getSource();
-      if (timer.isRunning()) {
-        int i = count.getAndIncrement();
-        if (i < list.size()) {
-          String cmd = list.get(i);
-          textArea.getActionMap().get(cmd).actionPerformed(e);
-        } else {
-          timer.stop();
-          count.set(0);
-        }
-      }
-    });
+    holdTimer.addActionListener(e -> expandSelection(textArea));
+  }
+
+  private void expandSelection(JTextComponent textArea) {
+    if (selectionLevel < SELECT_ACTIONS.size()) {
+      String cmd = SELECT_ACTIONS.get(selectionLevel);
+      selectionLevel++;
+      // Use the text component as the event source so that TextAction#getTextComponent(...)
+      // does not fall back to the focused component
+      ActionEvent ev = new ActionEvent(textArea, ActionEvent.ACTION_PERFORMED, cmd);
+      textArea.getActionMap().get(cmd).actionPerformed(ev);
+    } else {
+      stopHoldTimer();
+    }
+  }
+
+  private void stopHoldTimer() {
+    holdTimer.stop();
+    selectionLevel = 0;
   }
 
   @Override public void mousePressed(MouseEvent e) {
@@ -54,30 +68,30 @@ class TextComponentMouseHandler extends MouseAdapter {
         int pos = textArea.viewToModel(e.getPoint());
         textArea.setCaretPosition(pos);
       }
-      if (e.getButton() == MouseEvent.BUTTON1) {
+      if (SwingUtilities.isLeftMouseButton(e)) {
         holdTimer.start();
       }
     }
   }
 
   @Override public void mouseReleased(MouseEvent e) {
-    holdTimer.stop();
-    count.set(0);
+    stopHoldTimer();
   }
 
   @Override public void mouseDragged(MouseEvent e) {
-    mouseReleased(e);
+    stopHoldTimer();
   }
 }
 }}
 
 * Description [#description]
 - マウス左ボタンの長押し
--- `1.5`秒後に`getActionMap().get(DefaultEditorKit.selectWordAction)`アクションを実行して単語選択
--- 左ボタンの長押しが継続している場合は`2.5`秒後に`getActionMap().get(DefaultEditorKit.selectLineAction)`アクションを実行して行選択
--- `3.5`秒後に`getActionMap().get(DefaultEditorKit.selectParagraphAction)`アクションを実行してパラグラフ選択
--- `4.5`秒後に`getActionMap().get(DefaultEditorKit.selectAllAction)`アクションを実行して全選択
+-- `0.5`秒後に`getActionMap().get(DefaultEditorKit.selectWordAction)`アクションを実行して単語選択
+-- 左ボタンの長押しが継続している場合は`1.5`秒後に`getActionMap().get(DefaultEditorKit.selectLineAction)`アクションを実行して行選択
+-- `2.5`秒後に`getActionMap().get(DefaultEditorKit.selectParagraphAction)`アクションを実行してパラグラフ選択
+-- `3.5`秒後に`getActionMap().get(DefaultEditorKit.selectAllAction)`アクションを実行して全選択
 -- 以降はタイマーをストップ
+-- `Timer`から受け取った`ActionEvent`をそのまま渡すと、イベントソースが`JTextComponent`ではないため`TextAction#getTextComponent(...)`がフォーカスを持つコンポーネントを対象にしてしまうので、`JTextArea`をソースにした`ActionEvent`を新規作成して各アクションを実行
 - `MouseListener#mousePressed(...)`をオーバーライド
 -- シングルクリック、かつ`JTextArea`にフォーカスが存在しない場合は右、中ボタンでも`JTextArea#requestFocusInWindow()`を実行してフォーカスを取得
 --- また文字列選択されていない場合は右、中ボタンでもキャレットをクリック位置に移動
@@ -85,6 +99,23 @@ class TextComponentMouseHandler extends MouseAdapter {
 -- デフォルトのダブルクリックには単語選択が割り当てられているのでこれに干渉しないよう注意が必要
 - `MouseListener#mouseReleased(...)`、`MouseMotionListener#mouseDragged(...)`をオーバーライド
 -- 長押しのタイマーを停止、リセット
+
+#en{{
+- Press and hold the left mouse button
+    - After `0.5` seconds, execute the `getActionMap().get(DefaultEditorKit.selectWordAction)` action to select a word
+    - If the left button is still held down, execute the `getActionMap().get(DefaultEditorKit.selectLineAction)` action after `1.5` seconds to select a line
+    - After `2.5` seconds, execute the `getActionMap().get(DefaultEditorKit.selectParagraphAction)` action to select a paragraph
+    - After `3.5` seconds, execute the `getActionMap().get(DefaultEditorKit.selectAllAction)` action to select all
+    - After that, stop the timer
+    - If the `ActionEvent` received from the `Timer` is passed as is, its source is not a `JTextComponent`, so `TextAction#getTextComponent(...)` targets the focused component instead; therefore, create a new `ActionEvent` with the `JTextArea` as its source and execute each action with it
+- Override `MouseListener#mousePressed(...)`
+    - On a single click, if the `JTextArea` does not have focus, call `JTextArea#requestFocusInWindow()` to acquire focus even with the right or middle button
+        - Also, if no text is selected, move the caret to the clicked position even with the right or middle button
+    - On a single click of the left button, start the press-and-hold timer
+    - Note that a double-click is assigned to word selection by default, so care must be taken not to interfere with it
+- Override `MouseListener#mouseReleased(...)` and `MouseMotionListener#mouseDragged(...)`
+    - Stop and reset the press-and-hold timer
+}}
 
 * Reference [#reference]
 - [[JTextArea内の文字列がマウス操作で選択されたら自動的にコピーする>Swing/CopyOnSelect]]

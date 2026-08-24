@@ -2,10 +2,13 @@
 category: swing
 folder: CalendarHeatmapList
 title: JListでウィークカレンダーを作成してヒートマップを表示する
+title-en: Create a week calendar using JList and display a heatmap
 tags: [JList, LocalDate, ListModel, Calendar, Icon]
 author: aterai
 pubdate: 2018-03-05T17:08:51+09:00
 description: JListを垂直方向ニュースペーパー・スタイルレイアウトに設定してウィークカレンダーを作成し、これにヒートマップを表示します。
+summary-ja: JListを垂直方向ニュースペーパー・スタイルレイアウトに設定してウィークカレンダーを作成し、これにヒートマップを表示します。
+summary-en: Set a JList to a vertical newspaper-style layout to create a week calendar, and then display a heatmap on it.
 image: https://drive.google.com/uc?id=1QjS8lhibD62Bltz4Mn3LXAUhBk1b4U1fmg
 hreflang:
     href: https://java-swing-tips.blogspot.com/2018/03/create-week-calendar-in-jlist-and.html
@@ -14,42 +17,64 @@ hreflang:
 * Summary [#summary]
 `JList`を垂直方向ニュースペーパー・スタイルレイアウトに設定してウィークカレンダーを作成し、これにヒートマップを表示します。
 
+#en{{
+Set a `JList` to a vertical newspaper-style layout to create a week calendar, and then display a heatmap on it.
+}}
+
 #download(https://drive.google.com/uc?id=1QjS8lhibD62Bltz4Mn3LXAUhBk1b4U1fmg)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JList<Contribution> weekList = new JList<Contribution>() {
+class ContributionCalendarList extends JList<Contribution> {
+  // Fully transparent so that the list background shows through
+  private static final Icon EMPTY_ICON = new ContributionIcon(new Color(0x0, true));
+  private final List<Icon> activityIcons;
+  private final LocalDate today;
+
+  protected ContributionCalendarList(LocalDate date, List<Icon> activityIcons) {
+    super(new CalendarViewListModel(date));
+    this.today = date;
+    this.activityIcons = activityIcons;
+  }
+
   @Override public void updateUI() {
     setCellRenderer(null);
     super.updateUI();
-    setLayoutOrientation(JList.VERTICAL_WRAP);
+    setLayoutOrientation(VERTICAL_WRAP);
     setVisibleRowCount(DayOfWeek.values().length); // ensure 7 rows in the list
-    setFixedCellWidth(size.width);
-    setFixedCellHeight(size.height);
-    setCellRenderer(new ContributionListRenderer());
+    setFixedCellWidth(ContributionIcon.CELL_SIZE.width);
+    setFixedCellHeight(ContributionIcon.CELL_SIZE.height);
+    ListCellRenderer<? super Contribution> renderer = getCellRenderer();
+    setCellRenderer((list, value, index, isSelected, cellHasFocus) -> {
+      Component c = renderer.getListCellRendererComponent(
+          list, value, index, isSelected, cellHasFocus);
+      if (c instanceof JLabel) {
+        ((JLabel) c).setIcon(getActivityIcon(value));
+      }
+      return c;
+    });
     getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
     setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
   }
-};
-// ...
-private class ContributionListRenderer implements ListCellRenderer<Contribution> {
-  private final Icon emptyIcon = new ColorIcon(Color.WHITE);
-  private final ListCellRenderer<? super Contribution> renderer
-    = new DefaultListCellRenderer();
-  @Override public Component getListCellRendererComponent(
-      JList<? extends Contribution> list, Contribution value, int index,
-      boolean isSelected, boolean cellHasFocus) {
-    JLabel l = (JLabel) renderer.getListCellRendererComponent(
-        list, null, index, isSelected, cellHasFocus);
-    if (value.date.isAfter(currentLocalDate)) {
-      l.setIcon(emptyIcon);
-      l.setToolTipText(null);
-    } else {
-      l.setIcon(activityIcons.get(value.activity));
-      String actTxt = value.activity == 0 ? "No" : Objects.toString(value.activity);
-      l.setToolTipText(actTxt + " contribution on " + value.date.toString());
-    }
-    return l;
+
+  @Override public String getToolTipText(MouseEvent e) {
+    Point p = e.getPoint();
+    int i = locationToIndex(p);
+    Rectangle r = getCellBounds(i, i);
+    return r != null && r.contains(p) ? getActivityText(i) : null;
+  }
+
+  private Icon getActivityIcon(Contribution value) {
+    return value.getDate().isAfter(today)
+        ? EMPTY_ICON
+        : activityIcons.get(value.getActivity());
+  }
+
+  private String getActivityText(int index) {
+    Contribution c = getModel().getElementAt(index);
+    int activity = c.getActivity();
+    String count = activity == 0 ? "No" : Integer.toString(activity);
+    return String.format("%s contribution on %s", count, c.getDate());
   }
 }
 }}
@@ -58,32 +83,70 @@ private class ContributionListRenderer implements ListCellRenderer<Contribution>
 上記のサンプルでは、セルが垂直方向の次に水平方向の順で並ぶ「ニュースペーパー・スタイル」レイアウトの`JList`を使用して、`GitHub`で表示されている`Contribution activity`風のヒートマップカレンダーを作成しています。
 
 - `1`列で`1`週間になるよう`JList.VERTICAL_WRAP`スタイルでの行数を`JList#setVisibleRowCount(7)`で指定
-- `WeekFields#getFirstDayOfWeek()`メソッドで`Locale`に応じた週の最初の曜日を取得して`JList`の`0`行目を設定
-#code{{
-public static final int WEEK_VIEW = 27;
-// ...
-WeekFields weekFields = WeekFields.of(Locale.getDefault());
-int dow = today.get(weekFields.dayOfWeek());
-startDate = today.minusWeeks(WEEK_VIEW - 1).minusDays(dow - 1);
-}}
+- `WeekFields#dayOfWeek()`で`Locale`に応じた週の最初の曜日を基準とする曜日番号を取得して`JList`の`0`行目を設定
 - 表示される週は約半年分の`27`週に設定
--- `JList`の`index = 0`となるセルの日付は`27`週から今週の`1`週間分を引いた`26`週前を`today.minusWeeks(26)`で取得し、さらに今日が週の何番目かを引き算して求める
---- 週番号を`today.get(weekFields.dayOfWeek())`で取得すると最初の曜日が`1`から始まるので、これを`-1`して最初の曜日が`JList`の`0`行目からになるよう変更
-- ヒートマップは、テキストを空にして色アイコンを設定した`JLabel`を`ListCellRenderer#getListCellRendererComponent(...)`メソッドで返すことで表示
--- 各日付の色は`4`段階でランダムに生成
--- ツールチップテキストも、この`ListCellRenderer`の`JLabel`に設定
+-- `JList`の`index = 0`となるセルの日付は`27`週から今週の`1`週間分を引いた`26`週前を`date.minusWeeks(26)`で取得し、さらに今日が週の何番目かを引き算して求める
+--- 曜日番号を`date.get(weekFields.dayOfWeek())`で取得すると最初の曜日が`1`から始まるので、これを`-1`して最初の曜日が`JList`の`0`行目からになるよう変更
+-- `JList`の最後のセルは今日になるよう、セル数を`7 * 26 + 曜日番号`に設定
+-- 各日付のアクティビティは`0`から`4`の`5`段階でランダムに生成し、`startDate`からの日数をインデックスとする`int`配列に保存
+
+#en{{
+- Specify the number of rows in the `JList.VERTICAL_WRAP` style with `JList#setVisibleRowCount(7)` so that one column represents one week
+- Use `WeekFields#dayOfWeek()` to get the day-of-week number based on the locale-specific first day of the week, and use it as row `0` of the `JList`
+- Display `27` weeks, which is about half a year
+    - The date of the cell at `index = 0` of the `JList` is obtained by going back `26` weeks (`27` weeks minus the current week) with `date.minusWeeks(26)` and then subtracting the position of today within the week
+        - Since the day-of-week number obtained with `date.get(weekFields.dayOfWeek())` starts at `1` for the first day of the week, subtract `1` from it so that the first day of the week is placed in row `0` of the `JList`
+    - Set the number of cells to `7 * 26 + day-of-week number` so that the last cell of the `JList` is today
+    - Generate a random activity level from `0` to `4` (five levels) for each date and store it in an `int` array indexed by the number of days from `startDate`
+}}
+
+#code{{
+public static final int WEEK_COUNT = 27;
+// ...
+int dow = date.get(WeekFields.of(Locale.getDefault()).dayOfWeek());
+this.startDate = date.minusWeeks(WEEK_COUNT - 1L).minusDays(dow - 1L);
+int dayCount = DayOfWeek.values().length * (WEEK_COUNT - 1) + dow;
+this.activities = new Random().ints(dayCount, 0, 5).toArray();
+}}
+
+- ヒートマップは、`DefaultListCellRenderer`が返す`JLabel`に活動量に応じた色アイコンを設定して表示
+-- ツールチップテキストは`JList#getToolTipText(MouseEvent)`をオーバーライドし、マウスカーソル位置のセルの日付と活動量から生成
 - 行ヘッダ
--- セルサイズが同じ`JList`を適用
+-- セルサイズが同じ`JList`を適用し、`1`行おきに曜日名を表示
 -- この`JList`のフォントサイズをセルの高さを基準に変更
+-- `JScrollPane`の匿名サブクラス内では`JScrollPane`の`protected`フィールド`rowHeader`、`columnHeader`がローカル変数より優先されるので、これらと同名の変数を`setRowHeaderView(...)`などに渡さないよう注意が必要
 - 列ヘッダ
 -- `GridBagLayout`を使用する`JPanel`を適用
 -- セルと幅が同じで高さが`0`のレイアウト用ガイドコンポーネント`Box.createHorizontalStrut(CELL_SIZE.width)`を作成し、ガイドグリッドとして`27`週分追加
 -- 前の週と月が異なる列に`gridwidth=3`の幅を占有する`JLabel`で月名を表示
 --- 月内の週が`4`列、`5`列になる場合でも月名`JLabel`は`3`列分のみ使用し、空列はガイドグリッドで幅を確保
 --- `27 - 3 + 1`列目以降は`3`列確保できないので月が変わっても月名`JLabel`を表示しない
+- 背景色
+-- カレンダー領域の背景色は`Color.WHITE`で固定せず、`updateUI()`内で`UIManager.getColor("List.background")`から取得して設定
+-- `MotifLookAndFeel`などで背景が白く浮いて見えないよう、`LookAndFeel`の`JList`背景色に合わせる
+-- `NimbusLookAndFeel`などの`SynthLookAndFeel`では`UIResource`の色が`Panel.background`で上書きされるので、`new Color(rgb)`で`UIResource`ではない色に変換して設定
+
+#en{{
+- The heatmap is displayed by setting a color icon corresponding to the activity level on the `JLabel` returned by `DefaultListCellRenderer`
+    - The tooltip text is generated from the date and activity level of the cell under the mouse cursor by overriding `JList#getToolTipText(MouseEvent)`
+- Row header
+    - Use a `JList` with the same cell size, and display the day-of-week names in every other row
+    - Change the font size of this `JList` based on the cell height
+    - Inside an anonymous subclass of `JScrollPane`, the inherited `protected` fields `rowHeader` and `columnHeader` take precedence over local variables, so be careful not to pass variables with these names to `setRowHeaderView(...)` and similar methods
+- Column header
+    - Use a `JPanel` with `GridBagLayout`
+    - Create layout guide components with the same width as a cell and a height of `0` using `Box.createHorizontalStrut(CELL_SIZE.width)`, and add `27` weeks of them as guide grids
+    - Display the month name with a `JLabel` occupying `gridwidth=3` columns in the column whose month differs from that of the previous week
+        - Even if a month has `4` or `5` week columns, the month name `JLabel` uses only `3` columns, and the width of the empty columns is secured by the guide grids
+        - From column `27 - 3 + 1` onward, `3` columns cannot be secured, so the month name `JLabel` is not displayed even if the month changes
+- Background color
+    - Instead of fixing the background color of the calendar area to `Color.WHITE`, get it from `UIManager.getColor("List.background")` and set it in `updateUI()`
+    - Match the `JList` background color of the `LookAndFeel` so that the background does not stand out as white in `MotifLookAndFeel` and similar
+    - In `SynthLookAndFeel` such as `NimbusLookAndFeel`, a `UIResource` color is overwritten by `Panel.background`, so convert it to a non-`UIResource` color with `new Color(rgb)` before setting it
+}}
 
 * Reference [#reference]
-- [[JListで月のカーソルキー移動や、週を跨いた日付を範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]
+- [[JListで月のカーソルキー移動や、週を跨いだ日付の範囲選択が可能なカレンダーを作成する>Swing/CalendarViewList]]
 -- こちらはセルが水平方向の次に垂直方向の順で並ぶ「ニュースペーパー・スタイル」レイアウトの`JList`で月カレンダーを表示
 - [https://harmoniccode.blogspot.jp/2017/10/friday-fun-xlviii-calendar-heatmap.html Harmonic Code: Friday Fun XLVIII - Calendar Heatmap]
 - [[JToolTipを半透明にする>Swing/TranslucentToolTips]]

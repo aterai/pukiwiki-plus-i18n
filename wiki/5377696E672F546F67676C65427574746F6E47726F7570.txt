@@ -2,10 +2,13 @@
 category: swing
 folder: ToggleButtonGroup
 title: ButtonGroup中にある選択状態のJToggleButtonをクリックして選択解除可能にする
+title-en: Allow a selected JToggleButton in a ButtonGroup to be deselected by clicking it
 tags: [ButtonGroup, JToggleButton]
 author: aterai
 pubdate: 2016-06-06T00:23:27+09:00
 description: ButtonGroup中にある選択状態のJToggleButtonをもう一度クリックすることで、その選択を解除できるように設定します。
+summary-ja: ButtonGroup中にある選択状態のJToggleButtonをもう一度クリックすることで、その選択を解除できるように設定します。
+summary-en: Allows the selected JToggleButton in a ButtonGroup to be deselected by clicking it again.
 image: https://lh3.googleusercontent.com/-xZ1YFhJedcg/V1Q_LKyzhzI/AAAAAAAAOao/S-uPsKtdlg8k1eWf2yCIGnh4Hw2r7bGNACCo/s800/ToggleButtonGroup.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2017/02/click-on-already-selected-jtogglebutton.html
@@ -14,25 +17,25 @@ hreflang:
 * Summary [#summary]
 `ButtonGroup`中にある選択状態の`JToggleButton`をもう一度クリックすることで、その選択を解除できるように設定します。
 
+#en{{
+Allows the selected `JToggleButton` in a `ButtonGroup` to be deselected by clicking it again.
+}}
+
 #download(https://lh3.googleusercontent.com/-xZ1YFhJedcg/V1Q_LKyzhzI/AAAAAAAAOao/S-uPsKtdlg8k1eWf2yCIGnh4Hw2r7bGNACCo/s800/ToggleButtonGroup.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ToggleButtonGroup extends ButtonGroup {
-  private ButtonModel prevModel;
-  private boolean isAdjusting;
-  @Override public void setSelected(ButtonModel m, boolean b) {
-    if (isAdjusting) {
-      return;
-    }
-    if (m.equals(prevModel)) {
-      isAdjusting = true;
+  @Override public void setSelected(ButtonModel model, boolean selected) {
+    if (selected) {
+      super.setSelected(model, true);
+    } else if (Objects.equals(model, getSelection())) {
+      // Clicking the selected toggle button requests deselection (selected == false),
+      // which the default ButtonGroup ignores, so clear the selection of the group.
+      // The nested setSelected(model, false) call from clearSelection() is a no-op
+      // because the selection of the group has already been set to null.
       clearSelection();
-      isAdjusting = false;
-    } else {
-      super.setSelected(m, b);
     }
-    prevModel = getSelection();
   }
 }
 }}
@@ -42,6 +45,19 @@ class ToggleButtonGroup extends ButtonGroup {
 -- `ButtonGroup`に追加された`JToggleButton`などはすでに選択状態にあるボタンをクリックしてもその選択を解除することはできない
 - `Custom ButtonGroup(clears the selection)`
 -- `ButtonGroup#setSelected(...)`メソッドをオーバーライドして現在選択状態のボタンをクリックした場合はグループ内のすべてのボタンを未選択状態に戻すために`ButtonGroup#clearSelection()`メソッドを呼び出す
+--- 選択状態の`JToggleButton`をクリックすると`ButtonGroup#setSelected(model, false)`が呼び出されるが、デフォルトの`ButtonGroup`はこの選択解除要求を無視する
+--- 選択解除要求のモデルがグループの現在の選択と一致する場合のみ`ButtonGroup#clearSelection()`を実行するので、選択状態のボタンに`setSelected(true)`を実行しても選択は解除されない
+--- `ButtonGroup#clearSelection()`内部で再度`setSelected(model, false)`が呼び出されるが、この時点でグループの選択は`null`になっているので何も実行されない
+
+#en{{
+- `Default ButtonGroup`
+    - A `JToggleButton` or other button added to a `ButtonGroup` cannot be deselected by clicking it when it is already selected
+- `Custom ButtonGroup(clears the selection)`
+    - Overrides the `ButtonGroup#setSelected(...)` method so that clicking the currently selected button calls the `ButtonGroup#clearSelection()` method, which returns all buttons in the group to the unselected state
+        - Clicking a selected `JToggleButton` calls `ButtonGroup#setSelected(model, false)`, but the default `ButtonGroup` ignores this deselection request
+        - `ButtonGroup#clearSelection()` is executed only when the model of the deselection request matches the current selection of the group, so calling `setSelected(true)` on the selected button does not deselect it
+        - `ButtonGroup#clearSelection()` internally calls `setSelected(model, false)` again, but it does nothing because the selection of the group is already `null` at that point
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/37598206/how-to-deselect-already-selected-jradiobutton-by-clicking-on-it/37607560#37607560 java - How to deselect already selected JRadioButton by clicking on it - Stack Overflow]

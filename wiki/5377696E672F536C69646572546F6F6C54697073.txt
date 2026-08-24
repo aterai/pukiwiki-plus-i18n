@@ -2,10 +2,13 @@
 category: swing
 folder: SliderToolTips
 title: JSliderのノブをドラッグ中にToolTipで値を表示
+title-en: Display the value in a tooltip while dragging the JSlider knob
 tags: [JSlider, JWindow, JToolTip]
 author: aterai
 pubdate: 2012-12-17T00:06:15+09:00
 description: JSliderのノブをドラッグ中にToolTipでその現在値を表示します。
+summary-ja: JSliderのノブをドラッグ中にToolTipでその現在値を表示します。
+summary-en: The current value of the JSlider knob is displayed in a tooltip while you are dragging it.
 image: https://lh6.googleusercontent.com/-RBRHhAqSA3A/UM3gOvnmIOI/AAAAAAAABZM/LdLir_Y4dQc/s800/SliderToolTips.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2015/10/display-tooltip-while-dragging-jslider.html
@@ -14,48 +17,66 @@ hreflang:
 * Summary [#summary]
 `JSlider`のノブをドラッグ中に`ToolTip`でその現在値を表示します。
 
+#en{{
+The current value of the `JSlider` knob is displayed in a tooltip while you are dragging it.
+}}
+
 #download(https://lh6.googleusercontent.com/-RBRHhAqSA3A/UM3gOvnmIOI/AAAAAAAABZM/LdLir_Y4dQc/s800/SliderToolTips.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class SliderPopupListener extends MouseAdapter {
   private final JWindow toolTip = new JWindow();
-  private final JLabel label = new JLabel("", SwingConstants.CENTER);
-  private final Dimension size = new Dimension(30, 20);
+  private final JLabel label = new JLabel(" ", SwingConstants.CENTER) {
+    @Override public Dimension getPreferredSize() {
+      Dimension d = super.getPreferredSize();
+      d.width = 32;
+      return d;
+    }
+  };
   private int prevValue = -1;
 
-  public SliderPopupListener() {
-    label.setOpaque(false);
+  protected SliderPopupListener() {
+    super();
+    label.setOpaque(true);
     label.setBackground(UIManager.getColor("ToolTip.background"));
     label.setBorder(UIManager.getBorder("ToolTip.border"));
     toolTip.add(label);
-    toolTip.setSize(size);
+    toolTip.pack();
   }
 
-  protected void updateToolTip(MouseEvent me) {
-    JSlider slider = (JSlider) me.getSource();
-    int intValue = (int) slider.getValue();
+  protected void updateToolTip(MouseEvent e) {
+    JSlider slider = (JSlider) e.getComponent();
+    int intValue = slider.getValue();
     if (prevValue != intValue) {
       label.setText(String.format("%03d", slider.getValue()));
-      Point pt = me.getPoint();
-      pt.y = -size.height;
-      SwingUtilities.convertPointToScreen(pt, (Component) me.getSource());
-      pt.translate(-size.width / 2, 0);
+      Point pt = e.getPoint();
+      pt.y = (int) SwingUtilities.calculateInnerArea(slider, null).getCenterY();
+      SwingUtilities.convertPointToScreen(pt, e.getComponent());
+      // int gap = 2;
+      // int thumbHeight = UIManager.getInt("Slider.thumbHeight");
+      // int trackHeight = 6;
+      // int h2 = gap + (thumbHeight + trackHeight) / 2;
+      int h2 = slider.getPreferredSize().height / 2;
+      Dimension d = label.getPreferredSize();
+      pt.translate(-d.width / 2, -d.height - h2);
       toolTip.setLocation(pt);
     }
     prevValue = intValue;
   }
 
-  @Override public void mouseDragged(MouseEvent me) {
-    updateToolTip(me);
+  @Override public void mouseDragged(MouseEvent e) {
+    updateToolTip(e);
   }
 
-  @Override public void mousePressed(MouseEvent me) {
-    toolTip.setVisible(true);
-    updateToolTip(me);
+  @Override public void mousePressed(MouseEvent e) {
+    if (SwingUtilities.isLeftMouseButton(e)) {
+      toolTip.setVisible(true);
+      updateToolTip(e);
+    }
   }
 
-  @Override public void mouseReleased(MouseEvent me) {
+  @Override public void mouseReleased(MouseEvent e) {
     toolTip.setVisible(false);
   }
 }
@@ -73,8 +94,30 @@ class SliderPopupListener extends MouseAdapter {
 
 ----
 - デフォルトの`JSlider`ではノブ以外の位置をクリックすると段階的に位置が変化するため、上記の`MouseListener`を使用するとマウスカーソルの位置とノブの表示位置がずれる
-- [[JSliderでクリックした位置にノブをスライド>Swing/JumpToClickedPositionSlider]]を使用してクリック直後にその位置にノブ移動するように設定
-- 垂直スクロールバー(`SwingConstants.VERTICAL)`には未対応
+- [[JSliderでクリックした位置にノブをスライド>Swing/JumpToClickedPositionSlider]]と同様に`JSlider#processMouseEvent(MouseEvent)`をオーバーライドして、クリック直後にその位置にノブが移動するように設定
+-- `MOUSE_PRESSED`をスーパークラスに委譲する前にクリック位置から求めた値を`JSlider#setValue(int)`で設定すると、ノブがマウスカーソルの位置に移動するため`BasicSliderUI.TrackListener`は通常のノブのドラッグを開始し、ブロックスクロールも発生しない
+-- `SliderUI`のサブクラスを作成する必要がないので、`NimbusLookAndFeel`など`BasicSliderUI`を直接継承しない`LookAndFeel`でも外観を変えずにノブのジャンプが可能
+--- 以前のバージョンでは`MetalSliderUI`と`com.sun.java.swing.plaf.windows.WindowsSliderUI`を継承して`TrackListener#mousePressed(...)`と`TrackListener#shouldScroll(int)`をオーバーライドしていた
+- `ToolTip`の表示位置の計算は水平方向の`JSlider`のみ対応(`SwingConstants.VERTICAL`は未対応)
+
+#en{{
+The above sample uses a `JWindow` instead of a `JToolTip` to display the value only while the knob is being dragged with the mouse.
+
+- `JWindow`
+    - Configured so that its background color and so on are the same as those of a `JToolTip`
+- `MouseListener`
+    - Switches the visibility of the `JWindow`
+- `MouseMotionListener`
+    - Updates the value that the `JSlider` points to and the location of the `JWindow` (its center is the `x` coordinate of the mouse cursor and its bottom edge is the top edge of the `JSlider`)
+
+----
+- With the default `JSlider`, clicking outside the knob changes its position step by step, so the mouse cursor location and the displayed knob position do not match when the above `MouseListener` is used
+- As in [Slide the knob to the position you clicked in JSlider](JumpToClickedPositionSlider.html), override `JSlider#processMouseEvent(MouseEvent)` so that the knob moves to the clicked position immediately
+    - Setting the value calculated from the clicked position with `JSlider#setValue(int)` before delegating `MOUSE_PRESSED` to the superclass moves the knob under the mouse cursor, so `BasicSliderUI.TrackListener` starts a normal knob drag and no block scroll occurs
+    - Because no `SliderUI` subclass is required, the knob can jump without changing the appearance even under a `LookAndFeel` that does not directly extend `BasicSliderUI`, such as `NimbusLookAndFeel`
+        - A previous version extended `MetalSliderUI` and `com.sun.java.swing.plaf.windows.WindowsSliderUI` to override `TrackListener#mousePressed(...)` and `TrackListener#shouldScroll(int)`
+- The calculation of the tooltip location only supports a horizontal `JSlider` (`SwingConstants.VERTICAL` is not supported)
+}}
 
 * Reference [#reference]
 - [[JSliderの上部に現在値を常時表示する>Swing/SliderPaintValue]]
@@ -83,4 +126,6 @@ class SliderPopupListener extends MouseAdapter {
 
 * Comment [#comment]
 #comment
+- `SliderUI`のサブクラスを作成せず`JSlider#processMouseEvent(...)`のオーバーライドのみでクリック位置へのノブの移動を実装するよう変更。 -- &user(aterai); &new{2026-08-25 (火) 00:25:04};
+
 #comment

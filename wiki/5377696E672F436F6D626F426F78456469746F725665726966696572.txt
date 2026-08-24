@@ -2,10 +2,13 @@
 category: swing
 folder: ComboBoxEditorVerifier
 title: ComboBoxEditorにJLayerを設定し入力の妥当性を表示する
+title-en: Set a JLayer on a ComboBoxEditor to indicate whether the input is valid
 tags: [JComboBox, ComboBoxEditor, JLayer, InputVerifier]
 author: aterai
 pubdate: 2015-11-02T00:47:14+09:00
 description: JComboBoxのComboBoxEditorにJLayerを設定し、その入力が妥当でない場合はアイコンを表示します。
+summary-ja: JComboBoxのComboBoxEditorにJLayerを設定し、その入力が妥当でない場合はアイコンを表示します。
+summary-en: Sets a JLayer on the ComboBoxEditor of a JComboBox and displays an icon when the input is invalid.
 image: https://lh3.googleusercontent.com/-4gsRLzrKTE0/VjYu_qwZ8pI/AAAAAAAAOFk/t0JvVmjMcjI/s800-Ic42/ComboBoxEditorVerifier.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2016/03/validating-input-on-editable-jcombobox.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JComboBox`の`ComboBoxEditor`に`JLayer`を設定し、その入力が妥当でない場合はアイコンを表示します。
+
+#en{{
+Sets a `JLayer` on the `ComboBoxEditor` of a `JComboBox` and displays an icon when the input is invalid.
+}}
 
 #download(https://lh3.googleusercontent.com/-4gsRLzrKTE0/VjYu_qwZ8pI/AAAAAAAAOFk/t0JvVmjMcjI/s800-Ic42/ComboBoxEditorVerifier.png)
 
@@ -33,13 +40,23 @@ comboBox.setEditor(new BasicComboBoxEditor() {
 }}
 
 * Description [#description]
-- `6`文字以上入力すると赤い`×`アイコンを表示する`LayerUI`を作成
+- `6`文字を超えて入力すると赤い`×`アイコンを表示する`LayerUI`を作成
 -- アイコンは[https://docs.oracle.com/javase/tutorial/uiswing/misc/jlayer.html#validation How to Decorate Components with the JLayer Class (The Java™ Tutorials > Creating a GUI With Swing > Using Other Swing Features)]から引用
 -- 入力の妥当性の検証自体は`JComboBox`に設定した`InputVerifier`を使用
 - `JComboBox`に`BasicComboBoxEditor#getEditorComponent()`をオーバーライドしてエディタコンポーネントを`JLayer`(上記の`LayerUI`を使用する)に変更した`ComboBoxEditor`を設定
--- `BasicComboBoxEditor#createEditorComponent()`をオーバーライドすることでエディタの`JTextField`に`JLayer`をする場合は、`BasicComboBoxEditor#getItem()`などのメソッドも修正する
+-- `BasicComboBoxEditor#createEditorComponent()`をオーバーライドすることでエディタの`JTextField`に`JLayer`を設定する場合は、`BasicComboBoxEditor#getItem()`などのメソッドも修正する
 -- `f.setName("ComboBox.textField");`とエディタに名前を設定しておくと`NimbusLookAndFeel`などでフォーカス時の`Border`が正しく描画される
 - KBD{Enter}キーで`JComboBox`に編集中の文字列をアイテム追加する場合も`InputVerifier`で検証するように設定
+
+#en{{
+- Creates a `LayerUI` that displays a red `×` icon when more than `6` characters are entered
+    - The icon is taken from [https://docs.oracle.com/javase/tutorial/uiswing/misc/jlayer.html#validation How to Decorate Components with the JLayer Class (The Java™ Tutorials > Creating a GUI With Swing > Using Other Swing Features)]
+    - The input itself is validated by the `InputVerifier` set on the `JComboBox`
+- Sets a `ComboBoxEditor` on the `JComboBox` that overrides `BasicComboBoxEditor#getEditorComponent()` to replace the editor component with a `JLayer` (using the `LayerUI` described above)
+    - If `BasicComboBoxEditor#createEditorComponent()` is overridden to set the `JLayer` on the editor `JTextField`, methods such as `BasicComboBoxEditor#getItem()` must also be modified
+    - Naming the editor with `f.setName("ComboBox.textField");` makes the focused `Border` draw correctly in `NimbusLookAndFeel` and others
+- The `InputVerifier` also validates the input when the text being edited is added as an item to the `JComboBox` with the KBD{Enter} key
+}}
 
 #code{{
 JComboBox<String> comboBox = new JComboBox<String>(model) {

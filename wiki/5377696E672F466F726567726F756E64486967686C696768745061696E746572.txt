@@ -2,14 +2,21 @@
 category: swing
 folder: ForegroundHighlightPainter
 title: JTextComponentのハイライトを文字色の変更で描画する
+title-en: Paint JTextComponent highlights by changing the text color
 tags: [JTextComponent, Highlighter, HighlightPainter, JTextField, JPasswordField]
 author: aterai
 pubdate: 2025-09-01T00:03:06+09:00
 description: JTextComponentのハイライトを背景の塗りつぶしではなく、文字色を変更して描画するHighlighterを作成します。
+summary-ja: JTextComponentのハイライトを背景の塗りつぶしではなく、文字色を変更して描画するHighlighterを作成します。
+summary-en: Creates a Highlighter that paints JTextComponent highlights by changing the text color instead of filling the background.
 image: https://drive.google.com/uc?id=1LjRWMxhjZx8pty5YDBgbx9zZl0vk2mWN
 ---
 * Summary [#summary]
 `JTextComponent`のハイライトを背景の塗りつぶしではなく、文字色を変更して描画する`Highlighter`を作成します。
+
+#en{{
+Creates a `Highlighter` that paints `JTextComponent` highlights by changing the text color instead of filling the background.
+}}
 
 #download(https://drive.google.com/uc?id=1LjRWMxhjZx8pty5YDBgbx9zZl0vk2mWN)
 
@@ -26,12 +33,18 @@ class ForegroundPainter extends DefaultHighlighter.DefaultHighlightPainter {
     Rectangle r = getDrawingArea(offs0, offs1, bounds, view);
     if (!r.isEmpty()) {
       try {
-        String s = c.getDocument().getText(offs0, offs1 - offs0);
         Graphics2D g2 = (Graphics2D) g.create();
+        // Use the desktop text antialiasing hints so that the text looks
+        // the same as the text normally painted by the View
+        Object hints = Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints");
+        if (hints instanceof Map) {
+          g2.addRenderingHints((Map<?, ?>) hints);
+        }
         Font font = c.getFont();
-        FontMetrics metrics = g2.getFontMetrics(font);
-        int ascent = metrics.getAscent();
+        g2.setFont(font);
+        int ascent = g2.getFontMetrics(font).getAscent();
         g2.setColor(getColor());
+        String s = c.getDocument().getText(offs0, offs1 - offs0);
         g2.drawString(s, (float) r.x, (float) (r.y + ascent));
         g2.dispose();
       } catch (BadLocationException ex) {
@@ -55,9 +68,9 @@ class ForegroundPainter extends DefaultHighlighter.DefaultHighlightPainter {
       // Should only render part of View.
       try {
         // --- determine locations ---
-        Shape s = view.modelToView(
+        Shape shape = view.modelToView(
             offs0, Position.Bias.Forward, offs1, Position.Bias.Backward, bounds);
-        r.setBounds(s instanceof Rectangle ? (Rectangle) s : s.getBounds());
+        r.setBounds(shape instanceof Rectangle ? (Rectangle) shape : shape.getBounds());
       } catch (BadLocationException ex) {
         // can't render
         r.setSize(0, 0);
@@ -71,11 +84,23 @@ class ForegroundPainter extends DefaultHighlighter.DefaultHighlightPainter {
 * Description [#description]
 - `JTextField`の文字色ハイライト
 -- `DefaultHighlighter.DefaultHighlightPainter#paintLayer(...)`をオーバーライドして指定した色で背景矩形をハイライト描画するのではなく、文字色として描画することでハイライト
+-- `Graphics2D#drawString(...)`で文字列を描画する前に`awt.font.desktophints`のアンチエイリアスヒントを適用して、通常の文字列描画と同じ見た目になるよう調整
 -- `JTextField`の文字色、選択文字色を透明化
--- `JTextField`は`Highlighter`に追加したハイライトを末尾から順に描画し、最後に文字列が描画するので、このサンプルでは以下の順で文字列が描画される
+-- `JTextField`は`Highlighter`に追加したハイライトを末尾から順に描画し、最後に文字列を描画するので、このサンプルでは以下の順で文字列が描画される
 --- 全文字列を`JTextField`のデフォルト文字色でハイライト描画
 --- 文字列`quick`が文字色赤で上書きハイライト描画
 --- `JTextField`の文字色、または選択文字色が透明色で描画(なにも描画されない)
+
+#en{{
+- Text color highlighting in a `JTextField`
+    - Override `DefaultHighlighter.DefaultHighlightPainter#paintLayer(...)` to highlight by drawing the text in the specified color instead of filling the background rectangle with it
+    - Apply the antialiasing hints of `awt.font.desktophints` before drawing the text with `Graphics2D#drawString(...)` so that it looks the same as normally painted text
+    - Make the foreground color and the selected text color of the `JTextField` transparent
+    - `JTextField` paints the highlights added to its `Highlighter` from last to first and then paints the text, so in this example the text is painted in the following order
+        - Highlight-paint the whole text in the default foreground color of the `JTextField`
+        - Overpaint the text `quick` with a red highlight
+        - Paint the text in the transparent foreground color or selected text color of the `JTextField` (nothing is visible)
+}}
 
 #code{{
 String txt = "The quick brown fox jumps over the lazy dog.";
@@ -83,8 +108,8 @@ JTextField field = new JTextField(txt) {
   @Override public void updateUI() {
     super.updateUI();
     Color fg = UIManager.getColor("TextField.foreground");
-    setForeground(new Color(0x0, true));
-    setSelectedTextColor(new Color(0x0, true));
+    setForeground(TRANSPARENT);
+    setSelectedTextColor(TRANSPARENT);
     Highlighter.HighlightPainter painter0 = new ForegroundPainter(fg);
     Highlighter.HighlightPainter painter1 = new ForegroundPainter(Color.RED);
     Highlighter highlighter = getHighlighter();
@@ -101,17 +126,40 @@ JTextField field = new JTextField(txt) {
 
 - `JPasswordField`の文字色ハイライト
 -- [[JPasswordFieldの可視化で数字の色のみ変更>Swing/DigitColoredPasswordField]]で使用する`DefaultHighlighter.DefaultHighlightPainter`を文字色のハイライトを行う`ForegroundPainter`に変更
--- `JPasswordFeild#setEchoChar(...)`実行でのパスワード可視化で文字色や選択文字色を切り替えるよう変更
--- `LookAndFeel`変更で選択文字色が再描画されるよう`JPasswordFeild#setSelectionStart(...)`、`JPasswordFeild#setSelectionEnd(...)`で選択状態を復元するよう変更
+-- `JPasswordField#setEchoChar(...)`実行でのパスワード可視化で文字色や選択文字色を切り替えるよう変更
+--- 可視化時は文字色、選択文字色を透明化し、`DocumentFilter`で数字を文字色赤、全文字列をデフォルト文字色でハイライト
+--- 非表示時はハイライトと`DocumentFilter`を削除して文字色、選択文字色を`LookAndFeel`のデフォルトに戻す
+-- `LookAndFeel`変更で選択文字色が再描画されるよう`JPasswordField#setSelectionStart(...)`、`JPasswordField#setSelectionEnd(...)`で選択状態を復元するよう変更
+-- `JPasswordField#setEchoChar(...)`を一度でも実行するとエコー文字が設定済みとなり、`LookAndFeel`を変更してもそのエコー文字が更新されなくなる
+--- このため`JPasswordField#updateUI()`をオーバーライドし、パスワード非表示中なら`UIManager.get("PasswordField.echoChar")`で取得した`LookAndFeel`のエコー文字を再設定するよう変更
+
+#en{{
+- Text color highlighting in a `JPasswordField`
+    - Replace the `DefaultHighlighter.DefaultHighlightPainter` used in [[JPasswordFieldの可視化で数字の色のみ変更>Swing/DigitColoredPasswordField]] with `ForegroundPainter`, which highlights by changing the text color
+    - Switch the foreground color and the selected text color when the password is revealed with `JPasswordField#setEchoChar(...)`
+        - When revealed, make the foreground color and the selected text color transparent, and use a `DocumentFilter` to highlight the digits in red and the whole text in the default foreground color
+        - When hidden, remove the highlights and the `DocumentFilter`, and restore the foreground color and the selected text color to the `LookAndFeel` defaults
+    - Restore the selection with `JPasswordField#setSelectionStart(...)` and `JPasswordField#setSelectionEnd(...)` so that the selected text color is repainted when the `LookAndFeel` changes
+    - Once `JPasswordField#setEchoChar(...)` is called, the echo character is marked as set and is no longer updated when the `LookAndFeel` changes
+        - Therefore, override `JPasswordField#updateUI()` to reapply the echo character of the `LookAndFeel` obtained with `UIManager.get("PasswordField.echoChar")` while the password is hidden
+}}
 
 #code{{
 class DigitHighlightPasswordField extends JPasswordField {
+  private static final Color TRANSPARENT = new Color(0x0, true);
+
   protected DigitHighlightPasswordField(int columns) {
     super(columns);
   }
 
   @Override public void updateUI() {
     super.updateUI();
+    // Once JPasswordField#setEchoChar(...) is called, the new LookAndFeel no longer
+    // installs its own echo character, so reapply it while the password is hidden
+    Object echoChar = UIManager.get("PasswordField.echoChar");
+    if (echoCharIsSet() && echoChar instanceof Character) {
+      super.setEchoChar((Character) echoChar);
+    }
     Document doc = getDocument();
     if (doc instanceof AbstractDocument) {
       updateHighlightFilter((AbstractDocument) doc);
@@ -134,10 +182,10 @@ class DigitHighlightPasswordField extends JPasswordField {
   }
 
   private void updateHighlightFilter(AbstractDocument doc) {
-    boolean reveal = getEchoChar() == '\u0000';
+    boolean reveal = getEchoChar() == 0;
     if (reveal) {
-      setForeground(new Color(0x0, true));
-      setSelectedTextColor(new Color(0x0, true));
+      setForeground(TRANSPARENT);
+      setSelectedTextColor(TRANSPARENT);
       doc.setDocumentFilter(new HighlightFilter(this));
       try {
         doc.remove(0, 0);
@@ -155,6 +203,32 @@ class DigitHighlightPasswordField extends JPasswordField {
     }
   }
 }
+}}
+
+- リビールアイコンを配置した`JToggleButton`の内余白
+-- `WindowsLookAndFeel`の`WindowsToggleButtonUI`は`UIResource`ではない`Border`が設定されていても`XP`用の`Border`で置き換えるため、一度`WindowsLookAndFeel`に切り替えるとそれ以降の`LookAndFeel`ではデフォルトの`Border`が使用されて内余白が大きくなる
+-- このため`JToggleButton#updateUI()`をオーバーライドし、`LookAndFeel`変更のたびに`EmptyBorder`を再設定するよう変更
+-- `WindowsButtonUI`はフォーカス描画が有効な場合、推奨サイズが偶数なら奇数に拡大するので、`JToggleButton#setFocusPainted(false)`でフォーカス描画を無効化
+
+#en{{
+- Margins of the `JToggleButton` with the reveal icon
+    - `WindowsToggleButtonUI` of the `WindowsLookAndFeel` replaces the `Border` with an XP `Border` even if a non-`UIResource` `Border` is set, so once the `WindowsLookAndFeel` is applied, the default `Border` of each subsequent `LookAndFeel` is used and the margins become larger
+    - Therefore, override `JToggleButton#updateUI()` to reapply the `EmptyBorder` every time the `LookAndFeel` changes
+    - `WindowsButtonUI` enlarges an even preferred size to an odd one when focus painting is enabled, so disable it with `JToggleButton#setFocusPainted(false)`
+}}
+
+#code{{
+AbstractButton button = new JToggleButton() {
+  @Override public void updateUI() {
+    super.updateUI();
+    // WindowsToggleButtonUI replaces even a non-UIResource border with an XP border,
+    // so reapply the empty border every time the LookAndFeel is changed
+    setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4));
+  }
+};
+button.setFocusable(false);
+// WindowsButtonUI enlarges an even preferred size to an odd one when the focus is painted
+button.setFocusPainted(false);
 }}
 
 * Reference [#reference]

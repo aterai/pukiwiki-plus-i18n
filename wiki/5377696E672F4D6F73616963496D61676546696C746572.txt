@@ -2,14 +2,21 @@
 category: swing
 folder: MosaicImageFilter
 title: BufferedImageOpで画像にモザイク処理を適用する
+title-en: Apply a mosaic effect to an image with BufferedImageOp
 tags: [ImageFilter, BufferedImageOp, JSplitPane]
 author: aterai
 pubdate: 2024-04-22T01:43:01+09:00
 description: BufferedImageOpを実装するモザイクフィルタを作成してBufferedImageにブロックモザイクを適用します。
+summary-ja: BufferedImageOpを実装するモザイクフィルタを作成してBufferedImageにブロックモザイクを適用します。
+summary-en: Creates a mosaic filter that implements BufferedImageOp and applies a block mosaic to a BufferedImage.
 image: https://drive.google.com/uc?id=1IeLTWYWT9rZ2qTxZvmcJQlpfpZ_9osPd
 ---
 * Summary [#summary]
 `BufferedImageOp`を実装するモザイクフィルタを作成して`BufferedImage`にブロックモザイクを適用します。
+
+#en{{
+Creates a mosaic filter that implements `BufferedImageOp` and applies a block mosaic to a `BufferedImage`.
+}}
 
 #download(https://drive.google.com/uc?id=1IeLTWYWT9rZ2qTxZvmcJQlpfpZ_9osPd)
 
@@ -18,7 +25,7 @@ image: https://drive.google.com/uc?id=1IeLTWYWT9rZ2qTxZvmcJQlpfpZ_9osPd
 class MosaicImageFilter implements BufferedImageOp {
   private final int blockSize;
 
-  protected MosaicImageFilter(int blockSize) {
+  /* default */ MosaicImageFilter(int blockSize) {
     this.blockSize = blockSize;
   }
 
@@ -26,52 +33,51 @@ class MosaicImageFilter implements BufferedImageOp {
       BufferedImage src, BufferedImage dst) {
     int width = src.getWidth();
     int height = src.getHeight();
-    WritableRaster srcRaster = src.getRaster();
-    BufferedImage img = dst == null
+    BufferedImage dest = dst == null
         ? createCompatibleDestImage(src, null)
         : dst;
-    WritableRaster dstRaster = img.getRaster();
     int[] pixels = new int[blockSize * blockSize];
     for (int y = 0; y < height; y += blockSize) {
       for (int x = 0; x < width; x += blockSize) {
         int w = Math.min(blockSize, width - x);
         int h = Math.min(blockSize, height - y);
-        srcRaster.getDataElements(x, y, w, h, pixels);
-        updatePixels(w, h, pixels);
-        dstRaster.setDataElements(x, y, w, h, pixels);
+        // getRGB/setRGB always use the default ARGB color model, so this works
+        // for any image type (Raster#getDataElements(...) would require an
+        // int-packed raster and could lose the alpha channel of TYPE_INT_RGB)
+        src.getRGB(x, y, w, h, pixels, 0, w);
+        updatePixels(pixels, w, h);
+        dest.setRGB(x, y, w, h, pixels, 0, w);
       }
     }
-    return img;
+    return dest;
   }
 
-  public static int getBlockRgb(int w, int h, int[] pixels) {
+  public static int getBlockRgb(int[] pixels, int w, int h) {
     int r = 0;
     int g = 0;
     int b = 0;
-    for (int by = 0; by < h; by++) {
-      for (int bx = 0; bx < w; bx++) {
-        int argb = pixels[bx + by * w];
-        r += (argb >> 16) & 0xFF;
-        g += (argb >> 8) & 0xFF;
-        b += argb & 0xFF;
-      }
-    }
     int size = w * h;
+    for (int i = 0; i < size; i++) {
+      int argb = pixels[i];
+      r += (argb >> 16) & 0xFF;
+      g += (argb >> 8) & 0xFF;
+      b += argb & 0xFF;
+    }
     return (r / size) << 16 | (g / size) << 8 | (b / size);
   }
 
-  public static void updatePixels(int w, int h, int[] pixels) {
-    int rgb = getBlockRgb(w, h, pixels);
-    for (int by = 0; by < h; by++) {
-      for (int bx = 0; bx < w; bx++) {
-        int i = bx + by * w;
-        pixels[i] = (pixels[i] & 0xFF_00_00_00) | rgb;
-      }
+  public static void updatePixels(int[] pixels, int w, int h) {
+    int rgb = getBlockRgb(pixels, w, h);
+    // the block is stored contiguously (scansize == w),
+    // so a single loop is enough
+    for (int i = 0; i < w * h; i++) {
+      pixels[i] = (pixels[i] & 0xFF_00_00_00) | rgb;
     }
   }
 
   @Override public Rectangle2D getBounds2D(BufferedImage src) {
-    return null;
+    // the mosaic does not change the geometry of the image
+    return src.getRaster().getBounds();
   }
 
   @Override public BufferedImage createCompatibleDestImage(
@@ -81,7 +87,9 @@ class MosaicImageFilter implements BufferedImageOp {
   }
 
   @Override public Point2D getPoint2D(Point2D srcPt, Point2D dstPt) {
-    return null;
+    Point2D pt = dstPt == null ? (Point2D) srcPt.clone() : dstPt;
+    pt.setLocation(srcPt);
+    return pt;
   }
 
   @Override public RenderingHints getRenderingHints() {
@@ -92,16 +100,32 @@ class MosaicImageFilter implements BufferedImageOp {
 
 * Description [#description]
 - 元画像から`ImageIcon`を作成して、これを表示する`JComponent`を`JSplitPane`の左側に配置
--- [[JSplitPaneで画像を差分を比較表示する>Swing/ImageComparisonSplitPane]]
+-- [[JSplitPaneに画像を重ねて表示し差分を比較する>Swing/ImageComparisonSplitPane]]
 - `BufferedImageOp#filter(...)`をオーバーライドして指定したブロックサイズ(このサンプルでは`16x16px`)領域の`RGB`色要素を平均して塗りつぶすモザイク処理を実行する`MosaicImageFilter`を作成
 -- `ImageFilter`は`new BufferedImageFilter(MosaicImageFilter)`で作成
 -- `ImageProducer`は`new FilteredImageSource(ImageProducer, ImageFilter)`で作成
 -- モザイク処理後の`Image`は`Toolkit#createImage(ImageProducer)`で生成
+-- ブロック単位のピクセル取得、書き込みには`Raster#getDataElements(...)`ではなく`BufferedImage#getRGB(...)`、`BufferedImage#setRGB(...)`を使用
+--- 常にデフォルトの`ARGB`カラーモデルの`int`値で取得するので、元画像が`TYPE_3BYTE_BGR`や`TYPE_INT_RGB`(アルファ成分なし)などでも正しく平均色を計算可能
+- `BufferedImageOp#getBounds2D(...)`、`BufferedImageOp#getPoint2D(...)`はモザイク処理で画像の形状は変化しないので、元画像の領域、元の座標をそのまま返すよう実装
 - `new ImageIcon(Image)`で作成した`ImageIcon`を表示する`JComponent`を`JSplitPane`の右側に配置
+
+#en{{
+- Create an `ImageIcon` from the original image and place a `JComponent` that displays it on the left side of a `JSplitPane`
+    - [[JSplitPaneに画像を重ねて表示し差分を比較する>Swing/ImageComparisonSplitPane]]
+- Create a `MosaicImageFilter` that overrides `BufferedImageOp#filter(...)` to perform mosaic processing, filling each area of the specified block size (`16x16px` in this example) with the average of its `RGB` color components
+    - The `ImageFilter` is created with `new BufferedImageFilter(MosaicImageFilter)`
+    - The `ImageProducer` is created with `new FilteredImageSource(ImageProducer, ImageFilter)`
+    - The mosaic-processed `Image` is created with `Toolkit#createImage(ImageProducer)`
+    - Pixels of each block are read and written with `BufferedImage#getRGB(...)` and `BufferedImage#setRGB(...)` instead of `Raster#getDataElements(...)`
+        - Since they always use `int` values in the default `ARGB` color model, the average color is computed correctly even if the source image is `TYPE_3BYTE_BGR` or `TYPE_INT_RGB` (without an alpha component)
+- Since the mosaic effect does not change the geometry of the image, `BufferedImageOp#getBounds2D(...)` and `BufferedImageOp#getPoint2D(...)` are implemented to return the bounds of the source image and the original coordinates as they are
+- Place a `JComponent` that displays the `ImageIcon` created with `new ImageIcon(Image)` on the right side of the `JSplitPane`
+}}
 
 * Reference [#reference]
 - [http://www.jhlabs.com/ip/filters/ Jerry's Java Image Processing Pages]
-- [[JSplitPaneで画像を差分を比較表示する>Swing/ImageComparisonSplitPane]]
+- [[JSplitPaneに画像を重ねて表示し差分を比較する>Swing/ImageComparisonSplitPane]]
 
 * Comment [#comment]
 #comment

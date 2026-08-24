@@ -2,10 +2,13 @@
 category: swing
 folder: ButtonGroupFocusTraversalPolicy
 title: ButtonGroup内で最初にフォーカスを取得するJRadioButtonを変更する
+title-en: Change the JRadioButton that receives focus first in a ButtonGroup
 tags: [ButtonGroup, FocusTraversalPolicy, JRadioButton, Focus]
 author: aterai
 pubdate: 2016-01-18T00:09:46+09:00
 description: Tabキーによるフォーカス移動が発生した場合、ButtonGroup内で現在選択されているJRadioButtonにフォーカスが移動するよう設定します。
+summary-ja: Tabキーによるフォーカス移動が発生した場合、ButtonGroup内で現在選択されているJRadioButtonにフォーカスが移動するよう設定します。
+summary-en: Moves the focus to the currently selected JRadioButton in a ButtonGroup when the focus is moved with the Tab key.
 image: https://lh3.googleusercontent.com/-r6C4rorBCYw/Vpuu38No8lI/AAAAAAAAOLc/6xa7VoLpsWI/s800-Ic42/ButtonGroupFocusTraversalPolicy.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2016/05/the-jradiobutton-that-is-currently_10.html
@@ -14,6 +17,10 @@ hreflang:
 * Summary [#summary]
 KBD{Tab}キーによるフォーカス移動が発生した場合、`ButtonGroup`内で現在選択されている`JRadioButton`にフォーカスが移動するよう設定します。
 
+#en{{
+Moves the focus to the currently selected `JRadioButton` in a `ButtonGroup` when the focus is moved with the KBD{Tab} key.
+}}
+
 #download(https://lh3.googleusercontent.com/-r6C4rorBCYw/Vpuu38No8lI/AAAAAAAAOLc/6xa7VoLpsWI/s800-Ic42/ButtonGroupFocusTraversalPolicy.png)
 
 * Source Code Examples [#sourcecode]
@@ -21,9 +28,15 @@ KBD{Tab}キーによるフォーカス移動が発生した場合、`ButtonGroup
 buttons.setFocusTraversalPolicyProvider(true);
 buttons.setFocusTraversalPolicy(new LayoutFocusTraversalPolicy() {
   @Override public Component getDefaultComponent(Container focusCycleRoot) {
+    ButtonModel selection = bg2.getSelection();
+    // Return the selected JRadioButton if it can receive the focus,
+    // otherwise fall back to the default component of the layout.
     return Stream.of(focusCycleRoot.getComponents())
-      .filter(c -> ((JRadioButton) c).getModel().equals(selection))
-      .findFirst().orElse(super.getDefaultComponent(focusCycleRoot));
+        .filter(c -> c instanceof AbstractButton
+            && ((AbstractButton) c).getModel().equals(selection)
+            && accept(c))
+        .findFirst()
+        .orElseGet(() -> super.getDefaultComponent(focusCycleRoot));
   }
 });
 }}
@@ -38,7 +51,22 @@ buttons.setFocusTraversalPolicy(new LayoutFocusTraversalPolicy() {
 --- [https://bugs.openjdk.org/browse/JDK-8154043 &#91;JDK-8154043&#93; Fields not reachable anymore by tab-key, because of new tabbing behaviour of radio button groups. - Java Bug System]
 - `FocusTraversalPolicy`
 -- `JRadioButton`を配置したパネルに`getDefaultComponent(...)`メソッドをオーバーライドした`FocusTraversalPolicy`を設定し現在選択されている`JRadioButton`が存在する場合は、そこにフォーカスが移動する
+-- 選択中の`JRadioButton`が無効化されているなどでフォーカスを受け取れない(`accept(...)`が`false`の)場合や、選択中の`JRadioButton`が存在しない場合は、`super.getDefaultComponent(...)`でレイアウト内の先頭のコンポーネントにフォーカスが移動する
 -- パネルに設定した`FocusTraversalPolicy`を有効にするために`JPanel#setFocusTraversalPolicyProvider(true);`を設定する必要がある
+
+#en{{
+- `Default`
+    - %%With the default `LayoutFocusTraversalPolicy`, the focus moves to the first `JRadioButton` of the group in the layout, regardless of the selection state of the `JRadioButton`s%%
+    - This was fixed in [https://bugs.openjdk.org/browse/JDK-8033699 &#91;JDK-8033699&#93; Incorrect radio button behavior - Java Bug System], and the default behavior is now the same as described below
+    - The problem recurred in `OracleJDK 1.8.0_192` but was fixed again in `8u311`
+        - [https://bugs.openjdk.org/browse/JDK-8268519 &#91;JDK-8268519&#93; Fields not reachable anymore by tab-key, because of new tabbing behaviour of radio button groups. - Java Bug System]
+    - It is fixed in `OpenJDK 11.0.1`
+        - [https://bugs.openjdk.org/browse/JDK-8154043 &#91;JDK-8154043&#93; Fields not reachable anymore by tab-key, because of new tabbing behaviour of radio button groups. - Java Bug System]
+- `FocusTraversalPolicy`
+    - Sets a `FocusTraversalPolicy` that overrides the `getDefaultComponent(...)` method on the panel containing the `JRadioButton`s, so that the focus moves to the currently selected `JRadioButton` if there is one
+    - If no `JRadioButton` is selected, or the selected one cannot receive the focus (for example, it is disabled and `accept(...)` returns `false`), the focus moves to the first component in the layout via `super.getDefaultComponent(...)`
+    - `JPanel#setFocusTraversalPolicyProvider(true);` must be set to enable the `FocusTraversalPolicy` set on the panel
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/34820018/get-the-focus-in-a-buttongroup-of-jradiobuttons-to-go-to-the-currently-selected/34832814#34832814 java - Get the focus in a ButtonGroup of JRadioButtons to go to the currently selected item instead of first - Stack Overflow]

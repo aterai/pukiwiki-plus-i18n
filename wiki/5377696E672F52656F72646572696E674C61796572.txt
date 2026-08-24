@@ -2,44 +2,51 @@
 category: swing
 folder: ReorderingLayer
 title: JLayerを使用してコンポーネントの並べ替えを行う
+title-en: Reorder components using JLayer
 tags: [JLayer, DragAndDrop, BoxLayout]
 author: aterai
 pubdate: 2015-04-06T00:00:32+09:00
-description: JPanel内に配置したコンポーネントの並べ替えで、ドラッグ中のコンポーネントをJLayerで描画します。
+description: Box内に配置したコンポーネントの並べ替えで、ドラッグ中のコンポーネントをJLayerで描画します。
+summary-ja: Box内に配置したコンポーネントの並べ替えで、ドラッグ中のコンポーネントをJLayerで描画します。
+summary-en: When reordering components placed in a Box, the component being dragged is painted with a JLayer.
 image: https://lh3.googleusercontent.com/-gW9pryNmoYY/VSFFArmXElI/AAAAAAAAN2A/CYZqhoCR0EE/s800/ReorderingLayer.png
 ---
 * Summary [#summary]
-`JPanel`内に配置したコンポーネントの並べ替えで、ドラッグ中のコンポーネントを`JLayer`で描画します。
+`Box`内に配置したコンポーネントの並べ替えで、ドラッグ中のコンポーネントを`JLayer`で描画します。
+
+#en{{
+When reordering components placed in a `Box`, the component being dragged is painted with a `JLayer`.
+}}
 
 #download(https://lh3.googleusercontent.com/-gW9pryNmoYY/VSFFArmXElI/AAAAAAAAN2A/CYZqhoCR0EE/s800/ReorderingLayer.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ReorderingLayerUI<V extends JComponent> extends LayerUI<V> {
-  private static final Rectangle TOP_HALF_RECT = new Rectangle();
-  private static final Rectangle BOTTOM_HALF_RECT = new Rectangle();
-  private static final Rectangle INNER_RECT = new Rectangle();
-  private static final Rectangle PREV_RECT = new Rectangle();
-  private static final Rectangle DRAGGING_RECT = new Rectangle();
+  private final Rectangle innerRect = new Rectangle();
+  private final Rectangle prevRect = new Rectangle();
+  private final Rectangle draggingRect = new Rectangle();
   private final Point startPt = new Point();
   private final Point dragOffset = new Point();
   private final Container canvas = new JPanel();
-  private final int gestureMotionThreshold = DragSource.getDragThreshold();
+  private final int dragThreshold = DragSource.getDragThreshold();
 
+  private boolean isDragging;
   private Component draggingComponent;
   private Component fillerComponent;
 
   @Override public void paint(Graphics g, JComponent c) {
     super.paint(g, c);
-    if (c instanceof JLayer && Objects.nonNull(draggingComponent)) {
-      SwingUtilities.paintComponent(g, draggingComponent, canvas, DRAGGING_RECT);
+    if (c instanceof JLayer && isDragging) {
+      SwingUtilities.paintComponent(g, draggingComponent, canvas, draggingRect);
     }
   }
 
   @Override public void installUI(JComponent c) {
     super.installUI(c);
     if (c instanceof JLayer) {
-      ((JLayer<?>) c).setLayerEventMask(AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+      ((JLayer<?>) c).setLayerEventMask(
+          AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
     }
   }
 
@@ -54,17 +61,17 @@ class ReorderingLayerUI<V extends JComponent> extends LayerUI<V> {
     JComponent parent = l.getView();
     switch (e.getID()) {
       case MouseEvent.MOUSE_PRESSED:
-        if (parent.getComponentCount() > 0) {
+        // ignore the events of the child components such as JButton
+        if (e.getComponent() instanceof JLayer<?>) {
           startPt.setLocation(e.getPoint());
-          l.repaint();
         }
         break;
       case MouseEvent.MOUSE_RELEASED:
-        if (Objects.nonNull(draggingComponent)) {
-          // swap the dragging panel and the temporary filler
+        if (isDragging) {
+          // replace the temporary filler with the dragging panel
           int idx = parent.getComponentZOrder(fillerComponent);
-          replaceComponents(parent, fillerComponent, draggingComponent, idx);
-          draggingComponent = null;
+          replaceComponent(parent, fillerComponent, draggingComponent, idx);
+          isDragging = false;
         }
         break;
       default:
@@ -73,96 +80,78 @@ class ReorderingLayerUI<V extends JComponent> extends LayerUI<V> {
   }
 
   @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends V> l) {
-    if (e.getID() == MouseEvent.MOUSE_DRAGGED) {
+    Component c = e.getComponent();
+    if (e.getID() == MouseEvent.MOUSE_DRAGGED && c instanceof JLayer<?>) {
       mouseDragged(l.getView(), e.getPoint());
-      l.repaint();
     }
   }
 
   private void mouseDragged(JComponent parent, Point pt) {
-    if (Objects.isNull(draggingComponent)) {
-      // MotionThreshold
-      if (startPt.distance(pt) > gestureMotionThreshold) {
-        startDragging(parent, pt);
+    if (isDragging) {
+      // keep the filler while the pointer stays in the half checked last time
+      if (!prevRect.contains(pt)) {
+        updateFillerLocation(parent, pt);
       }
-      return;
+      updateDraggingPanelLocation(parent, pt);
+      // scroll the JViewport so that the dragging panel stays visible
+      parent.scrollRectToVisible(draggingRect);
+      parent.repaint();
+    } else if (startPt.distance(pt) > dragThreshold) {
+      startDragging(parent, pt);
     }
-
-    // update the filler panel location
-    if (!PREV_RECT.contains(pt)) {
-      updateFillerLocation(parent, fillerComponent, pt);
-    }
-
-    // update the dragging panel location
-    updateDraggingPanelLocation(parent, pt, dragOffset);
   }
 
   private void startDragging(JComponent parent, Point pt) {
-    Component c = parent.getComponentAt(pt);
+    // drag the panel under the pressed point, not the one under the current point
+    Component c = parent.getComponentAt(startPt);
     int index = parent.getComponentZOrder(c);
-    if (Objects.equals(c, parent) || index < 0) {
-      return;
-    }
-    draggingComponent = c;
+    if (index >= 0) {
+      draggingComponent = c;
+      isDragging = true;
 
-    Rectangle r = draggingComponent.getBounds();
-    DRAGGING_RECT.setBounds(r); // save draggingComponent size
-    dragOffset.setLocation(pt.x - r.x, pt.y - r.y);
-
-    fillerComponent = Box.createRigidArea(r.getSize());
-    replaceComponents(parent, c, fillerComponent, index);
-
-    updateDraggingPanelLocation(parent, pt, dragOffset);
-  }
-
-  private static void updateDraggingPanelLocation(JComponent parent, Point pt, Point dragOffset) {
-    Insets i = parent.getInsets();
-    Rectangle r = SwingUtilities.calculateInnerArea(parent, INNER_RECT);
-    int x = r.x;
-    int y = pt.y - dragOffset.y;
-    int h = DRAGGING_RECT.height;
-    int yy;
-    if (y < i.top) {
-      yy = i.top;
-    } else {
-      yy = r.contains(x, y + h) ? y : r.height + i.top - h;
-    }
-    DRAGGING_RECT.setLocation(x, yy);
-  }
-
-  private static void updateFillerLocation(Container parent, Component filler, Point pt) {
-    // change the temporary filler location
-    for (int i = 0; i < parent.getComponentCount(); i++) {
-      Component c = parent.getComponent(i);
+      // The dragging panel is removed from the parent,
+      // so its size is saved here to paint it in the JLayer
       Rectangle r = c.getBounds();
-      if (Objects.equals(c, filler) && r.contains(pt)) {
-        return;
-      }
-      int tgt = getTargetIndex(r, pt, i);
-      if (tgt >= 0) {
-        replaceComponents(parent, filler, filler, tgt);
-        return;
-      }
+      draggingRect.setBounds(r);
+      dragOffset.setLocation(startPt.x - r.x, startPt.y - r.y);
+      prevRect.setBounds(0, 0, 0, 0);
+
+      fillerComponent = Box.createRigidArea(r.getSize());
+      replaceComponent(parent, c, fillerComponent, index);
+
+      updateDraggingPanelLocation(parent, pt);
     }
   }
 
-  private static int getTargetIndex(Rectangle r, Point pt, int i) {
-    int ht2 = (int) (.5 + r.height * .5);
-    TOP_HALF_RECT.setBounds(r.x, r.y, r.width, ht2);
-    BOTTOM_HALF_RECT.setBounds(r.x, r.y + ht2, r.width, ht2);
-    if (TOP_HALF_RECT.contains(pt)) {
-      PREV_RECT.setBounds(TOP_HALF_RECT);
-      return i > 1 ? i : 0;
-    } else if (BOTTOM_HALF_RECT.contains(pt)) {
-      PREV_RECT.setBounds(BOTTOM_HALF_RECT);
-      return i;
-    }
-    return -1;
+  private void updateDraggingPanelLocation(JComponent parent, Point pt) {
+    int y = pt.y - dragOffset.y;
+    Rectangle r = SwingUtilities.calculateInnerArea(parent, innerRect);
+    int top = r.y;
+    int bottom = r.y + r.height - draggingRect.height;
+    draggingRect.setLocation(r.x, Math.min(Math.max(y, top), bottom));
+    // Java 21: draggingRect.setLocation(r.x, Math.clamp(y, top, bottom));
   }
 
-  private static void replaceComponents(Container parent, Component remove, Component insert, int idx) {
+  private void updateFillerLocation(Container parent, Point pt) {
+    Component c = parent.getComponentAt(pt);
+    int idx = parent.getComponentZOrder(c);
+    if (idx >= 0 && !Objects.equals(c, fillerComponent)) {
+      // remember the half of the panel under the pointer
+      // to avoid moving the filler back and forth after the layout changes
+      Rectangle r = c.getBounds();
+      int half = Math.round(r.height / 2f);
+      int y = pt.y < r.y + half ? r.y : r.y + half;
+      prevRect.setBounds(r.x, y, r.width, half);
+      // move the temporary filler to the location of the panel
+      replaceComponent(parent, fillerComponent, fillerComponent, idx);
+    }
+  }
+
+  private static void replaceComponent(Container parent, Component remove, Component add, int i) {
     parent.remove(remove);
-    parent.add(insert, idx);
+    if (i >= 0 && add != null) {
+      parent.add(add, i);
+    }
     parent.revalidate();
     parent.repaint();
   }
@@ -170,12 +159,43 @@ class ReorderingLayerUI<V extends JComponent> extends LayerUI<V> {
 }}
 
 * Description [#description]
-上記のサンプルの並べ替えの処理などは[[JPanelの並び順をドラッグ＆ドロップで入れ替える>Swing/RearrangeOrderOfPanels]]とほぼ同じものを使用していますが、こちらはドラッグ中のコンポーネントの移動可能領域を親の`JPanel`内のみに制限しているので`JWindow`ではなく`JLayer`を使用します。
+上記のサンプルの並べ替えの処理などは[[JPanelの並び順をドラッグ＆ドロップで入れ替える>Swing/RearrangeOrderOfPanels]]とほぼ同じものを使用していますが、こちらはドラッグ中のコンポーネントの移動可能領域を親の`Box`内のみに制限しているので`JWindow`ではなく`JLayer`を使用します。
 
+- ドラッグ対象
+-- マウスを押した位置を記憶し、ドラッグ開始の閾値(`DragSource.getDragThreshold()`)を超えた時点で、その押した位置にあるパネルをドラッグ対象にする
+-- `JButton`などの子コンポーネントが発生元のマウスイベントは無視し、ハンドルアイコンや余白など`JLayer`が発生元になるイベントのみを処理する
 - ドラッグ中のコンポーネントの位置・サイズ
--- 位置: 親の`JPanel`から内部余白を除いた部分をドラッグ可能な領域(`SwingUtilities.calculateInnerArea(...)`で取得)に設定し、その範囲内に位置を制限
--- サイズ: `LayerUI#paint(...)`内でのドラッグ中のコンポーネントの描画には、`SwingUtilities.paintComponent(...)`を使用しているが、この時ドラッグ中のコンポーネントは親の`JPanel`の子ではなくなっているため、`getSize()`で大きさを取得できない
+-- 位置: 親の`Box`から内部余白を除いた部分をドラッグ可能な領域(`SwingUtilities.calculateInnerArea(...)`で取得)に設定し、その範囲内に位置を制限
+-- サイズ: `LayerUI#paint(...)`内でのドラッグ中のコンポーネントの描画には、`SwingUtilities.paintComponent(...)`を使用しているが、この時ドラッグ中のコンポーネントは親の`Box`の子ではなくなっているため、`getSize()`で大きさを取得できない
 --- そのためドラッグ開始前にそのサイズを別途記憶しておく必要がある
+- 仮のフィラーの移動
+-- マウスカーソルが別のパネル上に入ると、仮のフィラー(`Box.createRigidArea(...)`)をそのパネルの位置に移動する
+-- 高さの異なるパネルと入れ替えた直後にフィラーが往復しないよう、カーソルのあったパネルの上半分、または下半分の領域を記憶し、カーソルがその領域内にある間はフィラーを移動しない
+- `JScrollPane`内での使用
+-- `JLayer`は`Scrollable`のメソッドをビューに委譲するので、`Box`に`Scrollable`を実装して`getScrollableTracksViewportWidth()`が`true`を返すよう設定し、幅を`JViewport`に合わせている
+-- ドラッグ中は`scrollRectToVisible(...)`でドラッグ中のコンポーネントが表示されるよう`JViewport`をスクロールする
+--- マウスカーソルが移動した場合のみスクロールし、`JViewport`の外でカーソルを停止している間はスクロールしない
+- ドラッグ用のハンドルは二列のドットを描画する`Icon`で作成し、その色や枠線の色は`UIManager.getColor("controlShadow")`などで`LookAndFeel`から取得している
+
+#en{{
+The reordering process in the above sample is almost the same as the one used in "Rearrange the order of JPanels by drag and drop", but since the movable area of the component being dragged is limited to the inside of the parent `Box`, a `JLayer` is used instead of a `JWindow`.
+
+- Drag target
+    - The pressed point is saved, and when the pointer moves beyond the drag threshold (`DragSource.getDragThreshold()`), the panel at the pressed point becomes the drag target
+    - Mouse events whose source is a child component such as a `JButton` are ignored, and only the events whose source is the `JLayer`, such as those on the handle icon or the margins, are processed
+- Location and size of the component being dragged
+    - Location: The area of the parent `Box` excluding its insets (obtained with `SwingUtilities.calculateInnerArea(...)`) is used as the draggable area, and the location is limited to this area
+    - Size: `SwingUtilities.paintComponent(...)` is used to paint the component being dragged in `LayerUI#paint(...)`, but at this point the component is no longer a child of the parent `Box`, so its size cannot be obtained with `getSize()`
+        - Therefore, its size needs to be saved separately before the drag starts
+- Moving the temporary filler
+    - When the mouse cursor enters another panel, the temporary filler (`Box.createRigidArea(...)`) is moved to the location of that panel
+    - To prevent the filler from moving back and forth right after it is swapped with a panel of a different height, the top or bottom half of the panel under the cursor is saved, and the filler is not moved while the cursor stays in that area
+- Use in a `JScrollPane`
+    - Since `JLayer` delegates the `Scrollable` methods to its view, the `Box` implements `Scrollable` and returns `true` from `getScrollableTracksViewportWidth()` so that its width fits the `JViewport`
+    - While dragging, `scrollRectToVisible(...)` scrolls the `JViewport` so that the component being dragged stays visible
+        - It scrolls only when the mouse cursor moves, not while the cursor stays still outside the `JViewport`
+- The drag handle is an `Icon` that paints two columns of dots, and its color and the border colors are obtained from the `LookAndFeel` with `UIManager.getColor("controlShadow")` and so on
+}}
 
 * Reference [#reference]
 - [[JPanelの並び順をドラッグ＆ドロップで入れ替える>Swing/RearrangeOrderOfPanels]]

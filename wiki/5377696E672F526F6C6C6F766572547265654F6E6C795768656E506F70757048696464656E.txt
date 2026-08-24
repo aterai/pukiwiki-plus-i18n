@@ -2,14 +2,21 @@
 category: swing
 folder: RolloverTreeOnlyWhenPopupHidden
 title: JTreeに設定したJPopupMenuが非表示の場合のみJTreeの行をロールオーバー状態で描画する
+title-en: Update the rollover row of a JTree only while its JPopupMenu is hidden
 tags: [JTree, JPopupMenu]
 author: aterai
 pubdate: 2025-03-31T05:38:46+09:00
 description: JTreeにマウスカーソル下の行をロールオーバー描画する機能を追加し、JPopupMenuが表示されている場合はそのロールオーバー状態を維持するよう設定します。
+summary-ja: JTreeにマウスカーソル下の行をロールオーバー描画する機能を追加し、JPopupMenuが表示されている場合はそのロールオーバー状態を維持するよう設定します。
+summary-en: Adds a feature to a JTree that paints the row under the mouse cursor in a rollover state, and keeps that rollover state while the JPopupMenu is displayed.
 image: https://drive.google.com/uc?id=11qlW-Yy5eLtrsTD7qG4RTSNGM4x2E4Pe
 ---
 * Summary [#summary]
 `JTree`にマウスカーソル下の行をロールオーバー描画する機能を追加し、`JPopupMenu`が表示されている場合はそのロールオーバー状態を維持するよう設定します。
+
+#en{{
+Adds a feature to a `JTree` that paints the row under the mouse cursor in a rollover state, and keeps that rollover state while the `JPopupMenu` is displayed.
+}}
 
 #download(https://drive.google.com/uc?id=11qlW-Yy5eLtrsTD7qG4RTSNGM4x2E4Pe)
 
@@ -18,35 +25,52 @@ image: https://drive.google.com/uc?id=11qlW-Yy5eLtrsTD7qG4RTSNGM4x2E4Pe
 class FileSystemViewTree extends JTree {
   private static final Color SELECTED_COLOR = new Color(0x00_78_D7);
   private static final Color ROLLOVER_COLOR = new Color(0x64_96_C8);
-  protected int rollOverRowIndex = -1;
-  protected transient MouseAdapter rolloverHandler;
+  private int rolloverRowIndex = -1;
+  private transient MouseAdapter rolloverHandler;
   private transient FileSystemView fileSystemView;
 
   protected FileSystemViewTree() {
-    super();
+    // Create the model only once, not in updateUI() that is called on every Look&Feel change
+    super(createFileTreeModel(FileSystemView.getFileSystemView()));
+  }
+
+  @Override public void updateUI() {
+    setCellRenderer(null);
+    removeMouseListener(rolloverHandler);
+    removeMouseMotionListener(rolloverHandler);
+    // Must be set before the TreeUI is installed, since BasicTreeUI reads it in installDefaults()
+    UIManager.put("Tree.repaintWholeRow", true);
+    super.updateUI();
+    setUI(new WholeRowSelectTreeUI());
+    fileSystemView = FileSystemView.getFileSystemView();
+    DefaultTreeCellRenderer renderer = new DefaultTreeCellRenderer();
+    setCellRenderer((tree, value, selected, expanded, leaf, row, hasFocus) -> {
+      Component c = renderer.getTreeCellRendererComponent(
+          tree, value, selected, expanded, leaf, row, false);
+      boolean rollover = row == rolloverRowIndex;
+      Color fgc = renderer.getTextSelectionColor();
+      Color bgc = tree.getBackground();
+      updateColor(c, fgc, bgc, selected, rollover);
+      updateIcon(c, value);
+      return c;
+    });
+    setOpaque(false);
+    rolloverHandler = new RolloverHandler();
+    addMouseListener(rolloverHandler);
+    addMouseMotionListener(rolloverHandler);
   }
 
   @Override protected void paintComponent(Graphics g) {
-    int[] sr = getSelectionRows();
-    if (sr == null) {
-      super.paintComponent(g);
-      return;
-    }
+    // The tree is not opaque, so paint the background, the rollover row and
+    // the selected rows across the full width even when nothing is selected
     g.setColor(getBackground());
     g.fillRect(0, 0, getWidth(), getHeight());
     Graphics2D g2 = (Graphics2D) g.create();
-    if (rollOverRowIndex >= 0) {
-      g2.setPaint(ROLLOVER_COLOR);
-      Rectangle rect = getRowBounds(rollOverRowIndex);
-      g2.fillRect(0, rect.y, getWidth(), rect.height);
-    }
-    g2.setPaint(SELECTED_COLOR);
-    Arrays.stream(sr).mapToObj(this::getRowBounds)
-        .forEach(r -> g2.fillRect(0, r.y, getWidth(), r.height));
+    paintRollover(g2);
+    paintRowSelection(g2);
     super.paintComponent(g);
     if (hasFocus()) {
-      Optional.ofNullable(getLeadSelectionPath()).ifPresent(path -> {
-        Rectangle r = getRowBounds(getRowForPath(path));
+      Optional.ofNullable(getLeadSelectionPath()).map(this::getPathBounds).ifPresent(r -> {
         g2.setPaint(SELECTED_COLOR.darker());
         g2.drawRect(0, r.y, getWidth() - 1, r.height - 1);
       });
@@ -54,72 +78,94 @@ class FileSystemViewTree extends JTree {
     g2.dispose();
   }
 
-  @Override public void updateUI() {
-    setCellRenderer(null);
-    removeMouseListener(rolloverHandler);
-    removeMouseMotionListener(rolloverHandler);
-    super.updateUI();
-    setUI(new WholeRowSelectTreeUI());
-    UIManager.put("Tree.repaintWholeRow", Boolean.TRUE);
-    fileSystemView = FileSystemView.getFileSystemView();
-    addTreeSelectionListener(new FolderSelectionListener(fileSystemView));
-    DefaultTreeCellRenderer renderer = new DefaultTreeCellRenderer();
-    setCellRenderer((tree, value, selected, expanded, leaf, row, focus) -> {
-      Component c = renderer.getTreeCellRendererComponent(
-          tree, value, selected, expanded, leaf, row, false);
-      boolean rollover = row == rollOverRowIndex;
-      updateFgc(c, renderer.getTextSelectionColor(), rollover);
-      updateBgc(c, tree.getBackground(), selected, rollover);
-      updateIcon(c, value, selected);
-      return c;
-    });
-    setOpaque(false);
-    rolloverHandler = new RolloverHandler();
-    addMouseListener(rolloverHandler);
-    addMouseMotionListener(rolloverHandler);
-    EventQueue.invokeLater(() -> setModel(makeFileTreeModel(fileSystemView)));
-  }
-
-  public void updateRolloverIndex() {
-    EventQueue.invokeLater(() -> {
-      Point pt = getMousePosition();
-      if (pt == null) {
-        clearRollover();
-      } else {
-        updateRolloverIndex(pt);
-      }
-    });
-  }
-
   public void updateRolloverIndex(Point pt) {
-    int row = getRowForLocation(pt.x, pt.y);
-    boolean isPopupVisible = getComponentPopupMenu().isVisible();
-    if (rollOverRowIndex != row && !isPopupVisible) {
-      rollOverRowIndex = row;
-      repaint();
+    if (pt == null) { // null: the mouse cursor is outside the tree
+      clearRollover();
+    } else {
+      int row = getRowForLocation(pt.x, pt.y);
+      if (rolloverRowIndex != row && !isComponentPopupMenuVisible()) {
+        rolloverRowIndex = row;
+        repaint();
+      }
     }
   }
 
-  private void clearRollover() {
-    rollOverRowIndex = -1;
+  public boolean isComponentPopupMenuVisible() {
+    JPopupMenu popup = getComponentPopupMenu();
+    return popup != null && popup.isVisible();
+  }
+
+  public void clearRollover() {
+    rolloverRowIndex = -1;
     repaint();
   }
 
-  protected class RolloverHandler extends MouseAdapter {
-    @Override public void mouseMoved(MouseEvent e) {
-      updateRolloverIndex(e.getPoint());
+  private void paintRollover(Graphics2D g2) {
+    Rectangle r = getRowBounds(rolloverRowIndex); // null if the row index is invalid
+    if (r != null) {
+      g2.setPaint(ROLLOVER_COLOR);
+      g2.fillRect(0, r.y, getWidth(), r.height);
     }
+  }
 
-    @Override public void mouseEntered(MouseEvent e) {
-      updateRolloverIndex(e.getPoint());
+  private void paintRowSelection(Graphics2D g2) {
+    int[] selectedRows = getSelectionRows();
+    if (selectedRows != null) {
+      g2.setPaint(SELECTED_COLOR);
+      Arrays.stream(selectedRows).mapToObj(this::getRowBounds)
+          .forEach(r -> g2.fillRect(0, r.y, getWidth(), r.height));
     }
+  }
 
-    @Override public void mouseExited(MouseEvent e) {
-      boolean isPopupVisible = getComponentPopupMenu().isVisible();
-      if (!isPopupVisible) {
-        clearRollover();
+  // ...
+}
+
+class RolloverHandler extends MouseAdapter {
+  @Override public void mouseMoved(MouseEvent e) {
+    Component c = e.getComponent();
+    if (c instanceof FileSystemViewTree) {
+      ((FileSystemViewTree) c).updateRolloverIndex(e.getPoint());
+    }
+  }
+
+  @Override public void mouseEntered(MouseEvent e) {
+    Component c = e.getComponent();
+    if (c instanceof FileSystemViewTree) {
+      ((FileSystemViewTree) c).updateRolloverIndex(e.getPoint());
+    }
+  }
+
+  @Override public void mouseExited(MouseEvent e) {
+    Component c = e.getComponent();
+    if (c instanceof FileSystemViewTree) {
+      FileSystemViewTree tree = (FileSystemViewTree) c;
+      // Opening the JPopupMenu fires mouseExited, so keep the rollover row while it is visible
+      if (!tree.isComponentPopupMenuVisible()) {
+        tree.clearRollover();
       }
     }
+  }
+}
+
+class TreePopupMenuListener implements PopupMenuListener {
+  private final FileSystemViewTree tree;
+
+  protected TreePopupMenuListener(FileSystemViewTree tree) {
+    this.tree = tree;
+  }
+
+  @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+    /* not needed */
+  }
+
+  @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+    // Wait until the JPopupMenu is actually hidden, then update the rollover row
+    // from the current mouse position (null if the cursor is outside the tree)
+    EventQueue.invokeLater(() -> tree.updateRolloverIndex(tree.getMousePosition()));
+  }
+
+  @Override public void popupMenuCanceled(PopupMenuEvent e) {
+    /* not needed: popupMenuWillBecomeInvisible is also fired when canceled */
   }
 }
 }}
@@ -127,9 +173,23 @@ class FileSystemViewTree extends JTree {
 * Description [#description]
 - `JTree`に`MouseAdapter`を追加し、マウスカーソルが移動したら`JTree#getRowForLocation(x, y)`メソッドでマウスカーソル下の行番号を記憶し、その行の文字色はセルレンダラー、背景色は`JTree#paintComponent(...)`をオーバーライドして変更
 -- デフォルトでは`JTree#setComponentPopupMenu(JPopupMenu)`で設定した`JPopupMenu`が表示されると`mouseExited`イベントが発生したり、その`JPopupMenu`が表示中でも`JTree`上にマウスカーソルが移動すると`mouseMoved`イベントが発生してロールオーバー状態の行番号が変化してしまう
--- このサンプルではマウスカーソル移動時に`JPopupMenu`が表示中出ない場合のみロールオーバー状態の行番号を変更するよう設定してこれを回避
+-- このサンプルではマウスカーソル移動時に`JPopupMenu`が表示中でない場合のみロールオーバー状態の行番号を変更し、`mouseExited`イベントでも`JPopupMenu`が表示中の場合はロールオーバー状態をクリアしないよう設定してこれを回避
 -- さらに`JPopupMenu`側には`PopupMenuListener`を追加し、`JPopupMenu`が非表示になる際にマウスカーソル位置を`JTree#getMousePosition()`で取得してロールオーバー状態の行番号を更新する
 --- `JTree#getMousePosition()`で取得した`Point`が`null`の場合、マウスカーソルは`JTree`の外に存在するのでロールオーバー状態はクリアする
+--- `JPopupMenu`がキャンセルされた場合も`popupMenuWillBecomeInvisible(...)`が呼ばれるので、`popupMenuCanceled(...)`での更新は不要
+- `JTree`は不透明でないため、`JTree#paintComponent(...)`で背景、ロールオーバー行、選択行を行全体の幅で描画
+-- 選択行が存在しない場合でもロールオーバー行は行全体で描画する
+
+#en{{
+- Add a `MouseAdapter` to the `JTree`; when the mouse cursor moves, store the row index under the mouse cursor obtained with `JTree#getRowForLocation(x, y)`, and change the text color of that row in the cell renderer and its background color by overriding `JTree#paintComponent(...)`
+    - By default, when the `JPopupMenu` set with `JTree#setComponentPopupMenu(JPopupMenu)` is displayed, a `mouseExited` event occurs, and moving the mouse cursor over the `JTree` while the `JPopupMenu` is displayed fires `mouseMoved` events, so the rollover row index changes
+    - This example avoids this by changing the rollover row index on mouse movement only when the `JPopupMenu` is not displayed, and by not clearing the rollover state on a `mouseExited` event while the `JPopupMenu` is displayed
+    - In addition, a `PopupMenuListener` is added to the `JPopupMenu` so that when the `JPopupMenu` becomes hidden, the mouse cursor position is obtained with `JTree#getMousePosition()` and the rollover row index is updated
+        - If the `Point` obtained with `JTree#getMousePosition()` is `null`, the mouse cursor is outside the `JTree`, so the rollover state is cleared
+        - `popupMenuWillBecomeInvisible(...)` is also called when the `JPopupMenu` is canceled, so updating in `popupMenuCanceled(...)` is unnecessary
+- Since the `JTree` is not opaque, `JTree#paintComponent(...)` paints the background, the rollover row, and the selected rows across the full row width
+    - The rollover row is painted across the full row width even when no row is selected
+}}
 
 * Reference [#reference]
 - [[JTreeのノードをハイライト>Swing/RollOverTree]]

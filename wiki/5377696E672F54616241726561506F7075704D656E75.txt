@@ -2,64 +2,89 @@
 category: swing
 folder: TabAreaPopupMenu
 title: JTabbedPaneのTabAreaで開くJPopupMenuを設定する
+title-en: Set a JPopupMenu that opens in the TabArea of a JTabbedPane
 tags: [JTabbedPane, JPopupMenu]
 author: aterai
 pubdate: 2024-01-29T05:46:34+09:00
 description: JTabbedPaneのタブ上とTabArea内では異なるJPopupMenuを開くよう設定します。
+summary-ja: JTabbedPaneのタブ上とTabArea内では異なるJPopupMenuを開くよう設定します。
+summary-en: Opens different JPopupMenus on the tabs and in the TabArea of a JTabbedPane.
 image: https://drive.google.com/uc?id=1gYHccpOFLZywYrdW0agN_qhRAitbFgtF
 ---
 * Summary [#summary]
 `JTabbedPane`のタブ上と`TabArea`内では異なる`JPopupMenu`を開くよう設定します。
 
+#en{{
+Opens different `JPopupMenu`s on the tabs and in the `TabArea` of a `JTabbedPane`.
+}}
+
 #download(https://drive.google.com/uc?id=1gYHccpOFLZywYrdW0agN_qhRAitbFgtF)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JTabbedPane tabbedPane = new JTabbedPane() {
-  private final JPopupMenu popup1 = makeTabPopupMenu();
-  private final JPopupMenu popup2 = makeTabAreaPopupMenu();
-
-  @Override public void updateUI() {
-    super.updateUI();
-    EventQueue.invokeLater(() -> {
-      SwingUtilities.updateComponentTreeUI(popup1);
-      SwingUtilities.updateComponentTreeUI(popup2);
-      setComponentPopupMenu(popup1);
-    });
-  }
-
-  @Override public Point getPopupLocation(MouseEvent e) {
-    int idx = indexAtLocation(e.getX(), e.getY());
-    if (idx < 0 && getTabAreaBounds().contains(e.getPoint())) {
-      setComponentPopupMenu(popup2);
-    } else {
-      setComponentPopupMenu(popup1);
+private JTabbedPane makeTabbedPane() {
+  // UIManager.put("TabbedPane.tabAreaInsets", new Insets(5, 10, 15, 20));
+  // UIManager.put("TabbedPane.contentBorderInsets", new Insets(5, 10, 15, 20));
+  JPopupMenu popup1 = makeTabPopupMenu();
+  JPopupMenu popup2 = makeTabAreaPopupMenu();
+  JTabbedPane tabbedPane = new JTabbedPane() {
+    @Override public void updateUI() {
+      super.updateUI();
+      EventQueue.invokeLater(() -> {
+        SwingUtilities.updateComponentTreeUI(popup1);
+        SwingUtilities.updateComponentTreeUI(popup2);
+        setComponentPopupMenu(popup1);
+      });
     }
-    return super.getPopupLocation(e);
+
+    @Override public Point getPopupLocation(MouseEvent e) {
+      int idx = indexAtLocation(e.getX(), e.getY());
+      if (idx < 0 && TabbedPaneUtils.getTabAreaBounds(this).contains(e.getPoint())) {
+        setComponentPopupMenu(popup2);
+      } else {
+        setComponentPopupMenu(popup1);
+      }
+      return super.getPopupLocation(e);
+    }
+  };
+  tabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+  tabbedPane.addTab("Title: 0", new JScrollPane(new JTextArea()));
+  return tabbedPane;
+}
+
+final class TabbedPaneUtils {
+  private TabbedPaneUtils() {
+    /* Singleton */
   }
 
-  private Rectangle getTabAreaBounds() {
-    Rectangle r = SwingUtilities.calculateInnerArea(this, null);
-    Rectangle cr = Optional.ofNullable(getSelectedComponent())
+  public static Rectangle getTabAreaBounds(JTabbedPane tabbedPane) {
+    Rectangle r = SwingUtilities.calculateInnerArea(tabbedPane, null);
+    Rectangle cr = Optional.ofNullable(tabbedPane.getSelectedComponent())
         .map(Component::getBounds)
         .orElseGet(Rectangle::new);
-    int tp = getTabPlacement();
+    int tp = tabbedPane.getTabPlacement();
     // Note: don't call BasicTabbedPaneUI#getTabAreaInsets(),
     // because it causes rotation.
-    Insets i1 = UIManager.getInsets("TabbedPane.tabAreaInsets");
-    Insets i2 = UIManager.getInsets("TabbedPane.contentBorderInsets");
-    if (tp == TOP || tp == BOTTOM) {
+    Insets i1 = getInsets("TabbedPane.tabAreaInsets");
+    Insets i2 = getInsets("TabbedPane.contentBorderInsets");
+    if (tp == SwingConstants.TOP || tp == SwingConstants.BOTTOM) {
       r.height -= cr.height + i1.top + i1.bottom + i2.top + i2.bottom;
       // r.x += i1.left;
-      r.y += tp == TOP ? i1.top : cr.y + cr.height + i1.bottom + i2.bottom;
+      // cr.y is already relative to the JTabbedPane, so assign it instead of adding.
+      r.y = tp == SwingConstants.TOP ? r.y + i1.top : cr.y + cr.height + i1.bottom + i2.bottom;
     } else {
       r.width -= cr.width + i1.top + i1.bottom + i2.left + i2.right;
-      r.x += tp == LEFT ? i1.top : cr.x + cr.width + i1.bottom + i2.right;
+      r.x = tp == SwingConstants.LEFT ? r.x + i1.top : cr.x + cr.width + i1.bottom + i2.right;
       // r.y += i1.left;
     }
     return r;
   }
-};
+
+  // Some LookAndFeels, such as Nimbus, do not define these insets.
+  private static Insets getInsets(String key) {
+    return Optional.ofNullable(UIManager.getInsets(key)).orElseGet(() -> new Insets(0, 0, 0, 0));
+  }
+}
 }}
 
 * Description [#description]
@@ -73,12 +98,24 @@ JTabbedPane tabbedPane = new JTabbedPane() {
 -- どちらを使用する場合も動作中に`LookAndFeel`を変更する場合は手動で`SwingUtilities.updateComponentTreeUI(...)`を実行して現在使用していない`JPopupMenu`や`JMenuItem`の`LookAndFeel`を更新する必要がある
 - `JTabbedPane#setTabComponentAt(...)`で設定したタブコンポーネントに`JPopupMenu`を設定して以下のように`JTabbedPane#getComponentPopupMenu()`で切り替える方法もあるが、マウスクリックによるタブ移動が不可になる場合がある
 
+#en{{
+- Prepare `2` kinds of `JPopupMenu`: `popup1` for the tabs and `popup2` for the `TabArea`
+- Override `JTabbedPane#getPopupLocation(MouseEvent)` to switch the `JPopupMenu` used depending on the click location
+    - `JTabbedPane#getPopupLocation(MouseEvent)` is not called if `JTabbedPane#getComponentPopupMenu()` is `null` (not set), so some `JPopupMenu` must be set initially
+    - If the click is inside the `TabArea` and not on a tab (`JTabbedPane#indexAtLocation(...)` is negative), set `popup2` for the `TabArea` with `JTabbedPane#setComponentPopupMenu(popup2)`
+    - Otherwise, set `popup1` for the tabs with `JTabbedPane#setComponentPopupMenu(popup1)`
+        - If no mouse listener is set on the components in the tab containers, `popup1` for the tabs is used as their `JPopupMenu`
+- Another approach is to use a single `JPopupMenu`, override `JPopupMenu#show(invoker, x, y)`, and replace the `JMenuItem`s depending on these `xy` coordinates
+    - In either case, if the `LookAndFeel` is changed at runtime, `SwingUtilities.updateComponentTreeUI(...)` must be called manually to update the `LookAndFeel` of the `JPopupMenu`s and `JMenuItem`s not currently in use
+- Another approach is to set `JPopupMenu`s on the tab components set with `JTabbedPane#setTabComponentAt(...)` and switch them in `JTabbedPane#getComponentPopupMenu()` as shown below, but tab switching by mouse click may stop working
+}}
+
 #code{{
 @Override public JPopupMenu getComponentPopupMenu() {
   int idx = getSelectedIndex();
   Component c = getTabComponentAt(idx);
   JPopupMenu popup;
-  if (idx>= 0 && c instanceof JComponent) {
+  if (idx >= 0 && c instanceof JComponent) {
     popup = ((JComponent) c).getComponentPopupMenu();
   } else {
     popup = super.getComponentPopupMenu();
@@ -91,6 +128,19 @@ JTabbedPane tabbedPane = new JTabbedPane() {
 -- `TabbedPane.tabAreaInsets`はタブ配置位置によって上下左右の余白が入れ替わる場合がある
 -- `TabbedPane.contentBorderInsets`は変化しない
 -- 入れ替え方法は`BasicTabbedPaneUI#rotateInsets(...)`を参照
+-- `BasicTabbedPaneUI#getTabAreaInsets(...)`は回転済みの余白を返すので使用せず、`UIManager.getInsets(...)`で取得した余白を直接使用する
+-- `NimbusLookAndFeel`などこれらの余白が定義されていない(`null`)`LookAndFeel`では`new Insets(0, 0, 0, 0)`を代わりに使用して`NullPointerException`を回避する
+-- タブ配置が`BOTTOM`、`RIGHT`の場合、選択タブのコンポーネント領域(`JTabbedPane`の座標系)の下端、右端を基準に`TabArea`の位置を決定する
+
+#en{{
+- The `TabArea` bounds are calculated with the `TabbedPane.tabAreaInsets` and `TabbedPane.contentBorderInsets` margins taken into account
+    - The top, bottom, left, and right margins of `TabbedPane.tabAreaInsets` may be swapped depending on the tab placement
+    - `TabbedPane.contentBorderInsets` does not change
+    - See `BasicTabbedPaneUI#rotateInsets(...)` for how they are swapped
+    - `BasicTabbedPaneUI#getTabAreaInsets(...)` returns the rotated insets, so it is not used, and the insets obtained with `UIManager.getInsets(...)` are used directly
+    - For a `LookAndFeel` that does not define these insets (`null`), such as `NimbusLookAndFeel`, `new Insets(0, 0, 0, 0)` is used instead to avoid a `NullPointerException`
+    - When the tab placement is `BOTTOM` or `RIGHT`, the position of the `TabArea` is determined from the bottom or right edge of the selected tab's component bounds (in the `JTabbedPane` coordinate system)
+}}
 
 #code{{
 protected static void rotateInsets(
@@ -127,6 +177,11 @@ protected static void rotateInsets(
 - スクロールタブレイアウトの場合のみで十分な場合は、以下のように名前が`TabbedPane.scrollableViewport`の`JViewport`を検索してエッジボタンを除く`TabArea`領域を取得する方法もある
 -- [[JTabbedPaneのタブ選択をマウスホイールで変更する>Swing/MouseWheelTabCycling]]
 
+#en{{
+- If supporting only the scroll tab layout is sufficient, the `TabArea` bounds excluding the edge buttons can also be obtained by searching for the `JViewport` named `TabbedPane.scrollableViewport` as shown below
+    - [[JTabbedPaneのタブ選択をマウスホイールで変更する>Swing/MouseWheelTabCycling]]
+}}
+
 #code{{
 private static Rectangle getTabAreaBounds2(JTabbedPane tabbedPane) {
   return descendants(tabbedPane)
@@ -143,10 +198,10 @@ private static Rectangle getTabAreaBounds2(JTabbedPane tabbedPane) {
         rotateInsets(
             tabAreaInsets, targetInsets, tabbedPane.getTabPlacement());
         if (r != null) {
-          r.x += tabAreaInsets.left;
-          r.y += tabAreaInsets.top;
-          r.width -= tabAreaInsets.left + tabAreaInsets.right;
-          r.height -= tabAreaInsets.top + tabAreaInsets.bottom;
+          r.x += targetInsets.left;
+          r.y += targetInsets.top;
+          r.width -= targetInsets.left + targetInsets.right;
+          r.height -= targetInsets.top + targetInsets.bottom;
           r = SwingUtilities.convertRectangle(c, r, tabbedPane);
         }
         return r;

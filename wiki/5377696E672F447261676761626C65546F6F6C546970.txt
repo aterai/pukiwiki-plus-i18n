@@ -2,14 +2,21 @@
 category: swing
 folder: DraggableToolTip
 title: JToolTipの表示位置をマウスドラッグで変更可能にする
+title-en: Make the location of a JToolTip changeable by mouse dragging
 tags: [JToolTip, JPopupMenu, MouseListener, JLabel, JWindow]
 author: aterai
 pubdate: 2025-08-04T01:44:23+09:00
 description: JToolTipを親にして背景色などをJToolTip風に設定したJPopupMenuを作成し、その内部に配置したJLabelをドラッグして表示位置を変更します。
+summary-ja: JToolTipを親にして背景色などをJToolTip風に設定したJPopupMenuを作成し、その内部に配置したJLabelをドラッグして表示位置を変更します。
+summary-en: Creates a JPopupMenu whose parent is a JToolTip and whose background color and other properties resemble a JToolTip, and changes its location by dragging a JLabel placed inside it.
 image: https://drive.google.com/uc?id=1T8mhF2H2r51ljwO7NFHvbpUY0AS7kLUD
 ---
 * Summary [#summary]
 `JToolTip`を親にして背景色などを`JToolTip`風に設定した`JPopupMenu`を作成し、その内部に配置した`JLabel`をドラッグして表示位置を変更します。
+
+#en{{
+Creates a `JPopupMenu` whose parent is a `JToolTip` and whose background color and other properties resemble a `JToolTip`, and changes its location by dragging a `JLabel` placed inside it.
+}}
 
 #download(https://drive.google.com/uc?id=1T8mhF2H2r51ljwO7NFHvbpUY0AS7kLUD)
 
@@ -31,7 +38,6 @@ class ToolTipEditorPane extends JEditorPane {
         panel.setBackground(tip.getBackground());
         Container p = SwingUtilities.getAncestorOfClass(JPopupMenu.class, panel);
         if (p instanceof JPopupMenu) {
-          // ((JPopupMenu) p).setLightWeightPopupEnabled(false);
           ((JPopupMenu) p).show(tip, 0, 0);
         }
       }
@@ -67,10 +73,10 @@ class PopupDragListener extends MouseAdapter {
 
   @Override public void mousePressed(MouseEvent e) {
     if (SwingUtilities.isLeftMouseButton(e)) {
+      // Keep the press point in the coordinates of the popup window moved by mouseDragged
       Component c = e.getComponent();
-      Container popup = SwingUtilities.getAncestorOfClass(JPopupMenu.class, c);
-      SwingUtilities.convertMouseEvent(c, e, popup);
-      startPt.setLocation(e.getPoint());
+      Window w = SwingUtilities.getWindowAncestor(c);
+      startPt.setLocation(SwingUtilities.convertPoint(c, e.getPoint(), w));
     }
   }
 
@@ -89,11 +95,21 @@ class PopupDragListener extends MouseAdapter {
 }}
 
 * Description [#description]
-- `JToolTip`が表示状態になったらその`JToolTip`を親にして`JPopupMenu#.show(tip, 0, 0)`で`JPopupMenu`を表示するよう`JEditorPane#createToolTip()`をオーバーライド
+- `JToolTip`が表示状態になったらその`JToolTip`を親にして`JPopupMenu#show(tip, 0, 0)`で`JPopupMenu`を表示するよう`JEditorPane#createToolTip()`をオーバーライド
 -- [[JToolTipの文字列を選択・コピー可能にする>Swing/SelectableToolTip]]と同様の方法
 - `JPopupMenu`にドラッグ可能な`JLabel`を配置
 -- [[JPopupMenuにマウスドラッグで位置変更を可能にするヘッダを追加する>Swing/DraggablePopupMenu]]の`MouseAdapter`とほぼ同一だが、親が`JFrame`などではなく`JToolTip`になるので`LightWeightWindow`を使用する`JPopupMenu`で位置変更ができない
 -- これを回避するため、`JPopupMenu#setLightWeightPopupEnabled(false)`で常に`HeavyWeightWindow`を使用して`JPopupMenu`を開くよう設定
+-- マウスプレス位置は`SwingUtilities.convertPoint(...)`で`HeavyWeightWindow`の座標系に変換して保持し、ドラッグ中はスクリーン座標との差分を`Window#setLocation(...)`で設定
+
+#en{{
+- Override `JEditorPane#createToolTip()` so that when the `JToolTip` becomes visible, a `JPopupMenu` is shown with `JPopupMenu#show(tip, 0, 0)` using that `JToolTip` as its parent
+    - Same approach as [[JToolTipの文字列を選択・コピー可能にする>Swing/SelectableToolTip]]
+- Place a draggable `JLabel` in the `JPopupMenu`
+    - Almost the same `MouseAdapter` as in [[JPopupMenuにマウスドラッグで位置変更を可能にするヘッダを追加する>Swing/DraggablePopupMenu]], but because the parent is a `JToolTip` instead of a `JFrame` or similar, a `JPopupMenu` that uses a `LightWeightWindow` cannot be moved
+    - To avoid this, `JPopupMenu#setLightWeightPopupEnabled(false)` is set so that the `JPopupMenu` always opens in a `HeavyWeightWindow`
+    - The mouse press point is converted to the coordinate system of the `HeavyWeightWindow` with `SwingUtilities.convertPoint(...)` and stored, and while dragging the difference from the screen coordinates is set with `Window#setLocation(...)`
+}}
 
 * Reference [#reference]
 - [[JToolTipの文字列を選択・コピー可能にする>Swing/SelectableToolTip]]

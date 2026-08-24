@@ -2,14 +2,21 @@
 category: swing
 folder: ExtendTabsToBase
 title: JTabbedPaneの二段目以上に存在するタブボーダーの描画をタブコンテンツエリアまで延長する
+title-en: Extend the tab borders in the second and higher rows of a JTabbedPane to the tab content area
 tags: [JTabbedPane, NimbusLookAndFeel, UIManager, UIDefaults]
 author: aterai
 pubdate: 2021-11-29T06:35:33+09:00
 description: NimbusLookAndFeelを適用したJTabbedPaneで二段目以上に存在するタブボーダーの描画をタブコンテンツエリアまで延長するかどうかを変更します。
+summary-ja: NimbusLookAndFeelを適用したJTabbedPaneで二段目以上に存在するタブボーダーの描画をタブコンテンツエリアまで延長するかどうかを変更します。
+summary-en: Change whether the borders of tabs in the second and higher rows are painted extended to the tab content area in a JTabbedPane with NimbusLookAndFeel.
 image: https://drive.google.com/uc?id=15qMUt-AfUmLJgwe-_KJuO5e3cgDdIbWC
 ---
 * Summary [#summary]
 `NimbusLookAndFeel`を適用した`JTabbedPane`で二段目以上に存在するタブボーダーの描画をタブコンテンツエリアまで延長するかどうかを変更します。
+
+#en{{
+Change whether the borders of tabs in the second and higher rows are painted extended to the tab content area in a `JTabbedPane` with `NimbusLookAndFeel`.
+}}
 
 #download(https://drive.google.com/uc?id=15qMUt-AfUmLJgwe-_KJuO5e3cgDdIbWC)
 
@@ -38,6 +45,21 @@ tabbedPane.putClientProperty("Nimbus.Overrides.InheritDefaults", false);
 --- 上記のスクリーンショットでいうと`JSplitPane`タブと`JTree`タブの右辺が一直線にはならない
 --- デフォルトの`JTabbedPane`では違いが微妙だが`UIManager.put("TabbedPane.tabRunOverlay", -4)`などでタブランの重なりを逆に広げてみると分かりやすいかもしれない
 --- [[JTabbedPaneのタブ・ランの回転を無効にする>Swing/RotateTabRuns]]
+
+#en{{
+- Top: `TabbedPane.extendTabsToBase: true`
+    - The `TabbedPane.extendTabsToBase` setting works only in `SynthLookAndFeel` and `NimbusLookAndFeel`, and its default is `true`
+        - It also affects only the tabs in the second and higher rows, so it works only when the tab layout is `WRAP_TAB_LAYOUT`
+    - The initial value used when `NimbusLookAndFeel` is applied can be changed with `UIManager.put("TabbedPane.extendTabsToBase", ...)`
+    - When `TabbedPane.extendTabsToBase` is set to `true` and, for example, the tab placement is `TOP`, the bottom edges of the tabs in the second and higher rows are painted extended to the top edge of the tab content area
+        - Only the painting is extended, and clicks on the extended area are ignored
+- Bottom: `TabbedPane.extendTabsToBase: false`
+    - To set this on an individual `JTabbedPane`, `UIDefaults` in which `UIDefaults#put("TabbedPane.extendTabsToBase", Boolean.FALSE)` is overridden are set with `JTabbedPane#putClientProperty("Nimbus.Overrides", UIDefaults)`
+    - When `TabbedPane.extendTabsToBase` is set to `false` and, for example, the tab placement is `TOP`, the bottom edges of the tabs in the second and higher rows are painted at the position given by the tab size and do not connect to the tab content area
+        - In the screenshot above, the right edges of the `JSplitPane` tab and the `JTree` tab do not form a straight line
+        - The difference is subtle in the default `JTabbedPane`, but it may be easier to see if the tab runs are spread apart instead of overlapping, with `UIManager.put("TabbedPane.tabRunOverlay", -4)` or similar
+        - [[JTabbedPaneのタブ・ランの回転を無効にする>Swing/RotateTabRuns]]
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブ・ランの回転を無効にする>Swing/RotateTabRuns]]

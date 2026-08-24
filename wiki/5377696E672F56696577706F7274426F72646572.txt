@@ -2,14 +2,21 @@
 category: swing
 folder: ViewportBorder
 title: JViewportにBorderを設定する
+title-en: Set a Border on a JViewport
 tags: [JViewport, Border, JScrollPane, JTextArea, Caret]
 author: aterai
 pubdate: 2014-01-13T00:01:30+09:00
 description: JViewportにBorderを設定して余白を作成します。
+summary-ja: JViewportにBorderを設定して余白を作成します。
+summary-en: Sets a Border on a JViewport to create a margin.
 image: https://lh6.googleusercontent.com/-dtdRJtfyQqs/UtKoFiKxRVI/AAAAAAAAB-A/QmWEeAHNlmE/s800/ViewportBorder.png
 ---
 * Summary [#summary]
 `JViewport`に`Border`を設定して余白を作成します。
+
+#en{{
+Sets a `Border` on a `JViewport` to create a margin.
+}}
 
 #download(https://lh6.googleusercontent.com/-dtdRJtfyQqs/UtKoFiKxRVI/AAAAAAAAB-A/QmWEeAHNlmE/s800/ViewportBorder.png)
 
@@ -29,6 +36,7 @@ JScrollPane scroll2 = new JScrollPane(textArea2) {
       Component c = getViewport().getView();
       setViewportBorder(BorderFactory.createLineBorder(c.getBackground(), 5));
     });
+  }
 };
 // scroll2.setViewportBorder(BorderFactory.createLineBorder(textArea2.getBackground(), 5));
 }}
@@ -44,8 +52,23 @@ JScrollPane scroll2 = new JScrollPane(textArea2) {
 --- [https://bugs.openjdk.org/browse/JDK-6866751 JDK-6866751 J2SE_Swing_Reg: the caret disappears when moving to the end of the line. - Java Bug System]
 -- `JScrollPane#setViewportBorder(...)`で`JViewport`の周囲に余白を設定
 --- スクロールバーなどの有無によらずこの余白は常に表示されている
--- 余白は`View`に設定したコンポーネントの背景色と色の`LineBorder`で描画
+-- 余白は`View`に設定したコンポーネントの背景色と同じ色の`LineBorder`で描画
 --- `EmptyBorder`にすると`JScrollPane`の背景色が表示されてしまう
+
+#en{{
+- Left: `JTextArea#setMargin(Insets)`
+    - Sets the margin of the `JTextArea` with `setMargin(Insets)`
+    - Moving the cursor, for example to another line, does not scroll as far as the margin at the beginning or end, so the margin may be hidden as in the above screenshot
+        - This does not seem to be reproducible in `Java 8`
+- Right: `JScrollPane#setViewportBorder(...)`
+    - Changes the margin of the `JTextArea` itself with `JTextArea#setMargin(new Insets(0, 0, 0, 1))`
+        - %%If all values are `0`, the `Caret` is not displayed at the end of the longest line%% Fixed in `Java 9`
+        - [https://bugs.openjdk.org/browse/JDK-6866751 JDK-6866751 J2SE_Swing_Reg: the caret disappears when moving to the end of the line. - Java Bug System]
+    - Sets a margin around the `JViewport` with `JScrollPane#setViewportBorder(...)`
+        - This margin is always displayed regardless of whether there are scroll bars
+    - The margin is drawn with a `LineBorder` of the same color as the background of the component set as the `View`
+        - With an `EmptyBorder`, the background color of the `JScrollPane` would be visible
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/JTextComponent.html#setMargin-java.awt.Insets- JTextComponent#setMargin(...) (Java Platform SE 8)]

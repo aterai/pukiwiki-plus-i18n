@@ -2,10 +2,13 @@
 category: swing
 folder: RoundedSelectionMenuItem
 title: JMenuItemの選択ロールオーバーをラウンド矩形で描画する
+title-en: Draw a rounded rectangle over the selection rollover of a JMenuItem
 tags: [JMenuItem, JPopupMenu, JMenu]
 author: aterai
 pubdate: 2024-02-05T00:45:47+09:00
 description: JMenuItemの選択ロールオーバーを矩形ではなくラウンド矩形で描画するよう設定します。
+summary-ja: JMenuItemの選択ロールオーバーを矩形ではなくラウンド矩形で描画するよう設定します。
+summary-en: This sets the JMenuItem selection rollover to draw a rounded rectangle instead of a simple rectangle.
 image: https://drive.google.com/uc?id=1FdiqbmBLtgx7TvBg4XokxUJq6BN24u6C
 hreflang:
     href: https://java-swing-tips.blogspot.com/2024/02/paint-jmenuitem-selection-rollover-with.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `JMenuItem`の選択ロールオーバーを矩形ではなくラウンド矩形で描画するよう設定します。
+
+#en{{
+This sets the `JMenuItem` selection rollover to draw a rounded rectangle instead of a simple rectangle.
+}}
 
 #download(https://drive.google.com/uc?id=1FdiqbmBLtgx7TvBg4XokxUJq6BN24u6C)
 
@@ -58,20 +65,37 @@ class BasicRoundMenuItemUI extends BasicMenuItemUI {
 -- `JCheckBoxMenuItem`や`JRadioButtonMenuItem`の選択ロールオーバー描画には影響しない
 -- `SynthMenuItemUI`を継承する`NimbusLookAndFeel`などの`JMenuItem`には未対応
 - `WindowsLookAndFeel`
--- `WindowsMenuItemUI.isVistaPainting()`や`WindowsMenuItemUI.paintBackground(accessor, g, menuItem, bgColor)`などがパッケージプライベートなので選択ハイライトをラウンド矩形でソフトクリップした`BufferedImage`(または`VolatileImage`)を生成して`WindowsMenuItemUI#paintBackground(...)`内で描画
+-- `WindowsMenuItemUI.isVistaPainting()`や`WindowsMenuItemUI.paintBackground(accessor, g, menuItem, bgColor)`などがパッケージプライベートなので選択ハイライトをラウンド矩形でソフトクリップした`BufferedImage`(または`VolatileImage`)を生成して`WindowsMenuItemUI#paintMenuItem(...)`内で描画
 --- [[Windowの縁をソフトクリッピングでなめらかにする>Swing/SoftClippedWindow]]
+-- [https://bugs.openjdk.org/browse/JDK-8348760 JDK-8348760 RadioButton is not shown if JRadioButtonMenuItem is rendered with ImageIcon in WindowsLookAndFeel]の修正(`JDK 25`で導入、`JDK 21.0.12`などにバックポート)により`Vista`テーマ描画が有効な場合`WindowsMenuItemUI`は`paintMenuItem(...)`をオーバーライドしてパッケージプライベートで`static`な`WindowsMenuItemUI.paintBackground(accessor, g, menuItem, bgColor)`を直接呼び出すよう変更された
+--- このため`protected`な`WindowsMenuItemUI#paintBackground(Graphics, JMenuItem, Color)`をオーバーライドしても呼び出されず選択ハイライトの角丸描画が無効になるので、代わりに`WindowsMenuItemUI#paintMenuItem(Graphics, JComponent, ...)`をオーバーライドして背景とテキストをまとめてラウンド矩形でソフトクリップするよう変更
+
+#en{{
+- `MetalLookAndFeel`, `MotifLookAndFeel`
+    - Override `BasicMenuItemUI#paintBackground(...)` so that a `MenuItemUI` that extends `BasicMenuItemUI` other than `WindowsLookAndFeel` paints the selection rollover of the `JMenuItem` as a rounded rectangle
+    - Override `JMenu#add(String)`, `JPopupMenu#add(String)`, etc. to set `BasicRoundMenuItemUI` to the `JMenuItem` created by these methods
+    - Disable the border painting of the `JMenuItem` with `UIManager.put("MenuItem.borderPainted", Boolean.FALSE)`
+    - This does not affect the selection rollover painting of `JCheckBoxMenuItem` or `JRadioButtonMenuItem`
+    - `JMenuItem`s of `LookAndFeel`s that extend `SynthMenuItemUI`, such as `NimbusLookAndFeel`, are not supported
+- `WindowsLookAndFeel`
+    - Because `WindowsMenuItemUI.isVistaPainting()`, `WindowsMenuItemUI.paintBackground(accessor, g, menuItem, bgColor)`, etc. are package-private, create a `BufferedImage` (or `VolatileImage`) in which the selection highlight is soft-clipped with a rounded rectangle and draw it in `WindowsMenuItemUI#paintMenuItem(...)`
+        - [Smooth the edges of the window with soft clipping](SoftClippedWindow.html)
+    - The fix for [JDK-8348760 RadioButton is not shown if JRadioButtonMenuItem is rendered with ImageIcon in WindowsLookAndFeel](https://bugs.openjdk.org/browse/JDK-8348760) (introduced in `JDK 25` and backported to `JDK 21.0.12`, etc.) changed `WindowsMenuItemUI` so that, when the `Vista` theme painting is active, it overrides `paintMenuItem(...)` and directly calls the package-private `static` method `WindowsMenuItemUI.paintBackground(accessor, g, menuItem, bgColor)`
+        - As a result, overriding the `protected` `WindowsMenuItemUI#paintBackground(Graphics, JMenuItem, Color)` is no longer invoked and the rounded selection highlight is not painted, so this example was changed to override `WindowsMenuItemUI#paintMenuItem(Graphics, JComponent, ...)` instead and soft-clip the background and text together with a rounded rectangle
+}}
 
 #code{{
 class WindowsRoundMenuItemUI extends WindowsMenuItemUI {
   private BufferedImage buffer;
 
-  @Override protected void paintBackground(
-      Graphics g, JMenuItem menuItem, Color bgColor) {
-    ButtonModel model = menuItem.getModel();
+  @Override protected void paintMenuItem(
+      Graphics g, JComponent c, Icon checkIcon, Icon arrowIcon,
+      Color background, Color foreground, int defaultTextIconGap) {
+    ButtonModel model = ((JMenuItem) c).getModel();
     if (model.isArmed() ||
-        (menuItem instanceof JMenu && model.isSelected())) {
-      int width = menuItem.getWidth();
-      int height = menuItem.getHeight();
+        (c instanceof JMenu && model.isSelected())) {
+      int width = c.getWidth();
+      int height = c.getHeight();
       if (buffer == null ||
           buffer.getWidth() != width || buffer.getHeight() != height) {
         buffer = new BufferedImage(
@@ -81,13 +105,19 @@ class WindowsRoundMenuItemUI extends WindowsMenuItemUI {
       g2.setRenderingHint(
         RenderingHints.KEY_ANTIALIASING,
         RenderingHints.VALUE_ANTIALIAS_ON);
+      g2.setComposite(AlphaComposite.Clear);
+      g2.fillRect(0, 0, width, height);
+      g2.setPaintMode(); // g2.setComposite(AlphaComposite.Src);
+      g2.setPaint(Color.WHITE);
       g2.fill(new RoundRectangle2D.Float(0f, 0f, width, height, 8f, 8f));
       g2.setComposite(AlphaComposite.SrcAtop);
-      super.paintBackground(g2, menuItem, bgColor);
+      super.paintMenuItem(g2, c, checkIcon, arrowIcon,
+          background, foreground, defaultTextIconGap);
       g2.dispose();
-      g.drawImage(buffer, 0, 0, menuItem);
+      g.drawImage(buffer, 0, 0, c);
     } else {
-      super.paintBackground(g, menuItem, bgColor);
+      super.paintMenuItem(g, c, checkIcon, arrowIcon,
+          background, foreground, defaultTextIconGap);
     }
   }
 }
@@ -95,13 +125,14 @@ class WindowsRoundMenuItemUI extends WindowsMenuItemUI {
 class WindowsRoundMenuItemUI2 extends WindowsMenuItemUI {
   private VolatileImage buffer;
 
-  @Override protected void paintBackground(
-      Graphics g, JMenuItem menuItem, Color bgColor) {
-    ButtonModel model = menuItem.getModel();
+  @Override protected void paintMenuItem(
+      Graphics g, JComponent c, Icon checkIcon, Icon arrowIcon,
+      Color background, Color foreground, int defaultTextIconGap) {
+    ButtonModel model = ((JMenuItem) c).getModel();
     if (model.isArmed() ||
-        (menuItem instanceof JMenu && model.isSelected())) {
-      int width = menuItem.getWidth();
-      int height = menuItem.getHeight();
+        (c instanceof JMenu && model.isSelected())) {
+      int width = c.getWidth();
+      int height = c.getHeight();
       GraphicsConfiguration config = ((Graphics2D) g)
           .getDeviceConfiguration();
       do {
@@ -132,13 +163,15 @@ class WindowsRoundMenuItemUI2 extends WindowsMenuItemUI {
           g2.fill(new RoundRectangle2D.Float(
               0f, 0f, width, height, 8f, 8f));
           g2.setComposite(AlphaComposite.SrcAtop);
-          super.paintBackground(g2, menuItem, bgColor);
+          super.paintMenuItem(g2, c, checkIcon, arrowIcon,
+              background, foreground, defaultTextIconGap);
           g2.dispose();
         }
       } while (buffer.contentsLost());
-      g.drawImage(buffer, 0, 0, menuItem);
+      g.drawImage(buffer, 0, 0, c);
     } else {
-      super.paintBackground(g, menuItem, bgColor);
+      super.paintMenuItem(g, c, checkIcon, arrowIcon,
+          background, foreground, defaultTextIconGap);
     }
   }
 }
@@ -148,6 +181,7 @@ class WindowsRoundMenuItemUI2 extends WindowsMenuItemUI {
 - [[JPopupMenuの角を丸める>Swing/RoundedCornerPopupMenu]]
 -- `JPopupMenu`の角丸はリンク先と同一の`RoundedPopupMenuUI.java`を使用している
 - [[Windowの縁をソフトクリッピングでなめらかにする>Swing/SoftClippedWindow]]
+- [https://bugs.openjdk.org/browse/JDK-8348760 JDK-8348760 RadioButton is not shown if JRadioButtonMenuItem is rendered with ImageIcon in WindowsLookAndFeel]
 
 * Comment [#comment]
 #comment

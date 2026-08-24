@@ -2,42 +2,95 @@
 category: swing
 folder: SpinnerNumberModel
 title: SpinnerNumberModelに上限値を超える値を入力
+title-en: Enter a value exceeding the upper limit of a SpinnerNumberModel
 tags: [JSpinner, SpinnerNumberModel]
 author: aterai
 pubdate: 2009-07-13T13:52:46+09:00
 description: JSpinnerのテキストフィールドにSpinnerNumberModelが決めた上限値を超える数値を直接入力した後に表示される値をテストします。
+summary-ja: JSpinnerのテキストフィールドにSpinnerNumberModelが決めた上限値を超える数値を直接入力した後に表示される値をテストします。
+summary-en: Tests the value displayed after a number exceeding the upper limit set by the SpinnerNumberModel is entered directly in the text field of a JSpinner.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTTrfKZbaI/AAAAAAAAAk0/znT8goHx2Es/s800/SpinnerNumberModel.png
 ---
 * Summary [#summary]
 `JSpinner`のテキストフィールドに`SpinnerNumberModel`が決めた上限値を超える数値を直接入力した後に表示される値をテストします。
 
+#en{{
+Tests the value displayed after a number exceeding the upper limit set by the `SpinnerNumberModel` is entered directly in the text field of a `JSpinner`.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTTrfKZbaI/AAAAAAAAAk0/znT8goHx2Es/s800/SpinnerNumberModel.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-SpinnerNumberModel m1 = new SpinnerNumberModel(
-    Integer.MAX_VALUE, 0, Integer.MAX_VALUE, 1);
-SpinnerNumberModel m2 = new SpinnerNumberModel(
-    Long.valueOf(Integer.MAX_VALUE),
-    Long.valueOf(0),
-    Long.valueOf(Integer.MAX_VALUE),
-    Long.valueOf(1)),
-// SpinnerNumberModel m2 = new SpinnerNumberModel(
-//     Integer.MAX_VALUE, 0L, Integer.MAX_VALUE, 1L),
+// Pass wrapper objects to select the (Number, Comparable, Comparable, Number)
+// constructor. Primitive byte and short arguments would be widened to int,
+// and long to double.
+List<SpinnerNumberModel> typedModels = Arrays.asList(
+    new SpinnerNumberModel(
+        Byte.valueOf(Byte.MAX_VALUE),
+        Byte.valueOf((byte) 0),
+        Byte.valueOf(Byte.MAX_VALUE),
+        Byte.valueOf((byte) 1)),
+    new SpinnerNumberModel(
+        Short.valueOf(Short.MAX_VALUE),
+        Short.valueOf((short) 0),
+        Short.valueOf(Short.MAX_VALUE),
+        Short.valueOf((short) 1)),
+    new SpinnerNumberModel(Integer.MAX_VALUE, 0, Integer.MAX_VALUE, 1),
+    makeLongModel(Long.MAX_VALUE));
+
+List<SpinnerNumberModel> longModels = Arrays.asList(
+    makeLongModel(Byte.MAX_VALUE),
+    makeLongModel(Short.MAX_VALUE),
+    makeLongModel(Integer.MAX_VALUE),
+    makeLongModel(Long.MAX_VALUE));
+
+// ...
+@SuppressWarnings("PMD.UnnecessaryBoxing")
+private static SpinnerNumberModel makeLongModel(long max) {
+  return new SpinnerNumberModel(
+      Long.valueOf(max), Long.valueOf(0L), Long.valueOf(max), Long.valueOf(1L));
+}
 }}
 
 * Description [#description]
 - 上: `Byte, Short, Integer, Long`
 -- 上限値は上から順に`Byte.MAX_VALUE`、`Short.MAX_VALUE`、`Integer.MAX_VALUE`、`Long.MAX_VALUE`
--- 上限値の先頭に適当な数値を入力すると上限値以外の数値に変換される場合がある
+-- モデルの値の型はそれぞれ`Byte`、`Short`、`Integer`、`Long`
+--- プリミティブ型の`byte`や`short`を引数にすると`SpinnerNumberModel(int, int, int, int)`、`long`を引数にすると`SpinnerNumberModel(double, double, double, double)`が選択されて値の型が変わってしまうため、`Byte.valueOf(...)`などでラッパークラスのオブジェクトを渡して`SpinnerNumberModel(Number, Comparable, Comparable, Number)`を使用
+-- `Byte`、`Short`、`Integer`の場合、上限値の先頭に適当な数値を追加して入力すると上限値以外の数値に変換される場合がある
+--- 入力した数値は範囲チェックの前にモデルの値の型に変換されるため、桁あふれした結果が範囲内であればその値が確定される
+--- 桁あふれした結果が範囲外の場合は入力が無効になり、直前の値に戻る
 -- `Integer`での例:
    2_147_483_647 =       0b1111111111111111111111111111111 (Integer.MAX_VALUE)
  112_147_483_647 = 0b1101000011100100000101100101111111111 (頭に11追加)
      478_333_951 =         0b11100100000101100101111111111 (Integer.MAX_VALUEには戻らない)
+-- `Long`の場合、`Long.MAX_VALUE`を超える数値は`Double`として解析された後で`Long.MAX_VALUE`に変換されるため、上限値のままになる
 - 下: `Long.valueOf`
 -- 上限値は上と同じ
 -- 数値はすべて`Long`
--- 上限値の先頭に適当な数値を入力しても上限値のまま
+-- 上限値の先頭に適当な数値を追加して入力しても上限値のまま
+--- `Long`の範囲内の数値であれば桁あふれせずに範囲チェックで無効になり、直前の値(上限値)に戻る
+
+#en{{
+- Top: `Byte, Short, Integer, Long`
+    - The upper limits are, from top to bottom, `Byte.MAX_VALUE`, `Short.MAX_VALUE`, `Integer.MAX_VALUE`, and `Long.MAX_VALUE`
+    - The value types of the models are `Byte`, `Short`, `Integer`, and `Long`, respectively
+        - Primitive `byte` or `short` arguments select `SpinnerNumberModel(int, int, int, int)`, and `long` arguments select `SpinnerNumberModel(double, double, double, double)`, which changes the value type, so wrapper objects such as `Byte.valueOf(...)` are passed to use `SpinnerNumberModel(Number, Comparable, Comparable, Number)` instead
+    - With `Byte`, `Short`, and `Integer`, adding arbitrary digits before the upper limit may convert the number to a value other than the upper limit
+        - The entered number is converted to the value type of the model before the range check, so if the overflowed result is within the range, that value is committed
+        - If the overflowed result is out of range, the input is rejected and the previous value is restored
+    - Example with `Integer`:
+        - `2_147_483_647` = `0b1111111111111111111111111111111` (`Integer.MAX_VALUE`)
+        - `112_147_483_647` = `0b1101000011100100000101100101111111111` (`11` added at the beginning)
+        - `478_333_951` = `0b11100100000101100101111111111` (does not return to `Integer.MAX_VALUE`)
+    - With `Long`, a number exceeding `Long.MAX_VALUE` is parsed as a `Double` and then converted to `Long.MAX_VALUE`, so the value stays at the upper limit
+- Bottom: `Long.valueOf`
+    - The upper limits are the same as above
+    - All numbers are `Long`
+    - The value stays at the upper limit even when arbitrary digits are added before the upper limit
+        - A number within the `Long` range does not overflow, so it is rejected by the range check and the previous value (the upper limit) is restored
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/SpinnerNumberModel.html SpinnerNumberModel (Java Platform SE 8)]

@@ -2,14 +2,21 @@
 category: swing
 folder: TabbedPaneSelectionFollowsFocus
 title: JTabbedPaneの選択タブとフォーカスタブを分離する
+title-en: Separate the selected tab and the focused tab in a JTabbedPane
 tags: [JTabbedPane, UIManager, Focus, InputMap, LookAndFeel]
 author: aterai
 pubdate: 2023-04-03T03:44:40+09:00
 description: JTabbedPaneのキー入力によるタブ移動で選択タブとフォーカスタブを一致させるか、または別々に扱うかを設定で切り替えます。
+summary-ja: JTabbedPaneのキー入力によるタブ移動で選択タブとフォーカスタブを一致させるか、または別々に扱うかを設定で切り替えます。
+summary-en: Switch whether the selected tab and the focused tab are kept in sync or handled separately when navigating the tabs of a JTabbedPane with the keyboard.
 image: https://drive.google.com/uc?id=1mS3Bmh6B7dAqMMBMM3TiCTRLVoHZzxiy
 ---
 * Summary [#summary]
 `JTabbedPane`のキー入力によるタブ移動で選択タブとフォーカスタブを一致させるか、または別々に扱うかを設定で切り替えます。
+
+#en{{
+Switch whether the selected tab and the focused tab are kept in sync or handled separately when navigating the tabs of a `JTabbedPane` with the keyboard.
+}}
 
 #download(https://drive.google.com/uc?id=1mS3Bmh6B7dAqMMBMM3TiCTRLVoHZzxiy)
 
@@ -93,6 +100,21 @@ add(new JLayer<>(tabs, new LayerUI<JTabbedPane>() {
 --- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicTabbedPaneUI.html#getFocusIndex-- BasicTabbedPaneUI#getFocusIndex()]は`protected`、`BasicTabbedPaneUI#setFocusIndex(...)`はパッケージプライベートメソッドなので代わりに`BasicTabbedPaneUI#navigateSelectedTab(...)`をオーバーライドして`focusIndex`を`JLayer`に伝えている
 -- `GTKLookAndFeel`ではフォーカスタブにラウンド矩形の`Border`が表示され、デフォルトでKBD{SPACE}キーでフォーカスタブが選択タブになる`Action`が実行される
 --- このサンプルでは`GTKLookAndFeel`以外の場合でもこの`selectTabWithFocus`アクションをKBD{SPACE}キーで実行するよう以下のような`InputMap`を設定している
+
+#en{{
+- `TabbedPane.selectionFollowsFocus`: `true`
+    - This is the default in `MetalLookAndFeel`, `WindowsLookAndFeel`, `GTKLookAndFeel`, and others, where the focused tab follows the selected tab when the selection is moved with the cursor keys or similar
+    - When a tab is selected with a mouse click, the selected tab and the focused tab are the same regardless of this setting
+        - The tab rolled over by the mouse cursor in `WindowsLookAndFeel` and others is different from the focused tab
+- `TabbedPane.selectionFollowsFocus`: `false`
+    - This is the default in `NimbusLookAndFeel`, but `NimbusLookAndFeel` ignores this setting and the focused tab moves in sync with the selected tab when the selection is moved with the cursor keys or similar
+    - In `MetalLookAndFeel` and `WindowsLookAndFeel`, the focused tab is separate from the selected tab, but it is painted in the same way as unselected tabs and cannot be distinguished from them
+        - For testing purposes, only when `MetalLookAndFeel` is applied, this example sets a `JLayer` on the `JTabbedPane` that paints the focused tab in translucent red when it differs from the selected tab
+        - [https://docs.oracle.com/javase/8/docs/api/javax/swing/plaf/basic/BasicTabbedPaneUI.html#getFocusIndex-- BasicTabbedPaneUI#getFocusIndex()] is `protected` and `BasicTabbedPaneUI#setFocusIndex(...)` is package-private, so `BasicTabbedPaneUI#navigateSelectedTab(...)` is overridden instead to pass the `focusIndex` to the `JLayer`
+    - In `GTKLookAndFeel`, a rounded rectangular `Border` is displayed on the focused tab, and by default the KBD{SPACE} key executes an `Action` that makes the focused tab the selected tab
+        - In this example, the following `InputMap` is set so that the KBD{SPACE} key executes this `selectTabWithFocus` action in look and feels other than `GTKLookAndFeel` as well
+}}
+
 #code{{
 InputMap im = tabs.getInputMap(WHEN_FOCUSED);
 im.put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "selectTabWithFocus");

@@ -2,14 +2,21 @@
 category: swing
 folder: FileChooserShortcutPanelFolders
 title: JFileChooserのPlacesBarショートカットの初期値を変更する
+title-en: Change the initially selected PlacesBar shortcut in a JFileChooser
 tags: [JFileChooser, WindowsLookAndFeel]
 author: aterai
 pubdate: 2022-02-07T15:34:06+09:00
 description: JFileChooserのPlacesBarショートカットフォルダの初期値をドキュメントからPCに変更します。
+summary-ja: JFileChooserのPlacesBarショートカットフォルダの初期値をドキュメントからPCに変更します。
+summary-en: Change the initially selected PlacesBar shortcut folder in a JFileChooser from Documents to This PC.
 image: https://drive.google.com/uc?id=1u-38lQnqii8nemRJxB3MkP1OoPDrgaZs
 ---
 * Summary [#summary]
 `JFileChooser`の`PlacesBar`ショートカットフォルダの初期値をドキュメントから`PC`に変更します。
+
+#en{{
+Change the initially selected `PlacesBar` shortcut folder in a `JFileChooser` from `Documents` to `This PC`.
+}}
 
 #download(https://drive.google.com/uc?id=1u-38lQnqii8nemRJxB3MkP1OoPDrgaZs)
 
@@ -47,6 +54,20 @@ button2.addActionListener(e -> {
 -- `PlacesBar`のショートカットは`JToggleButton`で作成されているので`JFileChooser`に`HierarchyListener`を追加してダイアログが表示状態になったらその子コンポーネントを検索
 -- `FileSystemView#getSystemDisplayName(File)`で取得可能なシステム表示名が一致するボタンテキストの`JToggleButton`を発見したら`doClick()`を実行
 -- [[Containerの子Componentを再帰的にすべて取得する>Swing/GetComponentsRecursively]]
+
+#en{{
+- `Default`
+    - In a `Windows 10` environment, the `PlacesBar` of a `JFileChooser` with `WindowsLookAndFeel` displays `Recent`, `Desktop`, `Documents`, `This PC`, and `Network`, and `Documents` is selected by default
+- `System.getenv("SystemDrive")`
+    - Gets the `File` for the `C:\` drive with `System.getenv("SystemDrive") + File.separatorChar`, and gets its parent folder with the `FileSystemView#getParentDirectory(...)` method
+    - Since this parent folder is `This PC`, it is set with `JFileChooser#setCurrentDirectory(...)` before opening the `JFileChooser`
+    - [https://stackoverflow.com/questions/10524376/how-to-make-jfilechooser-default-to-computer-view-instead-of-my-documents java - How to make JFileChooser Default to Computer View instead of My Documents - Stack Overflow]
+- `ShellFolder.get("fileChooserShortcutPanelFolders")`
+    - Gets the list of shortcut folders as a `File` array with `ShellFolder.get("fileChooserShortcutPanelFolders")`
+    - Since the `PlacesBar` shortcuts are created with `JToggleButton`s, a `HierarchyListener` is added to the `JFileChooser` to search its child components when the dialog becomes visible
+    - When a `JToggleButton` whose text matches the system display name obtained with `FileSystemView#getSystemDisplayName(File)` is found, `doClick()` is executed on it
+    - [[Containerの子Componentを再帰的にすべて取得する>Swing/GetComponentsRecursively]]
+}}
 
 * Reference [#reference]
 - [https://stackoverflow.com/questions/10524376/how-to-make-jfilechooser-default-to-computer-view-instead-of-my-documents java - How to make JFileChooser Default to Computer View instead of My Documents - Stack Overflow]

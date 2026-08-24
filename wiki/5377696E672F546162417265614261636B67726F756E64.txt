@@ -2,45 +2,88 @@
 category: swing
 folder: TabAreaBackground
 title: JTabbedPaneのタブエリア背景色などをテスト
+title-en: Testing the background color of the tab area in JTabbedPane
 tags: [JTabbedPane, UIManager, MetalLookAndFeel]
 author: aterai
 pubdate: 2011-01-03T14:25:13+09:00
 description: MetalLookAndFeelのJTabbedPaneで、タブエリアの背景色などを変更するテストをしています。
+summary-ja: MetalLookAndFeelのJTabbedPaneで、タブエリアの背景色などを変更するテストをしています。
+summary-en: Tests changing the background color of the tab area and other colors of a JTabbedPane in MetalLookAndFeel.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TSFbcaeJLEI/AAAAAAAAAw0/zQFscoerEGk/s800/TabAreaBackground.png
 ---
 * Summary [#summary]
 `MetalLookAndFeel`の`JTabbedPane`で、タブエリアの背景色などを変更するテストをしています。
 
+#en{{
+Tests changing the background color of the tab area and other colors of a `JTabbedPane` in `MetalLookAndFeel`.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TSFbcaeJLEI/AAAAAAAAAw0/zQFscoerEGk/s800/TabAreaBackground.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-UIManager.put("TabbedPane.shadow",                Color.GRAY);
-UIManager.put("TabbedPane.darkShadow",            Color.GRAY);
-UIManager.put("TabbedPane.light",                 Color.GRAY);
-UIManager.put("TabbedPane.highlight",             Color.GRAY);
-UIManager.put("TabbedPane.tabAreaBackground",     Color.GRAY);
-UIManager.put("TabbedPane.unselectedBackground",  Color.GRAY);
-UIManager.put("TabbedPane.background",            Color.GRAY);
-UIManager.put("TabbedPane.foreground",            Color.WHITE);
-UIManager.put("TabbedPane.focus",                 Color.WHITE);
-UIManager.put("TabbedPane.contentAreaColor",      Color.WHITE);
-UIManager.put("TabbedPane.selected",              Color.WHITE);
-UIManager.put("TabbedPane.selectHighlight",       Color.WHITE);
-// UIManager.put("TabbedPane.borderHighlightColor",  Color.WHITE);
-// Maybe typo but defined in MetalTabbedPaneUI
-UIManager.put("TabbedPane.borderHightlightColor",  Color.WHITE);
+Map<String, Color> map = new LinkedHashMap<>();
+map.put("TabbedPane.darkShadow", Color.GRAY);
+map.put("TabbedPane.light", Color.GRAY);
+map.put("TabbedPane.tabAreaBackground", Color.GRAY);
+map.put("TabbedPane.unselectedBackground", Color.GRAY);
+map.put("TabbedPane.shadow", Color.GRAY);
+map.put("TabbedPane.highlight", Color.GRAY);
+// map.put("TabbedPane.background", Color.RED);
+// map.put("TabbedPane.foreground", Color.BLUE);
+map.put("TabbedPane.focus", Color.WHITE);
+map.put("TabbedPane.contentAreaColor", Color.WHITE);
+map.put("TabbedPane.selected", Color.WHITE);
+map.put("TabbedPane.selectHighlight", Color.WHITE);
+// map.put("TabbedPane.borderHighlightColor", Color.WHITE); // Do not work
+// Maybe "TabbedPane.borderHightlightColor" is a typo,
+// but this is defined in MetalTabbedPaneUI
+map.put("TabbedPane.borderHightlightColor", Color.WHITE);
+map.forEach(UIManager::put);
+// ...
+private static void updateTabColor(JTabbedPane tabs, int selectedIndex, int rolloverIndex) {
+  for (int i = 0; i < tabs.getTabCount(); i++) {
+    tabs.setForegroundAt(i, getTabForeground(i, selectedIndex, rolloverIndex));
+  }
+}
+
+private static Color getTabForeground(int index, int selectedIndex, int rolloverIndex) {
+  Color color;
+  if (index == selectedIndex) {
+    color = Color.BLACK;
+  } else if (index == rolloverIndex) {
+    color = Color.ORANGE;
+  } else {
+    color = Color.WHITE;
+  }
+  return color;
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、`UIManager.put("TabbedPane.unselectedBackground", Color.GREEN);`などを利用して`MetalLookAndFeel`でのタブエリアの背景色などを変更可能です。
+上記のサンプルでは、`UIManager.put("TabbedPane.tabAreaBackground", Color.GRAY);`などを利用して`MetalLookAndFeel`でのタブエリアの背景色などを変更しています。
 
 - `BasicLookAndFeel`、`MetalLookAndFeel`でのみ有効
-- `JPanel`タブ内に配置されている`JCheckBox`で`JTabbedPane`を不透明に設定可能
-- `JPanel`タブ内に配置されている`JComboBox`で`TabbedPane.tabAreaBackground`などのキーを指定し、その色の変更が可能
-- タブ文字色は`JTabbedPane#setForegroundAt(...)`メソッドを使用して切り替え可能
+- `JPanel`タブ内に配置されている`JCheckBox`で`JTabbedPane`の不透明・透明を切り替え可能
+- `JPanel`タブ内に配置されている`JComboBox`で`TabbedPane.tabAreaBackground`などのキーを選択すると、そのキーの色のみ`Color.GREEN`に変更して`JTabbedPane#updateUI()`で再描画
+-- `gray-white`を選択するとすべてのキーを初期色に戻す
+- タブ文字色は`JTabbedPane#setForegroundAt(...)`メソッドを使用して、選択タブは黒、マウスカーソル下のタブはオレンジ、それ以外は白に切り替え
+-- マウスカーソルが`JTabbedPane`の外に出たらオレンジ色のハイライトを解除する
 - `TabbedPane.borderHightlightColor`はおそらく`TabbedPane.borderHighlightColor`の書き間違い
 -- 現状(`Java 11`で確認)の`MetalTabbedPaneUI`では`TabbedPane.borderHightlightColor`が定義されているため、こちらで色変更する必要がある
+
+#en{{
+In the above example, `UIManager.put("TabbedPane.tabAreaBackground", Color.GRAY);` and similar calls are used to change the background color of the tab area and other colors of a `JTabbedPane` in `MetalLookAndFeel`.
+
+- Effective only in `BasicLookAndFeel` and `MetalLookAndFeel`
+- The `JCheckBox` placed in the `JPanel` tab toggles whether the `JTabbedPane` is opaque
+- Selecting a key such as `TabbedPane.tabAreaBackground` in the `JComboBox` placed in the `JPanel` tab changes only that key's color to `Color.GREEN` and repaints with `JTabbedPane#updateUI()`
+    - Selecting `gray-white` restores all keys to their initial colors
+- The tab title colors are switched with `JTabbedPane#setForegroundAt(...)`: black for the selected tab, orange for the tab under the mouse cursor, and white for the others
+    - The orange highlight is cleared when the mouse cursor leaves the `JTabbedPane`
+- `TabbedPane.borderHightlightColor` is probably a misspelling of `TabbedPane.borderHighlightColor`
+    - Since the current `MetalTabbedPaneUI` (confirmed with `Java 11`) defines `TabbedPane.borderHightlightColor`, this key must be used to change the color
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneの選択文字色を変更>Swing/ColorTab]]

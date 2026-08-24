@@ -1,0 +1,420 @@
+---
+category: swing
+folder: RangeSlider
+title: JSliderを上下に配置した範囲選択スライダーを作成する
+title-en: Create a Range Slider from Two JSliders Placed Above and Below a JLabel
+tags: [JSlider, JLabel, BorderLayout, BasicSliderUI, MouseListener, MouseMotionListener]
+author: aterai
+pubdate: 2026-02-09T01:26:44+09:00
+description: JSliderを調整つまみとして選択範囲と目盛り表示用JLabelの上下に配置し、範囲選択スライダーを作成します。
+summary-ja: JSliderを調整つまみとして選択範囲と目盛り表示用JLabelの上下に配置し、範囲選択スライダーを作成します。
+summary-en: Creates a range slider by placing two JSliders, used as adjustment knobs, above and below a JLabel that paints the selected range and the tick marks.
+image: https://drive.google.com/uc?id=1BRmH3BFdYgaZpDsD7bWP__g3nDS3ugQ0
+---
+* Summary [#summary]
+`JSlider`を調整つまみとして選択範囲と目盛り表示用`JLabel`の上下に配置し、範囲選択スライダーを作成します。
+
+#en{{
+Creates a range slider by placing two `JSlider`s, used as adjustment knobs, above and below a `JLabel` that paints the selected range and the tick marks.
+}}
+
+#download(https://drive.google.com/uc?id=1BRmH3BFdYgaZpDsD7bWP__g3nDS3ugQ0)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class RangeSliderPanel extends JPanel {
+  private final JSlider lowerSlider;
+  private final JSlider upperSlider;
+
+  protected RangeSliderPanel(int min, int max, int lowerValue, int upperValue) {
+    super(new BorderLayout());
+    lowerSlider = createSlider(min, max, lowerValue, true);
+    upperSlider = createSlider(min, max, upperValue, false);
+    RangeBar rangeBar = new RangeBar(lowerSlider, upperSlider);
+
+    ChangeListener listener = e -> {
+      clampToOtherSlider(e.getSource());
+      rangeBar.repaint();
+    };
+    lowerSlider.addChangeListener(listener);
+    upperSlider.addChangeListener(listener);
+
+    add(upperSlider, BorderLayout.NORTH);
+    add(rangeBar);
+    add(lowerSlider, BorderLayout.SOUTH);
+  }
+
+  @Override public final Component add(Component comp) {
+    return super.add(comp);
+  }
+
+  @Override public final void add(Component comp, Object constraints) {
+    super.add(comp, constraints);
+  }
+
+  // Keep lower <= upper: the slider being moved stops at the other one
+  private void clampToOtherSlider(Object source) {
+    int lower = lowerSlider.getValue();
+    int upper = upperSlider.getValue();
+    if (lower > upper) {
+      if (Objects.equals(source, lowerSlider)) {
+        lowerSlider.setValue(upper);
+      } else {
+        upperSlider.setValue(lower);
+      }
+    }
+  }
+
+  private static JSlider createSlider(int min, int max, int value, boolean upward) {
+    return new JSlider(min, max, value) {
+      @Override public void updateUI() {
+        super.updateUI();
+        setUI(new TriangleSliderUI(this, upward));
+        setOpaque(false);
+      }
+    };
+  }
+}
+}}
+
+* Description [#description]
+このサンプルでは下限用と上限用の`2`つの`JSlider`を、選択範囲と目盛りを描画する`JLabel`の上下に`BorderLayout`で配置して範囲選択スライダーを作成しています。`JSlider`は三角形のつまみのみを描画し、トラックや目盛り、選択範囲は中央の`JLabel`が描画します。
+
+- `RangeSliderPanel`は下限用`JSlider`を`BorderLayout.SOUTH`、上限用`JSlider`を`BorderLayout.NORTH`に配置し、両方の`JSlider`に同じ`ChangeListener`を追加して下限が上限を超えないようにする
+-- 値が変更された側の`JSlider`をもう一方の`JSlider`の値でクランプするため、下限つまみを右にドラッグしても上限つまみの位置で止まる
+-- `ChangeListener`内で`setValue(...)`を呼び出すと`ChangeEvent`が再度発生するが、`2`回目は下限と上限が等しくなるためループしない
+- `JSlider`のつまみは`BasicSliderUI#paintThumb(...)`をオーバーライドして独自の上向き、または下向きの三角形を描画する
+-- 水平`JSlider`の矢印つまみのデフォルトの方向は下向きでこれを上向きに変更する方法もあるが、このサンプルでは中央の`JLabel`に向かう三角形を`thumbRect`の内側に描画する
+--- [[JSliderの目盛り表示位置をトラック上部に変更する>Swing/SliderTicksPosition]]
+--- [[JSliderのUIや色を変更する>Swing/VolumeSlider]]
+-- `BasicSliderUI#getThumbSize()`をオーバーライドして`11x10`のつまみサイズを返し、`JSlider`の推奨サイズの高さがつまみの高さと等しくなるようにする
+-- `JSlider`のトラックとフォーカスの枠は不要なので`BasicSliderUI#paintTrack(...)`、`BasicSliderUI#paintFocus(...)`をオーバーライドして非表示化
+-- `JSlider`側の目盛りとラベルはデフォルトの非表示のまま使用し、中央の`JLabel`で描画する
+-- `BasicSliderUI#calculateTrackBuffer()`をオーバーライドしてトラックの左右の余白を`RangeBar.TRACK_PADDING`にし、`JLabel`側が数値テキストを描画する余白を確保するとともに、`JSlider`のつまみ位置と`JLabel`側の描画位置を一致させる
+--- [[JSliderの数値テキストラベルを更新する>Swing/UpdateSliderLabel]]
+-- `WindowsLookAndFeel`などでは`Slider.focusInsets`に`2px`の余白が設定されており、つまみの位置が`JLabel`側の描画位置から`2px`ずれるため、`BasicSliderUI#installDefaults(...)`をオーバーライドして`focusInsets`を`0`に変更する
+
+#en{{
+This demo builds a range slider by placing two `JSlider`s, one for the lower and one for the upper value, above and below a `JLabel` with a `BorderLayout`. The `JSlider`s paint nothing but their triangular thumbs; the track, tick marks and selected range are painted by the `JLabel` in the middle.
+
+- `RangeSliderPanel` places the lower `JSlider` at `BorderLayout.SOUTH` and the upper one at `BorderLayout.NORTH`, and adds the same `ChangeListener` to both so that the lower value never exceeds the upper one.
+    - The listener clamps the slider that changed to the value of the other one, so dragging the lower thumb to the right stops it at the upper thumb.
+    - Calling `setValue(...)` inside the `ChangeListener` fires another `ChangeEvent`, but the second time the two values are equal, so it does not loop.
+- The thumb is painted by overriding `BasicSliderUI#paintThumb(...)` with a custom triangle pointing up or down.
+    - The default arrow thumb of a horizontal `JSlider` points down and could be flipped instead, but this demo paints a triangle pointing toward the `JLabel` inside `thumbRect`.
+    - `BasicSliderUI#getThumbSize()` is overridden to return an `11x10` thumb so that the preferred height of the `JSlider` equals the thumb height.
+    - The slider track and focus border are not needed, so `BasicSliderUI#paintTrack(...)` and `BasicSliderUI#paintFocus(...)` are overridden to paint nothing.
+    - The slider's own ticks and labels are left hidden (the default) and painted by the `JLabel` instead.
+    - `BasicSliderUI#calculateTrackBuffer()` is overridden to use `RangeBar.TRACK_PADDING` as the horizontal track margin, which reserves room for the value text on the `JLabel` and keeps the thumb positions aligned with what the `JLabel` paints.
+    - Some `LookAndFeel`s such as `WindowsLookAndFeel` set `Slider.focusInsets` to `2px`, which would shift the thumbs `2px` away from the positions painted on the `JLabel`, so `BasicSliderUI#installDefaults(...)` is overridden to reset `focusInsets` to zero.
+}}
+
+#code{{
+/**
+ * A slider UI that paints only a small triangular thumb pointing up or down.
+ * The track, ticks and labels are painted by the {@link RangeBar} instead.
+ */
+class TriangleSliderUI extends BasicSliderUI {
+  private static final Color THUMB_COLOR = new Color(0x28_2C_34);
+  private static final int THUMB_WIDTH = 11;
+  private static final int THUMB_HEIGHT = 10;
+  private static final int TRIANGLE_HEIGHT = 8;
+  private final boolean upward;
+
+  protected TriangleSliderUI(JSlider slider, boolean upward) {
+    super(slider);
+    this.upward = upward;
+  }
+
+  @Override protected void installDefaults(JSlider slider) {
+    super.installDefaults(slider);
+    // Some LookAndFeels (e.g. Windows) reserve 2px focus insets, which would
+    // shift the thumb positions away from the values painted on the RangeBar.
+    focusInsets = new Insets(0, 0, 0, 0);
+  }
+
+  @Override protected Dimension getThumbSize() {
+    return new Dimension(THUMB_WIDTH, THUMB_HEIGHT);
+  }
+
+  @Override protected void calculateTrackBuffer() {
+    if (slider.getOrientation() == JSlider.HORIZONTAL) {
+      // Share the horizontal track range with the RangeBar
+      trackBuffer = RangeBar.TRACK_PADDING;
+    } else {
+      super.calculateTrackBuffer();
+    }
+  }
+
+  @Override public void paintTrack(Graphics g) {
+    // nothing to paint
+  }
+
+  @Override public void paintFocus(Graphics g) {
+    // nothing to paint
+  }
+
+  @Override public void paintThumb(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setColor(THUMB_COLOR);
+    // Anchor the apex to the edge of the thumb rectangle facing the RangeBar
+    double apexY = upward ? thumbRect.getMinY() : thumbRect.getMaxY();
+    double baseY = upward ? apexY + TRIANGLE_HEIGHT : apexY - TRIANGLE_HEIGHT;
+    Path2D triangle = new Path2D.Double();
+    triangle.moveTo(thumbRect.getMinX(), baseY);
+    triangle.lineTo(thumbRect.getCenterX(), apexY);
+    triangle.lineTo(thumbRect.getMaxX(), baseY);
+    triangle.closePath();
+    g2.fill(triangle);
+    g2.dispose();
+  }
+}
+}}
+
+- 選択範囲と目盛り表示用コンポーネントは`JLabel`を継承した`RangeBar`で作成し、トラック、目盛り、選択範囲、下限と上限の数値テキストの順で描画する
+-- `RangeBar#valueToX(int)`は`BasicSliderUI#xPositionForValue(int)`と同じ計算で値を`x`座標に変換し、目盛りと選択範囲を`JSlider`のつまみと同じ位置に描画する
+-- 目盛りは`JSlider`の最小値から最大値までを`MINOR_TICK_STEP`間隔で描画し、`MAJOR_TICK_STEP`の倍数はトラックの高さいっぱいの長い目盛りにする
+-- 数値テキストの色は`JLabel#getForeground()`で取得した色を使用する
+- 選択範囲の上で左ボタンを`mousePressed`した場合のみドラッグを開始し、範囲幅を一定に保ったまま下限と上限をまとめて移動する
+-- `mousePressed`時の`x`座標と下限、上限の値を記録し、`mouseDragged`ではドラッグ開始位置からの移動距離を値に変換して加算するため、範囲がマウスカーソルの位置に飛ばない
+-- 移動量は範囲がトラックの端に達する値でクランプし、マウスを速く動かして端を超えた場合も範囲が端で止まるようにする
+-- 右方向に移動する場合は上限、左方向に移動する場合は下限を先に`setValue(...)`する
+--- `RangeSliderPanel`の`ChangeListener`は下限が上限を超えると変更した側をクランプするため、右方向への移動で下限を先に設定すると範囲幅より大きく移動したときに下限が古い上限でクランプされて範囲幅が変わってしまう
+--- [[JLabelとIconで作成した検索位置表示バーをマウスで操作する>Swing/BoundedRangeModel]]
+-- 選択範囲の上にマウスカーソルが乗った場合のみカーソルを`Cursor.HAND_CURSOR`に変更する(ホバー状態が切り替わったときだけカーソルを変更する)
+- 水平`JSlider`のみ対応で垂直`JSlider`には未対応
+
+#en{{
+- The range and tick display is `RangeBar`, a `JLabel` subclass that paints the track, the tick marks, the selected range, and the lower and upper values in that order.
+    - `RangeBar#valueToX(int)` converts a value to an `x` coordinate with the same formula as `BasicSliderUI#xPositionForValue(int)`, so the ticks and the range line up with the slider thumbs.
+    - Tick marks are painted from the slider minimum to the maximum every `MINOR_TICK_STEP`, and multiples of `MAJOR_TICK_STEP` get a long tick spanning the full track height.
+    - The value text uses the color returned by `JLabel#getForeground()`.
+- Dragging starts only when the left mouse button is pressed on the selected range, and moves the lower and upper values together while keeping the range width.
+    - `mousePressed` records the `x` coordinate and both values; `mouseDragged` converts the distance from that point into a value delta and adds it, so the range does not jump to the mouse cursor.
+    - The delta is clamped so that the range stops at the end of the track instead of ignoring fast drags that overshoot it.
+    - When moving to the right the upper value is set first, and when moving to the left the lower value is set first.
+        - The `ChangeListener` in `RangeSliderPanel` clamps whichever slider crosses the other, so setting the lower value first while moving right by more than the range width would clamp it to the old upper value and change the width of the range.
+    - The cursor changes to `Cursor.HAND_CURSOR` only while the mouse is over the selected range; the cursor is updated only when the hover state actually changes.
+- Only horizontal `JSlider`s are supported; vertical ones are not.
+}}
+
+#code{{
+/**
+ * Paints the track, the tick marks, the selected range and its values
+ * between the two sliders, and lets the user drag the whole range.
+ */
+class RangeBar extends JLabel {
+  public static final int BAR_HEIGHT = 24;
+  public static final int TRACK_PADDING = 20;
+  private static final int MAJOR_TICK_STEP = 10;
+  private static final int MINOR_TICK_STEP = 2;
+  private static final int MINOR_TICK_LENGTH = 8;
+  private static final int TEXT_GAP = 2;
+  private static final float ARC = 4f;
+  private static final Color MAJOR_TICK_COLOR = new Color(0xB4_B4_B9);
+  private static final Color MINOR_TICK_COLOR = new Color(0xD2_D2_D7);
+  private static final Color TRACK_COLOR = new Color(0xE6_E6_EB);
+  private static final Color RANGE_COLOR = new Color(0x78_00_B4_FF, true);
+  private final JSlider lowerSlider;
+  private final JSlider upperSlider;
+  private transient MouseAdapter mouseListener;
+  private boolean dragging;
+  private boolean hovering;
+  private int dragStartX;
+  private int lowerAtDragStart;
+  private int upperAtDragStart;
+
+  protected RangeBar(JSlider lowerSlider, JSlider upperSlider) {
+    super();
+    this.lowerSlider = lowerSlider;
+    this.upperSlider = upperSlider;
+  }
+
+  @Override public void updateUI() {
+    if (mouseListener != null) {
+      removeMouseListener(mouseListener);
+      removeMouseMotionListener(mouseListener);
+    }
+    super.updateUI();
+    mouseListener = new RangeMouseListener();
+    addMouseListener(mouseListener);
+    addMouseMotionListener(mouseListener);
+  }
+
+  @Override public Dimension getPreferredSize() {
+    return new Dimension(300, BAR_HEIGHT);
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    Rectangle track = getTrackBounds();
+    paintTrack(g2, track);
+    paintTicks(g2, track);
+    Rectangle range = getRangeBounds();
+    paintRange(g2, range);
+    paintValues(g2, range);
+    g2.dispose();
+  }
+
+  private static void paintTrack(Graphics2D g2, Rectangle track) {
+    Shape shape = new RoundRectangle2D.Double(
+        track.x, track.y, track.width, track.height, ARC, ARC);
+    g2.setColor(TRACK_COLOR);
+    g2.fill(shape);
+    g2.setColor(TRACK_COLOR.darker());
+    g2.draw(shape);
+  }
+
+  private void paintTicks(Graphics2D g2, Rectangle track) {
+    int min = lowerSlider.getMinimum();
+    int max = lowerSlider.getMaximum();
+    int minorTop = track.y + (track.height - MINOR_TICK_LENGTH) / 2;
+    for (int value = min; value <= max; value += MINOR_TICK_STEP) {
+      int x = valueToX(value);
+      if ((value - min) % MAJOR_TICK_STEP == 0) {
+        g2.setColor(MAJOR_TICK_COLOR);
+        g2.drawLine(x, track.y, x, track.y + track.height);
+      } else {
+        g2.setColor(MINOR_TICK_COLOR);
+        g2.drawLine(x, minorTop, x, minorTop + MINOR_TICK_LENGTH);
+      }
+    }
+  }
+
+  private static void paintRange(Graphics2D g2, Rectangle range) {
+    Shape shape = new RoundRectangle2D.Double(
+        range.x, range.y, range.width, range.height, ARC, ARC);
+    g2.setColor(RANGE_COLOR);
+    g2.fill(shape);
+    g2.setColor(RANGE_COLOR.darker());
+    g2.draw(shape);
+  }
+
+  private void paintValues(Graphics2D g2, Rectangle range) {
+    g2.setColor(getForeground());
+    String lowerText = String.valueOf(lowerSlider.getValue());
+    String upperText = String.valueOf(upperSlider.getValue());
+    FontMetrics fm = g2.getFontMetrics();
+    // Center the text vertically on the bar
+    double baseline = range.getCenterY() + (fm.getAscent() - fm.getDescent()) / 2d;
+    int y = (int) Math.round(baseline);
+    g2.drawString(lowerText, range.x - fm.stringWidth(lowerText) - TEXT_GAP, y);
+    g2.drawString(upperText, range.x + range.width + TEXT_GAP, y);
+  }
+
+  // The same width as the slider tracks, which use TRACK_PADDING as their
+  // trackBuffer (see TriangleSliderUI#calculateTrackBuffer()).
+  private int getTrackWidth() {
+    return getWidth() - TRACK_PADDING * 2;
+  }
+
+  private Rectangle getTrackBounds() {
+    int height = BAR_HEIGHT - 1;
+    int y = (getHeight() - height) / 2;
+    return new Rectangle(TRACK_PADDING, y, getTrackWidth() - 1, height);
+  }
+
+  private Rectangle getRangeBounds() {
+    Rectangle track = getTrackBounds();
+    int lowerX = valueToX(lowerSlider.getValue());
+    int upperX = valueToX(upperSlider.getValue());
+    return new Rectangle(lowerX, track.y, upperX - lowerX, track.height);
+  }
+
+  // Same mapping as BasicSliderUI#xPositionForValue(int) so that the values
+  // painted here line up with the slider thumbs.
+  private int valueToX(int value) {
+    int min = lowerSlider.getMinimum();
+    int max = lowerSlider.getMaximum();
+    int trackWidth = getTrackWidth();
+    double pixelsPerValue = (double) trackWidth / (max - min);
+    int x = (int) Math.round(pixelsPerValue * (value - min));
+    return TRACK_PADDING + Math.min(x, trackWidth - 1);
+  }
+
+  // Slide the whole range by the horizontal drag distance, keeping its width.
+  private void moveRange(int dx) {
+    int min = lowerSlider.getMinimum();
+    int max = lowerSlider.getMaximum();
+    double valuesPerPixel = (max - min) / (double) getTrackWidth();
+    int delta = (int) Math.round(dx * valuesPerPixel);
+    // Stop at the ends of the track instead of ignoring the drag
+    delta = Math.max(min - lowerAtDragStart, Math.min(max - upperAtDragStart, delta));
+    int lower = lowerAtDragStart + delta;
+    int upper = upperAtDragStart + delta;
+    // RangeSliderPanel clamps lower <= upper on every change, so when moving
+    // to the right the upper value has to be raised before the lower one.
+    if (lower > lowerSlider.getValue()) {
+      upperSlider.setValue(upper);
+      lowerSlider.setValue(lower);
+    } else {
+      lowerSlider.setValue(lower);
+      upperSlider.setValue(upper);
+    }
+  }
+
+  private void setRangeHovered(boolean hovered) {
+    if (hovering != hovered) {
+      hovering = hovered;
+      setCursor(Cursor.getPredefinedCursor(
+          hovered ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+    }
+  }
+
+  private final class RangeMouseListener extends MouseAdapter {
+    @Override public void mouseEntered(MouseEvent e) {
+      mouseMoved(e);
+    }
+
+    @Override public void mouseMoved(MouseEvent e) {
+      setRangeHovered(getRangeBounds().contains(e.getPoint()));
+    }
+
+    @Override public void mousePressed(MouseEvent e) {
+      if (SwingUtilities.isLeftMouseButton(e) && getRangeBounds().contains(e.getPoint())) {
+        dragging = true;
+        setRangeHovered(true);
+        dragStartX = e.getX();
+        lowerAtDragStart = lowerSlider.getValue();
+        upperAtDragStart = upperSlider.getValue();
+      }
+    }
+
+    @Override public void mouseDragged(MouseEvent e) {
+      if (dragging) {
+        moveRange(e.getX() - dragStartX);
+      }
+    }
+
+    @Override public void mouseReleased(MouseEvent e) {
+      if (dragging && SwingUtilities.isLeftMouseButton(e)) {
+        dragging = false;
+      }
+      mouseMoved(e);
+    }
+
+    @Override public void mouseExited(MouseEvent e) {
+      if (!dragging) {
+        setRangeHovered(false);
+      }
+    }
+  }
+}
+}}
+
+* Reference [#reference]
+- [https://github.com/ernieyu/Swing-range-slider/tree/master ernieyu/Swing-range-slider: Swing range slider demo application]
+-- 上記リンク先の`ernieyu/Swing-range-slider`は下限を`JSlider#getValue()`、上限を`JSlider#getValue() + JSlider#getExtent()`とし、`Extent`の幅を範囲に見立ててひとつの`JSlider`で範囲選択スライダーコンポーネントを作成している
+- [[JSliderのUIや色を変更する>Swing/VolumeSlider]]
+- [[JSliderの数値テキストラベルを更新する>Swing/UpdateSliderLabel]]
+- [[JSliderのトラック内部に目盛りを描画する>Swing/MajorTickOnTrack]]
+- [[JSliderの目盛り表示位置をトラック上部に変更する>Swing/SliderTicksPosition]]
+- [[JLabelとIconで作成した検索位置表示バーをマウスで操作する>Swing/BoundedRangeModel]]
+
+* Comment [#comment]
+#comment
+#comment

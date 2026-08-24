@@ -1,0 +1,89 @@
+---
+category: swing
+folder: VolumeDial
+title: JPanel上に目盛りにスナップする音量調節つまみ風のダイアルを作成する
+title-en: Create a Volume Knob Style Dial That Snaps to Tick Marks
+tags: [JPanel, BoundedRangeModel, JSlider, MouseListener, MouseMotionListener, Graphics]
+author: aterai
+pubdate: 2026-11-09T00:04:24+09:00
+description: JPanelに描画した音量調節つまみ風のダイアルをマウスドラッグで回転し、目盛りにスナップしながら値を選択するコンポーネントを作成します。
+summary-ja: JPanelに描画した音量調節つまみ風のダイアルをマウスドラッグで回転し、目盛りにスナップしながら値を選択するコンポーネントを作成します。
+summary-en: Creates a volume knob style dial painted on a JPanel that you rotate by dragging, snapping to tick marks and stopping at both ends instead of wrapping around.
+image: https://drive.google.com/uc?id=1y5ixr4m576wnKiD1vcQYh9YOJeo9kRXI
+---
+* Summary [#summary]
+`JPanel`に描画した音量調節つまみ風のダイアルをマウスドラッグで回転し、目盛りにスナップしながら値を選択するコンポーネントを作成します。
+
+#en{{
+Creates a volume knob style dial painted on a `JPanel` that you rotate by dragging, snapping to tick marks and stopping at both ends instead of wrapping around.
+}}
+
+#download(https://drive.google.com/uc?id=1y5ixr4m576wnKiD1vcQYh9YOJeo9kRXI)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+@Override public void mousePressed(MouseEvent e) {
+  Point2D pt = toCenterRelativePoint(e.getPoint());
+  if (isInsideDial(pt)) {
+    updateHover(e.getComponent(), true);
+    dragAngle = getKnobAngle();
+    prevPointerAngle = toDegrees(pt);
+    model.setValueIsAdjusting(true);
+  }
+}
+
+@Override public void mouseDragged(MouseEvent e) {
+  if (model.getValueIsAdjusting()) {
+    double deg = toDegrees(toCenterRelativePoint(e.getPoint()));
+    double delta = wrapDelta(deg - prevPointerAngle);
+    prevPointerAngle = deg;
+    dragAngle = Math.max(0d, Math.min(SWEEP_ANGLE, dragAngle + delta));
+    int step = (int) Math.round(dragAngle / getDegreesPerStep());
+    model.setValue(model.getMinimum() + step);
+  }
+}
+}}
+
+* Description [#description]
+`JPanel`に`0`から`10`の目盛りを`270°`の弧上に配置したダイアルを描画し、マウスドラッグで目盛りにスナップしながら値を選択します。
+
+- ダイアルは値を`BoundedRangeModel`で保持し、`12`時方向を`0°`として時計回りに`225°`(左下)を最小値、`135°`(右下)を最大値に割り当てる
+-- `1`目盛りあたりの角度は`270° / (最大値 - 最小値)`で、`0`から`10`なら`27°`
+- `mousePressed`でモデルの現在値からつまみの回転角(`dragAngle`)を、マウス位置から角度(`prevPointerAngle`)を初期化する
+- `mouseDragged`ではマウス位置の絶対角度ではなく、直前からの角度の変化量を`[-180°, 180°)`に折り返して`dragAngle`に積算する
+-- `dragAngle`は`0°`から`270°`にクランプするので、つまみは両端で止まり`0`と`10`の間を一周して飛ぶことはない
+-- `dragAngle`を`1`目盛りあたりの角度で割って四捨五入した値をモデルに設定し、目盛りにスナップさせる
+- ホバー時はつまみを少し明るくし、カーソルを`Cursor.HAND_CURSOR`に変更する(再描画はホバー状態の切り替え時のみ)
+- `MouseWheelListener`でホイールでも値を変更可能にし、ドラッグ中に変更された場合は`dragAngle`も更新してつまみが元の位置に戻らないようにする
+- ダークテーマ対応のため背景色はデフォルトのまま、ラベルは`new JLabel().getForeground()`の色、リング、つまみ、消灯した`LED`は背景色とラベル色の混合色で描画する
+-- 指示線とつまみの枠線は背景色で描画し、指示線の上につまみを重ねてリング上の部分のみ表示する
+- リング外側の`LED`風ドットとその外側のラベルは、最小値から現在値までを青色で点灯表示する
+-- ラベルは向きに応じて文字列の幅または高さの半分だけ外側にずらし、`LED`との重なりを避ける
+- コンストラクタで指定したタイトルは、ダイアル下部の`0`と`10`の間に中央揃えで描画する
+
+#en{{
+This demo paints a dial on a `JPanel` with tick marks `0` to `10` along a 270° arc, and lets you drag the knob to pick a value, snapping to the tick marks.
+
+- `VolumeDial` stores the value in a `BoundedRangeModel`; with 12 o'clock at 0° and clockwise positive, the minimum is mapped to 225° (lower left) and the maximum to 135° (lower right).
+    - The angle per step is `270° / (maximum - minimum)`, i.e. `27°` for `0` to `10`.
+- `mousePressed` initializes the knob rotation (`dragAngle`) from the model value and the pointer angle (`prevPointerAngle`) from the mouse position.
+- `mouseDragged` does not use the absolute pointer angle; it wraps the change from the previous angle into `[-180°, 180°)` and accumulates it into `dragAngle`.
+    - `dragAngle` is clamped to `0°`-`270°`, so the knob stops at both ends and never jumps between `0` and `10`.
+    - `dragAngle` divided by the angle per step and rounded is set to the model, snapping the knob to the tick marks.
+- On hover, the knob becomes slightly lighter and the cursor switches to `Cursor.HAND_CURSOR` (repainted only when the hover state changes).
+- A `MouseWheelListener` also changes the value; if this happens during a drag, `dragAngle` is updated too so the knob does not jump back.
+- To support dark themes, the background is left at its default, labels use `new JLabel().getForeground()`, and the ring, knob, and unlit LEDs use blends of the background and label colors.
+    - The indicator and knob border are painted in the background color, with the knob painted over the indicator so only the part on the ring is visible.
+- The LED-style dots outside the ring and the labels outside them are lit in blue from the minimum up to the current value.
+    - Labels are offset outward by half their text width or height, depending on direction, to avoid overlapping the LEDs.
+- The title passed to the constructor is painted centered at the bottom of the dial, between `0` and `10`.
+}}
+
+* Reference [#reference]
+- [[JSliderやJSpinnerと連動する角度選択ダイアルを作成する>Swing/AngleDial]]
+- [[JPanelに描画したダイヤルのハンドルをマウスドラッグで回転し時刻を選択する>Swing/DialTimePicker]]
+- [[JLabelとIconで作成した検索位置表示バーをマウスで操作する>Swing/BoundedRangeModel]]
+
+* Comment [#comment]
+#comment
+#comment

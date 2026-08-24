@@ -2,14 +2,21 @@
 category: swing
 folder: SelectionColor
 title: JEditorPaneで選択色を半透明化
+title-en: Make the selection color translucent in a JEditorPane
 tags: [JEditorPane, Translucent, StyleSheet, HighlightPainter]
 author: aterai
 pubdate: 2013-10-07T00:14:25+09:00
 description: JEditorPaneで選択色を半透明化し、HighlightPainterによるハイライトやCSSでの背景色変更と組み合わせた場合の描画のテストを行います。
+summary-ja: JEditorPaneで選択色を半透明化し、HighlightPainterによるハイライトやCSSでの背景色変更と組み合わせた場合の描画のテストを行います。
+summary-en: Makes the selection color of a JEditorPane translucent and tests how it is drawn in combination with highlighting by a HighlightPainter and background color changes with CSS.
 image: https://lh4.googleusercontent.com/-vbDIDKoUbmw/UlFdSAKWCVI/AAAAAAAAB3A/wbVAmRfeTCY/s800/SelectionColor.png
 ---
 * Summary [#summary]
 `JEditorPane`で選択色を半透明化し、`HighlightPainter`によるハイライトや`CSS`での背景色変更と組み合わせた場合の描画のテストを行います。
+
+#en{{
+Makes the selection color of a `JEditorPane` translucent and tests how it is drawn in combination with highlighting by a `HighlightPainter` and background color changes with `CSS`.
+}}
 
 #download(https://lh4.googleusercontent.com/-vbDIDKoUbmw/UlFdSAKWCVI/AAAAAAAAB3A/wbVAmRfeTCY/s800/SelectionColor.png)
 
@@ -40,7 +47,27 @@ area.setSelectionColor(new Color(0xC8_64_64_FF, true));
 -- [[JEditorPaneのHTMLEditorKitにCSSを適用>Swing/StyleSheet]]
 -- `styleSheet.addRule(".highlight {color: blue; background: #FF5533; opacity: 0.5;}")`などで文字色、背景色を変更可能
 -- デフォルトの`HTMLEditorKit`は`CSS`の`opacity: 0.5`、`background: rgba(255,100,100,0.6)`などに未対応で半透明化は不可
-- 文字列選択の描画やハイライト矩形より奥に描画される
+-- 文字列選択の描画やハイライト矩形より奥に描画される
+
+#en{{
+The example above tests making the selection color and so on of a `JEditorPane` translucent in combination with highlighting and background color changes with `CSS`.
+
+- `JTextComponent#setSelectionColor`, `JTextComponent#setSelectedTextColor`
+    - Can change the selection color and the selected text color
+    - Translucent colors can be used for both
+    - By default, the selection rectangle is drawn frontmost, so if it is translucent, it is alpha-blended with the other colors
+    - The documentation of [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/JTextComponent.html#setSelectionColor-java.awt.Color- JTextComponent#setSelectionColor(Color)] says that setting the color to `null` is the same as setting `Color.white`, but if `setSelectionColor(#C86464FF)` is unchecked in the example above to set `null`, the first line of the selection is drawn differently from the subsequent lines
+- `HighlightPainter`
+    - The background color of the highlight can be set, but the text color cannot be changed
+    - The background color can be translucent
+    - With the default highlight setting (`DefaultHighlighter#setDrawsLayeredHighlights(true)`), the highlight rectangle is displayed in front of the text selection
+        - [[DefaultHighlighterの描画方法を変更する>Swing/DrawsLayeredHighlights]]
+- `StyleSheet`
+    - [[JEditorPaneのHTMLEditorKitにCSSを適用>Swing/StyleSheet]]
+    - The text and background colors can be changed, for example with `styleSheet.addRule(".highlight {color: blue; background: #FF5533; opacity: 0.5;}")`
+    - The default `HTMLEditorKit` does not support `CSS` such as `opacity: 0.5` and `background: rgba(255,100,100,0.6)`, so the colors cannot be made translucent
+    - These are drawn behind the text selection and the highlight rectangle
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/JTextComponent.html#setSelectionColor-java.awt.Color- JTextComponent#setSelectionColor(Color) (Java Platform SE 8)]

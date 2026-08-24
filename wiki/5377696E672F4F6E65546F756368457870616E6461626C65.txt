@@ -2,14 +2,21 @@
 category: swing
 folder: OneTouchExpandable
 title: JSplitPaneのディバイダを展開、収納する
+title-en: Expand and collapse a JSplitPane divider with one touch
 tags: [JSplitPane, Divider, ActionMap, ServiceManager, BasicService]
 author: aterai
 pubdate: 2010-07-05T01:22:49+09:00
 description: JSplitPaneのディバイダをマウスのクリックなどで一気に展開、収納できるように設定します。
+summary-ja: JSplitPaneのディバイダをマウスのクリックなどで一気に展開、収納できるように設定します。
+summary-en: Configures the divider of a JSplitPane so that it can be expanded or collapsed at once with a mouse click or the like.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQl4nQ4PI/AAAAAAAAAf0/y7DMbOexVWs/s800/OneTouchExpandable.png
 ---
 * Summary [#summary]
 `JSplitPane`のディバイダをマウスのクリックなどで一気に展開、収納できるように設定します。
+
+#en{{
+Configures the divider of a `JSplitPane` so that it can be expanded or collapsed at once with a mouse click or the like.
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTQl4nQ4PI/AAAAAAAAAf0/y7DMbOexVWs/s800/OneTouchExpandable.png)
 
@@ -32,6 +39,21 @@ splitPane.setOneTouchExpandable(true);
 --- `JSplitPane`自体をリサイズすると収納されているコンポーネントの最小サイズ(`setMinimumSize`)まで自動的に展開される
 --- `JSplitPane#getActionMap()#get("selectMin")`などで取得できる`Action`では`setKeepHidden(boolean)`が使われていない
 - `GTKLookAndFeel`はワンタッチボタンをサポートしないので`SplitPane.supportsOneTouchButtons: Boolean.FALSE`が設定されている
+
+#en{{
+In the example above, setting `JSplitPane#setOneTouchExpandable(true)` displays `2` `JButton`s on the divider, and clicking them with the mouse expands or collapses the `JSplitPane`.
+
+- In `Java 1.5` and later, if the divider is collapsed with `JSplitPane#setDividerLocation(0);` or the like, resizing the `JSplitPane` itself expands the collapsed component to its minimum size (`setMinimumSize`)
+- To keep the collapsed state, call the `BasicSplitPaneUI#setKeepHidden(true)` method using reflection, or get the `JButton` displayed on the `Divider` and click it
+    - [https://bugs.openjdk.org/browse/JDK-5006095 Bug ID: 5006095 Need a way to programmatically stick JSplitPane divider under j2sdk 1.5]
+    - [[JSplitPaneの収納状態を維持する>Swing/KeepHiddenDivider]]
+- Expanding or collapsing by pressing the KBD{HOME} or KBD{END} key (after moving the focus to the `Divider` with the KBD{F8} key or the like) behaves differently from pressing a `JButton` in the `Divider`
+    - Expanding or collapsing with the KBD{HOME} or KBD{END} key
+        - The divider is expanded or collapsed without first returning to its previous state
+        - Resizing the `JSplitPane` itself automatically expands the collapsed component to its minimum size (`setMinimumSize`)
+        - `setKeepHidden(boolean)` is not used in the `Action`s that can be obtained with `JSplitPane#getActionMap()#get("selectMin")` and so on
+- `GTKLookAndFeel` does not support one-touch buttons, so `SplitPane.supportsOneTouchButtons: Boolean.FALSE` is set
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JSplitPane.html#setOneTouchExpandable-boolean- JSplitPane#setOneTouchExpandable(boolean) (Java Platform SE 8)]

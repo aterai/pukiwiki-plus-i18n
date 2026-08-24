@@ -2,17 +2,24 @@
 category: swing
 folder: AddRemoveTableColumn
 title: JTableHeaderに追加された各TableColumnの表示・非表示を切り替える
+title-en: Toggle the visibility of each TableColumn added to the JTableHeader
 tags: [JTable, JTableHeader, TableColumn, TableColumnModel, JPopupMenu, JCheckBoxMenuItem]
 author: aterai
 pubdate: 2019-12-16T16:53:12+09:00
 description: JTableHeaderのTableColumnが表示・非表示状態かをJCheckBoxMenuItemを使用して切り替えます。
+summary-ja: JTableHeaderのTableColumnが表示・非表示状態かをJCheckBoxMenuItemを使用して切り替えます。
+summary-en: Use a JCheckBoxMenuItem to toggle whether each TableColumn in the JTableHeader is shown or hidden.
 image: https://drive.google.com/uc?id=1s7b9r9oP8o0El5Ti3e1xM84anoj5r_Te
 hreflang:
-    href: https://java-swing-tips.blogspot.com/2020/09/creating-statusbar-with-size-grips-to.html
+    href: https://java-swing-tips.blogspot.com/2020/10/show-or-hide-each-tablecolumn-added-to.html
     lang: en
 ---
 * Summary [#summary]
 `JTableHeader`の`TableColumn`が表示・非表示状態かを`JCheckBoxMenuItem`を使用して切り替えます。
+
+#en{{
+Use a `JCheckBoxMenuItem` to toggle whether each `TableColumn` in the `JTableHeader` is shown or hidden.
+}}
 
 #download(https://drive.google.com/uc?id=1s7b9r9oP8o0El5Ti3e1xM84anoj5r_Te)
 
@@ -22,49 +29,65 @@ class TableHeaderPopupMenu extends JPopupMenu {
   protected TableHeaderPopupMenu(JTable table) {
     super();
     TableColumnModel columnModel = table.getColumnModel();
-    List<TableColumn> list = Collections.list(columnModel.getColumns());
-    list.forEach(tableColumn -> {
-      String name = Objects.toString(tableColumn.getHeaderValue());
-      // System.out.format("%s - %s%n", name, tableColumn.getIdentifier());
-      JCheckBoxMenuItem item = new JCheckBoxMenuItem(name, true);
-      item.addItemListener(e -> {
-        if (((AbstractButton) e.getItemSelectable()).isSelected()) {
-          columnModel.addColumn(tableColumn);
-        } else {
-          columnModel.removeColumn(tableColumn);
-        }
-        updateMenuItems(columnModel);
-      });
-      add(item);
+    for (TableColumn tableColumn : Collections.list(columnModel.getColumns())) {
+      add(createCheckBoxMenuItem(tableColumn, columnModel));
+    }
+  }
+
+  private JMenuItem createCheckBoxMenuItem(TableColumn column, TableColumnModel model) {
+    String name = Objects.toString(column.getHeaderValue());
+    JMenuItem item = new JCheckBoxMenuItem(name, true);
+    item.addItemListener(e -> {
+      if (e.getStateChange() == ItemEvent.SELECTED) {
+        addColumn(model, column);
+      } else {
+        model.removeColumn(column);
+      }
+      updateMenuItems(model);
     });
+    return item;
+  }
+
+  // Restore the column near its original position instead of appending it to the end
+  private static void addColumn(TableColumnModel model, TableColumn column) {
+    int modelIndex = column.getModelIndex();
+    int count = model.getColumnCount();
+    int target = IntStream.range(0, count)
+        .filter(i -> model.getColumn(i).getModelIndex() > modelIndex)
+        .findFirst()
+        .orElse(count);
+    model.addColumn(column);
+    model.moveColumn(count, target);
   }
 
   @Override public void show(Component c, int x, int y) {
     if (c instanceof JTableHeader) {
       JTableHeader header = (JTableHeader) c;
-      JTable table = header.getTable();
+      // Clear the dragged column to avoid ArrayIndexOutOfBoundsException
+      // when a column is removed while the popup stays open (Java 9+)
       header.setDraggedColumn(null);
       header.repaint();
-      table.repaint();
+      header.getTable().repaint();
       updateMenuItems(header.getColumnModel());
       super.show(c, x, y);
     }
   }
 
-  private void updateMenuItems(TableColumnModel columnModel) {
-    boolean isOnlyOneMenu = columnModel.getColumnCount() == 1;
-    if (isOnlyOneMenu) {
-      stream(this).map(MenuElement::getComponent).forEach(mi ->
-          mi.setEnabled(!(mi instanceof AbstractButton)
-                        || !((AbstractButton) mi).isSelected()));
-    } else {
-      stream(this).forEach(me -> me.getComponent().setEnabled(true));
-    }
+  // Prevent all columns from being hidden by disabling the last selected item
+  private void updateMenuItems(TableColumnModel model) {
+    boolean isOnlyOne = model.getColumnCount() == 1;
+    descendants(this)
+        .map(MenuElement::getComponent)
+        .forEach(c -> c.setEnabled(!isOnlyOne || !isSelected(c)));
   }
 
-  private static Stream<MenuElement> stream(MenuElement me) {
+  private static boolean isSelected(Component c) {
+    return c instanceof AbstractButton && ((AbstractButton) c).isSelected();
+  }
+
+  private static Stream<MenuElement> descendants(MenuElement me) {
     return Stream.of(me.getSubElements())
-      .flatMap(m -> Stream.concat(Stream.of(m), stream(m)));
+        .flatMap(m -> Stream.concat(Stream.of(m), descendants(m)));
   }
 }
 }}
@@ -74,13 +97,30 @@ class TableHeaderPopupMenu extends JPopupMenu {
 -- `JCheckBoxMenuItem`もすべて選択状態になる
 - `JCheckBoxMenuItem`で選択解除されたら`TableColumnModel#removeColumn(TableColumn)`メソッドで`TableColumn`を非表示
 -- `TableColumnModel`から列は削除されて`JTableHeader`からは非表示になるが、`TableModel`のその列はそのまま残っている
--- `TableColumn`がすべて非表示にならないよう、`JPopupMenu`を開くときなどにその列数をチェックして`JCheckBoxMenuItem`の選択可・不可を切り替えている
+-- `TableColumn`がすべて非表示にならないよう、`JPopupMenu`を開くときや列の表示・非表示を切り替えたときにその列数をチェックして`JCheckBoxMenuItem`の選択可・不可を切り替えている
 - `JCheckBoxMenuItem`で選択設定されたら`TableColumnModel#addColumn(TableColumn)`メソッドで`TableColumn`を表示
 -- `TableColumnModel`に列は追加されて`JTableHeader`にも表示されるが、`TableModel`は初期状態から変化しない
+-- `TableColumnModel#addColumn(TableColumn)`は列を末尾に追加するため、`TableColumnModel#moveColumn(int, int)`で自身より大きいモデルインデックスを持つ最初の表示列の直前に移動して、元の位置付近に復元している
+
+#en{{
+- Initially, all `TableColumn`s created from the `TableModel` are displayed
+    - All `JCheckBoxMenuItem`s are also selected
+- When a `JCheckBoxMenuItem` is deselected, the `TableColumn` is hidden by the `TableColumnModel#removeColumn(TableColumn)` method
+    - The column is removed from the `TableColumnModel` and hidden from the `JTableHeader`, but the column in the `TableModel` remains unchanged
+    - To prevent all `TableColumn`s from being hidden, the number of columns is checked when the `JPopupMenu` is opened or a column is shown or hidden, and the `JCheckBoxMenuItem`s are enabled or disabled accordingly
+- When a `JCheckBoxMenuItem` is selected, the `TableColumn` is displayed by the `TableColumnModel#addColumn(TableColumn)` method
+    - The column is added to the `TableColumnModel` and displayed in the `JTableHeader`, but the `TableModel` remains unchanged from its initial state
+    - Since `TableColumnModel#addColumn(TableColumn)` appends the column to the end, `TableColumnModel#moveColumn(int, int)` moves it just before the first visible column with a larger model index to restore it near its original position
+}}
 
 ----
 - `Java 9`以上で有効な`UIManager.put("CheckBoxMenuItem.doNotCloseOnMouseClick", true)`を設定し、`JPopupMenu`を開いたまま現在選択状態の`TableColumn`を`JCheckBoxMenuItem`で非表示に切り替えると`ArrayIndexOutOfBoundsException`が発生する
 -- `PopupMenuListener`を`JPopupMenu`に追加、または`JPopupMenu#show(...)`メソッドをオーバーライドして`JTableHeader.setDraggedColumn(null)`で選択状態をクリアすれば回避が可能
+
+#en{{
+- In `Java 9` or later, with `UIManager.put("CheckBoxMenuItem.doNotCloseOnMouseClick", true)` set, hiding the currently selected `TableColumn` with a `JCheckBoxMenuItem` while the `JPopupMenu` is open throws an `ArrayIndexOutOfBoundsException`
+    - This can be avoided by adding a `PopupMenuListener` to the `JPopupMenu`, or by overriding the `JPopupMenu#show(...)` method and clearing the selection state with `JTableHeader.setDraggedColumn(null)`
+}}
 
 * Reference [#reference]
 - [[JTableHeaderにJPopupMenuを追加してソート>Swing/RowSorterPopupMenu]]

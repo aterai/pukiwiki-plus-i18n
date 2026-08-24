@@ -2,33 +2,40 @@
 category: swing
 folder: DropDownHistory
 title: JComboBoxのアイテム履歴
+title-en: Save the item history of a JComboBox
 tags: [JComboBox]
 author: aterai
 pubdate: 2006-05-08T08:25:26+09:00
 description: JComboBoxで入力した文字列などのアイテムを順に保存します。
+summary-ja: JComboBoxで入力した文字列などのアイテムを順に保存します。
+summary-en: Saves items such as the text entered in a JComboBox in order.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTL-2krEbI/AAAAAAAAAYc/9yTnbMmSi1Q/s800/DropDownHistory.png
 ---
 * Summary [#summary]
 `JComboBox`で入力した文字列などのアイテムを順に保存します。
+
+#en{{
+Saves items such as the text entered in a `JComboBox` in order.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTL-2krEbI/AAAAAAAAAYc/9yTnbMmSi1Q/s800/DropDownHistory.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 public static boolean addItem(JComboBox<String> combo, String str, int max) {
-  if (Objects.isNull(str) || str.isEmpty()) {
-    return false;
-  }
-  combo.setVisible(false);
   DefaultComboBoxModel<String> model = (DefaultComboBoxModel<String>) combo.getModel();
-  model.removeElement(str);
-  model.insertElementAt(str, 0);
-  if (model.getSize() > max) {
-    model.removeElementAt(max);
-  }
-  combo.setSelectedIndex(0);
-  combo.setVisible(true);
-  return true;
+  return Optional.ofNullable(str)
+      .filter(s -> !s.isEmpty())
+      .map(item -> {
+        model.removeElement(item);
+        model.insertElementAt(item, 0);
+        if (model.getSize() > max) {
+          model.removeElementAt(max);
+        }
+        combo.setSelectedIndex(0);
+        return true;
+      })
+      .orElse(false);
 }
 }}
 
@@ -37,6 +44,13 @@ public static boolean addItem(JComboBox<String> combo, String str, int max) {
 
 - `4`個まで履歴を保存しそれ以上は古いものから削除
 - 履歴にある文字列が再度検索された場合はそれを一番上に移動
+
+#en{{
+In the example above, the history is updated each time a search string is entered in the `JComboBox` and the search button is pressed.
+
+- Up to `4` history items are saved, and the oldest items are deleted beyond that
+- If a string in the history is searched for again, it is moved to the top
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/DefaultComboBoxModel.html#insertElementAt-E-int- DefaultComboBoxModel#insertElementAt(...) (Java Platform SE 8)]

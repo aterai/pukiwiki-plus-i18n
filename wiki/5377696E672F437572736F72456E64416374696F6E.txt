@@ -2,14 +2,21 @@
 category: swing
 folder: CursorEndAction
 title: JTextAreaのキャレットを右端の折り返し位置、改行記号位置の順に移動する
+title-en: Move the caret of a JTextArea to the right-edge wrap position and then to the newline position
 tags: [JTextArea, ActionMap, InputMap]
 author: aterai
 pubdate: 2025-04-14T03:58:17+09:00
 description: JTextAreaのキャレット移動アクションを表示上での右端の折り返し位置、その次に改行記号位置の順番で遷移するよう設定します。
+summary-ja: JTextAreaのキャレット移動アクションを表示上での右端の折り返し位置、その次に改行記号位置の順番で遷移するよう設定します。
+summary-en: Configures a caret movement action of a JTextArea that moves the caret first to the wrap position at the right edge of the display and then to the newline position.
 image: https://drive.google.com/uc?id=1tYpLg5fssmJ-s25V6xB7KDeP1VDXNHfE
 ---
 * Summary [#summary]
 `JTextArea`のキャレット移動アクションを表示上での右端の折り返し位置、その次に改行記号位置の順番で遷移するよう設定します。
+
+#en{{
+Configures a caret movement action of a `JTextArea` that moves the caret first to the wrap position at the right edge of the display and then to the newline position.
+}}
 
 #download(https://drive.google.com/uc?id=1tYpLg5fssmJ-s25V6xB7KDeP1VDXNHfE)
 
@@ -21,19 +28,21 @@ class CursorEndAction extends AbstractAction {
     if (src instanceof JTextComponent) {
       JTextComponent target = (JTextComponent) src;
       int offs = target.getCaretPosition();
-      int rowEndOffs;
+      int rowEnd;
       try {
-        rowEndOffs = Utilities.getRowEnd(target, offs);
+        rowEnd = Utilities.getRowEnd(target, offs);
       } catch (BadLocationException ex) {
-        Logger.getGlobal().severe(ex::getMessage);
+        UIManager.getLookAndFeel().provideErrorFeedback(target);
         return;
       }
-      if (rowEndOffs == offs) {
+      if (rowEnd == offs) {
+        // Already at the end of the visual row: move to just before the newline
+        // that ends the paragraph (the last paragraph ends at length + 1).
         int length = target.getDocument().getLength();
         int end = Utilities.getParagraphElement(target, offs).getEndOffset();
         target.setCaretPosition(Math.min(length, end - 1));
       } else {
-        target.setCaretPosition(rowEndOffs);
+        target.setCaretPosition(rowEnd);
       }
     }
   }
@@ -46,6 +55,7 @@ class CursorEndAction extends AbstractAction {
 --- `JTextArea#setLineWrap(true)`で行折返しが有効の場合、`Utilities.getRowEnd(...)`は右端の折り返し位置を返す
 -- このアクションを実行したときのキャレット位置(指定されたモデル位置)が取得した行の終了行モデル位置より手前に存在する場合は行の終了行モデル位置まで移動
 -- 現在のキャレット位置と取得した行の終了行モデル位置が等しい場合は改行記号位置(段落末尾)を`Utilities.getParagraphElement(...).getEndOffset()`で取得しそのひとつ手前に移動
+-- `Utilities.getRowEnd(...)`で`BadLocationException`が発生した場合は`LookAndFeel#provideErrorFeedback(...)`でビープ音などのエラーフィードバックを実行してキャレットは移動しない
 -- `JTextArea#setLineWrap(false)`で行折返しが無効の場合終了行モデル位置と改行記号位置は等しくなるので、デフォルトで用意されている`caret-end-line`アクション(KBD{END})と同じ動作になる
 - `caret-end-line`(`default`): KBD{END}(`default`)
 -- 行末まで移動
@@ -57,6 +67,26 @@ class CursorEndAction extends AbstractAction {
 --- このため、`caret-end-line`、`caret-end-paragraph`アクションを連続して実行しても、このサンプルで自作した`cursor-end`アクションと同じキャレット位置までの移動にはならない
 - `caret-end`(`default`): KBD{Ctrl+END}(`default`)
 -- 全テキストの末尾までキャレットを移動
+
+#en{{
+- `cursor-end`: KBD{Ctrl+E}
+    - Use `Utilities.getRowEnd(...)` to get the model position of the end of the row that contains the specified model position
+        - If line wrapping is enabled with `JTextArea#setLineWrap(true)`, `Utilities.getRowEnd(...)` returns the wrap position at the right edge
+    - If the caret position when this action is executed (the specified model position) is before the obtained end-of-row position, move the caret to the end-of-row position
+    - If the current caret position equals the obtained end-of-row position, get the newline position (end of the paragraph) with `Utilities.getParagraphElement(...).getEndOffset()` and move the caret to one position before it
+    - If `Utilities.getRowEnd(...)` throws a `BadLocationException`, provide error feedback such as a beep with `LookAndFeel#provideErrorFeedback(...)` and leave the caret where it is
+    - If line wrapping is disabled with `JTextArea#setLineWrap(false)`, the end-of-row position and the newline position are the same, so this behaves the same as the default `caret-end-line` action (KBD{END})
+- `caret-end-line` (`default`): KBD{END} (`default`)
+    - Moves to the end of the line
+    - If line wrapping is enabled, the end of the line is the wrap position at the right edge of the display; if it is disabled, it is the newline position (end of the paragraph)
+- `caret-end-paragraph` (`default`): KBD{Ctrl+P}
+    - Moves to the end of the paragraph
+    - No key binding is set by default, so this example adds KBD{Ctrl+P}
+    - The caret moves after the newline character, so it effectively moves to the beginning of the next paragraph?
+        - Therefore, even if the `caret-end-line` and `caret-end-paragraph` actions are executed in succession, the caret does not end up at the same position as with the custom `cursor-end` action in this example
+- `caret-end` (`default`): KBD{Ctrl+END} (`default`)
+    - Moves the caret to the end of the entire text
+}}
 
 // - `caret-next-word`(`default`): KBD{Ctrl RIGHT}, KBD{Ctrl+KP_RIGHT}(`default`)
 // - `caret-end-word`(`default`): KBD{Ctrl+D}

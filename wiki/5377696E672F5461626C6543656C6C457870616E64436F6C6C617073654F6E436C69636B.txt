@@ -2,10 +2,13 @@
 category: swing
 folder: TableCellExpandCollapseOnClick
 title: JTableのセル内に配置したJCheckBoxをクリックして行の高さの展開・折り畳みを実行する
+title-en: Expand and collapse the row height by clicking a JCheckBox placed in a JTable cell
 tags: [JTable, TableCellEditor, TableCellRenderer, JCheckBox]
 author: aterai
 pubdate: 2023-05-08T00:00:19+09:00
 description: JTableのセル内にJCheckBoxを配置し、これをクリックしたらとなりのセルの推奨サイズまで行の高さを展開します。
+summary-ja: JTableのセル内にJCheckBoxを配置し、これをクリックしたらとなりのセルの推奨サイズまで行の高さを展開します。
+summary-en: Place a JCheckBox in a JTable cell, and expand the row height to the preferred height of the adjacent cell when it is clicked.
 image: https://drive.google.com/uc?id=16vOMLYeg5yf607l6d6z-mU1d6GMU96m2
 hreflang:
     href: https://java-swing-tips.blogspot.com/2023/07/click-on-jcheckbox-placed-in-jtable.html
@@ -14,17 +17,23 @@ hreflang:
 * Summary [#summary]
 `JTable`のセル内に`JCheckBox`を配置し、これをクリックしたらとなりのセルの推奨サイズまで行の高さを展開します。
 
+#en{{
+Place a `JCheckBox` in a `JTable` cell, and expand the row height to the preferred height of the adjacent cell when it is clicked.
+}}
+
 #download(https://drive.google.com/uc?id=16vOMLYeg5yf607l6d6z-mU1d6GMU96m2)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-int defaultHeight = 20;
-JTable table = new JTable(model) {
+private static final int DEFAULT_HEIGHT = 20;
+
+// ...
+JTable table = new JTable(createModel()) {
   @Override public void updateUI() {
     super.updateUI();
     setAutoCreateRowSorter(true);
     setSurrendersFocusOnKeystroke(true);
-    setRowHeight(defaultHeight);
+    setRowHeight(DEFAULT_HEIGHT);
     setDefaultRenderer(RowHeader.class, new RowHeaderRenderer());
     setDefaultEditor(RowHeader.class, new RowHeaderEditor());
     TableColumn column = getColumnModel().getColumn(1);
@@ -32,25 +41,24 @@ JTable table = new JTable(model) {
     column.setPreferredWidth(160);
   }
 };
-table.getModel().addTableModelListener(e -> {
-  int mc = e.getColumn();
-  int mr = e.getFirstRow();
-  int vc = table.convertColumnIndexToView(mc);
-  int vr = table.convertRowIndexToView(mr);
-  Object o = table.getValueAt(vr, vc);
-  if (mc == 0 && o instanceof RowHeader) {
-    RowHeader rh = (RowHeader) o;
-    int vc1 = table.convertColumnIndexToView(1);
-    TableCellRenderer r = table.getColumnModel().getColumn(vc1)
-                               .getCellRenderer();
-    Object v = table.getValueAt(vr, vc1);
-    Component c = r.getTableCellRendererComponent(
-        table, v, true, true, vr, vc1);
-    int h = rh.isSelected() ? c.getPreferredSize().height
-                            : defaultHeight;
-    table.setRowHeight(vr, h);
+table.getModel().addTableModelListener(e -> updateRowHeight(e, table));
+
+// ...
+private static void updateRowHeight(TableModelEvent e, JTable table) {
+  if (e.getType() == TableModelEvent.UPDATE && e.getColumn() == 0) {
+    int modelRow = e.getFirstRow();
+    int row = table.convertRowIndexToView(modelRow);
+    int height = DEFAULT_HEIGHT;
+    Object o = table.getModel().getValueAt(modelRow, 0);
+    if (o instanceof RowHeader && ((RowHeader) o).isSelected()) {
+      // The columns may have been reordered by the user
+      int column = table.convertColumnIndexToView(1);
+      TableCellRenderer renderer = table.getCellRenderer(row, column);
+      height = table.prepareRenderer(renderer, row, column).getPreferredSize().height;
+    }
+    table.setRowHeight(row, height);
   }
-});
+}
 }}
 
 * Description [#description]
@@ -59,14 +67,38 @@ table.getModel().addTableModelListener(e -> {
 -- `JTable#setDefaultRenderer(RowHeader.class, new RowHeaderRenderer())`で`RowHeader`クラスのセルレンダラを設定
 -- `JTable#setDefaultEditor(RowHeader.class, new RowHeaderEditor())`で`RowHeader`クラスのセルエディタを設定
 -- 共にタイトル用の`JLabel`と展開・折り畳み用の`JCheckBox`を配置した`JPanel`を使用
+-- セルエディタはすべての行で共有されるため、`TableCellEditor#getTableCellEditorComponent(...)`で編集を開始する行の`RowHeader`の展開状態を`JCheckBox`に設定し、直前に編集した別の行の状態が残らないようにする
+-- `TableRowSorter`は`RowHeader`を文字列として比較するため、`RowHeader#toString()`をオーバーライドしてタイトル文字列でソートする
 -- `JCheckBox`の選択アイコンは`∧`、未選択状態アイコンは`∨`の文字表示に変更
+--- そのままでは縦長で細いため、`GlyphVector#getOutline()`で取得した字形を`AffineTransform`で幅`10px`、高さ`5px`に変形(平体)して描画
 - `1`列目
 -- 複数行の文字列を表示可能な`JTextArea`をセルレンダラとして設定
 -- `TableCellRenderer#getTableCellRendererComponent(...)`内で`JTextArea`に文字列を設定し、かつ`JTextArea`の幅を現在の列のセル幅と同じになるよう設定することで`JTextArea`の推奨サイズが計算可能になる
 --- [[JTableのセルの高さを自動調整>Swing/AutoWrapTableCell]]
 - `TableModelListener`
 -- 実際の行の高さの展開・折り畳みは`RowHeader`の選択状態が変化して`TableModelEvent`が発生したときに`JTable#setRowHeight(...)`メソッドで実行する
+-- 展開時の高さは`JTable#prepareRenderer(...)`で取得した`1`列目のセルレンダラの推奨サイズから求める
 -- [[JTableの行の高さを変更する>Swing/FishEyeTable]]
+
+#en{{
+- Column `0`
+    - A `RowHeader` class that holds `3` pieces of data, "title string", "whether it is expandable", and "whether it is currently expanded", is set as the `ColumnClass`
+    - The cell renderer for the `RowHeader` class is set with `JTable#setDefaultRenderer(RowHeader.class, new RowHeaderRenderer())`
+    - The cell editor for the `RowHeader` class is set with `JTable#setDefaultEditor(RowHeader.class, new RowHeaderEditor())`
+    - Both use a `JPanel` containing a `JLabel` for the title and a `JCheckBox` for expanding and collapsing
+    - The cell editor is shared by all rows, so `TableCellEditor#getTableCellEditorComponent(...)` sets the expanded state of the `RowHeader` in the row to be edited on the `JCheckBox`, so that the state of the previously edited row does not remain
+    - `TableRowSorter` compares `RowHeader` values as strings, so `RowHeader#toString()` is overridden to sort them by title
+    - The icon of the `JCheckBox` is changed to the character `∧` in the selected state and `∨` in the unselected state
+        - These characters are tall and narrow as they are, so the glyph outline obtained with `GlyphVector#getOutline()` is flattened to `10px` wide and `5px` high with an `AffineTransform` before being painted
+- Column `1`
+    - A `JTextArea`, which can display multiple lines of text, is set as the cell renderer
+    - In `TableCellRenderer#getTableCellRendererComponent(...)`, the text is set on the `JTextArea` and its width is set to the current cell width of the column, so that the preferred size of the `JTextArea` can be calculated
+        - [[JTableのセルの高さを自動調整>Swing/AutoWrapTableCell]]
+- `TableModelListener`
+    - The row height is actually expanded or collapsed with `JTable#setRowHeight(...)` when the selection state of the `RowHeader` changes and a `TableModelEvent` is fired
+    - The expanded height is the preferred height of the cell renderer in column `1`, obtained with `JTable#prepareRenderer(...)`
+    - [[JTableの行の高さを変更する>Swing/FishEyeTable]]
+}}
 
 * Reference [#reference]
 - [[JTableの行の高さを変更する>Swing/FishEyeTable]]

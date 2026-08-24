@@ -2,10 +2,13 @@
 category: swing
 folder: FileAlreadyExistsDialog
 title: JFileChooserを開いたままファイルの上書き警告ダイアログを表示する
+title-en: Display a file overwrite warning dialog while JFileChooser is open
 tags: [JFileChooser, JOptionPane]
 author: aterai
 pubdate: 2012-07-02T17:20:50+09:00
 description: JFileChooserで名前を付けて保存する場合、すでに存在するファイルを選択してセーブボタンを押すと上書き警告ダイアログを表示するように設定します。
+summary-ja: JFileChooserで名前を付けて保存する場合、すでに存在するファイルを選択してセーブボタンを押すと上書き警告ダイアログを表示するように設定します。
+summary-en: When saving with JFileChooser, display an overwrite warning dialog if an existing file is selected and the save button is pressed.
 image: https://lh6.googleusercontent.com/-77H8Wl7UgV0/T_E-hZznv2I/AAAAAAAABOo/RIVqWmchCfw/s800/FileAlreadyExistsDialog.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2012/08/jfilechooser-with-file-already-exists.html
@@ -13,6 +16,9 @@ hreflang:
 ---
 * Summary [#summary]
 `JFileChooser`で名前を付けて保存する場合、すでに存在するファイルを選択してセーブボタンを押すと上書き警告ダイアログを表示するように設定します。
+#en{{
+When saving with `JFileChooser`, display an overwrite warning dialog if an existing file is selected and the save button is pressed.
+}}
 
 #download(https://lh6.googleusercontent.com/-77H8Wl7UgV0/T_E-hZznv2I/AAAAAAAABOo/RIVqWmchCfw/s800/FileAlreadyExistsDialog.png)
 
@@ -20,31 +26,44 @@ hreflang:
 #code(link){{
 JFileChooser fileChooser = new JFileChooser() {
   @Override public void approveSelection() {
-    File f = getSelectedFile();
-    if (f.exists() && getDialogType() == SAVE_DIALOG) {
-      String m = String.format(
-          "<html>%s already exists.<br>Do you want to replace it?",
-          f.getAbsolutePath());
-      int rv = JOptionPane.showConfirmDialog(
-          this, m, "Save As", JOptionPane.YES_NO_OPTION);
-      if (rv != JOptionPane.YES_OPTION) {
-        return;
-      }
+    File file = getSelectedFile();
+    // Check the dialog type first to avoid an unnecessary file system access
+    boolean overwrite = getDialogType() == SAVE_DIALOG && file != null && file.exists();
+    if (!overwrite || showConfirmDialog(file) == JOptionPane.YES_OPTION) {
+      super.approveSelection();
     }
-    super.approveSelection();
+  }
+
+  private int showConfirmDialog(File file) {
+    String message = String.format(
+        "<html>%s already exists.<br>Do you want to replace it?",
+        file.getAbsolutePath());
+    return JOptionPane.showConfirmDialog(
+        this, message, "Save As", JOptionPane.YES_NO_OPTION);
   }
 };
 }}
 
 * Description [#description]
-- `JFileChooser`の`Save`ボタンをクリックした時に呼び出される`JFileChooser#approveSelection()`メソッドをオーバーライドし、選択されているファイルがすでに存在するかどうかをチェック
--- ファイルが存在しない場合は通常の`JFileChooser`の処理を実行
--- 存在する場合は上書きしても良いかを確認する`ConfirmDialog`を`JFileChooser`を親にして呼び出し
+- `JFileChooser`の`Save`ボタンをクリックした時に呼び出される`JFileChooser#approveSelection()`メソッドをオーバーライドし、保存ダイアログで選択されているファイルがすでに存在するかどうかをチェック
+-- ファイルが存在しない場合、または保存ダイアログ以外の場合は通常の`JFileChooser`の処理を実行
+-- 存在する場合は上書きしても良いかを確認する`ConfirmDialog`を`JFileChooser`を親にして表示
 - `ConfirmDialog`で`Yes`をクリック
--- `super.approveSelection()`を実行して結果を返して`JFileChooser`を閉じる
--- 上記のサンプルでは、このボタンをクリックしても選択しているファイル名をコンソールに出力するだけで実際にそのファイルを保存したり上書きする機能は実装していない
-- `ConfirmDialog`で`No`をクリック
+-- `super.approveSelection()`を実行して`JFileChooser`を閉じ、`APPROVE_OPTION`を返す
+-- このサンプルでは選択されたファイル名を`JTextArea`に追記するだけで、実際にそのファイルを保存したり上書きする機能は実装していない
+- `ConfirmDialog`で`No`をクリック、または閉じる
 -- なにもせずに`JFileChooser`に戻る
+
+#en{{
+- Override the `JFileChooser#approveSelection()` method, which is called when the `Save` button of the `JFileChooser` is clicked, and check whether the file selected in the save dialog already exists
+    - If the file does not exist, or the dialog is not a save dialog, perform the normal `JFileChooser` processing
+    - If the file exists, show a `ConfirmDialog` with the `JFileChooser` as its parent to ask whether it may be overwritten
+- Click `Yes` in the `ConfirmDialog`
+    - Call `super.approveSelection()` to close the `JFileChooser` and return `APPROVE_OPTION`
+    - In this example, the selected file name is only appended to the `JTextArea`; the file is not actually saved or overwritten
+- Click `No` in the `ConfirmDialog`, or close it
+    - Return to the `JFileChooser` without doing anything
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1391852 Swing - How to react on events fired by a JFileChooser?]

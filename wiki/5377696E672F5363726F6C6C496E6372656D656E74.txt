@@ -2,14 +2,21 @@
 category: swing
 folder: ScrollIncrement
 title: JScrollPaneのスクロール量を変更
+title-en: Change the scroll amount of a JScrollPane
 tags: [JScrollPane, JScrollBar]
 author: aterai
 pubdate: 2003-12-01
-description: スクロールがホイールの回転でスムーズに移動しない(遅い)場合は、JScrollPaneのスクロール量を変更します。
+description: JScrollPaneのスクロール量を変更してスクロールがホイールの回転に応じてスムーズに移動するよう設定します。
+summary-ja: JScrollPaneのスクロール量を変更してスクロールがホイールの回転に応じてスムーズに移動するよう設定します。
+summary-en: Changes the scroll amount of a JScrollPane so that it scrolls smoothly with the rotation of the wheel.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTSi6qpTZI/AAAAAAAAAi8/nrtWKpDCdHI/s800/ScrollIncrement.png
 ---
 * Summary [#summary]
-スクロールがホイールの回転でスムーズに移動しない(遅い)場合は、`JScrollPane`のスクロール量を変更します。
+`JScrollPane`のスクロール量を変更してスクロールがホイールの回転に応じてスムーズに移動するよう設定します。
+
+#en{{
+Changes the scroll amount of a `JScrollPane` so that it scrolls smoothly with the rotation of the wheel.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTSi6qpTZI/AAAAAAAAAi8/nrtWKpDCdHI/s800/ScrollIncrement.png)
 
@@ -36,6 +43,25 @@ scroll.getVerticalScrollBar().setUnitIncrement(25);
 -- `JScrollBar#getClientProperty("JScrollBar.fastWheelScrolling")`が`true`(デフォルト)で`View`が`JList`などのように`Scrollable`を実装している場合は`Scrollable#getScrollableUnitIncrement(...)`、`Scrollable#getScrollableBlockIncrement(...)`が使用されている
 --- 詳細は`BasicScrollPaneUI.Handler`を参照
 -- マウスのプロパティで「`1`画面ずつスクロールする」にすると`e.getScrollType()`が`WHEEL_UNIT_SCROLL`から`WHEEL_BLOCK_SCROLL`になり、上記の`3`行×スクロール量(`BasicScrollBarUI.scrollByUnits(...)`)ではなく`BasicScrollBarUI.scrollByBlock(...)`が使用される
+
+#en{{
+The scroll bar is obtained from the `JScrollPane`, and its unit increment (`unitIncrement`) is set with the `JScrollBar#setUnitIncrement(int)` method.
+
+- In `WindowsLookAndFeel`, setting `JScrollBar#putClientProperty("JScrollBar.fastWheelScrolling", Boolean.TRUE);` speeds up scrolling with the mouse wheel (to about the default speed)
+- About the `UnitIncrement` and `BlockIncrement` of `JScrollBar`
+    - [https://tips4java.wordpress.com/2010/01/10/mouse-wheel-controller/ Mouse Wheel Controller « Java Tips Weblog]
+    - The default value of `e.getScrollAmount()` in a `Windows 7` environment: `3`
+    - It seems to refer directly to the mouse properties in the control panel of the `OS`, not through a `DesktopProperty` or the like
+- [https://docs.oracle.com/javase/tutorial/uiswing/events/mousewheellistener.html How to Write a Mouse-Wheel Listener (The Java™ Tutorials > Creating a GUI With JFC/Swing > Writing Event Listeners)]
+    - If `scrollPane.getVerticalScrollBar().setBlockIncrement(...)` is set, the scroll amount of the wheel is the smaller of the set value and `Scroll amount` (fixed at the default of `3`) × `unit increment(scrollPane.getVerticalScrollBar().getUnitIncrement(...))`
+        - However, if the value set with `scrollPane.getVerticalScrollBar().setBlockIncrement(...)` is smaller than `scrollPane.getVerticalScrollBar().getUnitIncrement(...)`, the `UnitIncrement` itself is the scroll amount of the wheel
+        - Therefore, for example, to make the wheel scroll a normal `JList` with vertically arranged items `1` row at a time, the same as clicking an arrow button of the scroll bar, `scrollPane.getVerticalScrollBar().setBlockIncrement(0)` can also be used
+        - This does not apply when the view is already scrolled close to the upper or lower limit and there is no room left (it does not scroll beyond the limit)
+    - %%Overriding `Scrollable#getScrollableUnitIncrement(...)` and so on does not seem to affect wheel scrolling (perhaps it is for the cursor keys)%%
+    - If `JScrollBar#getClientProperty("JScrollBar.fastWheelScrolling")` is `true` (default) and the `View` implements `Scrollable`, as `JList` does, `Scrollable#getScrollableUnitIncrement(...)` and `Scrollable#getScrollableBlockIncrement(...)` are used
+        - For details, see `BasicScrollPaneUI.Handler`
+    - If the mouse properties are set to scroll "`1` screen at a time", `e.getScrollType()` changes from `WHEEL_UNIT_SCROLL` to `WHEEL_BLOCK_SCROLL`, and `BasicScrollBarUI.scrollByBlock(...)` is used instead of the above `3` lines × scroll amount (`BasicScrollBarUI.scrollByUnits(...)`)
+}}
 
 #code{{
 import java.awt.*;
@@ -162,9 +188,9 @@ public class WheelScrollTest {
 //               Rectangle newFirstRect = getCellBounds(newFirst, newFirst);
 //               Rectangle firstRect = getCellBounds(first, first);
 //               if ((newFirstRect != null) && (firstRect != null)) {
-//                 while ( (newFirstRect.y + visibleRect.height <
+//                 while ((newFirstRect.y + visibleRect.height <
 //                      firstRect.y + firstRect.height) &&
-//                     (newFirstRect.y < firstRect.y) ) {
+//                     (newFirstRect.y < firstRect.y)) {
 //                   newFirst++;
 //                   newFirstRect = getCellBounds(newFirst, newFirst);
 //                 }

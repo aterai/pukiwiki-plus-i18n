@@ -2,50 +2,74 @@
 category: swing
 folder: SwapInternalFramesWithTabs
 title: JDesktopPane内のJInternalFrameをJTabbedPaneのタブと入れ替える
+title-en: Swap JInternalFrames in JDesktopPane with tabs in JTabbedPane
 tags: [JDesktopPane, JInternalFrame, JTabbedPane, CardLayout]
 author: aterai
 pubdate: 2015-04-13T00:00:05+09:00
 description: JDesktopPaneとJTabbedPaneをCardLayoutで切り替えるとき、その内部のJInternalFrameとタブもすべて入れ替えます。
+summary-ja: JDesktopPaneとJTabbedPaneをCardLayoutで切り替えるとき、その内部のJInternalFrameとタブもすべて入れ替えます。
+summary-en: When switching between JDesktopPane and JTabbedPane using CardLayout, all of the JInternalFrames and tabs within them are also swapped.
 image: https://lh4.googleusercontent.com/-mNR8hjjt8Ao/VSp_fRS8WZI/AAAAAAAAN2Y/rTsBE6-6Ekg/s800/SwapInternalFramesWithTabs.png
 ---
 * Summary [#summary]
 `JDesktopPane`と`JTabbedPane`を`CardLayout`で切り替えるとき、その内部の`JInternalFrame`とタブもすべて入れ替えます。
 
+#en{{
+When switching between `JDesktopPane` and `JTabbedPane` using `CardLayout`, all of the `JInternalFrame`s and tabs within them are also swapped.
+}}
+
 #download(https://lh4.googleusercontent.com/-mNR8hjjt8Ao/VSp_fRS8WZI/AAAAAAAAN2Y/rTsBE6-6Ekg/s800/SwapInternalFramesWithTabs.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-Action swapAction = new AbstractAction("JDesktopPane <-> JTabbedPane") {
-  @Override public void actionPerformed(ActionEvent e) {
-    if (((AbstractButton) e.getSource()).isSelected()) {
-      Arrays.stream(desktopPane.getAllFrames())
-        .sorted(Comparator.comparing(JInternalFrame::getTitle))
-        .forEach(f -> tabbedPane.addTab(f.getTitle(), f.getFrameIcon(), f.getContentPane()));
+private void moveFramesToTabs() {
+  // Compare the length first so that "Document #10" comes after "Document #9"
+  Comparator<String> titleOrder = Comparator.comparingInt(String::length)
+      .thenComparing(Comparator.naturalOrder());
+  Stream.of(desktopPane.getAllFrames())
+      .sorted(Comparator.comparing(JInternalFrame::getTitle, titleOrder))
+      .forEach(f -> tabbedPane.addTab(f.getTitle(), f.getFrameIcon(), f.getContentPane()));
+  Optional.ofNullable(desktopPane.getSelectedFrame())
+      .ifPresent(f -> tabbedPane.setSelectedIndex(tabbedPane.indexOfTab(f.getTitle())));
+  cardLayout.show(panel, tabbedPane.getClass().getName());
+}
 
-      JInternalFrame sf = desktopPane.getSelectedFrame();
-      if (Objects.nonNull(sf)) {
-        tabbedPane.setSelectedIndex(tabbedPane.indexOfTab(sf.getTitle()));
-      }
-      cardLayout.show(panel, tabbedPane.getClass().getName());
-    } else {
-      Arrays.stream(desktopPane.getAllFrames())
-        .forEach(f -> f.setContentPane(
-          (Container) tabbedPane.getComponentAt(tabbedPane.indexOfTab(f.getTitle()))));
-      cardLayout.show(panel, desktopPane.getClass().getName());
-    }
-  }
-};
+private void moveTabsToFrames() {
+  // Moving a component to another parent also removes its tab from the JTabbedPane
+  Stream.of(desktopPane.getAllFrames()).forEach(f -> {
+    int i = tabbedPane.indexOfTab(f.getTitle());
+    f.setContentPane((Container) tabbedPane.getComponentAt(i));
+  });
+  cardLayout.show(panel, desktopPane.getClass().getName());
+}
 }}
 
 * Description [#description]
 - `JInternalFrame`を`JTabbedPane`のタブに変換する
--- `JDesktopPane#getAllFrames()`で取得した順番は`JInternalFrame`がアイコン化されているなどの状態で変化するので、タイトルでソートしてから`JTabbedPane`に追加
+-- `JDesktopPane#getAllFrames()`で取得した順番は`JInternalFrame`の選択やアイコン化などの状態で変化するので、タイトルでソートしてから`JTabbedPane`に追加
+--- 単純な文字列比較では`Document #10`が`Document #9`より前になるので、タイトルの文字列長で比較してから辞書順で比較する
 -- `JInternalFrame`自体はそのままで`ContentPane`のみタブコンポーネントに変換する
 -- 選択状態の`JInternalFrame`を`JDesktopPane#getSelectedFrame()`メソッドで検索し、変換先のタブも選択状態になるよう`JTabbedPane#setSelectedIndex(...)`メソッドで設定する
 - `JTabbedPane`のタブを`JInternalFrame`に変換する
 -- `JDesktopPane`には、位置やサイズ、アイコン化状態などを保存した状態で`JInternalFrame`が残っている
 --- `JTabbedPane`側ではタブの削除を許可していない
 -- `JInternalFrame`のタイトルと同じタブのインデックスを`JTabbedPane#indexOfTab(String)`メソッドで検索し、そのコンポーネントを`ContentPane`として`JInternalFrame`に戻す
+--- コンポーネントを別の親に追加すると元の`JTabbedPane`から自動的に削除されるので、`JTabbedPane#removeAll()`などでタブを削除する必要はない
+- `JTabbedPane`表示中に`add`ボタンで追加した場合は、`JInternalFrame`を`JDesktopPane`に追加し、そのコンテンツはタブとして`JTabbedPane`に追加する
+
+#en{{
+- Converting `JInternalFrame`s to tabs in `JTabbedPane`
+    - The order obtained by `JDesktopPane#getAllFrames()` changes depending on the state of the `JInternalFrame`s, such as selection or iconification, so the frames are sorted by title before being added to the `JTabbedPane`
+        - A simple string comparison would put `Document #10` before `Document #9`, so the titles are compared by length first and then in lexicographical order
+    - The `JInternalFrame` itself is kept as it is, and only its `ContentPane` is converted into a tab component
+    - The selected `JInternalFrame` is obtained with the `JDesktopPane#getSelectedFrame()` method, and the corresponding tab is also selected with the `JTabbedPane#setSelectedIndex(...)` method
+- Converting tabs in `JTabbedPane` to `JInternalFrame`s
+    - The `JInternalFrame`s remain in the `JDesktopPane` with their location, size, iconified state, etc. preserved
+        - Closing tabs is not allowed in the `JTabbedPane`
+    - The index of the tab with the same title as the `JInternalFrame` is searched with the `JTabbedPane#indexOfTab(String)` method, and its component is returned to the `JInternalFrame` as the `ContentPane`
+        - Adding a component to another parent automatically removes it from the original `JTabbedPane`, so there is no need to remove the tabs with `JTabbedPane#removeAll()` or similar
+- When the `add` button is clicked while the `JTabbedPane` is displayed, a `JInternalFrame` is added to the `JDesktopPane` and its content is added to the `JTabbedPane` as a tab
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JDesktopPane.html#getSelectedFrame-- JDesktopPane#getSelectedFrame() (Java Platform SE 8)]

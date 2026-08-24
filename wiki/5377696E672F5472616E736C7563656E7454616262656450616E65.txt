@@ -2,14 +2,21 @@
 category: swing
 folder: TranslucentTabbedPane
 title: JTabbedPaneのタブなどを半透明にする
+title-en: Make JTabbedPane tabs semi-transparent
 tags: [JTabbedPane, UIManager, LookAndFeel]
 author: aterai
 pubdate: 2016-03-14T00:04:15+09:00
 description: JTabbedPaneのタブ、タブエリア、コンテンツエリアなどを半透明に設定します。
+summary-ja: JTabbedPaneのタブ、タブエリア、コンテンツエリアなどを半透明に設定します。
+summary-en: Set semi-transparent colors for the tabs, tab area, content area, and so on of a JTabbedPane.
 image: https://lh3.googleusercontent.com/-GLtzHl48JaY/VuWAq1hSxSI/AAAAAAAAOQk/HbrQluUnNH8_5fTM2gOIHhcoJMU21hmEgCCo/s800-Ic42/TranslucentTabbedPane.png
 ---
 * Summary [#summary]
 `JTabbedPane`のタブ、タブエリア、コンテンツエリアなどを半透明に設定します。
+
+#en{{
+Set semi-transparent colors for the tabs, tab area, content area, and so on of a `JTabbedPane`.
+}}
 
 #download(https://lh3.googleusercontent.com/-GLtzHl48JaY/VuWAq1hSxSI/AAAAAAAAOQk/HbrQluUnNH8_5fTM2gOIHhcoJMU21hmEgCCo/s800-Ic42/TranslucentTabbedPane.png)
 
@@ -29,21 +36,36 @@ UIManager.put("TabbedPane.focus", fgc);
 UIManager.put("TabbedPane.contentAreaColor", fgc);
 UIManager.put("TabbedPane.selected", fgc);
 UIManager.put("TabbedPane.selectHighlight", fgc);
-// UIManager.put("TabbedPane.borderHighlightColor", fgc);
-// Maybe typo but defined in MetalTabbedPaneUI
+// UIManager.put("TabbedPane.borderHighlightColor", fgc); // does not work
+// "TabbedPane.borderHightlightColor" is probably a typo,
+// but it is the key actually used by MetalTabbedPaneUI
 UIManager.put("TabbedPane.borderHightlightColor", fgc);
 }}
 
 * Description [#description]
 - `UIManager.put(...)`を使用して、`JTabbedPane`のタブやコンテンツ領域などに半透明の色を設定
 - `Swing`のコンポーネントは背景色が半透明かどうかを判断して再描画しているわけではないため、例えばマウスカーソルの下の領域を再描画するイベントなどで背景色が重複上書きされて残像が残ったり、次第に色が濃くなる現象などが発生する
--- 半透明色で全体を再描画するように`JPanel#paintComponent(...)`をオーバーライドしたコンポーネントを挟んで回避する必要がある
+-- 半透明色で全体を再描画するように`JPanel#paintComponent(...)`をオーバーライドした非不透明のコンポーネントを挟んで回避する必要がある
+-- このサンプルでは`Tab 3`のみこの回避方法を適用し、`Tab 1`、`Tab 2`は半透明背景色の`JPanel`をそのまま配置している
 -- [https://tips4java.wordpress.com/2009/05/31/backgrounds-with-transparency/ Backgrounds With Transparency « Java Tips Weblog]
 -- [[JFrameの透明化と再描画>Swing/TranslucentFrameRepaint]]
 - `UIManager.put(...)`で半透明になるかどうかは`LookAndFeel`に依存する
 -- `NimbusLookAndFeel`ではタブなどが半透明にならない
 -- `Classic`ではない`WindowsLookAndFeel`では半透明にならない
 - `TabbedPane.borderHightlightColor`は`TabbedPane.borderHighlightColor`の書き間違いだと思うが、`MetalTabbedPaneUI`では`TabbedPane.borderHightlightColor`が定義されている
+
+#en{{
+- Use `UIManager.put(...)` to set semi-transparent colors for the tabs, the content area, and other parts of the `JTabbedPane`
+- Swing components do not repaint differently depending on whether their background color is translucent, so, for example, when the area under the mouse cursor is repainted, the background color is painted over itself repeatedly, leaving afterimages or gradually becoming darker
+    - To avoid this, wrap the component in a non-opaque component whose `JPanel#paintComponent(...)` is overridden to fill the entire area with the translucent color
+    - In this example, this workaround is applied only to `Tab 3`; `Tab 1` and `Tab 2` contain `JPanel`s with translucent background colors as they are
+    - [https://tips4java.wordpress.com/2009/05/31/backgrounds-with-transparency/ Backgrounds With Transparency « Java Tips Weblog]
+    - [[JFrameの透明化と再描画>Swing/TranslucentFrameRepaint]]
+- Whether `UIManager.put(...)` makes the parts translucent depends on the `LookAndFeel`
+    - With `NimbusLookAndFeel`, the tabs and other parts do not become translucent
+    - With the non-Classic `WindowsLookAndFeel`, they do not become translucent
+- `TabbedPane.borderHightlightColor` appears to be a misspelling of `TabbedPane.borderHighlightColor`, but `MetalTabbedPaneUI` actually uses `TabbedPane.borderHightlightColor`
+}}
 
 * Reference [#reference]
 - [https://tips4java.wordpress.com/2009/05/31/backgrounds-with-transparency/ Backgrounds With Transparency « Java Tips Weblog]

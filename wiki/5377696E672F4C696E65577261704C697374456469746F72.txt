@@ -2,14 +2,21 @@
 category: swing
 folder: LineWrapListEditor
 title: JTextAreaとJFrameで幅固定、文字列の折り返し、親枠外まで高さ拡大可能なセルエディタを作成する
+title-en: Create a cell editor with JTextArea and JFrame that has a fixed width, wraps text, and can expand its height beyond the parent frame
 tags: [JTextArea, JFrame, JPopupMenu, JList]
 author: aterai
 pubdate: 2021-02-15T00:28:50+09:00
 description: JTextAreaを幅固定、文字列の長さに応じた折り返しで高さ伸縮可能に設定し、これをJFrameに配置して親枠外でも表示可能なJListセルラベルエディタとして使用します。
+summary-ja: JTextAreaを幅固定、文字列の長さに応じた折り返しで高さ伸縮可能に設定し、これをJFrameに配置して親枠外でも表示可能なJListセルラベルエディタとして使用します。
+summary-en: Configures a JTextArea with a fixed width and a height that grows and shrinks as the text wraps, then places it in a JFrame and uses it as a JList cell label editor that can also be displayed outside the parent frame.
 image: https://drive.google.com/uc?id=1sEuzsyqu2Jzz8PXleIVr44WlUGdeul_8
 ---
 * Summary [#summary]
 `JTextArea`を幅固定、文字列の長さに応じた折り返しで高さ伸縮可能に設定し、これを`JFrame`に配置して親枠外でも表示可能な`JList`セルラベルエディタとして使用します。
+
+#en{{
+Configures a `JTextArea` with a fixed width and a height that grows and shrinks as the text wraps, then places it in a `JFrame` and uses it as a `JList` cell label editor that can also be displayed outside the parent frame.
+}}
 
 #download(https://drive.google.com/uc?id=1sEuzsyqu2Jzz8PXleIVr44WlUGdeul_8)
 
@@ -25,10 +32,11 @@ window.setUndecorated(true);
 window.setAlwaysOnTop(true);
 window.addWindowListener(new WindowAdapter() {
   @Override public void windowDeactivated(WindowEvent e) {
-    if (editor.isEditable()) {
-      renameTitle.actionPerformed(
-          new ActionEvent(editor, ActionEvent.ACTION_PERFORMED, ""));
+    if (editingIndex >= 0) {
+      ActionEvent ae = new ActionEvent(editor, ActionEvent.ACTION_PERFORMED, "");
+      renameTitle.actionPerformed(ae);
     }
+    editingIndex = -1;
   }
 });
 window.add(editor);
@@ -37,18 +45,16 @@ editor.setLineWrap(true);
 editor.setFont(UIManager.getFont("TextField.font"));
 editor.setComponentPopupMenu(new TextComponentPopupMenu());
 editor.getDocument().addDocumentListener(new DocumentListener() {
-  private int prev = -1;
+  private int prevHeight = -1;
+
   private void update() {
     EventQueue.invokeLater(() -> {
       int h = editor.getPreferredSize().height;
-      if (prev != h) {
-        Rectangle rect = editor.getBounds();
-        rect.height = h;
-        editor.setBounds(rect);
+      if (prevHeight != h) {
+        prevHeight = h;
         window.pack(); // popup.pack();
         editor.requestFocusInWindow();
       }
-      prev = h;
     });
   }
 
@@ -82,17 +88,50 @@ editor.getDocument().addDocumentListener(new DocumentListener() {
 -- 親`JFrame`外にエディタを配置可能
 -- エディタの折り返しが変化すると`JPopupMenu#pack()`を使用して`JPopupMenu`のサイズを`JTextArea`と同じになるよう更新
 --- `JPopupMenu#pack()`を実行すると子の`JTextArea`からフォーカスが移動してしまうので`JTextArea#requestFocusInWindow()`で再設定する必要がある
---- 親`JFrame`外に表示さている場合(`HeavyWeightWindow`(`JWindow`)に配置されている場合)一瞬親`JFrame`タイトルバーの描画などが乱れる
+--- 親`JFrame`外に表示されている場合(`HeavyWeightWindow`(`JWindow`)に配置されている場合)一瞬親`JFrame`タイトルバーの描画などが乱れる
 -- `JPopupMenu`に`PopupMenuListener`を追加してエディタでの編集のコミットを実行
 -- `JPopupMenu`内の`JTextArea`から`JPopupMenu`を開くことができない
 - `JFrame` + `JTextArea`
 -- `JFrame#setUndecorated(true)`と`JFrame#setAlwaysOnTop(true)`を設定した`JFrame`を`JPopupMenu`の代わりに使用
---- %%`JFrame`ではなく`JWindow`を使用すると子コンポーネントがフォーカスが取得できない%% [[JWindow内にフォーカス可能なコンポーネントを配置する>Swing/JWindowFocus]]のように所有フレームを表示中の`JFrame`を指定して`JWindow`を作成すれば子コンポーネントがフォーカス取得可能になる
+--- %%`JFrame`ではなく`JWindow`を使用すると子コンポーネントがフォーカスを取得できない%% [[JWindow内にフォーカス可能なコンポーネントを配置する>Swing/JWindowFocus]]のように所有フレームを表示中の`JFrame`を指定して`JWindow`を作成すれば子コンポーネントがフォーカス取得可能になる
 --- 親`JFrame`がアクティブ`Window`でなくなるためグローバルフォーカスが外れる
 -- `JFrame`内の`JTextArea`から`JPopupMenu`を開くことが可能になる
+-- エディタの折り返し行数が変化するたびに`DocumentListener`から`JFrame#pack()`を実行してエディタのサイズを更新
+--- 編集開始時に`JTextArea#setBounds(...)`でセル幅に固定しているため、`JFrame#pack()`で変化するのは高さのみ
 -- `JFrame`に`WindowListener`を追加してエディタでの編集のコミットを実行
 --- 編集キャンセルの場合はコミットせずに`JFrame`を非表示にするよう注意が必要
 -- `JFrame`のタイトルバーをクリックしても編集終了できない
+
+#en{{
+- `GlassPane` + `JTextField`
+    - `JTextField#setHorizontalAlignment(SwingConstants.CENTER)` can be set to center the text
+    - Since a `JTextField` is used, the editor is limited to a single line
+    - See also: [Edit the text of a JLabel placed in a JList cell](ListEditor.html)
+- `GlassPane` + `JTextArea`
+    - Setting `JTextArea#setLineWrap(true)` keeps the width fixed and lets the editor grow and shrink vertically according to the length of the text
+        - When the wrapping of the `JTextArea` changes, the height of its preferred size is updated
+    - Since a `JTextArea` is used, the text cannot be centered
+        - A `JTextPane` with a center alignment attribute in its paragraph style and a modified wrapping setting can be used instead
+        - Moved to [Create a list cell editor with centered and wrapped lines using JTextPane](CenteredMultiRowCellEditor.html)
+    - As the number of lines grows, the editor is clipped once it extends outside the parent `JFrame`
+- `JPopupMenu` + `JTextArea`
+    - The editor can be placed outside the parent `JFrame`
+    - When the wrapping of the editor changes, `JPopupMenu#pack()` updates the size of the `JPopupMenu` to match the `JTextArea`
+        - `JPopupMenu#pack()` moves the focus away from the child `JTextArea`, so it must be restored with `JTextArea#requestFocusInWindow()`
+        - While it is displayed outside the parent `JFrame` (that is, placed in a `HeavyWeightWindow` (`JWindow`)), the title bar of the parent `JFrame` briefly flickers
+    - A `PopupMenuListener` is added to the `JPopupMenu` to commit the edit made in the editor
+    - A `JPopupMenu` cannot be opened from a `JTextArea` inside a `JPopupMenu`
+- `JFrame` + `JTextArea`
+    - A `JFrame` configured with `JFrame#setUndecorated(true)` and `JFrame#setAlwaysOnTop(true)` is used instead of a `JPopupMenu`
+        - A `JWindow` also works if it is created with the visible `JFrame` as its owner, as in [Place a focusable component in a JWindow](JWindowFocus.html), so that its child components can gain the focus
+        - The parent `JFrame` is no longer the active `Window`, so it loses the global focus
+    - A `JPopupMenu` can be opened from the `JTextArea` inside the `JFrame`
+    - Every time the number of wrapped lines changes, a `DocumentListener` calls `JFrame#pack()` to update the size of the editor
+        - The width is fixed to the cell width with `JTextArea#setBounds(...)` when editing starts, so `JFrame#pack()` only changes the height
+    - A `WindowListener` is added to the `JFrame` to commit the edit made in the editor
+        - Note that when the edit is canceled, the `JFrame` must be hidden without committing
+    - Clicking the title bar of the parent `JFrame` does not finish the editing
+}}
 
 * Reference [#reference]
 - [[JListのセルに配置したJLabelのテキストを編集する>Swing/ListEditor]]

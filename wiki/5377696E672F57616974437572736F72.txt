@@ -2,14 +2,21 @@
 category: swing
 folder: WaitCursor
 title: Cursorを砂時計に変更
+title-en: Change the Cursor to an hourglass
 tags: [Cursor, GlassPane, FocusTraversalPolicy, SwingWorker]
 author: aterai
 pubdate: 2004-06-07T13:57:16+09:00
 description: バックグラウンドで処理が実行されている間は、Cursorに砂時計が設定されたGlassPaneを有効にします。
+summary-ja: バックグラウンドで処理が実行されている間は、Cursorに砂時計が設定されたGlassPaneを有効にします。
+summary-en: Enables a GlassPane with an hourglass Cursor while a task is running in the background.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTWfYWDbsI/AAAAAAAAApU/rldJwQuVm-8/s800/WaitCursor.png
 ---
 * Summary [#summary]
 バックグラウンドで処理が実行されている間は、`Cursor`に砂時計が設定された`GlassPane`を有効にします。
+
+#en{{
+Enables a `GlassPane` with an hourglass `Cursor` while a task is running in the background.
+}}
 
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTWfYWDbsI/AAAAAAAAApU/rldJwQuVm-8/s800/WaitCursor.png)
 
@@ -68,6 +75,18 @@ KBD{Tab}キーなどによるフォーカス移動を禁止する場合は、`Gl
 
 - どのコンポーネントにもフォーカス移動できない`FocusTraversalPolicy`を設定する
 
+#en{{
+In the example above, a `GlassPane` with an hourglass cursor, a mouse listener that does nothing, and so on is added to the frame with the `JFrame#setGlassPane()` method.
+
+After the start button is clicked and while the task is running, this `GlassPane` is enabled and intercepts all events such as mouse input, key input, and focus movement, so the components in the frame become inaccessible.
+
+For this reason, even when the mouse pointer is moved over the `JTextField` with `setEnabled(true)` in the example, the cursor stays an hourglass during the task.
+
+To disable focus movement with the KBD{Tab} key and so on, configure the `GlassPane` as follows.
+
+- Set a `FocusTraversalPolicy` that does not allow the focus to move to any component
+}}
+
 #code{{
 setFocusTraversalPolicy(new DefaultFocusTraversalPolicy() {
   @Override public boolean accept(Component c) {
@@ -79,6 +98,11 @@ setFocusTraversalPolicy(new DefaultFocusTraversalPolicy() {
 - または、`TraversalKeys`を空にする
 -- 参考: [https://community.oracle.com/thread/1375257 Swing - How to display "Loading data..." to the user]
 
+#en{{
+- Alternatively, make the `TraversalKeys` empty
+    - Reference: [https://community.oracle.com/thread/1375257 Swing - How to display "Loading data..." to the user]
+}}
+
 #code{{
 Set<AWTKeyStroke> s = Collections.emptySet();
 setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, s);
@@ -87,6 +111,10 @@ setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, s);
 
 ----
 `Mnemonic`なども禁止したい場合は、以下のような`GlassPane`を使用する方法があります(参考: [http://weblogs.java.net/blog/alexfromsun/archive/2008/01/ Disabling Swing Containers, the final solution?])。
+
+#en{{
+To also disable `Mnemonic`s and so on, the following `GlassPane` can be used (reference: [http://weblogs.java.net/blog/alexfromsun/archive/2008/01/ Disabling Swing Containers, the final solution?]).
+}}
 
 #code{{
 class LockingGlassPane extends JComponent {
@@ -124,6 +152,14 @@ class LockingGlassPane extends JComponent {
 ----
 - `JDK 1.7.0`の場合、`JLayer`を使用して特定のコンポーネントだけ入力不可、かつカーソルを砂時計に変更するなどの設定が可能になった
 -- [[JLayerで指定したコンポーネントへの入力を禁止>Swing/DisableInputLayer]] に移動
+
+#en{{
+- In `JDK 1.6.0`, another way is to add a key listener that disables key input, as in [https://tips4java.wordpress.com/2008/11/07/disabled-glass-pane/ Disabled Glass Pane « Java Tips Weblog]
+    - With this method, in `JDK 1.5.0` and others, pressing the KBD{Alt} key may move the focus to the menu bar in `WindowsLookAndFeel`
+
+- In `JDK 1.7.0`, `JLayer` can be used to disable input only for specific components and change the cursor to an hourglass
+    - Moved to [[JLayerで指定したコンポーネントへの入力を禁止>Swing/DisableInputLayer]]
+}}
 
 * Reference [#reference]
 - [https://community.oracle.com/thread/1375257 Swing - How to display "Loading data..." to the user]

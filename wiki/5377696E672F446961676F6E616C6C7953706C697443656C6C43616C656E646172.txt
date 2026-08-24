@@ -2,10 +2,13 @@
 category: swing
 folder: DiagonallySplitCellCalendar
 title: JTableのセルを斜めに分割する
+title-en: Divide a JTable cell diagonally
 tags: [JTable, JLayer, JLabel, Calendar]
 author: aterai
 pubdate: 2020-06-01T03:09:34+09:00
 description: JTableのセルレンダラーにJLayerで直線を描画して斜め分断セルを表示します。
+summary-ja: JTableのセルレンダラーにJLayerで直線を描画して斜め分断セルを表示します。
+summary-en: Draw a diagonal line on a JTable cell renderer with a JLayer to display a cell divided into two dates.
 image: https://drive.google.com/uc?id=19GKh0Ts86Zd4J0mjJTp1pmNkOnrcURBy
 hreflang:
     href: https://java-swing-tips.blogspot.com/2020/06/create-month-calendar-with-diagonally.html
@@ -14,49 +17,72 @@ hreflang:
 * Summary [#summary]
 `JTable`のセルレンダラーに`JLayer`で直線を描画して斜め分断セルを表示します。
 
+#en{{
+Draw a diagonal line on a `JTable` cell renderer with a `JLayer` to display a cell divided into two dates.
+}}
+
 #download(https://drive.google.com/uc?id=19GKh0Ts86Zd4J0mjJTp1pmNkOnrcURBy)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private class CalendarTableRenderer extends DefaultTableCellRenderer {
-  private final JPanel p = new JPanel();
+private final class CalendarTableRenderer extends DefaultTableCellRenderer {
+  private final Border cellBorder = BorderFactory.createEmptyBorder(1, 1, 1, 1);
+  private final JLabel sub = new JLabel();
+  private final JPanel panel = new JPanel(new BorderLayout());
+  private final JLayer<JPanel> layer =
+      new JLayer<>(panel, new DiagonallySplitCellLayerUI());
+
+  private CalendarTableRenderer() {
+    super();
+    sub.setBorder(cellBorder);
+    sub.setOpaque(false);
+    sub.setVerticalAlignment(BOTTOM);
+    sub.setHorizontalAlignment(RIGHT);
+  }
 
   @Override public Component getTableCellRendererComponent(
         JTable table, Object value, boolean selected, boolean focused,
         int row, int column) {
-    JLabel c = (JLabel) super.getTableCellRendererComponent(
+    Component c = super.getTableCellRendererComponent(
         table, value, selected, focused, row, column);
-    if (value instanceof LocalDate) {
+    if (value instanceof LocalDate && c instanceof JLabel) {
       LocalDate d = (LocalDate) value;
-      c.setText(Objects.toString(d.getDayOfMonth()));
-      c.setVerticalAlignment(SwingConstants.TOP);
-      c.setHorizontalAlignment(SwingConstants.LEFT);
-      updateCellWeekColor(d, c, c);
-
-      LocalDate nextWeekDay = d.plusDays(7);
-      boolean isLastRow = row == table.getModel().getRowCount() - 1;
-      if (isLastRow &&
-          YearMonth.from(nextWeekDay).equals(YearMonth.from(getCurrentLocalDate()))) {
-        JLabel sub = new JLabel(Objects.toString(nextWeekDay.getDayOfMonth()));
-        sub.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
-        sub.setOpaque(false);
-        sub.setVerticalAlignment(SwingConstants.BOTTOM);
-        sub.setHorizontalAlignment(SwingConstants.RIGHT);
-
-        p.removeAll();
-        p.setLayout(new BorderLayout());
-        p.add(sub, BorderLayout.SOUTH);
-        p.add(c, BorderLayout.NORTH);
-        p.setBorder(c.getBorder());
-        c.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
-
-        updateCellWeekColor(d, sub, p);
-        return new JLayer<>(p, new DiagonallySplitCellLayerUI());
+      JLabel l = (JLabel) c;
+      l.setText(Integer.toString(d.getDayOfMonth()));
+      l.setVerticalAlignment(TOP);
+      l.setHorizontalAlignment(LEFT);
+      updateCellColors(d, table, l, l);
+      TableModel model = table.getModel();
+      LocalDate nextWeekDay = d.plusDays(model.getColumnCount()); // plus 7 days
+      boolean isLastRow = row == model.getRowCount() - 1;
+      if (isLastRow && isCurrentMonth(nextWeekDay)) {
+        sub.setText(Integer.toString(nextWeekDay.getDayOfMonth()));
+        sub.setFont(l.getFont());
+        // Move the focus/no-focus border of the label to the panel
+        panel.setBorder(l.getBorder());
+        l.setBorder(cellBorder);
+        // The label may have been re-parented to the CellRendererPane
+        panel.removeAll();
+        panel.add(l, BorderLayout.NORTH);
+        panel.add(sub, BorderLayout.SOUTH);
+        updateCellColors(nextWeekDay, table, sub, panel);
+        c = layer;
       }
     }
     return c;
   }
+
+  private boolean isCurrentMonth(LocalDate d) {
+    return YearMonth.from(d).equals(YearMonth.from(getCurrentLocalDate()));
+  }
+
+  private void updateCellColors(
+        LocalDate d, JTable table, Component fgc, Component bgc) {
+    fgc.setForeground(isCurrentMonth(d) ? table.getForeground() : Color.GRAY);
+    bgc.setBackground(getDayOfWeekColor(table, d.getDayOfWeek()));
+  }
   // ...
+}
 }}
 
 * Description [#description]
@@ -64,7 +90,21 @@ private class CalendarTableRenderer extends DefaultTableCellRenderer {
 
 - `DefaultTableModel#getRowCount()`が常に`5`を返すようオーバーライドして月カレンダーが`5`週分のみ表示するよう設定
 - `5`週目(`row==4`)を表示するセルレンダラーで対象日の`7`日後が今月の場合、`BorderLayout`を設定した`JPanel`に対象日用の`JLabel`を`BorderLayout.NORTH`、`7`日後の日付を表示するための別`JLabel`を`BorderLayout.SOUTH`で追加
+-- `DefaultTableCellRenderer`自身(`JLabel`)は通常セルの描画時に`CellRendererPane`の子コンポーネントに移動されるので、斜め分割セルの描画時は`JPanel#removeAll()`後に再度`JPanel`に追加する必要がある
+-- `DefaultTableCellRenderer`に設定されたフォーカス用の`Border`は`JPanel`に移動し、`JLabel`には余白のみの`EmptyBorder`を設定
+-- `7`日後の日付を表示する`JLabel`、`JPanel`、`JLayer`は毎回生成せずセルレンダラーのフィールドとして使い回す
 - この`JPanel`に斜め線を表示する`JLayer`を作成してセルレンダラーとして使用
+
+#en{{
+In the example above, the days that fall in the 6th week of the month calendar are displayed together with the same day of the week in the previous 5th week by dividing the cell diagonally.
+
+- Override `DefaultTableModel#getRowCount()` to always return `5` so that the month calendar displays only `5` weeks
+- In the cell renderer for the 5th week (`row==4`), if the date `7` days after the target date is in the current month, add the `JLabel` for the target date to a `JPanel` with a `BorderLayout` at `BorderLayout.NORTH`, and another `JLabel` for the date `7` days later at `BorderLayout.SOUTH`
+    - Since the `DefaultTableCellRenderer` itself (a `JLabel`) is moved to the `CellRendererPane` when painting normal cells, it must be re-added to the `JPanel` after `JPanel#removeAll()` when painting a diagonally divided cell
+    - The focus `Border` set on the `DefaultTableCellRenderer` is moved to the `JPanel`, and the `JLabel` is given an `EmptyBorder` for padding only
+    - The `JLabel` for the date `7` days later, the `JPanel` and the `JLayer` are reused as fields of the cell renderer instead of being created each time
+- Create a `JLayer` that draws a diagonal line on this `JPanel` and use it as the cell renderer
+}}
 
 #code{{
 class DiagonallySplitCellLayerUI extends LayerUI<JPanel> {

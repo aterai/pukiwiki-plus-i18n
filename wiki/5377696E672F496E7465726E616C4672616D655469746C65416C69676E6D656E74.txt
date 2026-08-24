@@ -2,14 +2,21 @@
 category: swing
 folder: InternalFrameTitleAlignment
 title: JInternalFrameのタイトルを左寄せに変更する
+title-en: Left-align the title of a JInternalFrame
 tags: [JInternalFrame, NimbusLookAndFeel, LookAndFeel]
 author: aterai
 pubdate: 2018-01-08T21:07:11+09:00
 description: NimbusLookAndFeelを使用するJInternalFrameのタイトルを左寄せに変更します。
+summary-ja: NimbusLookAndFeelを使用するJInternalFrameのタイトルを左寄せに変更します。
+summary-en: Left-align the title of a JInternalFrame that uses NimbusLookAndFeel.
 image: https://drive.google.com/uc?id=1pc7-91VPZY42IsKoQuMfcpg0I90siJvvlQ
 ---
 * Summary [#summary]
 `NimbusLookAndFeel`を使用する`JInternalFrame`のタイトルを左寄せに変更します。
+
+#en{{
+Left-align the title of a `JInternalFrame` that uses `NimbusLookAndFeel`.
+}}
 
 #download(https://drive.google.com/uc?id=1pc7-91VPZY42IsKoQuMfcpg0I90siJvvlQ)
 
@@ -31,6 +38,20 @@ def.put("InternalFrame:InternalFrameTitlePane.titleAlignment", "LEADING");
 - 個別の`JInternalFrame`でタイトルの字揃えを変更する場合は、以下のように`JInternalFrame#getUI()`で取得した`BasicInternalFrameUI`から`getNorthPane()`でタイトルバーを取得し`putClientProperty("Nimbus.Overrides", ...)`で上書きする
 - `JInternalFrame#putClientProperty(...)`は効果がない
 - この方法でもすべての`JInternalFrame`のタイトル字揃えが変更されてしまう場合がある？
+
+#en{{
+In the example above, the title alignment of a `JInternalFrame` that uses `NimbusLookAndFeel` is changed by changing the value of the `InternalFrame:InternalFrameTitlePane.titleAlignment` key in `UIDefaults`.
+
+- The default is `CENTER`
+- `TRAILING` right-aligns the title
+- This is effective only in `SynthLookAndFeel` and its derivatives
+- If `JInternalFrame#setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT)` is set, the title alignment is reversed along with the buttons
+    - `NorthPane#setComponentOrientation(...)` has no effect
+- To change the title alignment of an individual `JInternalFrame`, get the title bar with `getNorthPane()` from the `BasicInternalFrameUI` obtained with `JInternalFrame#getUI()`, and override the setting with `putClientProperty("Nimbus.Overrides", ...)` as follows
+- `JInternalFrame#putClientProperty(...)` has no effect
+- Even with this method, the title alignment of every `JInternalFrame` may be changed in some cases
+}}
+
 #code{{
 JInternalFrame frame = new JInternalFrame("title", true, true, true, true);
 BasicInternalFrameUI ui = (BasicInternalFrameUI) frame.getUI();

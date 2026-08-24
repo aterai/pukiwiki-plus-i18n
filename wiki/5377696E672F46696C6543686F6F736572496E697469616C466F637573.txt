@@ -2,14 +2,21 @@
 category: swing
 folder: FileChooserInitialFocus
 title: JFileChooserを開いたときの初期フォーカスを設定する
+title-en: Set the initial focus when a JFileChooser is opened
 tags: [JFileChooser, NimbusLookAndFeel, Focus]
 author: aterai
 pubdate: 2016-10-17T00:34:37+09:00
 description: NimbusLookAndFeelを使用しているJFileChooserを開いた場合、ファイル名表示用のJTextFieldに初期フォーカスを設定します。
+summary-ja: NimbusLookAndFeelを使用しているJFileChooserを開いた場合、ファイル名表示用のJTextFieldに初期フォーカスを設定します。
+summary-en: Sets the initial focus to the JTextField for the file name when a JFileChooser that uses NimbusLookAndFeel is opened.
 image: https://drive.google.com/uc?id=1uW5FnfU0V3Yi9iBBMFV7uoN8M9IA2sskmg
 ---
 * Summary [#summary]
 `NimbusLookAndFeel`を使用している`JFileChooser`を開いた場合、ファイル名表示用の`JTextField`に初期フォーカスを設定します。
+
+#en{{
+Sets the initial focus to the `JTextField` for the file name when a `JFileChooser` that uses `NimbusLookAndFeel` is opened.
+}}
 
 #download(https://drive.google.com/uc?id=1uW5FnfU0V3Yi9iBBMFV7uoN8M9IA2sskmg)
 
@@ -51,6 +58,16 @@ private static Optional<Component> findFileNameTextField(JFileChooser fileChoose
 - `MetalLookAndFeel`や`WindowsLookAndFeel`の場合、初期フォーカスはファイル名表示用の`JTextField`
 -- `SynthLookAndFeel`のバグ？
 - または`PropertyChangeListener`、`AncestorListener`などを使用、`SynthFileChooserUIImpl#doAncestorChanged()`をオーバーライドする方法もある
+
+#en{{
+When `NimbusLookAndFeel` (`SynthLookAndFeel`) is used, the initial focus of an opened `JFileChooser` is on the `JComboBox` for selecting folders. The example above tests changing it to the `JTextField` for the file name.
+
+- Uses `EventQueue.invokeLater(...)` to move the focus after the `JFileChooser` is opened
+- The `JTextField` for the file name cannot be obtained directly from the `JFileChooser`, so the child components must be searched with `Container#getComponents()`
+- In `MetalLookAndFeel` and `WindowsLookAndFeel`, the initial focus is on the `JTextField` for the file name
+    - This may be a bug in `SynthLookAndFeel`
+- Other approaches are to use a `PropertyChangeListener` or an `AncestorListener`, or to override `SynthFileChooserUIImpl#doAncestorChanged()`
+}}
 
 #code{{
 // TEST: PropertyChangeListener

@@ -2,50 +2,101 @@
 category: swing
 folder: DisabledHeader
 title: JTableHeaderのカラムを選択不可にする
+title-en: Make JTableHeader columns unselectable
 tags: [JTable, JTableHeader, TableSorter]
 author: aterai
 pubdate: 2005-07-11T09:12:06+09:00
 description: JTableHeaderのカラムを選択不可にして、ソートなどを禁止します。
+summary-ja: JTableHeaderのカラムを選択不可にして、ソートなどを禁止します。
+summary-en: Makes columns of a JTableHeader unselectable to disable sorting and so on.
 image: https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTK7ZrULPI/AAAAAAAAAWw/fwuY_EwXQsM/s800/DisabledHeader.png
 ---
 * Summary [#summary]
 `JTableHeader`のカラムを選択不可にして、ソートなどを禁止します。
 
+#en{{
+Makes columns of a `JTableHeader` unselectable to disable sorting and so on.
+}}
+
 #download(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTK7ZrULPI/AAAAAAAAAWw/fwuY_EwXQsM/s800/DisabledHeader.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-public class SortButtonRenderer extends JButton implements TableCellRenderer {
-  @Override public Component getTableCellRendererComponent(
-      JTable table, Object value, boolean isSelected,
-      boolean hasFocus, int row, int column) {
-    JButton button = this;
-    if (!isEnabledAt(column)) {
-      button.setText((value == null) ? "" : value.toString());
-      button.getModel().setEnabled(false);
-      return button;
-    }
-    // ...
+class SortButtonRenderer extends JButton implements TableCellRenderer {
+  private final Set<Integer> disabledColumns = new HashSet<>();
+  // ...
+
+  @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+    setText(Objects.toString(value, ""));
+    int modelColumn = table.convertColumnIndexToModel(column);
+    boolean isEnabled = isEnabledAt(modelColumn);
+    setIcon(getSortIcon(isEnabled ? getSortOrder(modelColumn) : NONE));
+    // DefaultButtonModel ignores setPressed(...) and setArmed(...) while disabled,
+    // so the enabled state must be updated first.
+    getModel().setEnabled(isEnabled);
+    boolean isPressed = isEnabled && modelColumn == pressedColumn;
+    getModel().setPressed(isPressed);
+    getModel().setArmed(isPressed);
+    return this;
   }
+
+  public void setEnabledAt(int column, boolean enabled) {
+    if (enabled) {
+      disabledColumns.remove(column);
+    } else {
+      disabledColumns.add(column);
+    }
+    header.repaint();
+  }
+
+  public boolean isEnabledAt(int column) {
+    return !disabledColumns.contains(column);
+  }
+  // ...
 }
 
-private final HashMap dmap = new HashMap();
-public boolean isEnabledAt(int col) {
-  Integer oi = Integer.valueOf(col);
-  if (dmap.containsKey(oi)) {
-    Boolean b = (Boolean) dmap.get(oi);
-    return b.booleanValue();
-  } else {
-    return true;
+class HeaderMouseListener extends MouseAdapter {
+  @Override public void mousePressed(MouseEvent e) {
+    JTableHeader header = (JTableHeader) e.getComponent();
+    JTable table = header.getTable();
+    if (table.isEditing()) {
+      table.getCellEditor().stopCellEditing();
+    }
+    TableCellRenderer renderer = header.getDefaultRenderer();
+    int viewColumn = table.columnAtPoint(e.getPoint());
+    if (viewColumn >= 0 && renderer instanceof SortButtonRenderer) {
+      SortButtonRenderer sbr = (SortButtonRenderer) renderer;
+      int column = table.convertColumnIndexToModel(viewColumn);
+      if (sbr.isEnabledAt(column)) {
+        sbr.setPressedColumn(column);
+        sbr.toggleSortOrder(column);
+        header.repaint();
+        SortableTableModel model = (SortableTableModel) table.getModel();
+        model.sortByColumn(column, sbr.getSortOrder(column) == SortButtonRenderer.ASCENDING);
+      }
+    }
   }
+  // ...
 }
 }}
 
 * Description [#description]
 - `0`列目のカラムヘッダを常に選択不可に設定
-- `3`列目はチェックボックスで選択できるかどうかを切り替え可能に設定
-- `HashMap`に選択不可にするカラムヘッダを設定してレンダラーがヘッダを描画するときにそれを`setEnabled(false)`に変更
+- `2`列目のカラムヘッダは`JCheckBox`で選択可能かどうかを切り替え可能に設定
+- `SortButtonRenderer#setEnabledAt(int, boolean)`で選択不可にする列のモデル列番号を`HashSet`に保存し、レンダラーがヘッダを描画するときに`ButtonModel#setEnabled(false)`を設定
+-- 選択不可の列ではソートアイコンも非表示になる
+- `JTableHeader`に追加した`MouseListener`で`SortButtonRenderer#isEnabledAt(int)`を確認し、選択不可の列がクリックされた場合はソートを実行しない
 - `TableSorter.java`を使用してソートしている場合は、`TableSorter`のインナークラスの`MouseHandler`を例えば以下のように変更すると任意のカラムがクリックしてもソート不可になる
+
+#en{{
+- The header of column `0` is always unselectable
+- A `JCheckBox` toggles whether the header of column `2` can be selected
+- `SortButtonRenderer#setEnabledAt(int, boolean)` stores the model indices of the unselectable columns in a `HashSet`, and the renderer calls `ButtonModel#setEnabled(false)` when it paints their headers
+    - The sort icon is also hidden on unselectable columns
+- The `MouseListener` added to the `JTableHeader` checks `SortButtonRenderer#isEnabledAt(int)` and does not sort when an unselectable column is clicked
+- When sorting with `TableSorter.java`, specific columns can be made unsortable on a click by modifying `MouseHandler`, an inner class of `TableSorter`, for example as follows
+}}
+
 #code{{
 private class MouseHandler extends MouseAdapter {
   @Override public void mouseClicked(MouseEvent e) {
@@ -53,7 +104,7 @@ private class MouseHandler extends MouseAdapter {
     TableColumnModel columnModel = h.getColumnModel();
     int viewColumn = columnModel.getColumnIndexAtX(e.getX());
     int column = columnModel.getColumn(viewColumn).getModelIndex();
-    // ここを変更
+    // Change this condition
     if (isSortableIndex(column)) { // column != -1 ) {
       int status = getSortingStatus(column);
       if (!e.isControlDown()) {
@@ -70,6 +121,12 @@ private class MouseHandler extends MouseAdapter {
 ----
 - `JDK 1.6.0`で導入された`TableRowSorter`を使用する場合、`DefaultRowSorter#setSortable(int, boolean)`でソート不可にするカラムを指定可能
 -- ソート不可の列の表示は以下のようなレンダラーで切り替え可能(参考: [[TableRowSorterでJTableのソート>Swing/TableRowSorter]])
+
+#en{{
+- When using the `TableRowSorter` introduced in `JDK 1.6.0`, the columns to make unsortable can be specified with `DefaultRowSorter#setSortable(int, boolean)`
+    - The appearance of unsortable columns can be switched with a renderer such as the following (reference: [[TableRowSorterでJTableのソート>Swing/TableRowSorter]])
+}}
+
 #code{{
 final JTableHeader hd = table.getTableHeader();
 final TableCellRenderer headerRenderer = hd.getDefaultRenderer();

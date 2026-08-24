@@ -2,10 +2,13 @@
 category: swing
 folder: TextAreaOutputStream
 title: JTextAreaにLoggerのログを出力する
+title-en: Output Logger logs to JTextArea
 tags: [JTextArea, OutputStream, StreamHandler, Logger]
 author: aterai
 pubdate: 2015-02-16T00:00:51+09:00
 description: Loggerのログ出力をJTextAreaに表示するためのOutputStreamとStreamHandlerを作成します。
+summary-ja: Loggerのログ出力をJTextAreaに表示するためのOutputStreamとStreamHandlerを作成します。
+summary-en: Creates an OutputStream and a StreamHandler that display the log output of a Logger in a JTextArea.
 image: https://lh3.googleusercontent.com/-SjJO0dTl1jg/VOChTiK0lPI/AAAAAAAANw4/elD2Gb4uBd0/s800/TextAreaOutputStream.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2015/02/logging-into-jtextarea.html
@@ -13,6 +16,10 @@ hreflang:
 ---
 * Summary [#summary]
 `Logger`のログ出力を`JTextArea`に表示するための`OutputStream`と`StreamHandler`を作成します。
+
+#en{{
+Creates an `OutputStream` and a `StreamHandler` that display the log output of a `Logger` in a `JTextArea`.
+}}
 
 #download(https://lh3.googleusercontent.com/-SjJO0dTl1jg/VOChTiK0lPI/AAAAAAAANw4/elD2Gb4uBd0/s800/TextAreaOutputStream.png)
 
@@ -27,16 +34,22 @@ class TextAreaOutputStream extends OutputStream {
     this.textArea = textArea;
   }
 
-  @Override public void flush() throws IOException {
-    textArea.append(buffer.toString("UTF-8"));
-    buffer.reset();
-  }
-
   // // Java 10:
-  // @Override public void flush() {
-  //   textArea.append(buffer.toString(StandardCharsets.UTF_8));
-  //   buffer.reset();
-  // }
+  // String text = buffer.toString(StandardCharsets.UTF_8);
+  @SuppressWarnings({"JdkObsolete", "PMD.UseStandardCharsets"})
+  @Override public void flush() throws IOException {
+    String text = buffer.toString("UTF-8");
+    buffer.reset();
+    if (text.isEmpty()) {
+      return;
+    }
+    // Logger may be called from any thread, so update the JTextArea on the EDT
+    if (EventQueue.isDispatchThread()) {
+      textArea.append(text);
+    } else {
+      EventQueue.invokeLater(() -> textArea.append(text));
+    }
+  }
 
   @Override public void write(int b) {
     buffer.write(b);
@@ -50,29 +63,49 @@ class TextAreaOutputStream extends OutputStream {
 
 * Description [#description]
 - `TextAreaOutputStream`
--- `ByteArrayOutputStream`を使用して`JTextArea`に一行ずつ書き込みを行う
--- これを`System.setOut(new PrintStream(new TextAreaOutputStream(textArea), true, "UTF-8"));`のように標準出力ストリームに割り当てると`System.out.println(...)`などで改行文字が書き込まれたときにバッファの`flush()`が呼び出され、`textArea.append(buf.toString("UTF-8"));`メソッドで`JTextArea`に文字列が追記される
+-- `ByteArrayOutputStream`に書き込まれたバイト列をバッファリングし、`flush()`が呼び出されたときに`UTF-8`で文字列に変換して`JTextArea`に追記する
+-- これを`System.setOut(new PrintStream(new TextAreaOutputStream(textArea), true, "UTF-8"));`のように標準出力ストリームに割り当てると`System.out.println(...)`などで改行文字が書き込まれたときに`flush()`が呼び出され、`JTextArea`に文字列が追記される
+-- `Logger`は任意のスレッドから呼び出される可能性があるため、イベントディスパッチスレッド以外から`flush()`が実行された場合は`EventQueue.invokeLater(...)`で`JTextArea#append(...)`を実行する
 - `TextAreaHandler`
 -- ログ出力を上記の`TextAreaOutputStream`などに割り当てるため、`StreamHandler`を継承する`TextAreaHandler`を作成し`Logger#addHandler(...)`で設定
 -- `StreamHandler#getEncoding()`をオーバーライドしてエンコーディングを`UTF-8`に設定
--- `StreamHandler#publish(...)`、`StreamHandler#close(...)`をオーバーライドして`flush()`を実行
+-- `ConsoleHandler`と同様に`StreamHandler#publish(...)`、`StreamHandler#close()`をオーバーライドして`flush()`を実行
+--- `close()`では出力先の`TextAreaOutputStream`は閉じずに`flush()`のみ実行する
+
+#en{{
+- `TextAreaOutputStream`
+    - Buffers the bytes written to a `ByteArrayOutputStream`, and when `flush()` is called, decodes them as `UTF-8` and appends the resulting string to the `JTextArea`.
+    - If it is assigned to the standard output stream, as in `System.setOut(new PrintStream(new TextAreaOutputStream(textArea), true, "UTF-8"));`, `flush()` is called when a newline is written by `System.out.println(...)` and the like, and the string is appended to the `JTextArea`.
+    - Because a `Logger` may be called from any thread, `JTextArea#append(...)` is executed via `EventQueue.invokeLater(...)` when `flush()` runs outside the event dispatch thread.
+- `TextAreaHandler`
+    - To direct log output to the above `TextAreaOutputStream` and so on, create a `TextAreaHandler` that extends `StreamHandler` and register it with `Logger#addHandler(...)`.
+    - Overrides `StreamHandler#getEncoding()` to set the encoding to `UTF-8`.
+    - Like `ConsoleHandler`, overrides `StreamHandler#publish(...)` and `StreamHandler#close()` to call `flush()`.
+        - `close()` only calls `flush()` and does not close the underlying `TextAreaOutputStream`.
+}}
+
 #code{{
 class TextAreaHandler extends StreamHandler {
-  public TextAreaHandler(OutputStream os) {
-    super(os, new SimpleFormatter());
+  protected TextAreaHandler(OutputStream out) {
+    super(out, new SimpleFormatter());
   }
 
   @Override public String getEncoding() {
-    return StandardCharsets.UTF_8.name(); // "UTF-8";
+    return StandardCharsets.UTF_8.name();
   }
 
-  // @see java/util/logging/ConsoleHandler.java
-  @Override public void publish(LogRecord record) {
-    super.publish(record);
+  // [UnsynchronizedOverridesSynchronized]
+  // Unsynchronized method publish overrides synchronized method in StreamHandler
+  @SuppressWarnings("PMD.AvoidSynchronizedAtMethodLevel")
+  @Override public synchronized void publish(LogRecord logRecord) {
+    super.publish(logRecord);
     flush();
   }
 
-  @Override public void close() {
+  // [UnsynchronizedOverridesSynchronized]
+  // Unsynchronized method close overrides synchronized method in StreamHandler
+  @SuppressWarnings("PMD.AvoidSynchronizedAtMethodLevel")
+  @Override public synchronized void close() {
     flush();
   }
 }

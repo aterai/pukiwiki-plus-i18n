@@ -2,14 +2,21 @@
 category: swing
 folder: WholeRowSelectableTree
 title: JTreeのノード選択可能な領域を行全体に拡張する
+title-en: Extend the selectable node area in JTree to the entire row
 tags: [JTree, MouseListener]
 author: aterai
 pubdate: 2022-10-17T02:52:38+09:00
 description: JTreeのノードでマウスクリックによる選択可能な領域を行全体に拡張します。
+summary-ja: JTreeのノードでマウスクリックによる選択可能な領域を行全体に拡張します。
+summary-en: Extend the area of JTree nodes that can be selected by mouse click to the entire row.
 image: https://drive.google.com/uc?id=1DaPvGijSvyOGkYymKeApaNsaZKvo9ycw
 ---
 * Summary [#summary]
 `JTree`のノードでマウスクリックによる選択可能な領域を行全体に拡張します。
+
+#en{{
+Extend the area of `JTree` nodes that can be selected by mouse click to the entire row.
+}}
 
 #download(https://drive.google.com/uc?id=1DaPvGijSvyOGkYymKeApaNsaZKvo9ycw)
 
@@ -18,10 +25,13 @@ image: https://drive.google.com/uc?id=1DaPvGijSvyOGkYymKeApaNsaZKvo9ycw
 class WholeRowSelectableTreeUI extends BasicTreeUI {
   @Override public void paint(Graphics g, JComponent c) {
     // @see javax/swing/plaf/synth/SynthTreeUI#paint(SynthContext, Graphics)
+    // Pass 1: Draw row contents (whole-row selection background and renderer)
+    // Pass 2: Draw connecting lines and expand/collapse controls
   }
 
   @Override protected void paintRow(...) {
     // @see javax/swing/plaf/basic/BasicTreeUI#paintRow(...)
+    // Draw the selection highlight and the focus border across the full width
   }
 
   @Override protected MouseListener createMouseListener() {
@@ -37,43 +47,63 @@ class WholeRowSelectableTreeUI extends BasicTreeUI {
       @Override public void mouseDragged(MouseEvent e) {
         super.mouseDragged(convertMouseEvent(e));
       }
-
-      private MouseEvent convertMouseEvent(MouseEvent e) {
-        if (!tree.isEnabled()
-            || !SwingUtilities.isLeftMouseButton(e)
-            || e.isConsumed()) {
-          return e;
-        }
-
-        int x = e.getX();
-        int y = e.getY();
-        TreePath path = getClosestPathForLocation(tree, x, y);
-        if (path == null || isLocationInExpandControl(path, x, y)) {
-          return e;
-        }
-
-        Rectangle bounds = getPathBounds(tree, path);
-        int newX = (int) bounds.getCenterX();
-        bounds.x = 0;
-        bounds.width = tree.getWidth();
-        if (bounds.contains(e.getPoint())) {
-          return new MouseEvent(
-              e.getComponent(), e.getID(),
-              e.getWhen(), e.getModifiersEx(), newX, e.getY(),
-              e.getClickCount(), e.isPopupTrigger(), e.getButton());
-        } else {
-          return e;
-        }
-      }
     };
+  }
+
+  /**
+   * Converts mouse coordinates so that clicks outside the node label (but within the row)
+   * are treated as clicks on the node itself.
+   */
+  @SuppressWarnings({"PMD.OnlyOneReturn", "ReturnCount"})
+  private MouseEvent convertMouseEvent(MouseEvent e) {
+    if (!tree.isEnabled() || !SwingUtilities.isLeftMouseButton(e) || e.isConsumed()) {
+      return e;
+    }
+
+    int x = e.getX();
+    int y = e.getY();
+    TreePath path = getClosestPathForLocation(tree, x, y);
+    if (path == null || isLocationInExpandControl(path, x, y)) {
+      return e;
+    }
+
+    Rectangle bounds = getPathBounds(tree, path);
+    if (bounds == null) {
+      return e;
+    }
+    // Clicks on the node itself or outside the row (e.g., below the last row) are not converted
+    Rectangle rowBounds = new Rectangle(0, bounds.y, tree.getWidth(), bounds.height);
+    if (bounds.contains(x, y) || !rowBounds.contains(x, y)) {
+      return e;
+    }
+
+    // Move the mouse x-coordinate to the center of the node bounds to trigger selection.
+    // Only extended modifiers are allowed in the MouseEvent constructor.
+    return new MouseEvent(
+        e.getComponent(), e.getID(), e.getWhen(), e.getModifiersEx(),
+        (int) bounds.getCenterX(), y, e.getClickCount(), e.isPopupTrigger(), e.getButton());
   }
 }
 }}
 
 * Description [#description]
-- `BasicTreeUI#createMouseListener()`をオーバーライドして行全体がクリック可能になるようノード領域外で発生したマウスイベントの`x`座標をノード領域の中央に変換
-- `BasicTreeUI#paintRow(...)`をオーバーライドして行全体の選択背景色での描画とノードにフォーカスが存在する場合の`Border`の描画を追加
-- `NimbusLookAndFeel`のように行全体の選択背景色での描画の後でノード接続線などを描画するよう`BasicTreeUI#paint(...)`の中身を`SynthTreeUI#paint(...)`と入れ替え
+- `BasicTreeUI#createMouseListener()`をオーバーライドし、ノード領域外かつ同じ行内で発生したマウスイベントの`x`座標をノード領域の中央に変換して行全体をクリック可能に変更
+-- 展開・折り畳みアイコン上のクリック、ノード領域内のクリック、最終行より下の余白でのクリックは変換しない
+-- 新しく生成する`MouseEvent`の修飾子には`MouseEvent#getModifiersEx()`で取得した拡張修飾子のみを使用
+- `BasicTreeUI#paintRow(...)`をオーバーライドして行全体の選択背景色での描画と、ノードにフォーカスが存在する場合の行全体の`Border`の描画を追加
+- `NimbusLookAndFeel`のように行全体の選択背景色での描画の後でノード接続線などを描画するよう`BasicTreeUI#paint(...)`の中身を`SynthTreeUI#paint(...)`と同様の`2`パス描画に入れ替え
+-- `1`パス目で行の背景とセルレンダラーを、`2`パス目でノード接続線と展開・折り畳みアイコンを描画
+-- 表示中の行を走査する処理は共通メソッドにまとめ、各パスの描画処理を関数型インターフェイスで渡している
+
+#en{{
+- Override `BasicTreeUI#createMouseListener()` to convert the `x` coordinate of a mouse event that occurs outside the node bounds but within the same row to the center of the node bounds, making the entire row clickable
+    - Clicks on the expand/collapse icon, inside the node bounds, or in the empty area below the last row are not converted
+    - The newly created `MouseEvent` uses only the extended modifiers obtained by `MouseEvent#getModifiersEx()`
+- Override `BasicTreeUI#paintRow(...)` to paint the selection background across the entire row, and to paint a `Border` around the entire row when the node has focus
+- Replace the contents of `BasicTreeUI#paint(...)` with a two-pass painting similar to `SynthTreeUI#paint(...)`, so that the connecting lines and other elements are painted after the whole-row selection background, as in `NimbusLookAndFeel`
+    - The first pass paints the row background and the cell renderer, and the second pass paints the connecting lines and the expand/collapse icons
+    - The traversal of the visible rows is shared in a common method, and the painting of each pass is passed as a functional interface
+}}
 
 * Reference [#reference]
 - [[JTreeを行クリックで選択し、行全体を選択状態の背景色で描画>Swing/TreeRowSelection]]

@@ -2,14 +2,21 @@
 category: swing
 folder: HideCaret
 title: JTextAreaなどのCaretを非表示にする
+title-en: Hide the Caret in a JTextArea
 tags: [JTextArea, JTextComponent, DefaultCaret, Focus]
 author: aterai
 pubdate: 2017-01-02T02:13:16+09:00
 description: JTextAreaなどのCaretを非表示にするテストを行います。
+summary-ja: JTextAreaなどのCaretを非表示にするテストを行います。
+summary-en: Tests ways to hide the Caret in a JTextArea and other text components.
 image: https://drive.google.com/uc?id=1K6e6fysV1_WfG9uuYpD3nh1eKFVrGTfr6g
 ---
 * Summary [#summary]
 `JTextArea`などの`Caret`を非表示にするテストを行います。
+
+#en{{
+Tests ways to hide the `Caret` in a `JTextArea` and other text components.
+}}
 
 #download(https://drive.google.com/uc?id=1K6e6fysV1_WfG9uuYpD3nh1eKFVrGTfr6g)
 
@@ -34,6 +41,20 @@ textArea.setCaret(new DefaultCaret() {
 -- [https://bugs.openjdk.org/browse/JDK-4512626 &#91;JDK-4512626&#93; Non-editable JTextArea provides no visual indication of keyboard focus - Java Bug System]で編集不可でも`Caret`が非表示にならないよう修正される
 - `Focusable`
 -- `JTextArea#setFocusable(false)`を設定すると選択不可になり、結果`Caret`も選択ハイライトも非表示になる
+
+#en{{
+- `Hide Caret`
+    - Hides the caret by setting on the `JTextArea` a `Caret` whose `DefaultCaret#isVisible()` is overridden to always return `false`
+    - Setting `null`, as in `JTextArea#setCaret(null)`, causes a `NullPointerException`
+    - Calling `textArea.getCaret().deinstall(textArea)` causes a `NullPointerException` when, for example, the cursor keys are pressed
+- `Hide Highlighter`
+    - Hides the selection highlight by setting `null`, as in `JTextArea#setHighlighter(null)`
+- `Editable`
+    - With `JTextArea#setEditable(false)`, the text cannot be edited; it can still be selected, but the `Caret` is hidden
+    - [https://bugs.openjdk.org/browse/JDK-4512626 &#91;JDK-4512626&#93; Non-editable JTextArea provides no visual indication of keyboard focus - Java Bug System] fixes this so that the `Caret` is not hidden even when the text area is not editable
+- `Focusable`
+    - With `JTextArea#setFocusable(false)`, the text cannot be selected, so both the `Caret` and the selection highlight are hidden
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/text/DefaultCaret.html#isVisible-- DefaultCaret#isVisible() (Java Platform SE 8)]

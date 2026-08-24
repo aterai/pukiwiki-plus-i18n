@@ -2,53 +2,63 @@
 category: swing
 folder: ColorChooserPanel
 title: JColorChooserから指定したColorChooserPanelを削除して表示する
+title-en: Remove specified ColorChooserPanels from JColorChooser and display it
 tags: [JColorChooser, AbstractColorChooserPanel, JDialog]
 author: aterai
 pubdate: 2017-05-29T15:18:45+09:00
 description: JColorChooserから指定したColorChooserPanelのタブなどを削除してJDialogに設定します。
+summary-ja: JColorChooserから指定したColorChooserPanelのタブなどを削除してJDialogに設定します。
+summary-en: Remove the tabs of the specified ColorChooserPanels from a JColorChooser and set it in a JDialog.
 image: https://drive.google.com/uc?id=1p2IZZ3_HwzjhI5u3SOnYFzYqi-orR6a9MQ
 ---
 * Summary [#summary]
 `JColorChooser`から指定した`ColorChooserPanel`のタブなどを削除して`JDialog`に設定します。
 
+#en{{
+Remove the tabs of the specified `ColorChooserPanel`s from a `JColorChooser` and set it in a `JDialog`.
+}}
+
 #download(https://drive.google.com/uc?id=1p2IZZ3_HwzjhI5u3SOnYFzYqi-orR6a9MQ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-JCheckBox swatches = new JCheckBox(UIManager.getString("ColorChooser.swatchesNameText", getLocale()));
-JCheckBox hsv = new JCheckBox(UIManager.getString("ColorChooser.hsvNameText", getLocale()));
-JCheckBox hsl = new JCheckBox(UIManager.getString("ColorChooser.hslNameText", getLocale()));
-JCheckBox rgb = new JCheckBox(UIManager.getString("ColorChooser.rgbNameText", getLocale()));
-JCheckBox cmyk = new JCheckBox(UIManager.getString("ColorChooser.cmykNameText", getLocale()));
-List<JCheckBox> list = Arrays.asList(swatches, hsv, hsl, rgb, cmyk);
+public static Color openColorChooser(Component parent, List<String> names, Color initialColor) {
+  String title = "JColorChooser";
+  return names.isEmpty() // use default JColorChooser
+      ? JColorChooser.showDialog(parent, title, initialColor)
+      : openCustomColorChooser(parent, title, names, initialColor);
+}
 
-JButton button = new JButton("open JColorChooser");
-button.addActionListener(e -> {
-  List<String> selected = list.stream()
-    .filter(AbstractButton::isSelected).map(AbstractButton::getText).collect(Collectors.toList());
-  if (selected.isEmpty()) { // use default JColorChooser
-    JColorChooser.showDialog(getRootPane(), "JColorChooser", null);
-  } else {
-    JColorChooser cc = new JColorChooser();
-    for (AbstractColorChooserPanel p : cc.getChooserPanels()) {
-      if (!selected.contains(p.getDisplayName())) {
-        cc.removeChooserPanel(p);
+private static Color openCustomColorChooser(
+    Component parent, String title, List<String> names, Color initialColor) {
+  JColorChooser chooser = new JColorChooser(initialColor);
+  // Keep only the selected panels; setChooserPanels(...) replaces all panels at once
+  // instead of removing the unselected panels one by one
+  AbstractColorChooserPanel[] panels = Arrays.stream(chooser.getChooserPanels())
+      .filter(p -> names.contains(p.getDisplayName()))
+      .toArray(AbstractColorChooserPanel[]::new);
+  chooser.setChooserPanels(panels);
+  ColorTracker okListener = new ColorTracker(chooser);
+  JDialog dialog = JColorChooser.createDialog(parent, title, true, chooser, okListener, null);
+  // Unlike JColorChooser.showDialog(...), the dialog created by createDialog(...)
+  // is not disposed automatically when it is closed
+  dialog.addComponentListener(new ComponentAdapter() {
+    @Override public void componentHidden(ComponentEvent e) {
+      Component c = e.getComponent();
+      if (c instanceof Window) {
+        ((Window) c).dispose();
       }
     }
-    dialog.getContentPane().removeAll();
-    dialog.getContentPane().add(cc);
-    dialog.getContentPane().add(buttonPanel, BorderLayout.SOUTH);
-    dialog.pack();
-    dialog.setLocationRelativeTo(SwingUtilities.getWindowAncestor(getRootPane()));
-    dialog.setVisible(true);
-  }
-});
+  });
+  dialog.setVisible(true); // blocks until user brings dialog down...
+  return okListener.getColor(); // null if the dialog was canceled
+}
 }}
 
 * Description [#description]
 - すべてのチェックボックスが未選択の場合:
 -- `JColorChooser.showDialog(...)`でデフォルトのカラー・チューザを表示
---- `static`なメソッドなので、`JColorChooser#removeChooserPanel(...)`などで`ColorChooserPanel`を削除しても反映されない
+--- `static`なメソッドで内部で新規に`JColorChooser`を生成するため、`ColorChooserPanel`の削除などのカスタマイズはできない
 - サンプル`(S)`: `swatches`
 -- パレット(`swatches`)から色を選択可能
 - `HSV(H)`: `hsv`
@@ -64,9 +74,42 @@ button.addActionListener(e -> {
 -- プロセスカラー、または`4`色モデル(シアン-マゼンタ-黄-黒)を使用して色を選択可能
 -- `JDK 1.7.0`での新機能
 
+#en{{
+- If no check boxes are selected:
+    - Display the default color chooser with `JColorChooser.showDialog(...)`
+        - Since this `static` method creates a new `JColorChooser` internally, customizations such as removing `ColorChooserPanel`s are not possible
+- Swatches`(S)`: `swatches`
+    - Select a color from a palette (`swatches`)
+- `HSV(H)`: `hsv`
+    - Select a color using the Hue-Saturation-Value color model
+    - Up to `JDK 1.7.0` this was displayed as `HSB` (Hue-Saturation-Brightness)
+- `HSL(L)`: `hsl`
+    - Select a color using the Hue-Saturation-Lightness color model
+    - New in `JDK 1.7.0`
+- `RGB(G)`: `rgb`
+    - Select a color using the Red-Green-Blue color model
+    - Since `R` is used as the `Mnemonic` of the Reset button, the `Mnemonic` of the `RGB` tab is `G`
+- `CMYK`
+    - Select a color using the process color or four-color model (Cyan-Magenta-Yellow-Black)
+    - New in `JDK 1.7.0`
+}}
+
 ----
 - `JColorChooser`のタブなどに表示される`AbstractColorChooserPanel#getDisplayName()`の値は`Locale`に依存する
-- %%上記のサンプルの「すべて未選択」以外で表示される`JDialog`の`OK`ボタンなどはクリックしても無効%% `JColorChooser.createDialog(...)`メソッドを使用するよう修正
+- チェックボックスで選択されたパネル以外を`Stream`で除外し、`JColorChooser#setChooserPanels(...)`でまとめて設定
+-- `JColorChooser#removeChooserPanel(...)`で`1`つずつ削除する必要はない
+- `JColorChooser.createDialog(...)`メソッドで`OK`ボタンなどを持つ`JDialog`を作成
+-- `OK`ボタンがクリックされたときに`ActionListener`で選択色を保存し、キャンセルされた場合は`null`を返す
+-- `JColorChooser.showDialog(...)`とは異なり、閉じても自動的に破棄されないので`ComponentListener`で`dispose()`する
+
+#en{{
+- The value of `AbstractColorChooserPanel#getDisplayName()` shown in the tabs of `JColorChooser` depends on the `Locale`
+- Filter out the panels not selected with the check boxes using a `Stream` and set them all at once with `JColorChooser#setChooserPanels(...)`
+    - There is no need to remove them one by one with `JColorChooser#removeChooserPanel(...)`
+- Create a `JDialog` with `OK` and other buttons using the `JColorChooser.createDialog(...)` method
+    - Save the selected color in an `ActionListener` when the `OK` button is clicked, and return `null` if canceled
+    - Unlike `JColorChooser.showDialog(...)`, the dialog is not disposed automatically when closed, so call `dispose()` in a `ComponentListener`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/tutorial/uiswing/components/colorchooser.html How to Use Color Choosers (The Java™ Tutorials > Creating a GUI With JFC/Swing > Using Swing Components)]

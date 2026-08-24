@@ -2,64 +2,136 @@
 category: swing
 folder: TranslucentToolBar
 title: JToolBarの半透明化とアニメーション
+title-en: Make a JToolBar translucent and animate it
 tags: [JToolBar, Translucent, JButton]
 author: aterai
 pubdate: 2011-09-19T17:00:43+09:00
 description: コンポーネントにマウスカーソルがある場合だけ表示される半透明のJToolBarを追加します。
+summary-ja: コンポーネントにマウスカーソルがある場合だけ表示される半透明のJToolBarを追加します。
+summary-en: Adds a translucent JToolBar that is displayed only when the mouse cursor is over the component.
 image: https://lh5.googleusercontent.com/-36mkZfbor58/Tnb1d-2vaPI/AAAAAAAABCM/Hoor7aG7K-g/s800/TranslucentToolBar.png
 ---
 * Summary [#summary]
 コンポーネントにマウスカーソルがある場合だけ表示される半透明の`JToolBar`を追加します。
 
+#en{{
+Adds a translucent `JToolBar` that is displayed only when the mouse cursor is over the component.
+}}
+
 #download(https://lh5.googleusercontent.com/-36mkZfbor58/Tnb1d-2vaPI/AAAAAAAABCM/Hoor7aG7K-g/s800/TranslucentToolBar.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class ImageCaptionLabel extends JLabel implements HierarchyListener {
-  private float alpha = 0f;
-  private Timer animator;
-  private int yy = 0;
-  private JToolBar toolBox = new JToolBar() {
-    @Override protected void paintComponent(Graphics g) {
-      Graphics2D g2 = (Graphics2D) g.create();
-      g2.setPaint(getBackground());
-      g2.fillRect(0, 0, getWidth(), getHeight());
-      g2.dispose();
-      super.paintComponent(g);
+class TranslucentToolBar extends JToolBar {
+  private transient MouseListener listener;
+
+  @Override protected void paintComponent(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(getBackground());
+    g2.fillRect(0, 0, getWidth(), getHeight());
+    g2.dispose();
+    super.paintComponent(g);
+  }
+
+  @Override public void updateUI() {
+    removeMouseListener(listener);
+    super.updateUI();
+    listener = new ParentDispatchMouseListener();
+    addMouseListener(listener);
+    setFloatable(false);
+    setOpaque(false);
+    setBackground(new Color(0x0, true));
+    setForeground(Color.WHITE);
+    setBorder(BorderFactory.createEmptyBorder(2, 4, 4, 4));
+  }
+}
+
+class LabelWithToolBox extends JLabel {
+  private static final int DELAY = 8;
+  private final Timer animator = new Timer(DELAY, null);
+  private boolean expanding;
+  private int counter;
+  private int visibleHeight;
+  private transient ToolBoxHandler handler;
+
+  protected LabelWithToolBox(Icon icon, JToolBar toolBox) {
+    super(icon);
+    animator.addActionListener(e -> updateToolBox(toolBox));
+  }
+
+  private void updateToolBox(JToolBar toolBox) {
+    int height = toolBox.getPreferredSize().height;
+    // Keep the counter within the range, since the animation can be restarted
+    // even when the tool bar is already fully visible or hidden
+    counter = Math.max(0, Math.min(height, counter + (expanding ? 1 : -1)));
+    double a = AnimationUtils.easeInOut(counter / (double) height);
+    visibleHeight = (int) (.5 + a * height);
+    toolBox.setBackground(new Color(0f, 0f, 0f, (float) (.6 * a)));
+    if (counter == (expanding ? height : 0)) {
+      animator.stop();
     }
-  };
+    toolBox.revalidate();
+  }
 
-  public ImageCaptionLabel(String caption, Icon image) {
-    setIcon(image);
-    toolBox.setFloatable(false);
-    toolBox.setOpaque(false);
-    toolBox.setBackground(new Color(0x0, true));
-    toolBox.setForeground(Color.WHITE);
-    toolBox.setBorder(BorderFactory.createEmptyBorder(2, 4, 4, 4));
-
-    // toolBox.setLayout(new BoxLayout(toolBox, BoxLayout.X_AXIS));
-    toolBox.add(Box.createGlue());
-    toolBox.add(makeToolButton("ATTACHMENT_16x16-32.png"));
-    toolBox.add(Box.createHorizontalStrut(2));
-    toolBox.add(makeToolButton("RECYCLE BIN - EMPTY_16x16-32.png"));
-
-    MouseAdapter ma = new MouseAdapter() {
-      @Override public void mouseEntered(MouseEvent e) {
-        dispatchMouseEvent(e);
+  @Override public void updateUI() {
+    // Remove the previous listeners, since updateUI() is called on every LookAndFeel change
+    removeMouseListener(handler);
+    removeHierarchyListener(handler);
+    super.updateUI();
+    setLayout(new OverlayLayout(this) {
+      @Override public void layoutContainer(Container parent) {
+        // Ignore the insets so that the tool bar also covers the border
+        if (parent.getComponentCount() > 0) {
+          Component c = parent.getComponent(0); // = toolBox
+          int y = parent.getHeight() - visibleHeight;
+          c.setBounds(0, y, parent.getWidth(), c.getPreferredSize().height);
+        }
       }
+    });
+    handler = new ToolBoxHandler();
+    addMouseListener(handler);
+    addHierarchyListener(handler);
+  }
 
-      @Override public void mouseExited(MouseEvent e) {
-        dispatchMouseEvent(e);
-      }
+  private final class ToolBoxHandler extends MouseAdapter implements HierarchyListener {
+    @Override public void mouseEntered(MouseEvent e) {
+      // Also reverses the direction if the tool bar is being hidden
+      expanding = true;
+      animator.start();
+    }
 
-      private void dispatchMouseEvent(MouseEvent e) {
-        Component src = e.getComponent();
-        Component tgt = ImageCaptionLabel.this;
-        tgt.dispatchEvent(SwingUtilities.convertMouseEvent(src, e, tgt));
+    @Override public void mouseExited(MouseEvent e) {
+      // Ignore the exit event when the cursor moves onto a child component
+      if (!contains(e.getPoint())) {
+        expanding = false;
+        animator.start();
       }
-    };
-    toolBox.addMouseListener(ma);
-    // ...
+    }
+
+    @Override public void hierarchyChanged(HierarchyEvent e) {
+      boolean b = (e.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0;
+      if (b && !e.getComponent().isDisplayable()) {
+        animator.stop();
+      }
+    }
+  }
+}
+
+class ParentDispatchMouseListener extends MouseAdapter {
+  @Override public void mouseEntered(MouseEvent e) {
+    dispatchMouseEvent(e);
+  }
+
+  @Override public void mouseExited(MouseEvent e) {
+    dispatchMouseEvent(e);
+  }
+
+  private void dispatchMouseEvent(MouseEvent e) {
+    Component src = e.getComponent();
+    Optional.ofNullable(SwingUtilities.getUnwrappedParent(src)).ifPresent(tgt ->
+        tgt.dispatchEvent(SwingUtilities.convertMouseEvent(src, e, tgt)));
+  }
+}
 }}
 
 * Description [#description]
@@ -68,6 +140,22 @@ class ImageCaptionLabel extends JLabel implements HierarchyListener {
 - `JToolBar`本体の透明化は[[JMenuBarの背景に画像を表示する>Swing/MenuBarBackground]]
 - `JToolBar`内部に配置する`JButton`の透明化は[[JButtonの描画>Swing/ButtonPainted]]
 - `JToolBar`の表示・非表示アニメーションは[[JTextAreaをキャプションとして画像上にスライドイン>Swing/EaseInOut]]
+-- `JToolBar`の表示・非表示が完了した後や途中でもアニメーションを開始できるため、カウンタを`0`から`JToolBar`の推奨高さまでの範囲に制限し、背景色のアルファ値が範囲外になって`IllegalArgumentException`が発生しないようにしている
+- `JToolBar`とその内部の`JButton`で発生した`mouseEntered`、`mouseExited`イベントは、`MouseListener`を追加して親コンポーネントに転送している
+-- `JButton`上から直接`JLabel`の外にマウスカーソルが移動した場合も`JToolBar`が非表示になる
+- `JLabel#updateUI()`は`LookAndFeel`を変更するたびに呼び出されるため、以前の`MouseListener`と`HierarchyListener`を削除してから新しいリスナーを追加し、リスナーが増え続けないようにしている
+
+#en{{
+In the example above, a translucent `JToolBar` is added to a `JLabel` that displays an image icon, using a combination of the methods in the following links.
+
+- For making the `JToolBar` itself transparent, see [[JMenuBarの背景に画像を表示する>Swing/MenuBarBackground]]
+- For making the `JButton`s placed in the `JToolBar` transparent, see [[JButtonの描画>Swing/ButtonPainted]]
+- For the animation that shows and hides the `JToolBar`, see [[JTextAreaをキャプションとして画像上にスライドイン>Swing/EaseInOut]]
+    - Since the animation can be started even after the `JToolBar` has been fully shown or hidden, or while it is still moving, the counter is limited to the range from `0` to the preferred height of the `JToolBar`, so that the alpha value of the background color never goes out of range and causes an `IllegalArgumentException`
+- The `mouseEntered` and `mouseExited` events that occur on the `JToolBar` and the `JButton`s inside it are forwarded to the parent component by adding a `MouseListener`
+    - The `JToolBar` is therefore also hidden when the mouse cursor moves directly from a `JButton` to the outside of the `JLabel`
+- Since `JLabel#updateUI()` is called every time the `LookAndFeel` is changed, the previous `MouseListener` and `HierarchyListener` are removed before new ones are added, so that listeners do not accumulate
+}}
 
 * Reference [#reference]
 - [[JMenuBarの背景に画像を表示する>Swing/MenuBarBackground]]

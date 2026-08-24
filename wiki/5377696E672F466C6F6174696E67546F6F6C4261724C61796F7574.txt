@@ -1,15 +1,22 @@
 ---
 category: swing
 folder: FloatingToolBarLayout
-title: JToolBarがドラッグ・アウト状態になった場合、そのLayoutManagerを変更する
+title: JToolBarがドラッグアウト状態になった場合、そのLayoutManagerを変更する
+title-en: Change the LayoutManager of a JToolBar when it is dragged out
 tags: [JToolBar, LayoutManager, BoxLayout, GridLayout]
 author: aterai
 pubdate: 2018-04-16T15:27:23+09:00
-description: JToolBarがドラッグ・アウト状態になった場合、そのLayoutManagerをデフォルトのBoxLayoutからGridLayoutに変更します。
+description: JToolBarがドラッグアウト状態になった場合、そのLayoutManagerをデフォルトのBoxLayoutからGridLayoutに変更します。
+summary-ja: JToolBarがドラッグアウト状態になった場合、そのLayoutManagerをデフォルトのBoxLayoutからGridLayoutに変更します。
+summary-en: When a JToolBar is dragged out, change its LayoutManager from the default BoxLayout to a GridLayout.
 image: https://drive.google.com/uc?id=1C5Cd9XW5NYoQba530bfzr0nsstb407QGwA
 ---
 * Summary [#summary]
-`JToolBar`がドラッグ・アウト状態になった場合、その`LayoutManager`をデフォルトの`BoxLayout`から`GridLayout`に変更します。
+`JToolBar`がドラッグアウト状態になった場合、その`LayoutManager`をデフォルトの`BoxLayout`から`GridLayout`に変更します。
+
+#en{{
+When a `JToolBar` is dragged out, change its `LayoutManager` from the default `BoxLayout` to a `GridLayout`.
+}}
 
 #download(https://drive.google.com/uc?id=1C5Cd9XW5NYoQba530bfzr0nsstb407QGwA)
 
@@ -70,15 +77,27 @@ toolbar.add(Box.createGlue());
 }}
 
 * Description [#description]
-上記のサンプルでは、`JToolBar`が親の`JFrame`に格納されている場合は縦`BoxLayout`、ドラッグ・アウトされて`floating`状態の場合は`3`列`GridLayout`になるよう設定しています。
+上記のサンプルでは、`JToolBar`が親の`JFrame`に格納されている場合は縦`BoxLayout`、ドラッグアウトされて`floating`状態の場合は`3`列`GridLayout`になるよう設定しています。
 
 - このサンプルの`JToolBar`は親`JFrame`の左右にのみドッキング可能に制限
 -- [[JToolBarのドッキングを上下のみに制限>Swing/DockingConstraint]]
-- `JToolBar`がドラッグ・アウトされているかどうかは`BasicToolBarUI#isFloating()`メソッドで判断
+- `JToolBar`がドラッグアウトされているかどうかは`BasicToolBarUI#isFloating()`メソッドで判断
 - `getPreferredSize()`メソッドが実行されたときに推奨サイズの変更と合わせて`LayoutManager`の切り替えを行う
--- `AncestorListener#ancestorAdded(...)`が実行されたときに`LayoutManager`の切り替えを行う方法もあるが、ドラッグ・アウト継続中に`JToolBar`の縦横が変化する場合に対応できない
--- `JToolBar#getPreferredSize()`をオーバーライドした場合、ドラッグ・アウトされた`JToolBar`のサイズが`JToolBar`の親`JDialog`まで拡大されてしまう
--- `JToolBar`の親`JDialog`のサイズは固定？で変更できないので、`JToolBar`の子に`JPanel`を挟んでこの`JPanel#getPreferredSize()`メソッドをオーバーライドし、`LayoutManager`を切り替えることで回避(ドラッグ・アウトされた`JToolBar`の左右に余白を設ける)
+-- `AncestorListener#ancestorAdded(...)`が実行されたときに`LayoutManager`の切り替えを行う方法もあるが、ドラッグアウト継続中に`JToolBar`の縦横が変化する場合に対応できない
+-- `JToolBar#getPreferredSize()`をオーバーライドした場合、ドラッグアウトされた`JToolBar`のサイズが`JToolBar`の親`JDialog`まで拡大されてしまう
+-- `JToolBar`の親`JDialog`のサイズは固定？で変更できないので、`JToolBar`の子に`JPanel`を挟んでこの`JPanel#getPreferredSize()`メソッドをオーバーライドし、`LayoutManager`を切り替えることで回避(ドラッグアウトされた`JToolBar`の左右に余白を設ける)
+
+#en{{
+In the example above, the `JToolBar` uses a vertical `BoxLayout` while it is docked in the parent `JFrame`, and a `3`-column `GridLayout` when it is dragged out and in the `floating` state.
+
+- The `JToolBar` in this example can be docked only on the left or right of the parent `JFrame`
+    - [[JToolBarのドッキングを上下のみに制限>Swing/DockingConstraint]]
+- Whether the `JToolBar` is dragged out is determined with the `BasicToolBarUI#isFloating()` method
+- The `LayoutManager` is switched together with the preferred size when the `getPreferredSize()` method is executed
+    - Another approach is to switch the `LayoutManager` when `AncestorListener#ancestorAdded(...)` is executed, but it cannot handle the case where the orientation of the `JToolBar` changes while it is being dragged out
+    - If `JToolBar#getPreferredSize()` is overridden, the dragged-out `JToolBar` is enlarged to the size of its parent `JDialog`
+    - The size of the parent `JDialog` of the `JToolBar` seems to be fixed and cannot be changed, so this is avoided by inserting a `JPanel` as a child of the `JToolBar`, overriding the `JPanel#getPreferredSize()` method of that panel, and switching the `LayoutManager` there (this leaves margins on the left and right of the dragged-out `JToolBar`)
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/plaf/basic/BasicToolBarUI.html#isFloating-- BasicToolBarUI#isFloating() (Java Platform SE 8)]

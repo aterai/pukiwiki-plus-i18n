@@ -2,10 +2,13 @@
 category: swing
 folder: EaseInOut
 title: JTextAreaをキャプションとして画像上にスライドイン
+title-en: A JTextArea slides in as a caption on top of the image
 tags: [JTextArea, OverlayLayout, JLabel, MouseListener, Animation]
 author: aterai
 pubdate: 2011-05-09T15:30:53+09:00
 description: 画像の上にJTextAreaをスライドインアニメーションで表示します。
+summary-ja: 画像の上にJTextAreaをスライドインアニメーションで表示します。
+summary-en: A JTextArea will appear on top of the image using a slide-in animation.
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/Tcd9MqA6BlI/AAAAAAAAA64/Q7KLCkUETZ4/s800/EaseInOut.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2011/05/translucent-image-caption-using.html
@@ -14,74 +17,206 @@ hreflang:
 * Summary [#summary]
 画像の上に`JTextArea`をスライドインアニメーションで表示します。
 
+#en{{
+A `JTextArea` will appear on top of the image using a slide-in animation.
+}}
+
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/Tcd9MqA6BlI/AAAAAAAAA64/Q7KLCkUETZ4/s800/EaseInOut.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private int delay = 4;
-private int count = 0;
+class ImageCaptionLabel extends JLabel {
+  private final JTextArea textArea = new CaptionTextArea();
+  private transient LabelHandler handler;
 
-@Override public void mouseEntered(MouseEvent e) {
-  if (animator != null && animator.isRunning() || yy == textArea.getPreferredSize().height) {
-    return;
+  protected ImageCaptionLabel(Icon icon, String caption) {
+    super(icon);
+    textArea.setText(caption);
   }
-  double h = (double) textArea.getPreferredSize().height;
-  animator = new Timer(delay, new ActionListener() {
-    @Override public void actionPerformed(ActionEvent e) {
-      double a = easeInOut(++count / h);
-      yy = (int) (.5 + a * h);
+
+  public JTextArea getTextArea() {
+    return textArea;
+  }
+
+  @Override public void updateUI() {
+    removeMouseListener(handler);
+    removeHierarchyListener(handler);
+    super.updateUI();
+    handler = new LabelHandler();
+    addMouseListener(handler);
+    addHierarchyListener(handler);
+    setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(new Color(0xDE_DE_DE)),
+        BorderFactory.createLineBorder(Color.WHITE, 4)));
+    setLayout(new OverlayLayout(this) {
+      @Override public void layoutContainer(Container parent) {
+        if (parent.getComponentCount() > 0) {
+          int width = parent.getWidth();
+          int height = parent.getHeight();
+          int tah = handler.getTextAreaHeight();
+          Component c = parent.getComponent(0);
+          c.setBounds(0, height - tah, width, c.getPreferredSize().height);
+        }
+      }
+    });
+  }
+
+  private final class LabelHandler extends MouseAdapter implements HierarchyListener {
+    private final Timer animator = new Timer(10, e -> updateTextAreaLocation());
+    private int areaHeight;
+    private int count;
+    private int direction;
+
+    private void updateTextAreaLocation() {
+      int preferredHeight = textArea.getPreferredSize().height;
+      double a = AnimationUtils.easeInOut(count / (double) preferredHeight);
+      count += direction;
+      areaHeight = (int) (.5 + a * preferredHeight);
       textArea.setBackground(new Color(0f, 0f, 0f, (float) (.6 * a)));
-      if (yy >= textArea.getPreferredSize().height) {
-        yy = textArea.getPreferredSize().height;
+      if (direction > 0) { // show
+        if (areaHeight >= preferredHeight) {
+          areaHeight = preferredHeight;
+          animator.stop();
+        }
+      } else { // hide
+        if (areaHeight <= 0) {
+          areaHeight = 0;
+          animator.stop();
+        }
+      }
+      Container p = SwingUtilities.getUnwrappedParent(textArea);
+      p.revalidate();
+      p.repaint();
+    }
+
+    private int getTextAreaHeight() {
+      return areaHeight;
+    }
+
+    @Override public void mouseEntered(MouseEvent e) {
+      if (!animator.isRunning() && !isMaxHeight()) {
+        this.direction = 2;
+        animator.start();
+      }
+    }
+
+    @Override public void mouseExited(MouseEvent e) {
+      Component c = e.getComponent();
+      boolean isMaxHeight = c.contains(e.getPoint()) && isMaxHeight();
+      if (!animator.isRunning() && !isMaxHeight) {
+        this.direction = -2;
+        animator.start();
+      }
+    }
+
+    private boolean isMaxHeight() {
+      return areaHeight == textArea.getPreferredSize().height;
+    }
+
+    @Override public void hierarchyChanged(HierarchyEvent e) {
+      boolean b = (e.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0;
+      if (b && !e.getComponent().isDisplayable()) {
         animator.stop();
       }
-      revalidate();
-      repaint();
     }
-  });
-  animator.start();
+  }
 }
 
-@Override public void mouseExited(MouseEvent e) {
-  if (animator != null && animator.isRunning() ||
-     contains(e.getPoint()) && yy == textArea.getPreferredSize().height) return;
-  double h = (double) textArea.getPreferredSize().height;
-  animator = new Timer(delay, new ActionListener() {
-    @Override public void actionPerformed(ActionEvent e) {
-      double a = easeInOut(--count / h);
-      yy = (int) (.5 + a * h);
-      textArea.setBackground(new Color(0f, 0f, 0f, (float) (.6 * a)));
-      if (yy <= 0) {
-        yy = 0;
-        animator.stop();
+class CaptionTextArea extends JTextArea {
+  private transient MouseListener listener;
+
+  @Override protected void paintComponent(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setPaint(getBackground());
+    g2.fillRect(0, 0, getWidth(), getHeight());
+    g2.dispose();
+    super.paintComponent(g);
+  }
+
+  @Override public void updateUI() {
+    removeMouseListener(listener);
+    super.updateUI();
+    setFont(getFont().deriveFont(11f));
+    setOpaque(false);
+    setEditable(false);
+    setBackground(new Color(0x0, true));
+    setForeground(Color.WHITE);
+    setBorder(BorderFactory.createEmptyBorder(2, 4, 4, 4));
+    listener = new MouseAdapter() {
+      @Override public void mouseEntered(MouseEvent e) {
+        dispatchMouseEvent(e);
       }
-      revalidate();
-      repaint();
+
+      @Override public void mouseExited(MouseEvent e) {
+        dispatchMouseEvent(e);
+      }
+    };
+    addMouseListener(listener);
+  }
+
+  private void dispatchMouseEvent(MouseEvent e) {
+    Component src = e.getComponent();
+    Container dst = SwingUtilities.getAncestorOfClass(JLabel.class, src);
+    if (dst instanceof JLabel) {
+      dst.dispatchEvent(SwingUtilities.convertMouseEvent(src, e, dst));
     }
-  });
-  animator.start();
+  }
 }
 
 // @see Math: EaseIn EaseOut, EaseInOut and Beziér Curves | Anima Entertainment GmbH
 // http://www.anima-entertainment.de/math-easein-easeout-easeinout-and-bezier-curves
-public double easeInOut(double t) {
-  // range: 0.0 <= t <= 1.0
-  if (t < .5) {
-    return .5 * Math.pow(t * 2d, 3d);
-  } else {
-    return .5 * (Math.pow(t * 2d - 2d, 3d) + 2d);
+final class AnimationUtils {
+  private static final int N = 3;
+
+  private AnimationUtils() {
+    /* Singleton */
+  }
+
+  public static double easeInOut(double t) {
+    // range: 0.0 <= t <= 1.0
+    boolean isFirstHalf = t < .5;
+    return isFirstHalf ? .5 * intPow(t * 2d, N) : .5 * (intPow(t * 2d - 2d, N) + 2d);
+  }
+
+  public static double intPow(double base0, int exp0) {
+    if (exp0 < 0) {
+      throw new IllegalArgumentException("exp0 must be a positive integer or zero");
+    }
+    double base = base0;
+    int exp = exp0;
+    double result = 1d;
+    for (; exp > 0; base *= base, exp >>>= 1) {
+      if ((exp & 1) != 0) {
+        result *= base;
+      }
+    }
+    return result;
   }
 }
 }}
 
 * Description [#description]
-上記のサンプルでは、`JLabel`に画像を表示してその内部にマウスカーソルが入った場合`JTextArea`がキャプションとして`ease-in`, `ease-out`でスライドインするよう設定しています。
+上記のサンプルでは、`JLabel`(`ImageCaptionLabel`)に画像を表示してその内部にマウスカーソルが入った場合、`JTextArea`がキャプションとして`ease-in`, `ease-out`でスライドインするよう設定しています。
 
-- `OverlayLayout#layoutContainer`内で`JTextArea`の`y`座標を変更してアニメーション
+- `OverlayLayout#layoutContainer`をオーバーライドし、`JTextArea`の`y`座標をアニメーションのフレームごとに変更して表示位置をスライドさせる
+-- 内部クラス`LabelHandler`が`mouseEntered`/`mouseExited`で`direction`(`show`は`+2`、`hide`は`-2`)を切り替えて同じ`Timer`を再利用するため、アニメーションの途中でマウスカーソルが出入りしても現在の高さから逆方向へスムーズに反転する
 - `EaseInOut`の計算は、%%[http://www.anima-entertainment.de/math-easein-easeout-easeinout-and-bezier-curves Math: EaseIn EaseOut, EaseInOut and Beziér Curves | Anima Entertainment GmbH]%%を参考
 - マウスカーソルが`JLabel`(画像)内にあってもそこに`JTextArea`がスライドインした場合、新たに`mouseExited`イベントが発生するので注意が必要
--- `JTextArea#contains(int x, int y)`が常に`false`を返すようにすれば上記の場合でも`mouseExited`イベントなどは発生しないが`JTextArea`内の文字列が選択できなくなるので、このサンプルでは`JTextArea`にマウスイベントを親へ素通しするリスナーを追加している
+-- `JTextArea#contains(int x, int y)`が常に`false`を返すようにすれば上記の場合でも`mouseExited`イベントなどは発生しないが`JTextArea`内の文字列が選択できなくなるので、このサンプルでは`JTextArea`(`CaptionTextArea`)にマウスイベントを親(`JLabel`)へ素通しするリスナーを追加している
 - `JTextArea`の背景色は`setOpaque(false)`にして描画せず、別途`JTextArea#paintComponent(...)`をオーバーライドしてアルファ成分を`EaseInOut`した色で全体を塗りつぶしている
+- `HierarchyListener#hierarchyChanged(...)`で`JLabel`が`Displayable`でなくなったことを検知し、`Timer`を停止してアニメーションの残留を防止
+
+#en{{
+Create a `JLabel` (`ImageCaptionLabel`) that shows an image, and slide a `JTextArea` in as a caption with `ease-in`/`ease-out` when the mouse cursor enters it.
+
+- Override `OverlayLayout#layoutContainer` and change the `y` position of the `JTextArea` on every animation frame to slide it in and out
+-- The inner class `LabelHandler` reuses a single `Timer` and switches its `direction` (`+2` to show, `-2` to hide) in `mouseEntered`/`mouseExited`, so the animation smoothly reverses from its current height even if the mouse cursor enters and exits mid-animation
+- The `EaseInOut` calculation is based on %%[http://www.anima-entertainment.de/math-easein-easeout-easeinout-and-bezier-curves Math: EaseIn EaseOut, EaseInOut and Beziér Curves | Anima Entertainment GmbH]%%
+- Note that a new `mouseExited` event fires when the `JTextArea` slides in even while the mouse cursor is still within the `JLabel` (the image)
+-- Making `JTextArea#contains(int, int)` always return `false` would avoid such spurious `mouseExited` events, but the text in the `JTextArea` could no longer be selected, so this example instead adds a listener to the `JTextArea` (`CaptionTextArea`) that passes mouse events through to its parent (`JLabel`)
+- The `JTextArea` background is not painted (`setOpaque(false)`), and `JTextArea#paintComponent(...)` is overridden to fill the whole area with a color whose alpha channel is derived from `EaseInOut`
+- `HierarchyListener#hierarchyChanged(...)` detects when the `JLabel` is no longer displayable and stops the `Timer` to avoid a lingering animation
+}}
 
 ----
 - 累乗を`Math.pow(...)`の代わりにバイナリ法で実行する場合のメモ
@@ -89,6 +224,14 @@ public double easeInOut(double t) {
 -- [http://d.hatena.ne.jp/rexpit/20110328/1301305266 整数のべき乗 - rexpit's programming memo]
 -- [http://c2.com/cgi/wiki?IntegerPowerAlgorithm Integer Power Algorithm]
 -- [http://www.osix.net/modules/article/?id=696 The Power Algorithm - How a programmer can save time rising a real number to the power of a positive integer number. The code is dot.net but it's easily adaptable to any other language.]
+
+#en{{
+- Notes on computing a power with the binary method instead of `Math.pow(...)`
+    - [http://d.hatena.ne.jp/pcl/20120617/p1 指数が整数ならMath.powは使うな - DoMshi]
+    - [http://d.hatena.ne.jp/rexpit/20110328/1301305266 整数のべき乗 - rexpit's programming memo]
+    - [http://c2.com/cgi/wiki?IntegerPowerAlgorithm Integer Power Algorithm]
+    - [http://www.osix.net/modules/article/?id=696 The Power Algorithm - How a programmer can save time rising a real number to the power of a positive integer number. The code is dot.net but it's easily adaptable to any other language.]
+}}
 
 #code{{
 public static double intpow(double x, int n) {

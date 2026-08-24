@@ -2,14 +2,21 @@
 category: swing
 folder: HTMLImgBaseline
 title: JEditorPaneに配置したImgタグのvertical-alignを変更する
+title-en: Change the vertical-align of an Img tag placed in a JEditorPane
 tags: [JEditorPane, HTML]
 author: aterai
 pubdate: 2017-09-11T15:39:55+09:00
 description: JEditorPaneに配置したImgタグのvertical-alignをベースライン揃えに変更します。
+summary-ja: JEditorPaneに配置したImgタグのvertical-alignをベースライン揃えに変更します。
+summary-en: Changes the vertical-align of an Img tag placed in a JEditorPane to baseline alignment.
 image: https://drive.google.com/uc?id=1SHPkR8vKbzKY6zpuM6eQL0c_ci02zOsLcw
 ---
 * Summary [#summary]
 `JEditorPane`に配置した`Img`タグの`vertical-align`をベースライン揃えに変更します。
+
+#en{{
+Changes the `vertical-align` of an `Img` tag placed in a `JEditorPane` to baseline alignment.
+}}
 
 #download(https://drive.google.com/uc?id=1SHPkR8vKbzKY6zpuM6eQL0c_ci02zOsLcw)
 
@@ -55,6 +62,14 @@ class ImgBaselineHTMLEditorKit extends HTMLEditorKit {
 -- `<img>`タグで挿入した画像がインラインボックスからずれて表示される
 -- `img {align: middle; valign: middle; vertical-align: middle;}`などを設定しても`HTMLEditorKit`では無効
 -- `javax/swing/text/html/ImageView.java`の`setPropertiesFromAttributes()`の実装は、以下のように`HTML.Attribute.VERTICAL_ALIGN`ではなく`HTML.Attribute.ALIGN`を使用することで、少なくとも`top`、`middle`が使用できるはずだが`Java 1.8.0_144`ではこれらを設定しても全く効果がない？
+
+#en{{
+- Top
+    - An image inserted with the `<img>` tag is displayed out of alignment with the inline box
+    - Settings such as `img {align: middle; valign: middle; vertical-align: middle;}` have no effect in `HTMLEditorKit`
+    - As shown below, `setPropertiesFromAttributes()` in `javax/swing/text/html/ImageView.java` uses `HTML.Attribute.ALIGN` rather than `HTML.Attribute.VERTICAL_ALIGN`, so at least `top` and `middle` should work, but setting them seems to have no effect at all in `Java 1.8.0_144`
+}}
+
 #code{{
 /**
  * Update any cached values that come from attributes.
@@ -80,9 +95,16 @@ protected void setPropertiesFromAttributes() {
   }
   // ...
 }}
+
 - 下
 -- `ImageView#getAlignment(...)`メソッドをオーバーライドして`vertical-align`を直接指定する`HTMLFactory`を作成し、`HTMLEditorKit#getViewFactory()`メソッドで使用するよう設定
 -- 上記のサンプルでは、画像サイズをデフォルトフォントのサイズと同じに設定し、ベースラインも同じ値を使用するよう固定している
+
+#en{{
+- Bottom
+    - Creates an `HTMLFactory` that specifies the `vertical-align` directly by overriding the `ImageView#getAlignment(...)` method, and uses it in the `HTMLEditorKit#getViewFactory()` method
+    - In the example above, the image size is the same as the default font size, and the baseline is also fixed to the same value
+}}
 
 * Reference [#reference]
 - [https://bugs.openjdk.org/browse/JDK-5094219 JDK-5094219 JEditorPane doesn't recognize CSS vertical-align property - Java Bug System]

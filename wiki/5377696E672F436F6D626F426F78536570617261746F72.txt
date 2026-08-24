@@ -2,14 +2,21 @@
 category: swing
 folder: ComboBoxSeparator
 title: JComboBoxにJSeparatorを挿入
+title-en: Insert a JSeparator into a JComboBox
 tags: [JComboBox, JSeparator, ListCellRenderer, ItemListener, ActionMap, InputMap]
 author: aterai
 pubdate: 2005-08-29T00:43:58+09:00
 description: JComboBoxに選択できないJSeparatorを挿入します。
+summary-ja: JComboBoxに選択できないJSeparatorを挿入します。
+summary-en: Inserts an unselectable JSeparator into a JComboBox.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTJt9fH4ZI/AAAAAAAAAU0/c9vovQi9Jvo/s800/ComboBoxSeparator.png
 ---
 * Summary [#summary]
 `JComboBox`に選択できない`JSeparator`を挿入します。
+
+#en{{
+Inserts an unselectable `JSeparator` into a `JComboBox`.
+}}
 
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTJt9fH4ZI/AAAAAAAAAU0/c9vovQi9Jvo/s800/ComboBoxSeparator.png)
 
@@ -48,10 +55,21 @@ combo.setModel(model);
 -- `JSeparator`が選択された場合は何もしないよう、`setSelectedItem`メソッドをオーバーライド
 
 ----
-- `DefaultComboBoxModel#setSelectedItem`メソッドをオーバーライドする代わりに、以下のように`JSeparator`が選択された場合はひとつ前の`Item`に戻すような`ItemListener`を追加しても同様
+- `DefaultComboBoxModel#setSelectedItem`メソッドをオーバーライドする代わりに、以下のように`JSeparator`が選択された場合はひとつ前の`Item`に戻すような`ItemListener`を追加する方法もある
+
+#en{{
+- `ListCellRenderer`
+    - Sets a `ListCellRenderer` that returns the `JSeparator` itself as the cell rendering `Component` if the item is a `JSeparator`
+- `DefaultComboBoxModel`
+    - Overrides the `setSelectedItem` method to do nothing if a `JSeparator` is selected
+
+- Instead of overriding the `DefaultComboBoxModel#setSelectedItem` method, an `ItemListener` that returns to the previous `Item` when a `JSeparator` is selected can be added, as follows
+}}
+
 #code{{
 combobox.addItemListener(new ItemListener() {
   private Object prev;
+
   @Override public void itemStateChanged(ItemEvent e) {
     if (e.getStateChange() == ItemEvent.SELECTED) {
       Object obj = e.getItem();
@@ -68,7 +86,12 @@ combobox.addItemListener(new ItemListener() {
 });
 }}
 
-- KBD{Up}KBD{Down}キーでの選択状態移動を可能にする(`JSeparator`なら飛ばす)場合は、以下のようなキーストロークのアクションを設定する必要がある
+- KBD{Up}やKBD{Down}キーでの選択状態移動で`JSeparator`をスキップする場合は、以下のようなキーストロークアクションを設定する
+
+#en{{
+- To skip `JSeparator`s when moving the selection with the KBD{Up} and KBD{Down} keys, set the following keystroke actions
+}}
+
 #code{{
 Action up = new AbstractAction() {
   @Override public void actionPerformed(ActionEvent e) {
@@ -113,6 +136,6 @@ im.put(KeyStroke.getKeyStroke(KeyEvent.VK_KP_DOWN, 0), "selectNext3");
 
 * Comment [#comment]
 #comment
-- KBD{Up}KBD{Down}キーでの選択状態移動に対応しました。 -- &user(aterai); &new{2007-08-10 (金) 18:54:05};
+- KBD{Up}とKBD{Down}キーでの選択状態移動に対応しました。 -- &user(aterai); &new{2007-08-10 (金) 18:54:05};
 
 #comment

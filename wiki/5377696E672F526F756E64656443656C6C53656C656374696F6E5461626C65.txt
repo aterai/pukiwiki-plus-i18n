@@ -2,42 +2,61 @@
 category: swing
 folder: RoundedCellSelectionTable
 title: JTableのセル選択背景描画をラウンド矩形に変更する
-tags: [JTable, Area, Path2D, NimbusLookAndFeel]
+title-en: Paint the cell selection background of a JTable as rounded rectangles
+tags: [JTable, NimbusLookAndFeel]
 author: aterai
 pubdate: 2024-08-12T08:24:22+09:00
 description: JTableのセルを選択可能に設定し、その選択背景描画をラウンド矩形に変更します。
+summary-ja: JTableのセルを選択可能に設定し、その選択背景描画をラウンド矩形に変更します。
+summary-en: Enables cell selection in a JTable and paints its selection background as rounded rectangles.
 image: https://drive.google.com/uc?id=1XLJRNOyKt8rDQ-7OLIx2HSPFx-h0SabF
 ---
 * Summary [#summary]
 `JTable`のセルを選択可能に設定し、その選択背景描画をラウンド矩形に変更します。
 
+#en{{
+Enables cell selection in a `JTable` and paints its selection background as rounded rectangles.
+}}
+
 #download(https://drive.google.com/uc?id=1XLJRNOyKt8rDQ-7OLIx2HSPFx-h0SabF)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-class RoundedCellSelectionTable extends JTable {
-  protected RoundedCellSelectionTable(TableModel model) {
+class RoundedSelectionTable extends JTable {
+  private static final int ARC = 8;
+
+  protected RoundedSelectionTable(TableModel model) {
     super(model);
   }
 
   @Override public void updateUI() {
+    // Changing to Nimbus LAF and back doesn't reset look and feel of JTable completely
+    // https://bugs.openjdk.org/browse/JDK-6788475
+    // Set a temporary ColorUIResource to avoid this issue
+    setSelectionForeground(new ColorUIResource(Color.RED));
+    setSelectionBackground(new ColorUIResource(Color.RED));
     super.updateUI();
     setOpaque(false);
     setFocusable(false);
     setCellSelectionEnabled(true);
     setShowGrid(false);
     setIntercellSpacing(new Dimension());
-    setAutoCreateRowSorter(true);
     setBackground(new Color(0x0, true));
     setRowHeight(20);
+    // SynthTableUI#uninstallDefaults() restores the default renderers that were
+    // replaced when it was installed, after JTable#updateUI() has updated the UI
+    // of the current default renderers, so update them again here.
+    for (Object renderer : defaultRenderersByColumnClass.values()) {
+      if (renderer instanceof JComponent) {
+        ((JComponent) renderer).updateUI();
+      }
+    }
     if (getUI() instanceof SynthTableUI) {
-      setDefaultRenderer(
-          Boolean.class, new SynthBooleanTableCellRenderer2());
+      setDefaultRenderer(Boolean.class, new TransparentBooleanCellRenderer());
     }
   }
 
-  @Override public Component prepareRenderer(
-        TableCellRenderer renderer, int row, int column) {
+  @Override public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
     Component c = super.prepareRenderer(renderer, row, column);
     if (c instanceof JComponent) {
       ((JComponent) c).setOpaque(false);
@@ -45,8 +64,7 @@ class RoundedCellSelectionTable extends JTable {
     return c;
   }
 
-  @Override public Component prepareEditor(
-        TableCellEditor editor, int row, int column) {
+  @Override public Component prepareEditor(TableCellEditor editor, int row, int column) {
     Component c = super.prepareEditor(editor, row, column);
     if (c instanceof JComponent) {
       ((JComponent) c).setOpaque(false);
@@ -54,68 +72,115 @@ class RoundedCellSelectionTable extends JTable {
     return c;
   }
 
+  // Changing the selection of a cell may also change the rounded corners of the
+  // adjacent cells, so repaint the whole table.
   @Override public void changeSelection(
-        int rowIndex, int columnIndex,
-        boolean toggle, boolean extend) {
+      int rowIndex, int columnIndex, boolean toggle, boolean extend) {
     super.changeSelection(rowIndex, columnIndex, toggle, extend);
     repaint();
   }
 
   @Override protected void paintComponent(Graphics g) {
-    if (getSelectedColumnCount() != 0 && getSelectedRowCount() != 0) {
-      Graphics2D g2 = (Graphics2D) g.create();
-      g2.setRenderingHint(
-          RenderingHints.KEY_ANTIALIASING,
-          RenderingHints.VALUE_ANTIALIAS_ON);
-      g2.setPaint(getSelectionBackground());
-      Area area = new Area();
-      for (int row : getSelectedRows()) {
-        for (int col : getSelectedColumns()) {
-          addArea(area, row, col);
-        }
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setPaint(getSelectionBackground());
+    // The selected cells are always the intersections of the selected rows and
+    // columns, so each pair of contiguous ranges forms a single rectangle.
+    List<int[]> columnRanges = getContiguousRanges(getSelectedColumns());
+    for (int[] rows : getContiguousRanges(getSelectedRows())) {
+      for (int[] columns : columnRanges) {
+        Rectangle r = getCellRect(rows[0], columns[0], true);
+        r.add(getCellRect(rows[1], columns[1], true));
+        g2.fillRoundRect(r.x, r.y, r.width - 1, r.height - 1, ARC, ARC);
       }
-      // Arrays.stream(getSelectedRows())
-      //     .boxed()
-      //     .flatMap(row -> Arrays.stream(getSelectedColumns())
-      //         .filter(col -> isCellSelected(row, col))
-      //         .mapToObj(col -> getCellRect(row, col, true))
-      //         .map(Area::new))
-      //     .forEach(area::add);
-      // if (!area.isEmpty()) {
-      int arc = 8;
-      for (Area a : GeomUtils.singularization(area)) {
-        // List<Point2D> lst = GeomUtils.convertAreaToListOfPoint2D(a);
-        // g2.fill(GeomUtils.convertRoundedPath(lst, arc / 2d));
-        Rectangle r = a.getBounds();
-        g2.fillRoundRect(r.x, r.y, r.width - 1, r.height - 1, arc, arc);
-      }
-      g2.dispose();
     }
+    g2.dispose();
     super.paintComponent(g);
   }
 
-  private void addArea(Area area, int row, int col) {
-    if (isCellSelected(row, col)) {
-      area.add(new Area(getCellRect(row, col, true)));
+  // Split the sorted indices into {first, last} pairs of contiguous ranges.
+  private static List<int[]> getContiguousRanges(int... indices) {
+    List<int[]> ranges = new ArrayList<>();
+    int start = 0;
+    for (int i = 1; i <= indices.length; i++) {
+      if (i == indices.length || indices[i] != indices[i - 1] + 1) {
+        ranges.add(new int[] {indices[start], indices[i - 1]});
+        start = i;
+      }
     }
+    return ranges;
+  }
+}
+
+// Unlike SynthBooleanTableCellRenderer, this renderer does not override isOpaque(),
+// so setOpaque(false) also takes effect on the selected cells.
+class TransparentBooleanCellRenderer extends JCheckBox implements TableCellRenderer {
+  @Override public Component getTableCellRendererComponent(
+      JTable table, Object value,
+      boolean isSelected, boolean hasFocus,
+      int row, int column) {
+    setHorizontalAlignment(CENTER);
+    setName("Table.cellRenderer");
+    if (isSelected) {
+      setForeground(resolveColor(table.getSelectionForeground()));
+      setBackground(resolveColor(table.getSelectionBackground()));
+    } else {
+      setForeground(resolveColor(table.getForeground()));
+      setBackground(resolveColor(table.getBackground()));
+    }
+    setSelected(Boolean.TRUE.equals(value));
+    return this;
+  }
+
+  private static Color resolveColor(Color color) {
+    return color instanceof UIResource ? new Color(color.getRGB()) : color;
   }
 }
 }}
 
 * Description [#description]
-- `JTable#setCellSelectionEnabled(true)`で列選択ではなくセル選択を可能に設定
+- `JTable#setCellSelectionEnabled(true)`で行選択ではなくセル選択を可能に設定
 - `JTable#setShowGrid(false)`、`JTable#setIntercellSpacing(new Dimension())`でグリッド線を非表示化
 - セルレンダラー、セルエディタを透明化してこれらを使用した選択背景の描画を無効化
 -- `JTable#prepareRenderer(...)`、`JTable#prepareEditor(...)`をオーバーライドしてすべてのセルレンダラー、セルエディタが使用される直前に`JComponent#setOpaque(false)`を実行して透明化
 -- `NimbusLookAndFeel`などで使用される`SynthBooleanTableCellRenderer`は`JCheckBox#isOpaque()`をオーバーライドして選択行の場合は常に`true`を返すため、`JTable#prepareRenderer(...)`で`JComponent#setOpaque(false)`を実行しても透明化(セル選択描画の無効化)が無視されてしまう
--- このサンプルでは`SynthBooleanTableCellRenderer#isOpaque()`をオーバーライドしないセルレンダラーをコピーして`NimbusLookAndFeel`の`BooleanTableCellRenderer`として使用することで回避
+-- このサンプルでは`SynthBooleanTableCellRenderer`から`isOpaque()`のオーバーライドを除いた`TransparentBooleanCellRenderer`を作成し、`NimbusLookAndFeel`などの`Synth`系`LookAndFeel`で`Boolean.class`のデフォルトセルレンダラーとして使用することで回避
+- `NimbusLookAndFeel`は`JTable`の選択背景色、選択文字色に`UIResource`ではない`DerivedColor`を設定するため、ほかの`LookAndFeel`に切り替えてもこれらがユーザー設定の色とみなされて更新されない
+-- このサンプルでは`JTable#updateUI()`内で`super.updateUI()`の前に一時的な`ColorUIResource`を選択背景色、選択文字色に設定して、`LookAndFeel`の切り替え時に必ず更新されるよう修正([https://bugs.openjdk.org/browse/JDK-6788475 JDK-6788475])
+- `JTable#updateUI()`はデフォルトセルレンダラーのUIを更新してから`JTable#setUI(...)`を実行するが、`SynthTableUI#uninstallDefaults()`はインストール時に退避した`Object`、`Number`、`Boolean`などのデフォルトセルレンダラーを元に戻すため、`NimbusLookAndFeel`からほかの`LookAndFeel`に切り替えると、戻されたセルレンダラーには`SynthLabelUI`や`SynthCheckBoxUI`が残ってしまう
+-- このため、たとえば`MotifLookAndFeel`に切り替えると選択文字色が反映されない、`JCheckBox`が`NimbusLookAndFeel`のまま描画されるなどの不具合が発生する
+-- このサンプルでは`JTable#updateUI()`をオーバーライドし、`super.updateUI()`の後で`JTable#defaultRenderersByColumnClass`に登録されたデフォルトセルレンダラーの`JComponent#updateUI()`を再度実行して回避
 - `JTable#paintComponent(...)`をオーバーライドして選択背景をラウンド矩形として描画
--- 以下、[[JTreeの選択領域描画をラウンド矩形に変更する>Swing/RoundedSelectionTree]]と同等の処理を実行してセル選択背景をラウンド矩形化している
--- `JTable#isCellSelected(...)`で選択されたセルをすべて取得、`JTable#getCellRect(...)`で選択領域に変換し、`Area#add(new Area(Rectangle))`でひとつの`Area`にまとめる
--- まとめられた`Area`にはセル選択状態によって複数セグメントが存在する場合があるため、これを単一の閉じられたサブパスから構成されている`Area`(`Area#isSingular()==true`となる)ごとに分割
--- 分割した各`Area`が`Area#getBounds()`で取得した矩形領域の`4`隅を丸めて選択背景として描画
+-- `JTable`で選択されるセルは常に選択行と選択列の交差部分になるため、連続する選択行の範囲と連続する選択列の範囲の組み合わせごとに`1`つの矩形領域が作成される
+-- `JTable#getSelectedRows()`と`JTable#getSelectedColumns()`で取得した選択行、選択列のインデックスをそれぞれ連続する範囲に分割
+-- 各範囲の組み合わせについて、左上セルと右下セルの領域を`JTable#getCellRect(...)`で取得し、`Rectangle#add(Rectangle)`で`1`つの矩形領域にまとめる
+-- まとめた矩形領域の`4`隅を`Graphics2D#fillRoundRect(...)`で丸めて選択背景として描画
+-- [[JTreeの選択領域描画をラウンド矩形に変更する>Swing/RoundedSelectionTree]]では選択領域を`Area`にまとめてから単一の閉じられたサブパスごとに分割して同様の描画を行っている
 - たとえば連続する上中下の`3`セルが選択された状態から中セルをKBD{Ctrl+クリック}で選択解除した場合、上セルの下隅、下セルの上隅が丸められるが上セル、下セルの選択状態は変化しないのでこれらの再描画が実行されない
--- このサンプルでは`JTable#changeSelection(...)`をオーバーライドして選択状態が変化したら`JTable`全体を再描画することで丸めの更新を再描画している
+-- このサンプルでは`JTable#changeSelection(...)`をオーバーライドして選択状態が変化したら`JTable`全体を再描画することで隅の丸めを更新している
+
+#en{{
+- Enable cell selection instead of row selection with `JTable#setCellSelectionEnabled(true)`
+- Hide the grid lines with `JTable#setShowGrid(false)` and `JTable#setIntercellSpacing(new Dimension())`
+- Make the cell renderers and cell editors transparent to disable the selection background painted by them
+    - Override `JTable#prepareRenderer(...)` and `JTable#prepareEditor(...)` to call `JComponent#setOpaque(false)` right before every cell renderer and cell editor is used
+    - `SynthBooleanTableCellRenderer`, used in `NimbusLookAndFeel` and others, overrides `JCheckBox#isOpaque()` to always return `true` for selected rows, so calling `JComponent#setOpaque(false)` in `JTable#prepareRenderer(...)` does not make it transparent (does not disable the cell selection painting)
+    - This example avoids this by creating `TransparentBooleanCellRenderer`, which is `SynthBooleanTableCellRenderer` without the `isOpaque()` override, and using it as the default cell renderer for `Boolean.class` in `NimbusLookAndFeel` and other `Synth`-based `LookAndFeel`s
+- `NimbusLookAndFeel` sets the selection background and foreground colors of a `JTable` to `DerivedColor`s that are not `UIResource`, so they are treated as user-defined colors and are not updated after switching to another `LookAndFeel`
+    - This example sets temporary `ColorUIResource`s as the selection background and foreground colors before `super.updateUI()` in `JTable#updateUI()` so that they are always updated when the `LookAndFeel` changes ([https://bugs.openjdk.org/browse/JDK-6788475 JDK-6788475])
+- `JTable#updateUI()` updates the UI of the default cell renderers before calling `JTable#setUI(...)`, but `SynthTableUI#uninstallDefaults()` restores the default cell renderers for `Object`, `Number`, `Boolean`, and others that it replaced at installation, so after switching from `NimbusLookAndFeel` to another `LookAndFeel`, the restored cell renderers keep `SynthLabelUI` and `SynthCheckBoxUI`
+    - As a result, for example, after switching to `MotifLookAndFeel`, the selection foreground color is not applied and the `JCheckBox` is still painted in the `NimbusLookAndFeel` style
+    - This example overrides `JTable#updateUI()` and calls `JComponent#updateUI()` again on the default cell renderers registered in `JTable#defaultRenderersByColumnClass` after `super.updateUI()` to avoid this
+- Override `JTable#paintComponent(...)` to paint the selection background as rounded rectangles
+    - The selected cells of a `JTable` are always the intersections of the selected rows and the selected columns, so each combination of a contiguous range of selected rows and a contiguous range of selected columns forms a single rectangle
+    - Split the selected row and column indices obtained with `JTable#getSelectedRows()` and `JTable#getSelectedColumns()` into contiguous ranges
+    - For each combination of these ranges, get the bounds of the top-left and bottom-right cells with `JTable#getCellRect(...)` and combine them into one rectangle with `Rectangle#add(Rectangle)`
+    - Paint the combined rectangle as the selection background, rounding its `4` corners with `Graphics2D#fillRoundRect(...)`
+    - [[JTreeの選択領域描画をラウンド矩形に変更する>Swing/RoundedSelectionTree]] achieves similar painting by combining the selection into an `Area` and splitting it into single closed subpaths
+- For example, if the middle cell of `3` consecutive selected cells (top, middle, and bottom) is deselected with KBD{Ctrl+Click}, the bottom corners of the top cell and the top corners of the bottom cell should be rounded, but the selection state of the top and bottom cells does not change, so they are not repainted
+    - This example overrides `JTable#changeSelection(...)` to repaint the whole `JTable` when the selection changes so that the rounding is updated
+}}
 
 * Reference [#reference]
 - [[JTreeの選択領域描画をラウンド矩形に変更する>Swing/RoundedSelectionTree]]

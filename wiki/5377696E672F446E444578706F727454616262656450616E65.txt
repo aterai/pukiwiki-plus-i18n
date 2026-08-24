@@ -2,10 +2,13 @@
 category: swing
 folder: DnDExportTabbedPane
 title: JTabbedPane間でタブのドラッグ＆ドロップ移動
+title-en: Drag and drop tabs between JTabbedPanes
 tags: [JTabbedPane, TransferHandler, DragAndDrop, GlassPane, Cursor]
 author: aterai
 pubdate: 2009-03-23T14:24:48+09:00
 description: JTabbedPane間でタブのDrag&Dropによる移動を行います。
+summary-ja: JTabbedPane間でタブのDrag&Dropによる移動を行います。
+summary-en: Tabs can be moved between JTabbedPanes using drag and drop.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTLW06ZMXI/AAAAAAAAAXc/vzeXm4pwhVY/s800/DnDExportTabbedPane.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2010/02/tabtransferhandler.html
@@ -14,17 +17,22 @@ hreflang:
 * Summary [#summary]
 `JTabbedPane`間でタブの`Drag&Drop`による移動を行います。
 
+#en{{
+Tabs can be moved between `JTabbedPane`s using drag and drop.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTLW06ZMXI/AAAAAAAAAXc/vzeXm4pwhVY/s800/DnDExportTabbedPane.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class TabTransferHandler extends TransferHandler {
   private final DataFlavor localObjectFlavor = new DataFlavor(DnDTabData.class, "DnDTabData");
-  private DnDTabbedPane source = null;
+  private DnDTabbedPane source;
 
   @Override protected Transferable createTransferable(JComponent c) {
-    System.out.println("createTransferable");
-    if (c instanceof DnDTabbedPane) source = (DnDTabbedPane) c;
+    if (c instanceof DnDTabbedPane) {
+      source = (DnDTabbedPane) c;
+    }
     return new Transferable() {
       @Override public DataFlavor[] getTransferDataFlavors() {
         return new DataFlavor[] {localObjectFlavor};
@@ -34,121 +42,114 @@ class TabTransferHandler extends TransferHandler {
         return Objects.equals(localObjectFlavor, flavor);
       }
 
-      @Override public Object getTransferData(DataFlavor flavor) 
-            throws UnsupportedFlavorException, IOException {
+      @Override public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
         if (isDataFlavorSupported(flavor)) {
           return new DnDTabData(source);
         } else {
-           throw new UnsupportedFlavorException(flavor);
+          throw new UnsupportedFlavorException(flavor);
         }
       }
     };
   }
 
   @Override public boolean canImport(TransferSupport support) {
-    // System.out.println("canImport");
-    if (!support.isDrop() || !support.isDataFlavorSupported(localObjectFlavor)) {
-      return false;
-    }
-    support.setDropAction(TransferHandler.MOVE);
+    support.setDropAction(MOVE);
     DropLocation tdl = support.getDropLocation();
     Point pt = tdl.getDropPoint();
     DnDTabbedPane target = (DnDTabbedPane) support.getComponent();
     target.autoScrollTest(pt);
-    DnDTabbedPane.DropLocation dl =
-      (DnDTabbedPane.DropLocation) target.dropLocationForPoint(pt);
+    DnDTabbedPane.DropLocation dl = target.tabDropLocationForPoint(pt);
     int idx = dl.getIndex();
-    boolean isDroppable = false;
 
-    if (target == source) {
-      isDroppable = target.getTabAreaBounds().contains(pt) && idx >= 0 &&
-                   idx != target.dragTabIndex && idx != target.dragTabIndex + 1;
-    } else {
-      if (source != null && target != source.getComponentAt(source.dragTabIndex)) {
-        isDroppable = target.getTabAreaBounds().contains(pt) && idx >= 0;
+    boolean canDrop = false;
+    if (support.isDrop() && support.isDataFlavorSupported(localObjectFlavor)) {
+      boolean inArea = target.getTabAreaBounds().contains(pt) && idx >= 0;
+      if (target.equals(source)) {
+        int dragTabIndex = target.getDragTabIndex();
+        canDrop = inArea && idx != dragTabIndex && idx != dragTabIndex + 1;
+      } else {
+        canDrop = Optional.ofNullable(source)
+            .map(c -> !c.isAncestorOf(target))
+            .orElse(false) && inArea;
       }
     }
 
-    Component c = target.getRootPane().getGlassPane();
-    c.setCursor(isDroppable?DragSource.DefaultMoveDrop:DragSource.DefaultMoveNoDrop);
-    if (isDroppable) {
-      support.setShowDropLocation(true);
-      dl.setDroppable(true);
-      target.setDropLocation(dl, null, true);
-      return true;
-    } else {
-      support.setShowDropLocation(false);
-      dl.setDroppable(false);
-      target.setDropLocation(dl, null, false);
-      return false;
-    }
+    // [JDK-6700748]
+    // Cursor flickering during D&D when using CellRendererPane with validation
+    // https://bugs.openjdk.org/browse/JDK-6700748
+    Cursor cursor = canDrop ? DragSource.DefaultMoveDrop : DragSource.DefaultMoveNoDrop;
+    Component glassPane = target.getRootPane().getGlassPane();
+    glassPane.setCursor(cursor);
+    target.setCursor(cursor);
+
+    support.setShowDropLocation(canDrop);
+    target.updateTabDropLocation(dl, canDrop);
+    return canDrop;
   }
 
-  private BufferedImage makeDragTabImage(DnDTabbedPane tabbedPane) {
-    Rectangle rect = tabbedPane.getBoundsAt(tabbedPane.dragTabIndex);
-    BufferedImage image = new BufferedImage(
-      tabbedPane.getWidth(), tabbedPane.getHeight(), BufferedImage.TYPE_INT_ARGB);
-    Graphics g = image.getGraphics();
-    tabbedPane.paint(g);
-    g.dispose();
-    if (rect.x < 0) {
-      rect.translate(-rect.x, 0);
-    }
-    if (rect.y < 0) {
-      rect.translate(0, -rect.y);
-    }
-    if (rect.x + rect.width > image.getWidth()) {
-      rect.width = image.getWidth() - rect.x;
-    }
-    if (rect.y + rect.height > image.getHeight()) {
-      rect.height = image.getHeight() - rect.y;
-    }
-    return image.getSubimage(rect.x, rect.y, rect.width, rect.height);
+  private BufferedImage makeDragTabImage(DnDTabbedPane tabs) {
+    Rectangle rect = tabs.getBoundsAt(tabs.getDragTabIndex())
+        .intersection(new Rectangle(tabs.getSize()));
+    int w = Math.max(1, rect.width);
+    int h = Math.max(1, rect.height);
+    BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g2 = img.createGraphics();
+    // The clip of this Graphics2D is the tab bounds, so the children
+    // outside of it are skipped and no subimage is needed.
+    g2.translate(-rect.x, -rect.y);
+    tabs.paint(g2);
+    g2.dispose();
+    return img;
   }
 
   @Override public int getSourceActions(JComponent c) {
-    System.out.println("getSourceActions");
+    int action = NONE;
     if (c instanceof DnDTabbedPane) {
       DnDTabbedPane src = (DnDTabbedPane) c;
-      c.getRootPane().setGlassPane(new GhostGlassPane(src));
-      if (src.dragTabIndex < 0) {
-        return TransferHandler.NONE;
+      if (src.getDragTabIndex() >= 0) {
+        c.getRootPane().setGlassPane(new GhostGlassPane(src));
+        setDragImage(makeDragTabImage(src));
+        c.getRootPane().getGlassPane().setVisible(true);
+        action = MOVE;
       }
-      setDragImage(makeDragTabImage(src));
-      c.getRootPane().getGlassPane().setVisible(true);
-      return TransferHandler.MOVE;
     }
-    return TransferHandler.NONE;
+    return action;
   }
 
   @Override public boolean importData(TransferSupport support) {
-    System.out.println("importData");
-
     DnDTabbedPane target = (DnDTabbedPane) support.getComponent();
     DnDTabbedPane.DropLocation dl = target.getDropLocation();
-    try {
-      DnDTabbedPane source = (DnDTabbedPane) support.getTransferable()
-        .getTransferData(localObjectFlavor);
-      int index = dl.getIndex(); //boolean insert = dl.isInsert();
-      if (target == source) {
-        source.convertTab(source.dragTabIndex, index);
+    return getTransferData(support, localObjectFlavor).map(data -> {
+      DnDTabbedPane src = data.getTabbedPane();
+      int index = dl.getIndex(); // boolean insert = dl.isInsert();
+      int dragTabIndex = src.getDragTabIndex();
+      if (target.equals(src)) {
+        src.convertTab(dragTabIndex, index); // getTargetTabIndex(e.getLocation()));
       } else {
-        source.exportTab(source.dragTabIndex, target, index);
+        src.exportTab(dragTabIndex, target, index);
       }
       return true;
-    } catch (UnsupportedFlavorException ufe) {
-      ufe.printStackTrace();
-    } catch (IOException ioe) {
-      ioe.printStackTrace();
+    }).orElse(false);
+  }
+
+  private static Optional<DnDTabData> getTransferData(
+      TransferSupport support, DataFlavor flavor) {
+    Optional<DnDTabData> data;
+    try {
+      Object o = support.getTransferable().getTransferData(flavor);
+      data = Optional.of(o).filter(DnDTabData.class::isInstance).map(DnDTabData.class::cast);
+    } catch (UnsupportedFlavorException | IOException ex) {
+      data = Optional.empty();
     }
-    return false;
+    return data;
   }
 
   @Override protected void exportDone(JComponent c, Transferable data, int action) {
-    System.out.println("exportDone");
     DnDTabbedPane src = (DnDTabbedPane) c;
-    c.getRootPane().getGlassPane().setVisible(false);
-    src.setDropLocation(null, null, false);
+    src.getRootPane().getGlassPane().setVisible(false);
+    src.updateTabDropLocation(null, false);
+    src.repaint();
+    src.setCursor(Cursor.getDefaultCursor());
   }
 }
 }}
@@ -160,6 +161,9 @@ class TabTransferHandler extends TransferHandler {
 -- 自身の子として配置されている`JTabbedPane`にタブを移動することはできない
 -- 子コンポーネントが`null`(例えば`addTab("Tab",null)`)のタブは移動不可
 -- タブが選択不可(例えば`setEnabledAt(idx, false)`)の場合は移動不可
+- ドラッグ中のタブゴースト
+-- `makeDragTabImage(...)`はドラッグ中のタブの矩形サイズの`BufferedImage`を作成し、`Graphics2D#translate(...)`で位置を合わせてから`JTabbedPane`を描画
+-- 画像のクリップがタブの矩形になるため範囲外の子コンポーネントは描画されず、`BufferedImage#getSubimage(...)`も不要
 - バグ？
 -- %%子コンポーネントが`JTable`の場合、マウスカーソルが点滅する%%
 --- %%`Windows`環境のみ？%%
@@ -170,6 +174,26 @@ class TabTransferHandler extends TransferHandler {
 -- `SCROLL_TAB_LAYOUT`の場合、タブゴーストにスクロールボタンが表示される場合がある
 
 #ref(https://lh6.googleusercontent.com/_9Z4BYR88imo/TQTLZe_UIkI/AAAAAAAAAXg/bCzrlm037N8/s800/DnDExportTabbedPane1.png)
+
+#en{{
+In the sample above, `DnDTabbedPane.DropLocation`, which extends the `TransferHandler.DropLocation` introduced in `JDK 6`, and related classes are created so that tabs can be moved between `JTabbedPane`s.
+
+- Notes
+-- A tab cannot be moved into a `JTabbedPane` that is placed as a child of itself
+-- A tab whose child component is `null` (for example `addTab("Tab", null)`) cannot be moved
+-- A tab that is disabled (for example `setEnabledAt(idx, false)`) cannot be moved
+- The tab ghost shown while dragging
+-- `makeDragTabImage(...)` creates a `BufferedImage` the size of the dragged tab and paints the `JTabbedPane` into it after aligning the origin with `Graphics2D#translate(...)`
+-- Since the clip of that image is the tab bounds, child components outside of it are not painted and `BufferedImage#getSubimage(...)` is no longer needed
+- Bugs?
+-- %%When the child component is a `JTable`, the mouse cursor flickers%%
+--- %%Only on `Windows`?%%
+-- When the child component is a `JTextArea` or the like, the tab ghost cannot be displayed while dragging
+--- %%Is `JScrollPane` involved in both the `JTable` and `JTextArea` cases?%%
+--- On `Java 1.7.0-ea-b84` and later, it is displayed correctly when `TransferHandler#setDragImage(Image)` is used
+--- It is also displayed correctly on `1.6.0` if `textArea.setTransferHandler(null);` is called
+-- With `SCROLL_TAB_LAYOUT`, the scroll buttons are sometimes visible in the tab ghost
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブをドラッグ＆ドロップ>Swing/DnDTabbedPane]]

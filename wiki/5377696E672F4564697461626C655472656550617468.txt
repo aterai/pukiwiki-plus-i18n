@@ -1,15 +1,22 @@
 ---
 category: swing
 folder: EditableTreePath
-title: JTreeのTreeNodeが編集を開始可能かを調査する
+title: JTreeのTreeNodeへの入力イベントが編集開始条件を満たすかを調査する
+title-en: Check whether an input event on a JTree TreeNode meets the conditions for starting editing
 tags: [JTree, TreeCellEditor, TreePath, TreeNode, DefaultMutableTreeNode]
 author: aterai
 pubdate: 2024-02-26T02:07:52+09:00
 description: JTreeのノードエディタが編集を開始できるかどうかをTreePathやMouseEventから状態を取得して判断します。
+summary-ja: JTreeのノードエディタが編集を開始できるかどうかをTreePathやMouseEventから状態を取得して判断します。
+summary-en: Determines whether the node editor of a JTree can start editing by getting the state from the TreePath or MouseEvent.
 image: https://drive.google.com/uc?id=1oHmohICOAH5TjHT3z4sAl7gJY0z9imbB
 ---
 * Summary [#summary]
 `JTree`のノードエディタが編集を開始できるかどうかを`TreePath`や`MouseEvent`から状態を取得して判断します。
+
+#en{{
+Determines whether the node editor of a `JTree` can start editing by getting the state from the `TreePath` or `MouseEvent`.
+}}
 
 #download(https://drive.google.com/uc?id=1oHmohICOAH5TjHT3z4sAl7gJY0z9imbB)
 
@@ -86,6 +93,28 @@ JTree tree = new JTree() {
 --- `MouseEvent#isShiftDown()`、`MouseEvent#isControlDown()`などでクリックと同時にKBD{Shift}キーなどが押されているか
 -- `MouseEvent#getComponent()`で親`JTree`を参照し`JTree#getPathForLocation(x, y)`で`TreePath`、`JTree#getLastSelectedPathComponent()`で`TreeNode`を取得する方法もあるが、それだけの場合は`JTree#isPathEditable(TreePath)`を使用すべき？
 --- たとえば[[JCheckBoxをグループでまとめて有効化する>Swing/CheckBoxGroupEnabling]]のように編集対象ノードのユーザーオブジェクトの状態で編集可・不可を判断する場合、`JTree#isPathEditable(TreePath)`よりあとに実行される`TreeCellEditor#isCellEditable(EventObject)`で調査するとユーザーオブジェクトが編集不可なのに一瞬デフォルトの？(または直前に使用された？)編集可`TreeCellEditor`が表示されてしまう
+
+#en{{
+- `JTree#isPathEditable(TreePath)`
+    - [https://docs.oracle.com/javase/8/docs/api/javax/swing/JTree.html#isPathEditable-javax.swing.tree.TreePath- JTree#isPathEditable(TreePath) (Java Platform SE 8)]
+    - In the default `JTree`, this method ignores the `TreePath` argument and simply returns `JTree#isEditable()`, so it is usually overridden
+    - This example overrides it so that only leaf nodes are editable
+    - It is called before `TreeCellEditor#isCellEditable(EventObject)`, described below
+    - Whether the path is editable can be determined from the number of elements in the path (`TreePath#getPathCount()`), the parent `TreePath`, and so on, obtained from the `TreePath` argument
+    - The last element of the path (`TreeNode`, `DefaultMutableTreeNode`) can be obtained from the `TreePath` argument with `TreePath#getLastPathComponent()`, so whether the path is editable can be determined by checking whether it is a leaf node (`TreeNode#isLeaf()`) or the state of its user object (`DefaultMutableTreeNode#getUserObject()`)
+- `TreeCellEditor#isCellEditable(EventObject)`
+    - [https://docs.oracle.com/javase/8/docs/api/javax/swing/CellEditor.html#isCellEditable-java.util.EventObject- CellEditor#isCellEditable(EventObject) (Java Platform SE 8)]
+    - Asks the editor whether it can start editing using the `EventObject` argument
+    - This example overrides it so that editing is allowed on a double-click, or when the KBD{Shift} or KBD{Ctrl} key is held down during the click
+    - For `TableCellEditor#isCellEditable(EventObject)`, the `EventObject` argument can be a `KeyEvent`, but for `DefaultTreeCellEditor#isCellEditable(EventObject)`, it seems to be only a `MouseEvent` or `null`?
+        - For the `startEditing` action (KBD{F2}), the `EventObject` argument is `null`
+    - If the `EventObject` argument is a `MouseEvent`, whether editing is allowed can be determined from the following information, which cannot be obtained from the `TreePath` of `JTree#isPathEditable(TreePath)`
+        - The clicked location in the `JTree` coordinate system with `MouseEvent#getPoint()`
+        - The click count with `MouseEvent#getClickCount()`
+        - Whether the KBD{Shift} key or similar is held down during the click with `MouseEvent#isShiftDown()`, `MouseEvent#isControlDown()`, and so on
+    - The parent `JTree` can also be referenced with `MouseEvent#getComponent()` to get the `TreePath` with `JTree#getPathForLocation(x, y)` and the `TreeNode` with `JTree#getLastSelectedPathComponent()`, but if that is all that is needed, `JTree#isPathEditable(TreePath)` should probably be used?
+        - For example, when editability is determined by the state of the user object of the node to be edited, as in [[JCheckBoxをグループでまとめて有効化する>Swing/CheckBoxGroupEnabling]], checking it in `TreeCellEditor#isCellEditable(EventObject)`, which is called after `JTree#isPathEditable(TreePath)`, briefly shows the default? (or the previously used?) editable `TreeCellEditor` even though the user object is not editable
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTree.html#isPathEditable-javax.swing.tree.TreePath- JTree#isPathEditable(TreePath) (Java Platform SE 8)]

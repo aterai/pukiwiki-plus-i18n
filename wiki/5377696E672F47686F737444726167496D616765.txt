@@ -2,10 +2,13 @@
 category: swing
 folder: GhostDragImage
 title: JListのTransferHandlerにドラッグイメージを設定する
+title-en: Set a drag image to the TransferHandler of a JList
 tags: [JList, TransferHandler, DragAndDrop, BufferedImage]
 author: aterai
 pubdate: 2014-10-06T00:03:35+09:00
 description: JListのアイテムをドラッグ中に表示するイメージをカスタマイズしてTransferHandlerに設定します。
+summary-ja: JListのアイテムをドラッグ中に表示するイメージをカスタマイズしてTransferHandlerに設定します。
+summary-en: Customize the image displayed while dragging JList items and set it to the TransferHandler.
 image: https://lh4.googleusercontent.com/-lGkFK-bJoYE/VDEztZsJyOI/AAAAAAAACOg/Hs7B-dcJAkk/s800/GhostDragImage.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2015/08/create-custom-drag-ghost-image.html
@@ -14,90 +17,124 @@ hreflang:
 * Summary [#summary]
 `JList`のアイテムをドラッグ中に表示するイメージをカスタマイズして`TransferHandler`に設定します。
 
+#en{{
+Customize the image displayed while dragging `JList` items and set it to the `TransferHandler`.
+}}
+
 #download(https://lh4.googleusercontent.com/-lGkFK-bJoYE/VDEztZsJyOI/AAAAAAAACOg/Hs7B-dcJAkk/s800/GhostDragImage.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ListItemTransferHandler extends TransferHandler {
+  // ...
   @Override public int getSourceActions(JComponent c) {
-    System.out.println("getSourceActions");
-    if (!(c instanceof JList)) {
-      return TransferHandler.NONE;
+    int action = NONE;
+    if (c instanceof JList && !((JList<?>) c).isSelectionEmpty()) {
+      c.getRootPane().getGlassPane().setCursor(DragSource.DefaultMoveDrop);
+      updateDragImage((JList<?>) c);
+      action = MOVE;
     }
-    JList<?> source = (JList<?>) c;
-    Point pt;
-    if (compact) {
-      int w = source.getFixedCellWidth();
-      int h = source.getFixedCellHeight() - 20; // TODO: 20 ???
-      setDragImage(createCompactDragImage(source, w, h));
-      pt = new Point(w / 2, h);
-    } else {
-      setDragImage(createDragImage(source));
-      pt = c.getMousePosition();
-    }
-    if (pt != null) {
-      setDragImageOffset(pt);
-    }
-    return TransferHandler.MOVE; // TransferHandler.COPY_OR_MOVE;
+    return action;
   }
 
-  private static BufferedImage createDragImage(JList source) {
-    int w = source.getWidth();
-    int h = source.getHeight();
-    BufferedImage bi = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-    Graphics g = bi.getGraphics();
-    DefaultListCellRenderer renderer =
-      (DefaultListCellRenderer) source.getCellRenderer();
-    for (int i : source.getSelectedIndices()) {
-      Component c = renderer.getListCellRendererComponent(
-          source, source.getModel().getElementAt(i), i, false, false);
-      Rectangle rect = source.getCellBounds(i, i);
-      SwingUtilities.paintComponent(g, c, source, rect);
+  protected void updateDragImage(JList<?> src) {
+    Rectangle bounds = getSelectedCellsBounds(src);
+    setDragImage(createDragImage(src, bounds));
+    Point pt = Optional.ofNullable(src.getMousePosition()).orElseGet(bounds::getLocation);
+    pt.translate(-bounds.x, -bounds.y);
+    setDragImageOffset(pt);
+  }
+
+  private static Rectangle getSelectedCellsBounds(JList<?> list) {
+    return Arrays.stream(list.getSelectedIndices())
+        .mapToObj(i -> list.getCellBounds(i, i))
+        .reduce(Rectangle::union)
+        .orElseGet(Rectangle::new);
+  }
+
+  private static <E> BufferedImage createDragImage(JList<E> list, Rectangle bounds) {
+    BufferedImage bi = new BufferedImage(bounds.width, bounds.height, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g2 = bi.createGraphics();
+    g2.translate(-bounds.x, -bounds.y);
+    ListCellRenderer<? super E> renderer = list.getCellRenderer();
+    for (int i : list.getSelectedIndices()) {
+      E value = list.getModel().getElementAt(i);
+      Component c = renderer.getListCellRendererComponent(list, value, i, false, false);
+      SwingUtilities.paintComponent(g2, c, list, list.getCellBounds(i, i));
     }
-    g.dispose();
+    g2.dispose();
     return bi;
   }
+  // ...
+}
 
-  private BufferedImage createCompactDragImage(JList source, int w, int h) {
-    BufferedImage br = null;
-    if (w > 0 && h > 0) {
-      br = source.getGraphicsConfiguration().createCompatibleImage(
-          w, h, Transparency.TRANSLUCENT);
-    } else {
-      return null;
-    }
-    int[] selectedIndices = source.getSelectedIndices();
-    int length = selectedIndices.length;
-    Graphics g = br.getGraphics();
-    DefaultListCellRenderer renderer =
-      (DefaultListCellRenderer) source.getCellRenderer();
-    int idx = selectedIndices[0];
-    Object valueAt = source.getModel().getElementAt(idx);
-    Component c = renderer.getListCellRendererComponent(
-        source, valueAt, idx, false, false);
-    Rectangle rect = source.getCellBounds(idx, idx);
-    SwingUtilities.paintComponent(g, c, source, 0, 0, rect.width, rect.height);
-    if (length > 1) {
-      LABEL.setText(String.valueOf(length));
-      Dimension d = LABEL.getPreferredSize();
-      SwingUtilities.paintComponent(
-          g, LABEL, source, (w - d.width) / 2, (h - d.height) / 2, d.width, d.height);
-    }
-    g.dispose();
-    br.coerceData(true);
-    return br;
+class CompactListItemTransferHandler extends ListItemTransferHandler {
+  private static final JLabel COUNT_LABEL = createCountLabel();
+
+  @Override protected void updateDragImage(JList<?> src) {
+    // Cut off the title at the bottom of the cell and use only the icon area:
+    // title text height + title border(top: 2, bottom: 2) + cell border(bottom: 2)
+    int titleHeight = src.getFontMetrics(src.getFont()).getHeight() + 6;
+    int w = src.getFixedCellWidth();
+    int h = src.getFixedCellHeight() - titleHeight;
+    setDragImage(createCompactDragImage(src, w, h));
+    setDragImageOffset(new Point(w / 2, h));
   }
-// ...
+
+  private static <E> BufferedImage createCompactDragImage(JList<E> list, int w, int h) {
+    if (w <= 0 || h <= 0) {
+      throw new IllegalArgumentException("width and height must be > 0");
+    }
+    GraphicsConfiguration gc = list.getGraphicsConfiguration();
+    BufferedImage image = gc.createCompatibleImage(w, h, Transparency.TRANSLUCENT);
+    Graphics2D g2 = image.createGraphics();
+    int idx = list.getMinSelectionIndex();
+    E value = list.getModel().getElementAt(idx);
+    ListCellRenderer<? super E> renderer = list.getCellRenderer();
+    Component c = renderer.getListCellRendererComponent(list, value, idx, false, false);
+    Rectangle rect = list.getCellBounds(idx, idx);
+    SwingUtilities.paintComponent(g2, c, list, 0, 0, rect.width, rect.height);
+    if (idx != list.getMaxSelectionIndex()) { // two or more items are selected
+      COUNT_LABEL.setText(Integer.toString(list.getSelectedIndices().length));
+      Dimension d = COUNT_LABEL.getPreferredSize();
+      int x = (w - d.width) / 2;
+      int y = (h - d.height) / 2;
+      SwingUtilities.paintComponent(g2, COUNT_LABEL, list, x, y, d.width, d.height);
+    }
+    g2.dispose();
+    image.coerceData(true);
+    return image;
+  }
+  // ...
+}
 }}
 
 * Description [#description]
-- `CompactDragImageMode`: `false`
--- `JList`のサイズで`BufferedImage`を作成し、これに選択したリストアイテムのみドラッグイメージとして位置を変更せずに描画
--- オフセットは`JList#getMousePosition()`メソッドで取得したドラッグ開始位置を設定
-- `CompactDragImageMode`: `true`
--- 複数アイコンを選択してドラッグする場合のゴーストイメージをコンパクト化した独自画像に変更
--- `JList`のリストアイテムの固定サイズ(リストアイテム一個分)で`BufferedImage`を作成し、これに選択されたリストアイテムの最初のイメージと選択数を設定した`JLabel`を描画
--- オフセットは作成したドラッグイメージの底辺中央付近を設定
+- `TransferHandler#getSourceActions(...)`メソッドをオーバーライドし、ドラッグ開始時に`TransferHandler#setDragImage(...)`でドラッグイメージ、`TransferHandler#setDragImageOffset(...)`でそのオフセットを設定
+-- 選択されたリストアイテムが存在しない場合は`TransferHandler.NONE`を返してドラッグやクリップボードへの転送を無効化
+- `Compact drag image mode`: `OFF`
+-- 選択されたすべてのリストアイテムのセル領域を合成した矩形のサイズで`BufferedImage`を作成し、これに選択されたリストアイテムを`JList`上と同じ位置関係で描画
+--- `JList`全体のサイズで`BufferedImage`を作成するより省メモリ
+-- オフセットは`JList#getMousePosition()`メソッドで取得したドラッグ開始位置から合成矩形の左上座標を引いた位置を設定
+- `Compact drag image mode`: `ON`
+-- 複数アイテムを選択してドラッグする場合のゴーストイメージをコンパクト化した独自画像に変更
+-- `JList`のリストアイテムの固定サイズからタイトル部分の高さを除いたサイズで`BufferedImage`を作成し、これに選択された最初のリストアイテムのアイコン部分と選択数を設定した`JLabel`を描画
+--- 選択数を表示する`JLabel`は転送ハンドラー間で共有するため`static`フィールドとして一度だけ作成して設定
+-- オフセットは作成したドラッグイメージの底辺中央を設定
+
+#en{{
+- Override `TransferHandler#getSourceActions(...)` so that, when a drag starts, the drag image is set with `TransferHandler#setDragImage(...)` and its offset with `TransferHandler#setDragImageOffset(...)`.
+    - If no list item is selected, return `TransferHandler.NONE` to disable dragging and transfers to the clipboard.
+- `Compact drag image mode`: `OFF`
+    - Create a `BufferedImage` the size of the union of the cell bounds of all selected list items, and paint the selected items into it keeping their relative positions in the `JList`.
+        - This uses less memory than creating a `BufferedImage` the size of the entire `JList`.
+    - The offset is the drag start position obtained with `JList#getMousePosition()`, minus the top-left corner of the union rectangle.
+- `Compact drag image mode`: `ON`
+    - When multiple items are selected and dragged, the ghost image is replaced with a custom, compact image.
+    - Create a `BufferedImage` the size of a fixed-size `JList` cell minus the height of its title, and paint into it the icon area of the first selected list item and a `JLabel` showing the number of selected items.
+        - The `JLabel` showing the count is shared among transfer handlers, so it is created and configured only once as a `static` field.
+    - The offset is set to the bottom center of the created drag image.
+}}
 
 * Reference [#reference]
 - [[JListのアイテムをラバーバンドで複数選択、ドラッグ＆ドロップで並べ替え>Swing/DragSelectDropReordering]]

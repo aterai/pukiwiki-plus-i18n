@@ -2,20 +2,26 @@
 category: swing
 folder: CommonParentTreePath
 title: JTreeで選択したノードの共通の親ノードを取得する
+title-en: Get the common parent node of the nodes selected in a JTree
 tags: [JTree, TreePath, TreeNode]
 author: aterai
 pubdate: 2025-05-26T04:25:44+09:00
 description: JTree内で選択した複数ノードのTreePathから最長の共通パスを検索することで共通の親TreeNodeを取得します。
+summary-ja: JTree内で選択した複数ノードのTreePathから最長の共通パスを検索することで共通の親TreeNodeを取得します。
+summary-en: Gets the common parent TreeNode by searching for the longest common path among the TreePaths of multiple nodes selected in a JTree.
 image: https://drive.google.com/uc?id=1Jdg36t-_4B0y2uF349YzS7m-N7EZVsyU
 ---
 * Summary [#summary]
 `JTree`内で選択した複数ノードの`TreePath`から最長の共通パスを検索することで共通の親`TreeNode`を取得します。
 
+#en{{
+Gets the common parent `TreeNode` by searching for the longest common path among the `TreePath`s of multiple nodes selected in a `JTree`.
+}}
+
 #download(https://drive.google.com/uc?id=1Jdg36t-_4B0y2uF349YzS7m-N7EZVsyU)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-  private void showCommonParent() {
 private void showCommonParent() {
   JTree tree = (JTree) getInvoker();
   Optional.ofNullable(tree.getSelectionPaths())
@@ -38,24 +44,36 @@ public static TreePath findCommonParent(TreePath... paths) {
       .orElse(null);
 }
 
-public static <T> T[] getCommonPath(T[] node1, T[] node2) {
-  int min = Math.min(node1.length, node2.length);
-  for (int len = min; len > 0; len--) {
-    T[] a1 = Arrays.copyOf(node1, len);
-    T[] a2 = Arrays.copyOf(node2, len);
-    if (Arrays.deepEquals(a1, a2)) {
-      return a1;
-    }
+public static <T> T[] getCommonPath(T[] path1, T[] path2) {
+  int min = Math.min(path1.length, path2.length);
+  int len = 0;
+  // Count the length of the common prefix from the root node
+  while (len < min && Objects.equals(path1[len], path2[len])) {
+    len++;
   }
-  return Arrays.copyOf(node1, 1);
+  // Paths in the same JTree always share the root node
+  return Arrays.copyOf(path1, Math.max(len, 1));
 }
 }}
 
 * Description [#description]
 - `JTree#getSelectionPaths()`で取得した選択`TreePath`が複数存在する場合、それらを`TreePath#getPath()`でルートノードからの`TreeNode`の配列に変換
-- `Stream.reduce(...)`で`TreeNode`配列を`2`つ取り出し、それらを`Arrays.copyOf(...)`を使用して短い`TreeNode`配列の長さに揃えてから`Arrays.deepEquals(a, b)`で一致するかチェック
--- 一致しなければ`TreeNode`配列の長さを`1`レベル短くして再比較
--- `TreeNode`配列の長さが`1`になるまで一致しない場合はルートノードが共通の親`TreeNode`となる
+- `Stream.reduce(...)`で`TreeNode`配列を`2`つずつ取り出し、ルートノードから順に要素を比較して一致する先頭部分(共通パス)の長さを求める
+-- 比較は短い方の`TreeNode`配列の長さまで行い、最初に一致しない要素が見つかった時点で終了
+-- `Arrays.copyOf(...)`で共通部分のみの`TreeNode`配列を作成し、次の`TreeNode`配列との比較に使用
+-- 同じ`JTree`内の`TreePath`はすべてルートノードを共有するので、共通部分が見つからない場合でもルートノードが共通の親`TreeNode`となる
+- 最終的な共通パスの`TreeNode`配列から`TreePath`を作成し、その`TreePath#getLastPathComponent()`を共通の親`TreeNode`として表示
+- ノードが存在しない位置で`JPopupMenu`を開いた場合は、ノードの追加、編集、削除メニューを無効化
+
+#en{{
+- If there are multiple selected `TreePath`s obtained by `JTree#getSelectionPaths()`, convert each of them to an array of `TreeNode`s from the root node with `TreePath#getPath()`
+- Take two `TreeNode` arrays at a time with `Stream.reduce(...)` and compare their elements in order from the root node to find the length of the matching prefix (common path)
+    - The comparison runs up to the length of the shorter `TreeNode` array and stops at the first element that does not match
+    - Create a `TreeNode` array containing only the common prefix with `Arrays.copyOf(...)` and use it for the comparison with the next `TreeNode` array
+    - Since all `TreePath`s in the same `JTree` share the root node, the root node becomes the common parent `TreeNode` even if no other common part is found
+- Create a `TreePath` from the final common path `TreeNode` array and display its `TreePath#getLastPathComponent()` as the common parent `TreeNode`
+- When the `JPopupMenu` is opened at a location where no node exists, the menu items for adding, editing, and removing a node are disabled
+}}
 
 * Reference [#reference]
 - [[JTreeのすべてのノードにJCheckBoxを追加する>Swing/CheckBoxNodeEditor]]

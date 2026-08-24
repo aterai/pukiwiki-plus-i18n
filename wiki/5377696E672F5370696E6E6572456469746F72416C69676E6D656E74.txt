@@ -2,14 +2,21 @@
 category: swing
 folder: SpinnerEditorAlignment
 title: JSpinnerのエディタの字揃えを変更する
+title-en: Change the text alignment of the JSpinner editor
 tags: [JSpinner, UIManager, LookAndFeel]
 author: aterai
 pubdate: 2020-01-27T18:24:59+09:00
 description: JSpinnerのJSpinner.DefaultEditorに適用する字揃えを変更します。
+summary-ja: JSpinnerのJSpinner.DefaultEditorに適用する字揃えを変更します。
+summary-en: Change the text alignment applied to the JSpinner.DefaultEditor of a JSpinner.
 image: https://drive.google.com/uc?id=1BaBJZRpqnXT9rQAEs-72Ds38UaSekO7V
 ---
 * Summary [#summary]
 `JSpinner`の`JSpinner.DefaultEditor`に適用する字揃えを変更します。
+
+#en{{
+Change the text alignment applied to the `JSpinner.DefaultEditor` of a `JSpinner`.
+}}
 
 #download(https://drive.google.com/uc?id=1BaBJZRpqnXT9rQAEs-72Ds38UaSekO7V)
 
@@ -66,6 +73,20 @@ JSpinner spinner2 = new JSpinner(new SpinnerNumberModel(5, 0, 10, 1));
 -- `SpinnerDateModel`の`JSpinner.DateEditor`はフォーマッタを設定すると`UIManager.put("Spinner.editorAlignment", ...)`で設定した字揃えに従わずに`JTextField.LEADING`になる
 --- `SpinnerNumberModel`の`JSpinner.NumberEditor`はコンストラクタで`setHorizontalAlignment(JTextField.RIGHT)`が実行されている
 - 個別の`JSpinner`の`JSpinner.DefaultEditor`から`JTextField`を取得して水平方向の揃えを直接変更する方法もある
+
+#en{{
+- The text alignment of all `JSpinner` editors can be changed at once with `UIManager.put("Spinner.editorAlignment", SwingConstants.CENTER)` or similar
+    - This change does not take effect until the `UI` properties are initialized with `SwingUtilities.updateComponentTreeUI(spinner)` or similar
+- The initial value of `Spinner.editorAlignment` depends on the `LookAndFeel`
+    - The initial value in `GTKLookAndFeel` is `JTextField.LEADING`
+    - The initial value in `BasicLookAndFeel` and `WindowsLookAndFeel` is `JTextField.TRAILING`
+- Some `JSpinner` editors have their own text alignment
+    - The editor for `SpinnerListModel` follows the alignment set with `UIManager.put("Spinner.editorAlignment", ...)`
+    - `JSpinner.DateEditor` for `SpinnerDateModel` uses `JTextField.LEADING` when a formatter is set, instead of following the alignment set with `UIManager.put("Spinner.editorAlignment", ...)`
+        - `JSpinner.NumberEditor` for `SpinnerNumberModel` executes `setHorizontalAlignment(JTextField.RIGHT)` in its constructor
+- The horizontal alignment can also be changed directly by getting the `JTextField` from the `JSpinner.DefaultEditor` of an individual `JSpinner`
+}}
+
 #code{{
 JTextField field = ((JSpinner.DefaultEditor) spinner1.getEditor()).getTextField();
 field.setHorizontalAlignment(SwingConstants.CENTER);

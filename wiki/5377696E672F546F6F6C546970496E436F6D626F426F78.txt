@@ -2,56 +2,65 @@
 category: swing
 folder: ToolTipInComboBox
 title: JComboBoxの各アイテムやArrowButtonにそれぞれToolTipTextを設定する
+title-en: Set a ToolTipText for each item in the JComboBox and for the ArrowButton
 tags: [JComboBox, JToolTip, JLayer]
 author: aterai
 pubdate: 2017-04-24T14:34:47+09:00
 description: JComboBoxの各リストアイテムやArrowButtonに、それぞれ異なるToolTipTextを設定します。
+summary-ja: JComboBoxの各リストアイテムやArrowButtonに、それぞれ異なるToolTipTextを設定します。
+summary-en: Set a different ToolTipText for each list item in the JComboBox and for the ArrowButton.
 image: https://drive.google.com/uc?id=1-hvVHO5A6M8VTO8QPye3epe-ZazLLTzfDQ
 ---
 * Summary [#summary]
 `JComboBox`の各リストアイテムや`ArrowButton`に、それぞれ異なる`ToolTipText`を設定します。
 
+#en{{
+Set a different `ToolTipText` for each list item in the `JComboBox` and for the `ArrowButton`.
+}}
+
 #download(https://drive.google.com/uc?id=1-hvVHO5A6M8VTO8QPye3epe-ZazLLTzfDQ)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static JComponent makeComboBox() {
-  JComboBox<String> combo = new JComboBox<>(new String[] {"aaa", "bbbbb", "c"});
-  combo.setRenderer(new DefaultListCellRenderer() {
-    @Override public Component getListCellRendererComponent(
-        JList<?> list, Object value, int index,
-        boolean isSelected, boolean cellHasFocus) {
-      Component c = super.getListCellRendererComponent(
-          list, value, index, isSelected, cellHasFocus);
-      if (c instanceof JComponent) {
-        ((JComponent) c).setToolTipText(String.format("Item%d: %s", index, value));
-      }
-      return c;
+private static <E> JComboBox<E> createComboBox(ComboBoxModel<E> model) {
+  return new JComboBox<E>(model) {
+    @Override public void updateUI() {
+      setRenderer(null);
+      super.updateUI();
+      ListCellRenderer<? super E> renderer = getRenderer();
+      setRenderer((list, value, index, isSelected, cellHasFocus) -> {
+        Component c = renderer.getListCellRendererComponent(
+            list, value, index, isSelected, cellHasFocus);
+        if (c instanceof JComponent) {
+          ((JComponent) c).setToolTipText(String.format("Item%d: %s", index, value));
+        }
+        return c;
+      });
     }
-  });
-  return new JLayer<>(combo, new ToolTipLayerUI<>());
+  };
 }
 
-class ToolTipLayerUI<V extends JComboBox> extends LayerUI<V> {
+class ToolTipLayerUI<V extends JComboBox<?>> extends LayerUI<V> {
   @Override public void installUI(JComponent c) {
     super.installUI(c);
     if (c instanceof JLayer) {
-      ((JLayer) c).setLayerEventMask(AWTEvent.MOUSE_MOTION_EVENT_MASK);
+      ((JLayer<?>) c).setLayerEventMask(AWTEvent.MOUSE_MOTION_EVENT_MASK);
     }
   }
 
   @Override public void uninstallUI(JComponent c) {
     if (c instanceof JLayer) {
-      ((JLayer) c).setLayerEventMask(0);
+      ((JLayer<?>) c).setLayerEventMask(0);
     }
     super.uninstallUI(c);
   }
 
-  @Override protected void processMouseMotionEvent(
-        MouseEvent e, JLayer<? extends V> l) {
+  @Override protected void processMouseMotionEvent(MouseEvent e, JLayer<? extends V> l) {
+    // JComboBox#setToolTipText(...) also updates the ToolTipText of all child components
+    // (ArrowButton, editor, ...), see BasicComboBoxUI#updateToolTipTextForChildren()
     JComboBox<?> c = l.getView();
     if (e.getComponent() instanceof JButton) {
-      c.setToolTipText("JButton");
+      c.setToolTipText("ArrowButton");
     } else {
       c.setToolTipText("JComboBox: " + c.getSelectedItem());
     }
@@ -66,15 +75,37 @@ class ToolTipLayerUI<V extends JComboBox> extends LayerUI<V> {
 --- 参考: `BasicComboBoxUI#updateToolTipTextForChildren()`
 -- ドロップダウンリスト内のリストアイテムに`ToolTipText`は設定されない
 - リストアイテム
--- セルレンダラーに`DefaultListCellRenderer#setToolTipText(...)`メソッドで`ToolTipText`を設定
+-- `JComboBox#updateUI()`をオーバーライドし、`LookAndFeel`のデフォルトセルレンダラーをラップするセルレンダラーを設定
+-- このセルレンダラーが返すコンポーネントに`JComponent#setToolTipText(...)`メソッドでアイテムのインデックスと値を含む`ToolTipText`を設定
 - `ArrowButton`
 -- `JComboBox`本体とは別の`ToolTipText`を設定するため、`JLayer`を使用
---- `LayerUI#processMouseMotionEvent(...)`をオーバーライドして、`JButton`上にマウスカーソルが入ったら`JButton#setToolTipText(...)`で`ToolTipText`を変更
+--- `LayerUI#processMouseMotionEvent(...)`をオーバーライドして、マウスイベントの発生元が`JButton`(`ArrowButton`)の場合は`ArrowButton`用、それ以外の場合は選択アイテムを含む`ToolTipText`に`JComboBox#setToolTipText(...)`で切り替える
+--- `JComboBox#setToolTipText(...)`は子コンポーネントにも同じテキストを設定するので、マウスカーソルが`ArrowButton`上にある場合は`ArrowButton`用のテキストが表示される
+
+#en{{
+- `JComboBox` itself
+    - If the `ToolTipText` is set using the `JComboBox#setToolTipText(...)` method, the same text is set for all child components, such as the `ArrowButton` and, if editable, the `JTextField`
+        - See: `BasicComboBoxUI#updateToolTipTextForChildren()`
+    - The `ToolTipText` is not set for the list items in the drop-down list
+- List items
+    - Override `JComboBox#updateUI()` and set a cell renderer that wraps the default cell renderer of the `LookAndFeel`
+    - Set a `ToolTipText` containing the item index and value to the component returned by this cell renderer using the `JComponent#setToolTipText(...)` method
+- `ArrowButton`
+    - Use `JLayer` to set a `ToolTipText` different from that of the `JComboBox` itself
+        - Override `LayerUI#processMouseMotionEvent(...)` and use `JComboBox#setToolTipText(...)` to switch the `ToolTipText` to the one for the `ArrowButton` if the source of the mouse event is a `JButton` (`ArrowButton`), or otherwise to one containing the selected item
+        - Since `JComboBox#setToolTipText(...)` also sets the same text for its child components, the text for the `ArrowButton` is displayed when the mouse cursor is over the `ArrowButton`
+}}
 
 ----
 - `JComboBox`にフォーカスが存在する状態でドロップダウンリストを開き(`ArrowButton`をマウスクリックではなく、`JComboBox`本体をマウスクリック、またはKBD{Space}キーを使用)ツールチップを表示すると描画が乱れる場合がある
 -- `MetalLookAndFeel`のみ
 -- ドロップダウンリストが`HeavyWeightWindow`か`LightWeightWindow`かは無関係
+
+#en{{
+- If the drop-down list is opened while the `JComboBox` has focus (by clicking the `JComboBox` itself instead of the `ArrowButton`, or by pressing the KBD{Space} key) and a tooltip is displayed, rendering may be corrupted
+    - `MetalLookAndFeel` only
+    - It does not matter whether the drop-down list is a `HeavyWeightWindow` or a `LightWeightWindow`
+}}
 
 #img2(https://drive.google.com/uc?id=1l662LOjb0AFVh6F9lOSm78ZsXzJfuG0GDQ)
 
@@ -88,7 +119,7 @@ public class CustomJComboBoxTest2 {
     JComboBox<String> box = new JComboBox<>();
     box.addItem("Item 1");
     box.addItem("Item 2");
-    box.setToolTipText("TooTip");
+    box.setToolTipText("ToolTip");
 
     JPanel p = new JPanel(new BorderLayout());
     p.setBorder(BorderFactory.createEmptyBorder(60, 20, 60, 20));
@@ -107,6 +138,35 @@ public class CustomJComboBoxTest2 {
     });
   }
 }
+}}
+
+- 原因は`BasicComboBoxUI#paintCurrentValue(...)`で、`JComboBox`にフォーカスが存在してドロップダウンリストが非表示の場合は選択色、表示中の場合は通常色で現在値を描画するが、ドロップダウンリストを開いても`JComboBox`全体は再描画されない
+-- このため選択色で描画された現在値がそのまま残り、ツールチップが非表示になった、または移動した領域のみ通常色で再描画される
+-- `PopupMenuListener#popupMenuWillBecomeVisible(...)`で`JComboBox#repaint()`を実行すれば回避可能
+--- `repaint()`による再描画はドロップダウンリストが表示された後で実行されるので、現在値全体が通常色で描画される
+
+#en{{
+- The cause is `BasicComboBoxUI#paintCurrentValue(...)`, which paints the current value with the selection colors if the `JComboBox` has focus and the drop-down list is hidden, or with the normal colors if the list is visible, but the whole `JComboBox` is not repainted when the drop-down list opens
+    - As a result, the current value painted with the selection colors remains, and only the area where the tooltip was hidden or moved is repainted with the normal colors
+    - This can be avoided by calling `JComboBox#repaint()` in `PopupMenuListener#popupMenuWillBecomeVisible(...)`
+        - Since the repaint requested by `repaint()` is performed after the drop-down list is shown, the entire current value is painted with the normal colors
+}}
+
+#code{{
+box.addPopupMenuListener(new PopupMenuListener() {
+  @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+    // repaint() is deferred, so the current value is painted after the popup is shown
+    ((JComponent) e.getSource()).repaint();
+  }
+
+  @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+    // not needed
+  }
+
+  @Override public void popupMenuCanceled(PopupMenuEvent e) {
+    // not needed
+  }
+});
 }}
 
 * Reference [#reference]

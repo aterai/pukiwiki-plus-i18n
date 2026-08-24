@@ -2,20 +2,27 @@
 category: swing
 folder: CompactSlider
 title: JSliderとテキスト入力欄を重ねて配置する
+title-en: Overlay a JSlider and a text input field
 tags: [JSlider, JSpinner, JProgressBar, JButton, OverlayLayout]
 author: aterai
 pubdate: 2024-11-11T00:36:23+09:00
 description: JSliderとJFormattedTextFieldをOverlayLayoutで重ねて配置した数値入力コンポーネントを作成します。
+summary-ja: JSliderとJFormattedTextFieldをOverlayLayoutで重ねて配置した数値入力コンポーネントを作成します。
+summary-en: Creates a numeric input component by overlaying a JSlider and a JFormattedTextField with an OverlayLayout.
 image: https://drive.google.com/uc?id=167ykESFUCmExYLbelyFvvxEAk7O6ghkT
 ---
 * Summary [#summary]
 `JSlider`と`JFormattedTextField`を`OverlayLayout`で重ねて配置した数値入力コンポーネントを作成します。
 
+#en{{
+Creates a numeric input component by overlaying a `JSlider` and a `JFormattedTextField` with an `OverlayLayout`.
+}}
+
 #download(https://drive.google.com/uc?id=167ykESFUCmExYLbelyFvvxEAk7O6ghkT)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private static Component makeCompactSlider4() {
+private static Component createCompactSlider4() {
   JSlider slider = new JSlider(0, 100, 50) {
     @Override public void updateUI() {
       super.updateUI();
@@ -25,56 +32,21 @@ private static Component makeCompactSlider4() {
       setAlignmentX(RIGHT_ALIGNMENT);
     }
   };
-  JFormattedTextField field = new JFormattedTextField() {
-    @Override public void updateUI() {
-      super.updateUI();
-      setFormatterFactory(new NumberFormatterFactory());
-      setHorizontalAlignment(RIGHT);
-      setOpaque(false);
-      setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
-    }
-
-    @Override public void commitEdit() throws ParseException {
-      super.commitEdit();
-      Optional.ofNullable(getValue())
-          .filter(Integer.class::isInstance)
-          .map(Integer.class::cast)
-          .ifPresent(slider::setValue);
-    }
-
-    @Override public Dimension getMaximumSize() {
-      return super.getPreferredSize();
-    }
-  };
-  field.setColumns(3);
+  JFormattedTextField field = new SliderFormattedTextField(slider);
   field.setValue(slider.getValue());
-  field.setHorizontalAlignment(SwingConstants.RIGHT);
-  field.setAlignmentX(RIGHT_ALIGNMENT);
   slider.addChangeListener(e -> {
-    JSlider source = (JSlider) e.getSource();
-    field.setValue(source.getValue());
-    source.repaint();
+    JSlider src = (JSlider) e.getSource();
+    field.setValue(src.getValue());
+    // BasicSliderUI repaints only the thumb area while dragging,
+    // so repaint the whole slider to update the filled track
+    src.repaint();
   });
+  // JSlider#setValue(...) clamps the value to the range
   slider.addMouseWheelListener(e -> {
-    JSlider source = (JSlider) e.getComponent();
-    int oldValue = source.getValue();
-    int intValue = oldValue - e.getWheelRotation();
-    int max = source.getMaximum();
-    int min = source.getMinimum();
-    if (min <= intValue && intValue <= max) {
-      source.setValue(intValue);
-      field.setValue(intValue);
-    }
+    JSlider src = (JSlider) e.getComponent();
+    src.setValue(src.getValue() - e.getWheelRotation());
   });
-  JPanel p = new JPanel() {
-    @Override public boolean isOptimizedDrawingEnabled() {
-      return false;
-    }
-
-    @Override public Dimension getPreferredSize() {
-      return slider.getPreferredSize();
-    }
-  };
+  JPanel p = new OverlayPanel(slider.getPreferredSize());
   p.setLayout(new OverlayLayout(p));
   p.setOpaque(false);
   p.setBorder(BorderFactory.createLineBorder(Color.GRAY));
@@ -83,141 +55,274 @@ private static Component makeCompactSlider4() {
   Box box = Box.createHorizontalBox();
   box.add(p);
   box.add(Box.createHorizontalStrut(2));
-  box.add(makeButton(-5, field, slider.getModel()));
-  box.add(makeButton(+5, field, slider.getModel()));
+  box.add(createButton(-5, slider.getModel()));
+  box.add(createButton(+5, slider.getModel()));
   box.add(Box.createHorizontalGlue());
   JPanel panel = new JPanel(new BorderLayout());
   panel.add(p);
   panel.add(box, BorderLayout.EAST);
   return panel;
 }
+
+class SliderFormattedTextField extends JFormattedTextField {
+  private final JSlider slider;
+
+  protected SliderFormattedTextField(JSlider slider) {
+    super();
+    this.slider = slider;
+  }
+
+  @Override public void updateUI() {
+    super.updateUI();
+    setFormatterFactory(new NumberFormatterFactory());
+    setHorizontalAlignment(RIGHT);
+    setOpaque(false);
+    setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
+    setColumns(3);
+    setAlignmentX(RIGHT_ALIGNMENT);
+  }
+
+  @Override public void commitEdit() throws ParseException {
+    super.commitEdit();
+    Optional.ofNullable(getValue())
+        .filter(Integer.class::isInstance)
+        .map(Integer.class::cast)
+        .ifPresent(slider::setValue);
+  }
+
+  @Override public Dimension getMaximumSize() {
+    return super.getPreferredSize();
+  }
+}
+
+class OverlayPanel extends JPanel {
+  private final Dimension size;
+
+  protected OverlayPanel(Dimension size) {
+    super();
+    this.size = size;
+  }
+
+  @Override public boolean isOptimizedDrawingEnabled() {
+    return false;
+  }
+
+  @Override public Dimension getPreferredSize() {
+    return size;
+  }
+}
 }}
 
 * Description [#description]
 - `JSpinner#paintComponent(...)`をオーバーライドして`SwingUtilities.paintComponent(...)`で`JSpinner`のエディタ上に`JProgressBar`を描画
 -- `JSpinner`のエディタなどの背景を`setOpaque(false)`で描画しないよう設定し、`JProgressBar`を描画
+-- `NimbusLookAndFeel`では`JSpinner`のテキストフィールドの背景が`Painter`で描画されるため、`Nimbus.Overrides`で空の`Painter`に置き換える
 -- `WindowsLookAndFeel`では`setOpaque(false)`を設定しても常に`JSpinner`の背景が描画されるバグ？が存在するため、`Windows 11`環境では`JSpinner`のテキストが`JProgressBar`の背後に隠れてしまう場合がある
+-- マウスホイールでの増減は範囲内にクランプし、ステップサイズの倍数でない値からでも最小値、最大値まで変更可能
+
+#en{{
+- Overrides `JSpinner#paintComponent(...)` and paints a `JProgressBar` on the editor of the `JSpinner` with `SwingUtilities.paintComponent(...)`.
+    - Sets `setOpaque(false)` on the editor of the `JSpinner` and its children so that their backgrounds are not painted, and paints the `JProgressBar` instead.
+    - In `NimbusLookAndFeel`, the background of the text field in the `JSpinner` is painted by a `Painter`, so it is replaced with an empty `Painter` via `Nimbus.Overrides`.
+    - In `WindowsLookAndFeel`, there seems to be a bug where the background of the `JSpinner` is always painted even if `setOpaque(false)` is set, so in a `Windows 11` environment the text of the `JSpinner` may be hidden behind the `JProgressBar`.
+    - Changing the value with the mouse wheel is clamped to the range, so the minimum and maximum values can be reached even from a value that is not a multiple of the step size.
+}}
 
 #code{{
-private static JSpinner makeSpinner(JProgressBar progressBar) {
-  BoundedRangeModel m = progressBar.getModel();
-  int value = m.getValue();
-  int min = m.getMinimum();
-  int max = m.getMaximum();
-  return new JSpinner(new SpinnerNumberModel(value, min, max, 5)) {
-    private final JPanel renderer = new JPanel();
+class FlatSpinner extends JSpinner {
+  protected FlatSpinner(SpinnerModel model) {
+    super(model);
+  }
 
-    @Override public void updateUI() {
-      super.updateUI();
-      setOpaque(false);
-      JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) getEditor();
-      editor.setOpaque(false);
-      JTextField field = editor.getTextField();
-      field.setOpaque(false);
-      field.setBorder(BorderFactory.createEmptyBorder());
-    }
+  @Override public void updateUI() {
+    super.updateUI();
+    setOpaque(false);
+    DefaultEditor editor = (DefaultEditor) getEditor();
+    editor.setOpaque(false);
+    JTextField field = editor.getTextField();
+    field.setOpaque(false);
+    field.setBorder(BorderFactory.createEmptyBorder());
+    UIDefaults d = new UIDefaults();
+    Painter<JComponent> painter = (g, c, w, h) -> {
+      // empty painter
+    };
+    String key = "Spinner:Panel:\"Spinner.formattedTextField\"";
+    d.put(key + "[Enabled].backgroundPainter", painter);
+    d.put(key + "[Focused].backgroundPainter", painter);
+    d.put(key + "[Selected].backgroundPainter", painter);
+    field.putClientProperty("Nimbus.Overrides", d);
+    field.putClientProperty("Nimbus.Overrides.InheritDefaults", true);
+  }
+}
 
-    @Override protected void paintComponent(Graphics g) {
-      super.paintComponent(g);
-      Graphics2D g2 = (Graphics2D) g.create();
-      JComponent editor = getEditor();
-      Rectangle r = editor.getBounds();
-      SwingUtilities.paintComponent(g2, progressBar, renderer, r);
-      g2.dispose();
-    }
-  };
+// The transparent settings of the editor are inherited from FlatSpinner
+class ProgressBarSpinner extends FlatSpinner {
+  private final JPanel renderer = new JPanel();
+  private final JProgressBar progressBar;
+
+  protected ProgressBarSpinner(SpinnerModel model, JProgressBar progressBar) {
+    super(model);
+    this.progressBar = progressBar;
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    Graphics2D g2 = (Graphics2D) g.create();
+    JComponent editor = getEditor();
+    Rectangle r = editor.getBounds();
+    SwingUtilities.paintComponent(g2, progressBar, renderer, r);
+    g2.dispose();
+  }
 }
 }}
 
 - `JLayer`を`JSpinner`に設定し、`LayerUI#paint(...)`をオーバーライドして`SwingUtilities.paintComponent(...)`で`JSpinner`のエディタ上に`JProgressBar`を描画
 
-#code{{
-private static Component makeCompactSlider2() {
-  BoundedRangeModel m = new DefaultBoundedRangeModel(50, 0, 0, 100);
-  JProgressBar progressBar = makeProgressBar(m);
-  JSpinner spinner = makeSpinner2(m);
-  // JSpinner spinner = makeSpinner(progressBar);
-  initListener(spinner, progressBar);
-  LayerUI<JSpinner> layerUI = new LayerUI<JSpinner>() {
-    private final JPanel renderer = new JPanel();
+#en{{
+- Wraps the `JSpinner` in a `JLayer`, overrides `LayerUI#paint(...)`, and paints a `JProgressBar` on the editor of the `JSpinner` with `SwingUtilities.paintComponent(...)`.
+}}
 
-    @Override public void paint(Graphics g, JComponent c) {
-      // super.paint(g, c);
-      if (c instanceof JLayer) {
-        Component view = ((JLayer<?>) c).getView();
-        if (view instanceof JSpinner) {
-          JComponent editor = ((JSpinner) view).getEditor();
-          Rectangle r = editor.getBounds();
-          Graphics2D g2 = (Graphics2D) g.create();
-          SwingUtilities.paintComponent(g2, progressBar, renderer, r);
-          g2.dispose();
-        }
+#code{{
+private static Component createCompactSlider2() {
+  BoundedRangeModel m = new DefaultBoundedRangeModel(50, 0, 0, 100);
+  JProgressBar progressBar = new FlatProgressBar(m);
+  int min = m.getMinimum();
+  int max = m.getMaximum();
+  int value = m.getValue();
+  JSpinner spinner = new FlatSpinner(new SpinnerNumberModel(value, min, max, 5));
+  initListener(spinner, progressBar);
+  return new JLayer<>(spinner, new ProgressBarLayerUI(progressBar));
+}
+
+class ProgressBarLayerUI extends LayerUI<JSpinner> {
+  private final JPanel renderer = new JPanel();
+  private final JProgressBar progressBar;
+
+  protected ProgressBarLayerUI(JProgressBar progressBar) {
+    super();
+    this.progressBar = progressBar;
+  }
+
+  @Override public void paint(Graphics g, JComponent c) {
+    // super.paint(g, c);
+    if (c instanceof JLayer) {
+      Component view = ((JLayer<?>) c).getView();
+      if (view instanceof JSpinner) {
+        JComponent editor = ((JSpinner) view).getEditor();
+        Rectangle r = editor.getBounds();
+        Graphics2D g2 = (Graphics2D) g.create();
+        SwingUtilities.paintComponent(g2, progressBar, renderer, r);
+        g2.dispose();
       }
-      super.paint(g, c);
     }
-  };
-  return new JLayer<>(spinner, layerUI);
+    super.paint(g, c);
+  }
 }
 }}
 
 - `JFormattedTextField#paintComponent(...)`をオーバーライドして`SwingUtilities.paintComponent(...)`で`JFormattedTextField`上に`JProgressBar`を描画
 -- 増減ボタンは[[JButtonがマウスで押されている間、アクションを繰り返すTimerを設定する>Swing/AutoRepeatTimer]]と同様の`JButton`で作成
+-- 増減ボタンやマウスホイールでは`JProgressBar`の`BoundedRangeModel`の値を変更し、`ChangeListener`で`JFormattedTextField`の値を同期する
+--- `BoundedRangeModel#setValue(...)`は値を範囲内にクランプするため、範囲チェックは不要
+-- `NumberFormatter`は一つの`JFormattedTextField`にのみインストールされることを前提としているため、`static`なインスタンスを複数のテキストフィールドで共有せず、`DefaultFormatterFactory`ごとに生成する
+
+#en{{
+- Overrides `JFormattedTextField#paintComponent(...)` and paints a `JProgressBar` on the `JFormattedTextField` with `SwingUtilities.paintComponent(...)`.
+    - The increment and decrement buttons are created as `JButton`s in the same way as in [[Set a timer to repeat the action while the JButton is pressed with the mouse>Swing/AutoRepeatTimer]].
+    - The increment and decrement buttons and the mouse wheel change the value of the `BoundedRangeModel` of the `JProgressBar`, and a `ChangeListener` synchronizes the value of the `JFormattedTextField`.
+        - `BoundedRangeModel#setValue(...)` clamps the value to the range, so no range check is required.
+    - A `NumberFormatter` is assumed to be installed into only one `JFormattedTextField`, so a new instance is created for each `DefaultFormatterFactory` instead of sharing a `static` instance among multiple text fields.
+}}
 
 #code{{
-private static JTextField makeSpinner3(JProgressBar progressBar) {
-  JFormattedTextField field = new JFormattedTextField() {
-    private final JPanel renderer = new JPanel();
+private static Component createCompactSlider3() {
+  BoundedRangeModel m = new DefaultBoundedRangeModel(50, 0, 0, 100);
+  JProgressBar progressBar = new FlatProgressBar(m);
+  JFormattedTextField field = new ProgressBarFormattedTextField(progressBar);
+  field.setValue(m.getValue());
+  // Keep the text field in sync when the value is changed by the buttons or the mouse wheel
+  m.addChangeListener(e -> field.setValue(m.getValue()));
+  // BoundedRangeModel#setValue(...) clamps the value to the range
+  field.addMouseWheelListener(e -> m.setValue(m.getValue() - e.getWheelRotation()));
+  Box box = Box.createHorizontalBox();
+  box.add(Box.createHorizontalGlue());
+  box.add(field);
+  box.add(createButton(-5, m));
+  box.add(createButton(+5, m));
+  box.add(Box.createHorizontalGlue());
+  return box;
+}
 
-    @Override public void updateUI() {
-      super.updateUI();
-      setOpaque(false);
-      setFormatterFactory(new NumberFormatterFactory());
-      setHorizontalAlignment(RIGHT);
-    }
+class ProgressBarFormattedTextField extends JFormattedTextField {
+  private final JPanel renderer = new JPanel();
+  private final JProgressBar progressBar;
 
-    @Override protected void paintComponent(Graphics g) {
-      Graphics2D g2 = (Graphics2D) g.create();
-      Rectangle r = SwingUtilities.calculateInnerArea(this, null);
-      SwingUtilities.paintComponent(g2, progressBar, renderer, r);
-      g2.dispose();
-      super.paintComponent(g);
-    }
+  protected ProgressBarFormattedTextField(JProgressBar progressBar) {
+    super();
+    this.progressBar = progressBar;
+  }
 
-    @Override public void commitEdit() throws ParseException {
-      super.commitEdit();
-      Optional.ofNullable(getValue())
-          .filter(Integer.class::isInstance)
-          .map(Integer.class::cast)
-          .ifPresent(progressBar::setValue);
-    }
-  };
-  field.setHorizontalAlignment(SwingConstants.RIGHT);
-  field.setOpaque(false);
-  field.setColumns(16);
-  field.setValue(50);
-  field.addMouseWheelListener(e -> {
-    JFormattedTextField source = (JFormattedTextField) e.getComponent();
-    BoundedRangeModel model = progressBar.getModel();
-    Integer oldValue = (Integer) source.getValue();
-    int intValue = oldValue - e.getWheelRotation();
-    int max = model.getMaximum();
-    int min = model.getMinimum();
-    if (min <= intValue && intValue <= max) {
-      source.setValue(intValue);
-      progressBar.setValue(intValue);
-    }
-  });
-  return field;
+  @Override public void updateUI() {
+    super.updateUI();
+    setOpaque(false);
+    setFormatterFactory(new NumberFormatterFactory());
+    setHorizontalAlignment(RIGHT);
+    setColumns(16);
+  }
+
+  @Override protected void paintComponent(Graphics g) {
+    Graphics2D g2 = (Graphics2D) g.create();
+    Rectangle r = SwingUtilities.calculateInnerArea(this, null);
+    SwingUtilities.paintComponent(g2, progressBar, renderer, r);
+    g2.dispose();
+    super.paintComponent(g);
+  }
+
+  @Override public void commitEdit() throws ParseException {
+    super.commitEdit();
+    Optional.ofNullable(getValue())
+        .filter(Integer.class::isInstance)
+        .map(Integer.class::cast)
+        .ifPresent(progressBar::setValue);
+  }
+}
+
+class NumberFormatterFactory extends DefaultFormatterFactory {
+  protected NumberFormatterFactory() {
+    // An AbstractFormatter is installed into a single JFormattedTextField,
+    // so create a new instance for each factory instead of sharing a static one
+    super(createFormatter());
+  }
+
+  private static NumberFormatter createFormatter() {
+    NumberFormatter formatter = new NumberFormatter();
+    formatter.setValueClass(Integer.class);
+    ((NumberFormat) formatter.getFormat()).setGroupingUsed(false);
+    return formatter;
+  }
 }
 }}
 
 - `OverlayLayout`を設定した`JPanel`に`JSlider`と`JFormattedTextField`を重ねて配置
 -- [[OverlayLayoutの使用>Swing/OverlayLayout]]
+-- `OverlayLayout`で子コンポーネントが重なって描画されるよう、`JPanel#isOptimizedDrawingEnabled()`をオーバーライドして`false`を返す
 -- `JSlider`はフォーカス不可とすることでマウスイベントでの増減は可能だが、フォーカスやキー入力イベントは`JFormattedTextField`が優先して編集可能になるよう設定
+-- `BasicSliderUI`を継承して`JSlider`のつまみの左側のトラックを前景色で塗りつぶし、プログレスバー風に描画
+--- `BasicSliderUI`はドラッグ中につまみ周辺の領域のみ再描画するため、`ChangeListener`で`JSlider`全体を再描画する
 -- 増減ボタンは[[JButtonがマウスで押されている間、アクションを繰り返すTimerを設定する>Swing/AutoRepeatTimer]]と同様の`JButton`で作成
 
+#en{{
+- Overlays a `JSlider` and a `JFormattedTextField` in a `JPanel` with an `OverlayLayout`.
+    - [[Using OverlayLayout>Swing/OverlayLayout]]
+    - `JPanel#isOptimizedDrawingEnabled()` is overridden to return `false` so that the overlapping child components are painted correctly with the `OverlayLayout`.
+    - The `JSlider` is made non-focusable so that it can still be changed with mouse events, while focus and key input go to the `JFormattedTextField` so that it can be edited.
+    - Extends `BasicSliderUI` to fill the track to the left of the thumb of the `JSlider` with the foreground color, making it look like a progress bar.
+        - `BasicSliderUI` repaints only the area around the thumb while dragging, so the whole `JSlider` is repainted in a `ChangeListener`.
+    - The increment and decrement buttons are created as `JButton`s in the same way as in [[Set a timer to repeat the action while the JButton is pressed with the mouse>Swing/AutoRepeatTimer]].
+}}
+
 * Reference [#reference]
-- [https://static.gimp.org/news/2020/11/06/gimp-2-99-2-released/#compact-sliders Compact sliders - Development release GIMP 2.99.2 is out - GIMP]
+- [https://static.gimp.org/news/2020/11/06/gimp-2-99-2-released/#compact-sliders Compact sliders - Development release GIMP 2.99.2 is out - GIMP]
 -- このサンプルは`GIMP 3.0`の`Compact slider`を参考に作成
 - [[JButtonがマウスで押されている間、アクションを繰り返すTimerを設定する>Swing/AutoRepeatTimer]]
 - [[OverlayLayoutの使用>Swing/OverlayLayout]]

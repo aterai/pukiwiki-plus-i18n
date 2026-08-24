@@ -2,59 +2,73 @@
 category: swing
 folder: MultiLineLabel
 title: JTextPane、JLabelなどで複数行を表示
+title-en: Display multiple lines with JTextPane, JLabel, and so on
 tags: [JLabel, JTextArea, JTextPane]
 author: aterai
 pubdate: 2006-06-12T10:49:21+09:00
 description: JTextPane、JTextArea、JLabelを使った複数行のラベルをテストします。
+summary-ja: JTextPane、JTextArea、JLabelを使った複数行のラベルをテストします。
+summary-en: Tests multi-line labels that use JTextPane, JTextArea, and JLabel.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTQPZi7whI/AAAAAAAAAfQ/ynZxQGkn3_A/s800/MultiLineLabel.png
 ---
 * Summary [#summary]
 `JTextPane`、`JTextArea`、`JLabel`を使った複数行のラベルをテストします。
 
+#en{{
+Tests multi-line labels that use `JTextPane`, `JTextArea`, and `JLabel`.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTQPZi7whI/AAAAAAAAAfQ/ynZxQGkn3_A/s800/MultiLineLabel.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-private final JTextPane label1 = new JTextPane();
-private final JTextArea label2 = new JTextArea();
-private final JLabel label3 = new JLabel();
+private static final String TEXT = "Quartz glyph job vex'd cwm finks.";
 
-public MainPanel() {
+private MainPanel() {
   super(new GridLayout(3, 1));
-  ImageIcon icon = new ImageIcon(getClass().getResource("wi0124-32.png"));
+  Icon icon = makeIcon("example/wi0124-32.png");
 
-  SimpleAttributeSet attr = new SimpleAttributeSet();
-  StyleConstants.setLineSpacing(attr, -.2f);
-  label1.setParagraphAttributes(attr, true);
+  JTextPane textPane = new JTextPane();
+  // Every paragraph inherits from the default style, so changing it is enough
+  // to reduce the line spacing of the whole document
+  Style style = textPane.getStyle(StyleContext.DEFAULT_STYLE);
+  StyleConstants.setLineSpacing(style, -.2f);
+  textPane.setText("JTextPane\n" + TEXT);
+  add(makeIconTextBox(icon, textPane));
 
-  label1.setText("JTextPane\nasdfasdf");
-  label2.setText("JTextArea\nasdfasdf");
-  label3.setText("<html>JLabel+html<br>asdfasdf");
-  label3.setIcon(icon);
+  JTextArea textArea = new JTextArea("JTextArea\n" + TEXT);
+  add(makeIconTextBox(icon, textArea));
 
-  add(setLeftIcon(label1, icon));
-  add(setLeftIcon(label2, icon));
-  add(label3);
+  JLabel label = new JLabel("<html>JLabel+html<br>" + TEXT);
+  label.setIcon(icon);
+  add(label);
 
   setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-  setPreferredSize(new Dimension(320, 160));
+  setPreferredSize(new Dimension(320, 240));
 }
 
-private static Box setLeftIcon(JTextComponent label, ImageIcon icon) {
-  label.setForeground(UIManager.getColor("Label.foreground"));
-  // label.setBackground(UIManager.getColor("Label.background"));
-  label.setOpaque(false);
-  label.setEditable(false);
-  label.setFocusable(false);
-  label.setMaximumSize(label.getPreferredSize());
-  label.setMinimumSize(label.getPreferredSize());
+// [XP Style Icons - Download](https://xp-style-icons.en.softonic.com/)
+private static Icon makeIcon(String path) {
+  ClassLoader cl = Thread.currentThread().getContextClassLoader();
+  return Optional.ofNullable(cl.getResource(path))
+      .<Icon>map(ImageIcon::new)
+      .orElseGet(() -> UIManager.getIcon("OptionPane.errorIcon"));
+}
 
-  JLabel l = new JLabel(icon);
-  l.setCursor(Cursor.getDefaultCursor());
+private static Box makeIconTextBox(Icon icon, JTextComponent text) {
+  text.setForeground(UIManager.getColor("Label.foreground"));
+  text.setOpaque(false);
+  text.setEditable(false);
+  text.setFocusable(false);
+  // Fix the size so that BoxLayout centers the text vertically beside the icon
+  Dimension size = text.getPreferredSize();
+  text.setMaximumSize(size);
+  text.setMinimumSize(size);
+
   Box box = Box.createHorizontalBox();
-  box.add(l);
+  box.add(new JLabel(icon));
   box.add(Box.createHorizontalStrut(2));
-  box.add(label);
+  box.add(text);
   box.add(Box.createHorizontalGlue());
   return box;
 }
@@ -62,15 +76,30 @@ private static Box setLeftIcon(JTextComponent label, ImageIcon icon) {
 
 * Description [#description]
 - 上: `JTextPane`
--- 文字色、背景色を変更し、編集不可、フォーカスの取得不可にした`JTextPane`を使用
+-- 文字色を`JLabel`と同じ色に変更し、背景を透明、編集不可、フォーカスの取得不可にした`JTextPane`を使用
 -- `\n`を使用して改行
--- `SimpleAttributeSet`を使用して行間を詰めている
+-- デフォルトスタイル(`StyleContext.DEFAULT_STYLE`)に`StyleConstants.setLineSpacing(...)`で負の値を設定して行間を詰めている
+--- すべての段落はデフォルトスタイルを継承するため、`JTextPane#setParagraphAttributes(...)`で段落ごとに設定する必要はない
 - 中: `JTextArea`
--- 文字色、背景色を変更し、編集不可、フォーカスの取得不可にした`JTextArea`を使用
+-- 文字色を`JLabel`と同じ色に変更し、背景を透明、編集不可、フォーカスの取得不可にした`JTextArea`を使用
 -- `\n`を使用して改行
 - 下: `JLabel` + `html`
 -- `JLabel`の文字列に`html`タグを使用
 -- `<br>`タグを使用して改行
+
+#en{{
+- Top: `JTextPane`
+    - Uses a transparent, non-editable, non-focusable `JTextPane` with the same text color as a `JLabel`
+    - Uses `\n` for line breaks
+    - Reduces the line spacing by setting a negative value on the default style (`StyleContext.DEFAULT_STYLE`) with `StyleConstants.setLineSpacing(...)`
+        - Every paragraph inherits from the default style, so there is no need to set it for each paragraph with `JTextPane#setParagraphAttributes(...)`
+- Middle: `JTextArea`
+    - Uses a transparent, non-editable, non-focusable `JTextArea` with the same text color as a `JLabel`
+    - Uses `\n` for line breaks
+- Bottom: `JLabel` + `html`
+    - Uses `html` tags in the `JLabel` text
+    - Uses `<br>` tags for line breaks
+}}
 
 * Reference [#reference]
 - [https://xp-style-icons.en.softonic.com/ XP Style Icons - Download]

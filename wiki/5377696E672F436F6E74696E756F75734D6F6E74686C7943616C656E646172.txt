@@ -2,14 +2,21 @@
 category: swing
 folder: ContinuousMonthlyCalendar
 title: JScrollPaneにJTableを配置して連続月間カレンダーを作成する
+title-en: Create a continuous monthly calendar by placing a JTable in a JScrollPane
 tags: [JScrollPane, JTable, LocalDate, Calendar]
 author: aterai
 pubdate: 2023-02-27T01:05:27+09:00
 description: JScrollPaneにJTableを配置してマウスホイールなどでスクロール可能な連続月間カレンダーを作成します。
+summary-ja: JScrollPaneにJTableを配置してマウスホイールなどでスクロール可能な連続月間カレンダーを作成します。
+summary-en: Create a continuous monthly calendar that can be scrolled with the mouse wheel by placing a JTable in a JScrollPane.
 image: https://drive.google.com/uc?id=1t_loMpWjMtdCAC6iCBzebKnkdJoiV7pj
 ---
 * Summary [#summary]
 `JScrollPane`に`JTable`を配置してマウスホイールなどでスクロール可能な連続月間カレンダーを作成します。
+
+#en{{
+Create a continuous monthly calendar that can be scrolled with the mouse wheel by placing a `JTable` in a `JScrollPane`.
+}}
 
 #download(https://drive.google.com/uc?id=1t_loMpWjMtdCAC6iCBzebKnkdJoiV7pj)
 
@@ -24,35 +31,53 @@ JScrollBar verticalScrollBar = new JScrollBar(Adjustable.VERTICAL) {
 };
 verticalScrollBar.setUnitIncrement(monthTable.getRowHeight());
 scroll.setVerticalScrollBar(verticalScrollBar);
-verticalScrollBar.getModel().addChangeListener(e -> {
-  EventQueue.invokeLater(() -> {
-    JViewport viewport = scroll.getViewport();
-    Point pt = SwingUtilities.convertPoint(viewport, 0, 0, monthTable);
-    int row = monthTable.rowAtPoint(pt);
-    int col = 6; // monthTable.columnAtPoint(pt);
-    LocalDate localDate = (LocalDate) monthTable.getValueAt(row, col);
-    currentLocalDate = localDate;
-    updateMonthLabel(localDate, locale1);
+verticalScrollBar.getModel().addChangeListener(e -> verticalScrollChanged());
+
+// ...
+private void verticalScrollChanged() {
+  EventQueue.invokeLater(this::updateCurrentMonth);
+}
+
+private void updateCurrentMonth() {
+  JViewport viewport = scroll.getViewport();
+  Point pt = SwingUtilities.convertPoint(viewport, 0, 0, monthTable);
+  int row = monthTable.rowAtPoint(pt);
+  if (row >= 0) {
+    // The top-right cell (the last day of the top week) always belongs to
+    // the month whose first week is displayed at the top
+    int column = monthTable.getColumnCount() - 1;
+    LocalDate date = (LocalDate) monthTable.getValueAt(row, column);
+    monthTable.setCurrentLocalDate(date);
+    updateMonthLabel(date);
     viewport.repaint();
-  });
-});
+  }
+}
 }}
 
 * Description [#description]
 - 表示用の`JTable`や`JTableHeader`、`TableCellRenderer`は[[JTableにLocaleを考慮したLocalDateを適用してカレンダーを表示する>Swing/CalendarViewTable]]とほぼ同じものを使用
 -- 行の高さを`32px`固定に変更している
-- `TableModel`は`1`月`6`週分の`6`行ではなく、現在の日付から前後`500`週分の`1000`行分保持するよう変更し、スクロールで表示する週を変更可能にしている
+- `TableModel`は`1`月`6`週分の`6`行ではなく、今日を含む月の`1`週目を中心に前後`500`週分の`1000`行分保持するよう変更し、スクロールで表示する週を変更可能にしている
 -- このため月変更用`JButton`は`TableModel`の入れ替えではなく、以下のように`monthTable.scrollRectToVisible(...)`メソッドを実行して対象となる月の`1`週目が先頭に表示される位置までスクロールするよう変更
+
+#en{{
+- The `JTable`, `JTableHeader`, and `TableCellRenderer` used for display are almost the same as those in [[Apply a locale-aware LocalDate to a JTable to display a calendar>Swing/CalendarViewTable]]
+    - The row height is changed to a fixed `32px`
+- Instead of `6` rows for the `6` weeks of one month, the `TableModel` is changed to hold `1000` rows, `500` weeks before and after the first week of the month containing today, so that the displayed weeks can be changed by scrolling
+    - For this reason, the `JButton`s for changing the month do not replace the `TableModel`; instead, they call `monthTable.scrollRectToVisible(...)` as shown below to scroll until the first week of the target month is displayed at the top
+}}
+
 #code{{
-public void updateMonthView(LocalDate localDate, Locale locale) {
-  currentLocalDate = localDate;
-  updateMonthLabel(localDate, locale);
-  TableModel model = monthTable.getModel();
-  int v = model.getRowCount() / 2;
-  LocalDate startDate1 = getTopLeftCellDayOfMonth(realLocalDate, locale);
-  LocalDate startDate2 = getTopLeftCellDayOfMonth(localDate, locale);
-  int between = (int) ChronoUnit.WEEKS.between(startDate1, startDate2);
-  Rectangle r = monthTable.getCellRect(v + between, 0, false);
+private void updateMonthView(LocalDate date) {
+  monthTable.setCurrentLocalDate(date);
+  updateMonthLabel(date);
+  // The center row of the model is the first week of this month (today)
+  int centerRow = monthTable.getRowCount() / 2;
+  Locale locale = monthTable.getLocale();
+  LocalDate baseDate = getTopLeftCellDayOfMonth(monthTable.getToday(), locale);
+  LocalDate targetDate = getTopLeftCellDayOfMonth(date, locale);
+  int weeks = (int) ChronoUnit.WEEKS.between(baseDate, targetDate);
+  Rectangle r = monthTable.getCellRect(centerRow + weeks, 0, false);
   r.height = scroll.getViewport().getViewRect().height;
   monthTable.scrollRectToVisible(r);
   scroll.repaint();
@@ -62,7 +87,16 @@ public void updateMonthView(LocalDate localDate, Locale locale) {
 - 縦`JScrollBar`はその幅を`0`に設定して不可視化しているが`MouseWheel`でスクロール可能になるよう設定
 -- [[JScrollBarが非表示でもMouseWheelでScrollする>Swing/MouseWheelScroll]]
 - 縦`JScrollBar`に`ChangeListener`を追加し`MouseWheel`などでスクロールしたとき右上隅に表示されるセルの日付の月を取得して月表示`JLabel`を更新
+-- 先頭行の右端(週の最終日)のセルは常に先頭に`1`週目が表示されている月に含まれる
 -- [[JEditorPaneのスクロールに連動してJTreeのノードを選択する>Swing/Scrollspy]]
+
+#en{{
+- The vertical `JScrollBar` is made invisible by setting its width to `0`, but it is configured so that scrolling with the `MouseWheel` is still possible
+    - [[Scrolling is possible with MouseWheel even when the JScrollBar is hidden>Swing/MouseWheelScroll]]
+- A `ChangeListener` is added to the vertical `JScrollBar` so that, when scrolled with the `MouseWheel` or similar, the month of the date in the cell displayed in the upper-right corner is obtained and the month display `JLabel` is updated
+    - The rightmost cell (the last day of the week) in the top row always belongs to the month whose first week is displayed at the top
+    - [[Select a JTree node in sync with JEditorPane scrolling>Swing/Scrollspy]]
+}}
 
 * Reference [#reference]
 - [[JTableにLocaleを考慮したLocalDateを適用してカレンダーを表示する>Swing/CalendarViewTable]]

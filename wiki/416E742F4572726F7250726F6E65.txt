@@ -45,7 +45,14 @@ description: AntでのJavaコードのコンパイラにコード解析を行う
     <compilerarg value="-processorpath" />
     <compilerarg pathref="processorpath.ref" />
     <compilerarg value="-Xplugin:ErrorProne -Xep:DeadException:ERROR -Xep:MultipleTopLevelClasses:OFF" />
+    <compilerarg value="-XDaddTypeAnnotationsToSymbol=true" />
+    <compilerarg value="-J-Duser.language=${user.language}" />
+    <compilerarg value="-J-Duser.country=${user.country}" />
     <compilerarg value="-J-Dfile.encoding=UTF-8" />
+    <!-- JDK18+: System.out/err use stdout/stderr.encoding (default: native.encoding), not file.encoding -->
+    <!-- UTF-8 is the only value these two properties officially accept on the command line -->
+    <compilerarg value="-J-Dstdout.encoding=UTF-8" />
+    <compilerarg value="-J-Dstderr.encoding=UTF-8" />
     <compilerarg value="-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED" if:set="jdk9orlater" />
     <compilerarg value="-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED" if:set="jdk9orlater" />
     <compilerarg value="-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED" if:set="jdk9orlater" />
@@ -57,6 +64,7 @@ description: AntでのJavaコードのコンパイラにコード解析を行う
     <compilerarg value="-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED" if:set="jdk9orlater" />
     <compilerarg value="-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED" if:set="jdk9orlater" />
     <compilerarg value="--add-exports=java.desktop/com.sun.java.swing.plaf.windows=ALL-UNNAMED" if:set="jdk9orlater" />
+    <compilerarg value="--add-exports=java.desktop/sun.awt.shell=ALL-UNNAMED" if:set="jdk9orlater" />
   </javac>
 </target>
 }}
@@ -123,6 +131,13 @@ description: AntでのJavaコードのコンパイラにコード解析を行う
      [javac]       ^
      [javac]     (see https://errorprone.info/bugpattern/CatchAndPrintStackTrace)
      [javac] 警告1個
+
+** JDK 18以降で文字化け [#lf4b3cab]
+- `JDK 18 (JEP 400)`以降、`file.encoding`は`System.out`や`System.err`のエンコーディングを制御しなくなった
+-- これらは代わりに`stdout.encoding`/`stderr.encoding`を使用し、そのデフォルト値は`native.encoding`(日本語版`Windows`では`MS932`)となる
+-- そのため、`fork`された`javac`がローカライズされたメッセージを`MS932`で出力した際、`Ant`側がそれを`UTF-8`としてデコードしてしまい、「警告3個」が「`?x??3??`」のように文字化けする現象が再発生してしまう
+- `errorprone`ターゲット(`compile`も同様)で、`fork`された`javac`に`-J-Dstdout.encoding=UTF-8`と`-J-Dstderr.encoding=UTF-8`を渡すことで解決する
+-- これらのプロパティが公式に受け入れる値は`UTF-8`のみであるため、`compile.encoding`の値を使用するのではなく、`UTF-8`を直接指定している
 
 * Reference [#reference]
 - [https://errorprone.info/ Error Prone]

@@ -2,14 +2,21 @@
 category: swing
 folder: RightSideRowHeader
 title: JScrollPaneの行ヘッダを右側に変更する
+title-en: Move the row header of a JScrollPane to the right side
 tags: [JScrollPane, JScrollBar, JTable, ScrollPaneLayout, LayoutManager]
 author: aterai
 pubdate: 2018-09-10T16:22:14+09:00
 description: JScrollPaneのレイアウトマネージャを使用して、行ヘッダをデフォルトの左側から右側に変更します。
+summary-ja: JScrollPaneのレイアウトマネージャを使用して、行ヘッダをデフォルトの左側から右側に変更します。
+summary-en: Use the layout manager of a JScrollPane to move the row header from the default left side to the right side.
 image: https://drive.google.com/uc?id=1va-Vod9bidZfMkBZEMw6jIu8TQWjxNk5Mg
 ---
 * Summary [#summary]
 `JScrollPane`のレイアウトマネージャを使用して、行ヘッダをデフォルトの左側から右側に変更します。
+
+#en{{
+Use the layout manager of a `JScrollPane` to move the row header from the default left side to the right side.
+}}
 
 #download(https://drive.google.com/uc?id=1va-Vod9bidZfMkBZEMw6jIu8TQWjxNk5Mg)
 
@@ -34,15 +41,29 @@ class RightFixedScrollPaneLayout extends ScrollPaneLayout {
 * Description [#description]
 - `JScrollPane#setRowHeaderView(...)`で行ヘッダを設定した場合、デフォルト(`ComponentOrientation.LEFT_TO_RIGHT`)では左側に配置される
 -- 以下のような設定で行ヘッダを右側に配置可能だが垂直`JScrollBar`が左側になる
+
+#en{{
+- When a row header is set with `JScrollPane#setRowHeaderView(...)`, it is placed on the left side by default (`ComponentOrientation.LEFT_TO_RIGHT`)
+    - The row header can be placed on the right side with the following settings, but the vertical `JScrollBar` moves to the left side
+}}
+
 #code{{
 table.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 scroll.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 scroll.setCorner(ScrollPaneConstants.UPPER_RIGHT_CORNER, fixedTable.getTableHeader());
 }}
+
 - `ScrollPaneLayout#layoutContainer(...)`メソッドをオーバーライドして行ヘッダや垂直`JScrollBar`の位置を直接変更する
 -- 行ヘッダの位置: `ComponentOrientation.RIGHT_TO_LEFT`が設定されている場合と同じになるよう修正
 -- 垂直`JScrollBar`の位置: `adjustForVSB(...)`メソッドの引数に`JViewport`ではなく行ヘッダの`Rectangle`を渡すよう修正
 --- このため`JViewport`の右側ではなく行ヘッダの右側に垂直`JScrollBar`が配置され、`JViewport`の幅ではなく行ヘッダの幅が垂直`JScrollBar`の幅だけ縮小される
+
+#en{{
+- Overrides the `ScrollPaneLayout#layoutContainer(...)` method to directly change the positions of the row header and the vertical `JScrollBar`
+    - Position of the row header: Modified to be the same as when `ComponentOrientation.RIGHT_TO_LEFT` is set
+    - Position of the vertical `JScrollBar`: Modified to pass the `Rectangle` of the row header instead of that of the `JViewport` as an argument of the `adjustForVSB(...)` method
+        - As a result, the vertical `JScrollBar` is placed to the right of the row header instead of the `JViewport`, and the width of the row header, rather than that of the `JViewport`, is reduced by the width of the vertical `JScrollBar`
+}}
 
 * Reference [#reference]
 - [[JTableに行ヘッダを追加>Swing/TableRowHeader]]

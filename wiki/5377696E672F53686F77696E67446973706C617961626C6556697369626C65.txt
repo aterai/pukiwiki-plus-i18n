@@ -2,34 +2,59 @@
 category: swing
 folder: ShowingDisplayableVisible
 title: JComponentの表示状態
+title-en: Display state of JComponent
 tags: [JComponent, HierarchyListener, JScrollPane, JTabbedPane, CardLayout]
 author: aterai
 pubdate: 2009-04-20T14:24:13+09:00
 description: JComponentの表示状態が切り替わった時、そのisDisplayable、isShowing、isVisibleメソッドが返す値をテストします。
+summary-ja: JComponentの表示状態が切り替わった時、そのisDisplayable、isShowing、isVisibleメソッドが返す値をテストします。
+summary-en: Test the values returned by the isDisplayable, isShowing, and isVisible methods of a JComponent when its display state changes.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTS-a1ZnQI/AAAAAAAAAjo/jB4n-1WmEIs/s800/ShowingDisplayableVisible.png
 ---
 * Summary [#summary]
 `JComponent`の表示状態が切り替わった時、その`isDisplayable()`、`isShowing()`、`isVisible()`メソッドが返す値をテストします。
 
+#en{{
+Test the values returned by the `isDisplayable()`, `isShowing()`, and `isVisible()` methods of a `JComponent` when its display state changes.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTS-a1ZnQI/AAAAAAAAAjo/jB4n-1WmEIs/s800/ShowingDisplayableVisible.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-button.addHierarchyListener(new HierarchyListener() {
-  @Override public void hierarchyChanged(HierarchyEvent e) {
-    if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
-      printInfo("SHOWING_CHANGED");
-    } else if ((e.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0) {
-      printInfo("DISPLAYABILITY_CHANGED");
+button.addHierarchyListener(e -> hierarchyChanged(e, timer));
+// ...
+private static void hierarchyChanged(HierarchyEvent e, Timer timer) {
+  Component c = e.getComponent();
+  long flags = e.getChangeFlags();
+  if ((flags & HierarchyEvent.SHOWING_CHANGED) != 0) {
+    printInfo(c, "SHOWING_CHANGED");
+  }
+  if ((flags & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0) {
+    printInfo(c, "DISPLAYABILITY_CHANGED");
+    // Stop the Timer when the frame is disposed so that it does not
+    // keep logging and prevent the application from shutting down.
+    if (!c.isDisplayable()) {
+      timer.stop();
     }
   }
-});
+}
+
+public static void printInfo(Component c, String message) {
+  LOGGER.info(() -> String.join(
+      "
+",
+      c.getClass().getName() + ": " + message,
+      "  isDisplayable:" + c.isDisplayable(),
+      "  isShowing:" + c.isShowing(),
+      "  isVisible:" + c.isVisible()));
+}
 }}
 
 * Description [#description]
-上記のサンプルでは、コンポーネント(`JButton`)に`HierarchyListener`を追加して、表示状態などが切り替わった時の`isDisplayable`、`isShowing`、`isVisible`メソッドの戻り値を調べています。
+上記のサンプルでは、コンポーネント(`JButton`)に`HierarchyListener`を追加して、表示状態などが切り替わった時の`isDisplayable`、`isShowing`、`isVisible`メソッドの戻り値を調べています。また`Timer`で定期的に同じ値をログ出力しています。
 
-- 対象ボタンを作成してパネルに追加した状態で`JFrame#setVisible(true)`を実行する前の場合:
+- 対象ボタンを作成した直後(パネルへの追加、`JFrame#setVisible(true)`の実行前)の場合:
 -- `isDisplayable`: `false`
 -- `isShowing`: `false`
 -- `isVisible`: `true`
@@ -53,6 +78,37 @@ button.addHierarchyListener(new HierarchyListener() {
 -- `isDisplayable`: `true`
 -- `isShowing`: `false`
 -- `isVisible`: `false`
+- フレームが閉じられて破棄(`dispose`)された場合は`HierarchyEvent.DISPLAYABILITY_CHANGED`で`isDisplayable`が`false`になるので、ここで`Timer`を停止してアプリケーションが終了できるようにしている
+
+#en{{
+This example adds a `HierarchyListener` to a component (`JButton`) and examines the return values of the `isDisplayable`, `isShowing`, and `isVisible` methods when its display state changes. A `Timer` also logs the same values periodically.
+
+- Immediately after creating the target button (before adding it to the panel and calling `JFrame#setVisible(true)`):
+    - `isDisplayable`: `false`
+    - `isShowing`: `false`
+    - `isVisible`: `true`
+- After `frame.setVisible(true)`: `HierarchyEvent.DISPLAYABILITY_CHANGED`
+    - `isDisplayable`: `true`
+    - `isShowing`: `false`
+    - `isVisible`: `true`
+- `HierarchyEvent.SHOWING_CHANGED`
+    - `isDisplayable`: `true`
+    - `isShowing`: `true`⇔`false`
+    - `isVisible`: `true`
+- When the component is outside the visible area of a `JScrollPane`, or the frame is iconified or hidden behind another panel:
+    - `isDisplayable`: `true`
+    - `isShowing`: `true`
+    - `isVisible`: `true`
+- When the component is outside the visible area of its parent, such as a `JTabbedPane` or a `JPanel` with a `CardLayout` (the component is hidden):
+    - `isDisplayable`: `true`
+    - `isShowing`: `false`
+    - `isVisible`: `true`
+- When `setVisible(false)` is set on the component:
+    - `isDisplayable`: `true`
+    - `isShowing`: `false`
+    - `isVisible`: `false`
+- When the frame is closed and disposed, `isDisplayable` becomes `false` on `HierarchyEvent.DISPLAYABILITY_CHANGED`, so the `Timer` is stopped there to allow the application to shut down
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/Component.html#isDisplayable-- Component#isDisplayable() (Java Platform SE 8)]

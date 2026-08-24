@@ -1,0 +1,105 @@
+---
+category: swing
+folder: SpotlightTabbedPane
+title: JTabbedPaneのタブのロールオーバーと選択をスポットライト風に描画する
+title-en: Paint Rollover and Selection of JTabbedPane Tabs with a Spotlight Effect
+tags: [JTabbedPane, Animation, Timer, MouseMotionListener]
+author: aterai
+pubdate: 2026-10-19T00:07:04+09:00
+description: JTabbedPaneのタブ背景を角丸の矩形で塗りつぶし、マウスカーソルが乗ったタブにアニメーションしながら移動するスポットライト風のハイライトを描画します。
+summary-ja: JTabbedPaneのタブ背景を角丸の矩形で塗りつぶし、マウスカーソルが乗ったタブにアニメーションしながら移動するスポットライト風のハイライトを描画します。
+summary-en: Paints JTabbedPane tab backgrounds as rounded rectangles, with a spotlight-style highlight that glides to the tab under the mouse cursor.
+image: https://drive.google.com/uc?id=1WlLfXT3x3Lq9Ib3RRJJjBitgl-6Fnc0i
+---
+* Summary [#summary]
+`JTabbedPane`のタブ背景を角丸の矩形で塗りつぶし、マウスカーソルが乗ったタブにアニメーションしながら移動するスポットライト風のハイライトを描画します。
+
+#en{{
+Paints `JTabbedPane` tab backgrounds as rounded rectangles, with a spotlight-style highlight that glides to the tab under the mouse cursor.
+}}
+
+#download(https://drive.google.com/uc?id=1WlLfXT3x3Lq9Ib3RRJJjBitgl-6Fnc0i)
+
+* Source Code Examples [#sourcecode]
+#code(link){{
+class SpotlightTabbedPaneUI extends BasicTabbedPaneUI {
+  private final Timer timer = new Timer(16, e -> stepSpotlight());
+  private Rectangle2D.Double spotlight;
+  private int hoverIndex = -1;
+  // ...
+
+  private Rectangle2D.Double getTargetBounds() {
+    return getTabBounds(
+        hoverIndex >= 0 ? hoverIndex : tabPane.getSelectedIndex());
+  }
+
+  private void stepSpotlight() {
+    Rectangle2D.Double t = getTargetBounds();
+    if (t == null || spotlight == null) {
+      spotlight = t;
+      timer.stop();
+    } else {
+      // move the spotlight a fixed ratio of the remaining distance
+      // ...
+    }
+    tabPane.repaint();
+  }
+
+  @Override protected void paintTabArea(
+      Graphics g, int tabPlacement, int selectedIndex) {
+    if (!timer.isRunning()) {
+      spotlight = getTargetBounds();
+    }
+    Graphics2D g2 = (Graphics2D) g.create();
+    g2.setRenderingHint(
+        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    fillRoundRect(g2, getTabBounds(selectedIndex), SELECTED_BACKGROUND);
+    fillRoundRect(g2, spotlight, SPOTLIGHT);
+    g2.dispose();
+    super.paintTabArea(g, tabPlacement, selectedIndex);
+  }
+}
+}}
+
+* Description [#description]
+上記のサンプルでは、`BasicTabbedPaneUI`を継承して各タブの背景や縁の描画を無効にし、代わりにタブエリア全体の描画時に角丸の矩形でハイライトを描画することで、マウスカーソルが乗ったタブや選択されたタブがスポットライトで照らされたような`JTabbedPane`を作成しています。
+
+- `paintTabBackground(...)`、`paintTabBorder(...)`、`paintFocusIndicator(...)`、`paintContentBorder(...)`をオーバーライドして何も描画しない
+-- [[JTabbedPaneのタブ描画をフラットデザイン風に変更する>Swing/FlatTabbedPane]]
+-- タブのインセットやタブエリアのインセット、選択タブの余白、文字列のシフトなどは`UIManager`ではなく`getTabInsets(...)`、`getTabAreaInsets(...)`、`getSelectedTabPadInsets(...)`、`getTabLabelShiftX(...)`などをオーバーライドして設定する
+- `paintTabArea(...)`をオーバーライドし、`super.paintTabArea(...)`でタブのアイコンや文字列を描画する前にハイライトを描画することで、ハイライトが文字列の背面になるようにする
+-- 選択されているタブには固定の背景色(`SELECTED_BACKGROUND`)を描画し、その上にスポットライトを重ねる
+-- スポットライトは、マウスカーソルがタブ上にある場合はそのタブ、ない場合は選択されているタブを目標にして移動する
+- `installListeners()`で`MouseMotionListener`と`ChangeListener`を追加し、マウスカーソルが乗っているタブのインデックス(`hoverIndex`)や選択タブの変更を検知する
+-- `BasicTabbedPaneUI#tabForCoordinate(...)`でマウス座標からタブのインデックスを取得する
+-- ホバー中はタブの有効無効にかかわらず、カーソルを`Cursor.HAND_CURSOR`に変更する
+-- `uninstallListeners()`でリスナーの削除と`Timer`の停止を行う
+- ハイライトの移動は`Timer`を使ったアニメーションで、`16`ミリ秒ごとに現在位置から目標位置までの残りの距離の`30%`ずつ近づけることで、目標に近づくほどゆっくり減速して止まる
+-- 位置、幅、高さの差が`0.5`ピクセル未満になったら目標位置にスナップして`Timer`を停止する
+-- アニメーションしていない場合は、タブの再配置(ウィンドウサイズの変更など)に追従できるように描画のたびに目標位置を再計算する
+- 有効なタブの文字列は、選択中またはロールオーバー中は白、それ以外はグレーで`paintText(...)`をオーバーライドして描画する。無効なタブもハイライトの対象だが、文字列は常にさらに暗いグレーのままにする
+
+#en{{
+This demo extends `BasicTabbedPaneUI` to disable painting of the tab backgrounds and borders, and instead paints rounded rectangle highlights for the whole tab area, so that the hovered and selected tabs look lit by a spotlight.
+
+- `paintTabBackground(...)`, `paintTabBorder(...)`, `paintFocusIndicator(...)`, and `paintContentBorder(...)` are overridden to paint nothing.
+    - Instead of `UIManager` keys, the tab insets, tab area insets, selected tab pad insets, and label shift are set by overriding `getTabInsets(...)`, `getTabAreaInsets(...)`, `getSelectedTabPadInsets(...)`, `getTabLabelShiftX(...)`, and so on.
+- `paintTabArea(...)` is overridden to paint the highlights before calling `super.paintTabArea(...)`, which paints the tab icons and titles, so the highlights stay behind the text.
+    - The selected tab gets a fixed background color (`SELECTED_BACKGROUND`), and the spotlight is painted on top of it.
+    - The spotlight targets the tab under the mouse cursor, or the selected tab when the cursor is not over any tab.
+- `installListeners()` adds a `MouseMotionListener` and a `ChangeListener` to track the index of the hovered tab (`hoverIndex`) and changes of the selected tab.
+    - `BasicTabbedPaneUI#tabForCoordinate(...)` converts the mouse position to a tab index.
+    - The cursor changes to `Cursor.HAND_CURSOR` while a tab is hovered, whether or not it is enabled.
+    - `uninstallListeners()` removes the listeners and stops the `Timer`.
+- The spotlight moves with a `Timer` animation: every `16` ms it covers `30%` of the remaining distance to the target, so it decelerates smoothly as it approaches.
+    - When the position, width, and height are all within `0.5` pixels of the target, it snaps to the target and the `Timer` stops.
+    - While no animation is running, the target is recalculated on every paint so the spotlight follows tab relayouts such as window resizing.
+- `paintText(...)` is overridden to paint the titles of enabled tabs in white while selected or hovered and in gray otherwise. Disabled tabs are also highlighted, but their titles always stay in a darker gray.
+}}
+
+* Reference [#reference]
+- [[JTabbedPaneのタブ描画をフラットデザイン風に変更する>Swing/FlatTabbedPane]]
+
+* Comment [#comment]
+#comment
+#comment

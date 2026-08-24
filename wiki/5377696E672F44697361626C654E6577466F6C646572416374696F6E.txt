@@ -2,14 +2,21 @@
 category: swing
 folder: DisableNewFolderAction
 title: JFileChooserで新規フォルダ作成を無効化する
+title-en: Disable the creation of new folders in a JFileChooser
 tags: [JFileChooser]
 author: aterai
 pubdate: 2022-05-09T03:24:27+09:00
 description: JFileChooserで既存ファイルの名前変更は有効のまま新規フォルダの作成のみ無効に設定します。
+summary-ja: JFileChooserで既存ファイルの名前変更は有効のまま新規フォルダの作成のみ無効に設定します。
+summary-en: Disable only the creation of new folders in a JFileChooser, while keeping the renaming of existing files enabled.
 image: https://drive.google.com/uc?id=1a7Lm2pVbgfsEnORKxYiekYuJz_rAwCCI
 ---
 * Summary [#summary]
 `JFileChooser`で既存ファイルの名前変更は有効のまま新規フォルダの作成のみ無効に設定します。
+
+#en{{
+Disable only the creation of new folders in a `JFileChooser`, while keeping the renaming of existing files enabled.
+}}
 
 #download(https://drive.google.com/uc?id=1a7Lm2pVbgfsEnORKxYiekYuJz_rAwCCI)
 
@@ -38,10 +45,21 @@ fc2.addPropertyChangeListener(JFileChooser.DIRECTORY_CHANGED_PROPERTY, e -> {
 -- [https://bugs.openjdk.org/browse/JDK-8021379 &#91;JDK-8021379&#93; JFileChooser Create New Folder button enabled in write proteced directory - Java Bug System]
 -- [[JFileChooserに画像プレビューを追加>Swing/PreviewAccessory]]
 - `UIManager.put("FileChooser.readOnly", Boolean.TRUE)`で`JFileChooser`をリードオンリーにすると「新規フォルダの作成」だけでなくファイルの「名前の変更」も不可になる
--- [[JFileChooserを編集不可にする>Swing/ROFileChooser]]
+-- [[JFileChooserを編集不可にする>Swing/ReadOnlyFileChooser]]
+
+#en{{
+- `FileSystemView#createNewFolder(...)` is overridden to return `null`, which disables the creation of new folders
+    - The "Create New Folder" button in the toolbar and the "New Folder" menu item in the context menu can still be clicked, but no new folder is created
+- The `FilePane.ACTION_NEW_FOLDER` action is obtained with `JFileChooser#getActionMap()` and disabled with `setEnabled(false)`
+    - Since whether a new folder can be created varies from folder to folder, a `PropertyChangeListener` is added to the `JFileChooser` to disable the "Create New Folder" action every time the current directory changes
+    - [https://bugs.openjdk.org/browse/JDK-8021379 &#91;JDK-8021379&#93; JFileChooser Create New Folder button enabled in write proteced directory - Java Bug System]
+    - [[JFileChooserに画像プレビューを追加>Swing/PreviewAccessory]]
+- Making the `JFileChooser` read-only with `UIManager.put("FileChooser.readOnly", Boolean.TRUE)` disables not only "Create New Folder" but also renaming files
+    - [[JFileChooserを編集不可にする>Swing/ReadOnlyFileChooser]]
+}}
 
 * Reference [#reference]
-- [[JFileChooserを編集不可にする>Swing/ROFileChooser]]
+- [[JFileChooserを編集不可にする>Swing/ReadOnlyFileChooser]]
 - [[JFileChooserに画像プレビューを追加>Swing/PreviewAccessory]]
 - [https://bugs.openjdk.org/browse/JDK-8021379 &#91;JDK-8021379&#93; JFileChooser Create New Folder button enabled in write proteced directory - Java Bug System]
 

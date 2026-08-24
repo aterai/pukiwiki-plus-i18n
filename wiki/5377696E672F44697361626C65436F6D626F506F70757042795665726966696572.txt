@@ -2,14 +2,21 @@
 category: swing
 folder: DisableComboPopupByVerifier
 title: JComboBoxへのフォーカス移動がInputVerifierの検証で拒否されたらドロップダウンリスト表示をキャンセルする
+title-en: Cancel the JComboBox drop-down list display when an InputVerifier rejects the focus change
 tags: [JComboBox, InputVerifier, Focus, BasicComboPopup]
 author: aterai
 pubdate: 2022-05-23T00:52:07+09:00
 description: JComboBoxへのマウスクリックによるフォーカス移動が別コンポーネントに設定されているInputVerifierの検証で拒否された場合、そのドロップダウンリストの表示をキャンセルします。
+summary-ja: JComboBoxへのマウスクリックによるフォーカス移動が別コンポーネントに設定されているInputVerifierの検証で拒否された場合、そのドロップダウンリストの表示をキャンセルします。
+summary-en: Cancel the display of the drop-down list when moving the focus to a JComboBox with a mouse click is rejected by the InputVerifier set on another component.
 image: https://drive.google.com/uc?id=1xn-FG-x8N-VW-HcaW1ch4c-QcMoMkYzk
 ---
 * Summary [#summary]
 `JComboBox`へのマウスクリックによるフォーカス移動が別コンポーネントに設定されている`InputVerifier`の検証で拒否された場合、そのドロップダウンリストの表示をキャンセルします。
+
+#en{{
+Cancel the display of the drop-down list when moving the focus to a `JComboBox` with a mouse click is rejected by the `InputVerifier` set on another component.
+}}
 
 #download(https://drive.google.com/uc?id=1xn-FG-x8N-VW-HcaW1ch4c-QcMoMkYzk)
 
@@ -84,7 +91,7 @@ class BasicComboPopup2 extends BasicComboPopup {
 
 * Description [#description]
 - `InputVerifier`
--- `JTextField`に少なくとも`5`文字以上の入力が必要な`InputVerifier`を設定
+-- `JTextField`に`5`文字を超える入力が必要な`InputVerifier`を設定
 -- `5`文字以下の場合は他のコンポーネントへのフォーカス移動が不可となる
 - `Default`
 -- `Default`の編集不可`JComboBox`は`InputVerifier`でフォーカス移動が拒否されていてもクリックするとドロップダウンリストが表示される
@@ -97,6 +104,23 @@ class BasicComboPopup2 extends BasicComboPopup {
 - `Override BasicComboPopup`
 -- `BasicComboPopup`で`mousePressed`が実行されたとき`requestFocus()`の戻り値が無視されているので、この戻り値がフォーカス変更要求が確実に失敗する場合(`InputVerifier`の検証で拒否されるなど)の`false`なら`BasicComboPopup#togglePopup()`を実行しないよう修正
 -- `ArrowButton`がクリックされた場合はその選択状態描画が残る場合がある？のでドロップダウンリストの表示がキャンセルされた場合は`JButton#getModel()#setPressed(false)`で選択状態をクリア
+
+#en{{
+- `InputVerifier`
+    - An `InputVerifier` that requires more than `5` characters is set on the `JTextField`
+    - If `5` or fewer characters are entered, the focus cannot be moved to another component
+- `Default`
+    - The default non-editable `JComboBox` displays its drop-down list when clicked, even if the focus change is rejected by the `InputVerifier`
+- `setFocusable(false)`
+    - For a non-editable `JComboBox` with `setFocusable(false)` set, the verification by the `InputVerifier` before the focus change is not performed
+    - The drop-down list can be displayed by clicking the `JComboBox` even if `setFocusable(false)` is set
+- `setEditable(true)`
+    - The default editable `JComboBox` displays its drop-down list when the `ArrowButton` is clicked, even if the focus change is rejected by the `InputVerifier`
+    - When the `ComboBoxEditor` is clicked and the focus change is rejected, the display of the drop-down list is also canceled
+- `Override BasicComboPopup`
+    - `BasicComboPopup` ignores the return value of `requestFocus()` when `mousePressed` is executed, so this is modified not to execute `BasicComboPopup#togglePopup()` when the return value is `false`, which means that the focus change request is guaranteed to fail (for example, because it is rejected by the `InputVerifier`)
+    - When the `ArrowButton` is clicked, its pressed state sometimes seems to remain painted, so if the display of the drop-down list is canceled, the pressed state is cleared with `JButton#getModel()#setPressed(false)`
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/tutorial/uiswing/misc/focus.html How to Use the Focus Subsystem (The Java™ Tutorials > Creating a GUI With Swing > Using Other Swing Features)]

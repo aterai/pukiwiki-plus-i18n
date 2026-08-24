@@ -2,10 +2,13 @@
 category: swing
 folder: ListMoveRow
 title: JListの選択アイテムをJToolBarに配置したJButtonで上下に移動する
+title-en: Move the selected items in JList up and down using JButtons placed on a JToolBar
 tags: [JList, JToolBar, JButton]
 author: aterai
 pubdate: 2023-05-22T02:47:48+09:00
 description: JListの選択アイテムをJToolBarに配置したJButtonをクリックして上下に移動します。
+summary-ja: JListの選択アイテムをJToolBarに配置したJButtonをクリックして上下に移動します。
+summary-en: Click the JButton placed on the JToolBar to move the selected items in the JList up or down.
 image: https://drive.google.com/uc?id=1waKjbKioCjx9-YGyfSwPbmo5LMLpfzvM
 hreflang:
     href: https://java-swing-tips.blogspot.com/2023/09/move-selected-item-in-jlist-up-or-down.html
@@ -14,71 +17,94 @@ hreflang:
 * Summary [#summary]
 `JList`の選択アイテムを`JToolBar`に配置した`JButton`をクリックして上下に移動します。
 
+#en{{
+Click the `JButton` placed on the `JToolBar` to move the selected items in the `JList` up or down.
+}}
+
 #download(https://drive.google.com/uc?id=1waKjbKioCjx9-YGyfSwPbmo5LMLpfzvM)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 JButton up = new JButton("▲");
 up.setFocusable(false);
-up.addActionListener(e -> {
-  int[] pos = list.getSelectedIndices();
-  if (pos.length == 0) {
-    return;
-  }
-  boolean isShiftDown = (e.getModifiers() & ActionEvent.SHIFT_MASK) != 0;
-  int index0 = isShiftDown ? 0 : Math.max(0, pos[0] - 1);
-  int idx = index0;
-  for (int i : pos) {
-    model.add(idx, model.remove(i));
-    list.addSelectionInterval(idx, idx);
-    idx++;
-  }
-  // scroll
-  Rectangle r = list.getCellBounds(index0, index0 + pos.length);
-  list.scrollRectToVisible(r);
-});
+up.addActionListener(e -> upItems(list, model, e));
 
 JButton down = new JButton("▼");
 down.setFocusable(false);
-down.addActionListener(e -> {
+down.addActionListener(e -> downItems(list, model, e));
+// ...
+private static <E> void upItems(JList<E> list, DefaultListModel<E> m, ActionEvent e) {
   int[] pos = list.getSelectedIndices();
-  if (pos.length == 0) {
-    return;
+  if (pos.length > 0) {
+    boolean isShiftDown = (e.getModifiers() & ActionEvent.SHIFT_MASK) != 0;
+    int index0 = isShiftDown ? 0 : Math.max(0, pos[0] - 1);
+    int idx = index0;
+    // Move from the top: each removed item is re-inserted above itself,
+    // so the indices of the remaining (lower) selected items are unchanged
+    for (int i : pos) {
+      m.add(idx, m.remove(i));
+      list.addSelectionInterval(idx, idx);
+      idx++;
+    }
+    Rectangle r = list.getCellBounds(index0, index0 + pos.length - 1);
+    list.scrollRectToVisible(r);
   }
-  boolean isShiftDown = (e.getModifiers() & ActionEvent.SHIFT_MASK) != 0;
-  int max = model.getSize();
-  int index = isShiftDown ? max : Math.min(max, pos[pos.length - 1] + 1);
-  int index0 = index;
-  // copy
-  for (int i : pos) {
-    int idx = Math.min(model.getSize(), ++index);
-    model.add(idx, model.get(i));
-    list.addSelectionInterval(idx, idx);
+}
+
+private static <E> void downItems(JList<E> list, DefaultListModel<E> m, ActionEvent e) {
+  int[] pos = list.getSelectedIndices();
+  if (pos.length > 0) {
+    boolean isShiftDown = (e.getModifiers() & ActionEvent.SHIFT_MASK) != 0;
+    int last = m.getSize() - 1;
+    int index0 = isShiftDown ? last : Math.min(last, pos[pos.length - 1] + 1);
+    int idx = index0;
+    // Move from the bottom: each removed item is re-inserted below itself,
+    // so the indices of the remaining (upper) selected items are unchanged
+    for (int i = pos.length - 1; i >= 0; i--) {
+      m.add(idx, m.remove(pos[i]));
+      list.addSelectionInterval(idx, idx);
+      idx--;
+    }
+    Rectangle r = list.getCellBounds(index0 - pos.length + 1, index0);
+    list.scrollRectToVisible(r);
   }
-  // clean
-  for (int i = pos.length - 1; i >= 0; i--) {
-    model.remove(pos[i]);
-  }
-  // scroll
-  Rectangle r = list.getCellBounds(index0 - pos.length, index0);
-  list.scrollRectToVisible(r);
-});
+}
 }}
 
 * Description [#description]
-`DefaultListModel`には[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/table/DefaultTableModel.html#moveRow-int-int-int- DefaultTableModel(int start, int end, int to)]のような移動メソッドは用意されていないので、以下のように`DefaultListModel<E>#get(index)`、`DefaultListModel<E>#remove(index)`、`DefaultListModel<E>#add(index,E)`メソッドを組み合わせて選択アイテムの上下移動を実行します。
+`DefaultListModel`には[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/table/DefaultTableModel.html#moveRow-int-int-int- DefaultTableModel#moveRow(int start, int end, int to)]のような移動メソッドは用意されていないので、以下のように`DefaultListModel<E>#remove(index)`、`DefaultListModel<E>#add(index, E)`メソッドを組み合わせて選択アイテムの上下移動を実行します。
 
 - `JButton up = new JButton("▲")`
 -- `JList`の選択アイテムをひとつ上に移動する
 -- KBD{Shift}キーを押しながら`up`ボタンをクリックすると先頭位置(`index = 0`)まで選択アイテムを移動
 -- 複数選択されている場合はもっとも上で選択されたアイテムのひとつ上(`list.getSelectedIndices()[0] - 1`)にまとめて移動
--- `DefaultListModel<E>#remove(index)`で選択アイテムの削除と取得を実行し、これを`DefaultListModel<E>#add(E)`で目的となる`index`に挿入することで上方向に移動
+-- 選択アイテムを上から順に`DefaultListModel<E>#remove(index)`で削除・取得し、これを`DefaultListModel<E>#add(index, E)`で目的となる`index`に挿入することで上方向に移動
+--- 削除したアイテムは常に元の位置より上に挿入されるので、まだ移動していない下側の選択アイテムのインデックスは変化しない
 - `JButton down = new JButton("▼")`
 -- `JList`の選択アイテムをひとつ下に移動する
--- KBD{Shift}キーを押しながら`down`ボタンをクリックすると末尾位置(`index = DefaultListModel<E>#getSize()`)まで選択アイテムを移動
+-- KBD{Shift}キーを押しながら`down`ボタンをクリックすると末尾位置(`index = DefaultListModel<E>#getSize() - 1`)まで選択アイテムを移動
 -- 複数選択されている場合はもっとも下で選択されたアイテムのひとつ下(`list.getSelectedIndices()[length - 1] + 1`)にまとめて移動
--- `DefaultListModel<E>#get(index)`で選択アイテムを取得し、これを`DefaultListModel<E>#add(index,E)`で目的となる`index`に複写、その後で選択アイテムを下から順に削除することで下方向に移動
--- [[TransferHandlerを使ったJListのドラッグ＆ドロップによる並べ替え>Swing/DnDReorderList]]と同様の移動方法
+-- `up`ボタンとは逆に選択アイテムを下から順に`DefaultListModel<E>#remove(index)`で削除・取得し、`DefaultListModel<E>#add(index, E)`で目的となる`index`に挿入することで下方向に移動
+--- 削除したアイテムは常に元の位置より下に挿入されるので、まだ移動していない上側の選択アイテムのインデックスは変化しない
+- 移動後は`JList#getCellBounds(...)`で移動したアイテム全体の領域を取得し、`JList#scrollRectToVisible(...)`でその領域が表示されるようスクロール
+
+#en{{
+Since `DefaultListModel` does not provide a move method like [https://docs.oracle.com/javase/8/docs/api/javax/swing/table/DefaultTableModel.html#moveRow-int-int-int- DefaultTableModel#moveRow(int start, int end, int to)], the selected items are moved up and down by combining the `DefaultListModel<E>#remove(index)` and `DefaultListModel<E>#add(index, E)` methods as follows.
+
+- `JButton up = new JButton("▲")`
+    - Moves the selected items in the `JList` up by one
+    - Clicking the `up` button while holding down the KBD{Shift} key moves the selected items to the top (`index = 0`)
+    - If multiple items are selected, they are moved together to the position just above the topmost selected item (`list.getSelectedIndices()[0] - 1`)
+    - The selected items are removed and retrieved from the top with `DefaultListModel<E>#remove(index)` and inserted at the target `index` with `DefaultListModel<E>#add(index, E)` to move them upward
+        - Since each removed item is always inserted above its original position, the indices of the lower selected items that have not yet been moved do not change
+- `JButton down = new JButton("▼")`
+    - Moves the selected items in the `JList` down by one
+    - Clicking the `down` button while holding down the KBD{Shift} key moves the selected items to the bottom (`index = DefaultListModel<E>#getSize() - 1`)
+    - If multiple items are selected, they are moved together to the position just below the bottommost selected item (`list.getSelectedIndices()[length - 1] + 1`)
+    - In contrast to the `up` button, the selected items are removed and retrieved from the bottom with `DefaultListModel<E>#remove(index)` and inserted at the target `index` with `DefaultListModel<E>#add(index, E)` to move them downward
+        - Since each removed item is always inserted below its original position, the indices of the upper selected items that have not yet been moved do not change
+- After moving, `JList#getCellBounds(...)` gets the bounds of all moved items, and `JList#scrollRectToVisible(...)` scrolls so that the area is visible
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/DefaultListModel.html DefaultListModel (Java Platform SE 8)]

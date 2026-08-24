@@ -2,14 +2,21 @@
 category: swing
 folder: InputVerifierFocusOrder
 title: InputVerifierを設定したコンポーネントのフォーカスナビゲーションをテストする
+title-en: Test focus navigation for components with an InputVerifier
 tags: [JTextField, InputVerifier, FocusTraversalPolicy, FocusListener]
 author: aterai
 pubdate: 2016-08-15T02:09:37+09:00
 description: InputVerifierを設定したコンポーネントの入力の検証とフォーカス移動イベントの順番をテストします。
+summary-ja: InputVerifierを設定したコンポーネントの入力の検証とフォーカス移動イベントの順番をテストします。
+summary-en: Tests the order of input validation and focus movement events for components with an InputVerifier.
 image: https://drive.google.com/uc?id=19ojUQl6rF4StwHNdQO_xPRlqnkOognwULw
 ---
 * Summary [#summary]
 `InputVerifier`を設定したコンポーネントの入力の検証とフォーカス移動イベントの順番をテストします。
+
+#en{{
+Tests the order of input validation and focus movement events for components with an `InputVerifier`.
+}}
 
 #download(https://drive.google.com/uc?id=19ojUQl6rF4StwHNdQO_xPRlqnkOognwULw)
 
@@ -47,7 +54,7 @@ setFocusTraversalPolicy(new LayoutFocusTraversalPolicy() {
 
   @Override public Component getComponentBefore(
       Container focusCycleRoot, Component aComponent) {
-    System.out.println("getComponentAfter");
+    System.out.println("getComponentBefore");
     button.setEnabled(isAllValid());
     return super.getComponentBefore(focusCycleRoot, aComponent);
   }
@@ -58,12 +65,23 @@ setFocusCycleRoot(true);
 * Description [#description]
 上記のサンプルでは、パネル内の`JTextField`がすべて入力検証に成功した場合、`JButton`をクリック可能に更新する`UI`のテストを行っています。
 
-- KBD{Tab}キーを押してフォーカス移動するときすべての`JTextField`がすべて入力検証に成功する場合は、`JButton`をクリック可能に更新、`JButton`にフォーカスを移動、直後にKBD{Space}キーなどでクリックしたい
+- KBD{Tab}キーを押してフォーカス移動するときすべての`JTextField`が入力検証に成功する場合は、`JButton`をクリック可能に更新、`JButton`にフォーカスを移動、直後にKBD{Space}キーなどでクリックしたい
 - `InputVerifier#shouldYieldFocus(...)`や`FocusListener#focusLost(...)`で`JButton#setEnabled(true)`としても、フォーカスは`JButton`に移動しない(初めて`JButton`がクリック可能になったときは先頭の`JCheckBox`にフォーカスが移動する)
 -- これらの実行より先に`LayoutFocusTraversalPolicy#getComponentAfter(...)`で次にフォーカスが移動するコンポーネントが決定されるため、この時点で`JButton#setEnabled(true)`になっていない`JButton`はスキップされる
 - 回避方法:
--- `InputVerifier#shouldYieldFocus(...)`や`FocusListener#focusLost(...)`内で`EventQueue.invokeLater(() -> button.requestFocusInWindow() );`などを実行し、一番後でフォーカスを強制的に`JButton`に移動する
+-- `InputVerifier#shouldYieldFocus(...)`や`FocusListener#focusLost(...)`内で`EventQueue.invokeLater(() -> button.requestFocusInWindow());`などを実行し、一番後でフォーカスを強制的に`JButton`に移動する
 -- または`LayoutFocusTraversalPolicy#getComponentAfter(...)`をオーバーライドして事前に`JButton#setEnabled(true)`を実行する
+
+#en{{
+The example above tests a `UI` that makes a `JButton` clickable when the input of every `JTextField` in the panel is valid.
+
+- When the KBD{Tab} key is pressed to move the focus and every `JTextField` passes validation, the goal is to make the `JButton` clickable, move the focus to it, and allow it to be clicked immediately, for example with the KBD{Space} key
+- Even if `JButton#setEnabled(true)` is called in `InputVerifier#shouldYieldFocus(...)` or `FocusListener#focusLost(...)`, the focus does not move to the `JButton` (when the `JButton` first becomes clickable, the focus moves to the `JCheckBox` at the beginning)
+    - The next component to receive focus is determined by `LayoutFocusTraversalPolicy#getComponentAfter(...)` before these methods run, so a `JButton` that has not been enabled with `JButton#setEnabled(true)` by then is skipped
+- Workarounds:
+    - Run code such as `EventQueue.invokeLater(() -> button.requestFocusInWindow());` in `InputVerifier#shouldYieldFocus(...)` or `FocusListener#focusLost(...)` to force the focus to the `JButton` at the very end
+    - Or override `LayoutFocusTraversalPolicy#getComponentAfter(...)` and call `JButton#setEnabled(true)` in advance
+}}
 
 * Reference [#reference]
 - [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/InputVerifier.html#shouldYieldFocus-javax.swing.JComponent- InputVerifier#shouldYieldFocus(JComponent) (Java Platform SE 8)]

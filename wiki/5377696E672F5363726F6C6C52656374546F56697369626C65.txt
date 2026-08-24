@@ -2,14 +2,21 @@
 category: swing
 folder: ScrollRectToVisible
 title: JScrollPane内にあるJTableなどで追加した行が可視化されるようにスクロールする
+title-en: Scroll to make rows added to a JTable or similar component in a JScrollPane visible
 tags: [JScrollPane, JViewport, JTable, JList, JTree]
 author: aterai
 pubdate: 2012-09-10T16:06:04+09:00
 description: JScrollPaneのJViewport内にあるJTable、JList、JTreeでそれぞれ追加された最終行が可視化されるようにスクロールします。
+summary-ja: JScrollPaneのJViewport内にあるJTable、JList、JTreeでそれぞれ追加された最終行が可視化されるようにスクロールします。
+summary-en: Scrolls a JTable, JList, and JTree inside the JViewport of a JScrollPane so that the last row added to each becomes visible.
 image: https://lh3.googleusercontent.com/-t_4BD1mGUGk/UE1eF0Ead3I/AAAAAAAABSM/4a4aPSpMDM4/s800/ScrollRectToVisible.png
 ---
 * Summary [#summary]
 `JScrollPane`の`JViewport`内にある`JTable`、`JList`、`JTree`でそれぞれ追加された最終行が可視化されるようにスクロールします。
+
+#en{{
+Scrolls a `JTable`, `JList`, and `JTree` inside the `JViewport` of a `JScrollPane` so that the last row added to each becomes visible.
+}}
 
 #download(https://lh3.googleusercontent.com/-t_4BD1mGUGk/UE1eF0Ead3I/AAAAAAAABSM/4a4aPSpMDM4/s800/ScrollRectToVisible.png)
 
@@ -28,6 +35,16 @@ table.scrollRectToVisible(r);
 
 - `JList`
 -- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#ensureIndexIsVisible-int- JList#ensureIndexIsVisible(int)]を使用して追加した最終行を可視化(このメソッド内部で`scrollRectToVisible`を使用)
+
+#en{{
+- `JTable`
+    - Scrolls to the area of the cell in column `0` of the added row with `JTable#scrollRectToVisible(Rectangle)`
+    - Converts the index of the added row with `JTable#convertRowIndexToView(int)` before getting the cell area, in case sorting or filtering is used
+
+- `JList`
+    - Makes the last added row visible with [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JList.html#ensureIndexIsVisible-int- JList#ensureIndexIsVisible(int)] (this method uses `scrollRectToVisible` internally)
+}}
+
 #code{{
 Rectangle cellBounds = list.getCellBounds(index, index);
 if (cellBounds != null) {
@@ -39,6 +56,14 @@ if (cellBounds != null) {
 -- [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTree.html#scrollRowToVisible-int- JTree#scrollRowToVisible(int)]、または[https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTree.html#scrollPathToVisible-javax.swing.tree.TreePath- JTree#scrollPathToVisible(TreePath)]で追加した最終行を可視化
 -- `tree.scrollRowToVisible(row)`は`tree.scrollPathToVisible(tree.getPathForRow(row))`と同等
 -- `JTree#scrollPathToVisible(TreePath)`は内部で`tree.scrollRectToVisible(tree.getPathBounds(path))`を使用している
+
+#en{{
+- `JTree`
+    - Makes the last added row visible with [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTree.html#scrollRowToVisible-int- JTree#scrollRowToVisible(int)] or [https://docs.oracle.com/javase/jp/8/docs/api/javax/swing/JTree.html#scrollPathToVisible-javax.swing.tree.TreePath- JTree#scrollPathToVisible(TreePath)]
+    - `tree.scrollRowToVisible(row)` is equivalent to `tree.scrollPathToVisible(tree.getPathForRow(row))`
+    - `JTree#scrollPathToVisible(TreePath)` uses `tree.scrollRectToVisible(tree.getPathBounds(path))` internally
+}}
+
 #code{{
 DefaultTreeModel treeModel = (DefaultTreeModel) tree.getModel();
 DefaultMutableTreeNode parent = (DefaultMutableTreeNode) treeModel.getRoot();

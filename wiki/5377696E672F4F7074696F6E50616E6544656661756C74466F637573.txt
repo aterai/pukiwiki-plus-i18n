@@ -2,20 +2,28 @@
 category: swing
 folder: OptionPaneDefaultFocus
 title: JOptionPaneのデフォルトフォーカス
+title-en: JOptionPane default focus
 tags: [JOptionPane, Focus, JComponent, WindowListener, HierarchyListener, AncestorListener]
 author: aterai
 pubdate: 2009-11-23T19:41:03+09:00
 description: JOptionPaneにデフォルトでフォーカスをもつコンポーネントを追加します。
+summary-ja: JOptionPaneにデフォルトでフォーカスをもつコンポーネントを追加します。
+summary-en: Add a component to the JOptionPane that has the focus by default.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTQoUaDrDI/AAAAAAAAAf4/nUnrCrmb5io/s800/OptionPaneDefaultFocus.png
 ---
 * Summary [#summary]
 `JOptionPane`にデフォルトでフォーカスをもつコンポーネントを追加します。
 
+#en{{
+Add a component to the `JOptionPane` that has the focus by default.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTQoUaDrDI/AAAAAAAAAf4/nUnrCrmb5io/s800/OptionPaneDefaultFocus.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
-textField4.addAncestorListener(new AncestorListener() {
+// https://community.oracle.com/thread/1354218 Input focus
+class FocusAncestorListener implements AncestorListener {
   @Override public void ancestorAdded(AncestorEvent e) {
     e.getComponent().requestFocusInWindow();
   }
@@ -27,77 +35,106 @@ textField4.addAncestorListener(new AncestorListener() {
   @Override public void ancestorRemoved(AncestorEvent e) {
     /* not needed */
   }
-});
+}
+
+// ...
+JTextField textField4 = new JTextField(INITIAL_TEXT);
+textField4.addAncestorListener(new FocusAncestorListener());
 }}
 
 * Description [#description]
-上記のサンプルでは、`JOptionPane.showConfirmDialog`で表示する`JTextField`にデフォルトのフォーカスがあたるように設定しています。
+上記のサンプルでは、`JOptionPane.showConfirmDialog(...)`などで表示する`JTextField`にデフォルトのフォーカスがあたるように設定しています。
 
 - 左上: `Default`
 -- デフォルトの`ConfirmDialog`の場合、初期フォーカスは入力欄ではなく`OK`ボタンにある
+
+#en{{
+In the above example, the default focus is set to the `JTextField` displayed in a dialog such as `JOptionPane.showConfirmDialog(...)`.
+
+- Top left: `Default`
+    - In the default `ConfirmDialog`, the initial focus is on the `OK` button, not on the input field
+}}
+
 #code{{
+Component parent = log.getRootPane();
 int result = JOptionPane.showConfirmDialog(
-    frame, textField, "Input Text",
-    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+    parent, textField, "Input Text", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 if (result == JOptionPane.OK_OPTION) {
-  textArea.setText(textField.getText());
+  log.setText(textField.getText());
 }
 }}
 
 - 右上: `WindowListener`
--- `JOptionPane#createDialog(...)`で`JDialog`を取得し`WindowListener#windowOpened`で`textField.requestFocusInWindow();`を実行
+-- `JOptionPane#createDialog(...)`で`JDialog`を取得し`WindowListener#windowOpened(...)`で`textField.requestFocusInWindow()`を実行
+-- `JOptionPane#getValue()`は閉じるボタンなどでダイアログを閉じた場合`null`を返すので、`Objects.equals(...)`で`JOptionPane.OK_OPTION`と比較
 -- [[Windowを開いたときのフォーカスを指定>Swing/DefaultFocus]]など
+
+#en{{
+- Top right: `WindowListener`
+    - Get the `JDialog` with `JOptionPane#createDialog(...)` and execute `textField.requestFocusInWindow()` in `WindowListener#windowOpened(...)`
+    - `JOptionPane#getValue()` returns `null` when the dialog is closed with the close button, etc., so compare it with `JOptionPane.OK_OPTION` using `Objects.equals(...)`
+    - See also [[Windowを開いたときのフォーカスを指定>Swing/DefaultFocus]]
+}}
+
 #code{{
-JOptionPane pane = new JOptionPane(
-    textField, JOptionPane.PLAIN_MESSAGE,
-    JOptionPane.OK_CANCEL_OPTION, null, null, null);
-JDialog dialog = pane.createDialog(frame, "Input Text");
-dialog.addWindowListener(new WindowAdapter() {
-  @Override public void windowOpened(WindowEvent e) {
-    textField.requestFocusInWindow();
-  }
-});
-dialog.setVisible(true);
-Object selectedValue = pane.getValue();
-int result = JOptionPane.CLOSED_OPTION;
-if (selectedValue != null && selectedValue instanceof Integer) {
-  result = ((Integer) selectedValue).intValue();
+private static Object showOptionPane(JTextField textField, Component parent) {
+  JOptionPane pane = new JOptionPane(
+      textField, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
+  JDialog dialog = pane.createDialog(parent, "Input Text");
+  dialog.addWindowListener(new WindowAdapter() {
+    @Override public void windowOpened(WindowEvent e) {
+      textField.requestFocusInWindow();
+    }
+  });
+  dialog.setVisible(true);
+  return pane.getValue();
 }
-if (result == JOptionPane.OK_OPTION) {
-  textArea.setText(textField.getText());
+
+// ...
+// getValue() returns null when the dialog is closed without pressing a button
+Object value = showOptionPane(textField, log.getRootPane());
+if (Objects.equals(value, JOptionPane.OK_OPTION)) {
+  log.setText(textField.getText());
 }
 }}
 
 - 左下: `HierarchyListener`
--- `textField`に`HierarchyListener`を追加し`hierarchyChanged`が呼ばれたときに`textField.requestFocusInWindow();`を実行
+-- `textField`に`HierarchyListener`を追加し、`SHOWING_CHANGED`で表示状態になったときに`EventQueue.invokeLater(...)`で`requestFocusInWindow()`を実行
+
+#en{{
+- Bottom left: `HierarchyListener`
+    - Add a `HierarchyListener` to the `textField` and execute `requestFocusInWindow()` with `EventQueue.invokeLater(...)` when it becomes showing on `SHOWING_CHANGED`
+}}
+
 #code{{
-textField3.addHierarchyListener(new HierarchyListener() {
+class FocusHierarchyListener implements HierarchyListener {
   @Override public void hierarchyChanged(HierarchyEvent e) {
-    if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0
-         && textField3.isShowing()) {
-      EventQueue.invokeLater(new Runnable() {
-        @Override public void run() {
-          textField3.requestFocusInWindow();
-        }
-      });
+    Component c = e.getComponent();
+    if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && c.isShowing()) {
+      EventQueue.invokeLater(c::requestFocusInWindow);
     }
   }
-});
-int result = JOptionPane.showConfirmDialog(
-    frame, textField3, "Input Text",
-    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-if (result == JOptionPane.OK_OPTION) {
-  textArea.setText(textField3.getText());
 }
+
+// ...
+JTextField textField3 = new JTextField(INITIAL_TEXT);
+textField3.addHierarchyListener(new FocusHierarchyListener());
 }}
 
 - 右下: `AncestorListener`
--- `textField`に`addAncestorListener`を追加し`ancestorAdded`が呼ばれたときに`textField.requestFocusInWindow();`を実行
+-- `textField`に`AncestorListener`を追加し、`ancestorAdded(...)`が呼ばれたときに`requestFocusInWindow()`を実行
 -- [https://community.oracle.com/thread/1354218 Swing - Input focus]
+
+#en{{
+- Bottom right: `AncestorListener`
+    - Add an `AncestorListener` to the `textField` and execute `requestFocusInWindow()` when `ancestorAdded(...)` is called
+    - [https://community.oracle.com/thread/1354218 Swing - Input focus]
+}}
 
 * Reference [#reference]
 - [[Windowを開いたときのフォーカスを指定>Swing/DefaultFocus]]
 - [https://community.oracle.com/thread/1354218 Swing - Input focus]
+- [[JPasswordFieldへの入力エラーを左右に振動することでフィードバックする>Swing/ErrorShake]]
 
 * Comment [#comment]
 #comment

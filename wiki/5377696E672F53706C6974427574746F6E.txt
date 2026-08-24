@@ -2,14 +2,21 @@
 category: swing
 folder: SplitButton
 title: JComboBoxのドロップダウンリストで異なる高さのセルを使用する
+title-en: Use cells of different heights in a JComboBox dropdown list
 tags: [JComboBox, JList, ListCellRenderer, PopupMenuListener, JTextArea]
 author: aterai
 pubdate: 2024-09-30T08:53:40+09:00
 description: JComboBoxのセルレンダラとして選択状態用のJCheckBox、複数行文字列用のJTextAreaなどを配置したJPanelを使用し、異なる高さのセルを描画します。
+summary-ja: JComboBoxのセルレンダラとして選択状態用のJCheckBox、複数行文字列用のJTextAreaなどを配置したJPanelを使用し、異なる高さのセルを描画します。
+summary-en: Use a JPanel containing a JCheckBox for the selection state, a JTextArea for multi-line text, and so on as the cell renderer of a JComboBox to draw cells of different heights.
 image: https://drive.google.com/uc?id=1tSfYI71idR4Y2i-iH0OxQHtBwLjQghGk
 ---
 * Summary [#summary]
 `JComboBox`のセルレンダラとして選択状態用の`JCheckBox`、複数行文字列用の`JTextArea`などを配置した`JPanel`を使用し、異なる高さのセルを描画します。
+
+#en{{
+Use a `JPanel` containing a `JCheckBox` for the selection state, a `JTextArea` for multi-line text, and so on as the cell renderer of a `JComboBox` to draw cells of different heights.
+}}
 
 #download(https://drive.google.com/uc?id=1tSfYI71idR4Y2i-iH0OxQHtBwLjQghGk)
 
@@ -21,10 +28,9 @@ JComboBox<ComboItem> combo = new JComboBox<ComboItem>(model) {
   @Override public void updateUI() {
     removePopupMenuListener(listener);
     super.updateUI();
-    setPrototypeDisplayValue(new ComboItem("**********", ""));
+    setPrototypeDisplayValue(new ComboItem("*Create a merge commit*", ""));
     setRenderer(new CheckComboBoxRenderer<>(this));
-    // AccessibleContext ac = getAccessibleContext();
-    // ComboPopup popup = (ComboPopup) ac.getAccessibleChild(0);
+    // ComboPopup popup = (ComboPopup) getAccessibleContext().getAccessibleChild(0);
     // JList<?> list = popup.getList();
     // list.setFixedCellHeight(-1);
     listener = new WidePopupMenuListener();
@@ -34,7 +40,7 @@ JComboBox<ComboItem> combo = new JComboBox<ComboItem>(model) {
 }}
 
 * Description [#description]
-- `JComboBox#setPrototypeCellValue(...)`で`JComboBox`本体のサイズを指定
+- `JComboBox#setPrototypeDisplayValue(...)`で`JComboBox`本体のサイズを指定
 -- ドロップダウンリストで使用する`JList`のセルサイズには影響せず(自動的に`JList#setPrototypeCellValue(...)`は実行されない)、デフォルトの`JList.setFixedCellHeight(-1)`が適用されて各要素のセルレンダラに`getPreferredSize`を設定して`ListUI`でセルの高さが計算される
 -- [[JListで異なる高さのセルを使用>Swing/DifferentCellHeight]]
 - `JComboBox`に`PopupMenuListener`を追加してドロップダウンリストの幅を`JComboBox`本体より広く設定
@@ -43,11 +49,22 @@ JComboBox<ComboItem> combo = new JComboBox<ComboItem>(model) {
 -- ドロップダウンリストのセルを描画する場合(`index>=0`)は、選択状態を表示する`JCheckBox`、タイトルを表示する`JLabel`、複数行のテキストを表示する`JTextArea`などを`JPanel`に配置して返す
 -- `JComboBox`本体のセルを描画する場合(`index==-1`)は、タイトルを表示する`JLabel`を返す
 
+#en{{
+- Specify the size of the `JComboBox` itself with `JComboBox#setPrototypeDisplayValue(...)`
+    - This does not affect the cell size of the `JList` used in the dropdown list (`JList#setPrototypeCellValue(...)` is not called automatically), so the default `JList#setFixedCellHeight(-1)` applies and the `ListUI` calculates the height of each cell from the `getPreferredSize()` of its cell renderer
+    - [[Using cells of different heights in JList>Swing/DifferentCellHeight]]
+- Add a `PopupMenuListener` to the `JComboBox` to make the dropdown list wider than the `JComboBox` itself
+    - [[Keep the JComboBox dropdown list width at or above a specified value>Swing/ComboPopupWidth]]
+- Set a cell renderer that implements `ListCellRenderer#getListCellRendererComponent(...)` with `JComboBox#setRenderer(...)`
+    - When drawing a cell in the dropdown list (`index >= 0`), return a `JPanel` containing a `JCheckBox` that shows the selection state, a `JLabel` that shows the title, a `JTextArea` that shows multi-line text, and so on
+    - When drawing the cell of the `JComboBox` itself (`index == -1`), return a `JLabel` that shows the title
+}}
+
 #code{{
 class CheckComboBoxRenderer<E extends ComboItem>
     implements ListCellRenderer<E> {
   private static final Color SELECTED_BGC = new Color(0xC0_E8_FF);
-  private final EditorPanel renderer;
+  private final ComboItemPanel renderer;
   private final JLabel label = new JLabel();
   private final JComboBox<ComboItem> combo;
 
@@ -56,7 +73,7 @@ class CheckComboBoxRenderer<E extends ComboItem>
     ComboItem proto = Optional
         .ofNullable(combo.getPrototypeDisplayValue())
         .orElseGet(() -> new ComboItem("", ""));
-    renderer = new EditorPanel(proto);
+    renderer = new ComboItemPanel(proto);
   }
 
   @Override public Component getListCellRendererComponent(

@@ -2,143 +2,95 @@
 category: swing
 folder: ListEditor
 title: JListのセルに配置したJLabelのテキストを編集する
+title-en: Edit the text of a JLabel placed in a JList cell
 tags: [JList, JTextField, GlassPane]
 author: aterai
 pubdate: 2021-01-18T01:08:02+09:00
 description: JListのセル内に配置したJLabelのテキストを編集可能にするセルエディタを作成します。
+summary-ja: JListのセル内に配置したJLabelのテキストを編集可能にするセルエディタを作成します。
+summary-en: Creates a cell editor that makes the text of a JLabel placed inside a JList cell editable.
 image: https://drive.google.com/uc?id=1X7hqBD35R8ZX4XVDJ0ii4QO6hPgUK_Iz
 ---
 * Summary [#summary]
 `JList`のセル内に配置した`JLabel`のテキストを編集可能にするセルエディタを作成します。
+
+#en{{
+Creates a cell editor that makes the text of a `JLabel` placed inside a `JList` cell editable.
+}}
 
 #download(https://drive.google.com/uc?id=1X7hqBD35R8ZX4XVDJ0ii4QO6hPgUK_Iz)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class EditableList<E extends ListItem> extends JList<E> {
-  private transient MouseInputAdapter handler;
-  protected final Container glassPane = new EditorGlassPane();
-  protected final JTextField editor = new JTextField();
-  protected final Action startEditing = new AbstractAction() {
-    @Override public void actionPerformed(ActionEvent e) {
-      getRootPane().setGlassPane(glassPane);
-      int idx = getSelectedIndex();
-      ListItem item = getSelectedValue();
-      Rectangle rect = getCellBounds(idx, idx);
-      Point p = SwingUtilities.convertPoint(
-          EditableList.this, rect.getLocation(), glassPane);
-      rect.setLocation(p);
-      int h = editor.getPreferredSize().height;
-      rect.y = rect.y + rect.height - h - 1;
+  private static final String RENAME_TITLE = "rename-title";
+  private static final String CANCEL_EDITING = "cancel-editing";
+  private static final String START_EDITING = "start-editing";
+  private final Container glassPane = new EditorGlassPane();
+  private final JTextField editor = new JTextField();
+  private final Action startEditing = new StartEditingAction();
+  private final Action renameTitle = new RenameAction();
+  private transient MouseAdapter handler;
+  // ...
+
+  @Override public void updateUI() {
+    removeMouseListener(handler);
+    removeMouseMotionListener(handler);
+    // ...
+    handler = new ClearSelectionListener() {
+      @Override public void mouseClicked(MouseEvent e) {
+        Rectangle rect = getEditorBounds(getSelectedIndex());
+        boolean isDoubleClick = e.getClickCount() >= 2;
+        if (isDoubleClick && rect != null && rect.contains(e.getPoint())) {
+          Component c = e.getComponent();
+          ActionEvent ae = new ActionEvent(c, ActionEvent.ACTION_PERFORMED, "");
+          startEditing.actionPerformed(ae);
+        }
+      }
+    };
+    addMouseListener(handler);
+    addMouseMotionListener(handler);
+  }
+
+  // Bounds of a single-line editor aligned with the title label of the cell
+  private Rectangle getEditorBounds(int index) {
+    Rectangle rect = getCellBounds(index, index);
+    if (rect != null) {
+      int rowHeight = editor.getFontMetrics(editor.getFont()).getHeight();
+      int h = rowHeight + editor.getInsets().top + editor.getInsets().bottom;
+      rect.y += rect.height - h - 1;
       rect.height = h;
-      rect.grow(-2, 0);
+    }
+    return rect;
+  }
+
+  private final class StartEditingAction extends AbstractAction {
+    @Override public void actionPerformed(ActionEvent e) {
+      int idx = getSelectedIndex();
+      Rectangle rect = getEditorBounds(idx);
+      if (rect == null) {
+        return;
+      }
+      getRootPane().setGlassPane(glassPane);
+      editor.setText(getModel().getElementAt(idx).getTitle());
+      Point p = SwingUtilities.convertPoint(EditableList.this, rect.getLocation(), glassPane);
+      rect.setLocation(p);
       editor.setBounds(rect);
-      editor.setText(item.title);
       editor.selectAll();
       glassPane.add(editor);
       glassPane.setVisible(true);
       editor.requestFocusInWindow();
     }
-  };
-  protected final Action cancelEditing = new AbstractAction() {
-    @Override public void actionPerformed(ActionEvent e) {
-      glassPane.setVisible(false);
-    }
-  };
-  protected final Action renameTitle = new AbstractAction() {
+  }
+
+  private final class RenameAction extends AbstractAction {
     @Override public void actionPerformed(ActionEvent e) {
       String title = editor.getText().trim();
       int index = getSelectedIndex();
       if (!title.isEmpty() && index >= 0) {
-        E item = getModel().getElementAt(index);
-        item.setTitle(title);
+        getModel().getElementAt(index).setTitle(title);
       }
       glassPane.setVisible(false);
-    }
-  };
-
-  protected EditableList(DefaultListModel<E> model) {
-    super(model);
-    editor.setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
-    editor.setHorizontalAlignment(SwingConstants.CENTER);
-    // editor.setOpaque(false);
-    // editor.setLineWrap(true);
-
-    InputMap im = editor.getInputMap(JComponent.WHEN_FOCUSED);
-    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "rename-title");
-    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancel-editing");
-
-    ActionMap am = editor.getActionMap();
-    am.put("rename-title", renameTitle);
-    am.put("cancel-editing", cancelEditing);
-
-    addMouseListener(new MouseAdapter() {
-      @Override public void mouseClicked(MouseEvent e) {
-        int idx = getSelectedIndex();
-        Rectangle rect = getCellBounds(idx, idx);
-        if (rect == null) {
-          return;
-        }
-        int h = editor.getPreferredSize().height;
-        rect.y = rect.y + rect.height - h;
-        rect.height = h;
-        boolean isDoubleClick = e.getClickCount() >= 2;
-        if (isDoubleClick && rect.contains(e.getPoint())) {
-          startEditing.actionPerformed(new ActionEvent(
-              e.getComponent(), ActionEvent.ACTION_PERFORMED, ""));
-        }
-      }
-    });
-    getInputMap(JComponent.WHEN_FOCUSED).put(
-        KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "start-editing");
-    getActionMap().put("start-editing", startEditing);
-  }
-
-  @Override public void updateUI() {
-    removeMouseListener(handler);
-    setSelectionForeground(null);
-    setSelectionBackground(null);
-    setCellRenderer(null);
-    super.updateUI();
-    setLayoutOrientation(JList.HORIZONTAL_WRAP);
-    getSelectionModel().setSelectionMode(
-        ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-    setVisibleRowCount(0);
-    setFixedCellWidth(56);
-    setFixedCellHeight(56);
-    setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-    setCellRenderer(new ListItemListCellRenderer<>());
-    handler = new ClearSelectionListener();
-    addMouseListener(handler);
-  }
-
-  protected JTextComponent getEditorTextField() {
-    return editor;
-  }
-
-  private class EditorGlassPane extends JComponent {
-    protected EditorGlassPane() {
-      super();
-      setOpaque(false);
-      setFocusTraversalPolicy(new DefaultFocusTraversalPolicy() {
-        @Override public boolean accept(Component c) {
-          return Objects.equals(c, getEditorTextField());
-        }
-      });
-      addMouseListener(new MouseAdapter() {
-        @Override public void mouseClicked(MouseEvent e) {
-          if (!getEditorTextField().getBounds().contains(e.getPoint())) {
-            renameTitle.actionPerformed(new ActionEvent(
-                e.getComponent(), ActionEvent.ACTION_PERFORMED, ""));
-          }
-        }
-      });
-    }
-
-    @Override public void setVisible(boolean flag) {
-      super.setVisible(flag);
-      setFocusTraversalPolicyProvider(flag);
-      setFocusCycleRoot(flag);
     }
   }
 }
@@ -152,8 +104,26 @@ class EditableList<E extends ListItem> extends JList<E> {
 - 選択したセルのタイトル文字列領域がダブルクリックされると`GlassPane`を表示
 - `JTextField`に選択したセルのタイトル文字列を設定
 - `GlassPane`に`JTextField`を配置してその位置とサイズをセルのタイトル文字列領域と同じになるよう変更
+-- `EditableList#getEditorBounds(int)`でこの領域を求め、ダブルクリックの判定と`JTextField`の配置の両方で共有
+--- 高さは`JTextField`の推奨サイズではなく`FontMetrics`と`Insets`から求めた`1`行分の高さを使用
+-- セルが選択されていない状態で`Enter`キーが押された場合は`JList#getCellBounds(...)`が`null`を返すため、編集を開始せずに終了
 - `JList`上にセルエディタとして`GlassPane`ごと表示
 - `JTextField`からフォーカスが移動したら`GlassPane`を非表示に設定し、`JTextField`のテキストを選択したセルのタイトル文字列に設定
+
+#en{{
+- Make the title of an item (cell) editable in a `JList` configured with the [horizontal newspaper style layout](https://docs.oracle.com/javase/8/docs/api/javax/swing/JList.html#HORIZONTAL_WRAP)
+    - To make cells editable in the default layout, where the cells of a `JList` are arranged in a single vertical column, a `JTable` with a hidden header and a `TableCellEditor` can be used instead
+    - The `ListView` used by `JFileChooser` (`FilePane`) is created with a `JList`, and a `JTextField` named `Tree.cellEditor` is available as a cell editor for renaming files
+        - [Select the file name without its extension when renaming starts in the cell editor of a JFileChooser](SelectFileNameWithoutExtension.html)
+- Show the `GlassPane` when the title area of the selected cell is double-clicked
+- Set the title of the selected cell to the `JTextField`
+- Place the `JTextField` on the `GlassPane` and change its location and size to match the title area of the cell
+    - `EditableList#getEditorBounds(int)` computes this area, which is shared by the double-click hit test and by the placement of the `JTextField`
+        - Its height is not the preferred size of the `JTextField` but the height of a single line, computed from the `FontMetrics` and the `Insets`
+    - If `Enter` is pressed while no cell is selected, `JList#getCellBounds(...)` returns `null`, so editing does not start
+- Show the `GlassPane`, and with it the cell editor, on top of the `JList`
+- When the focus leaves the `JTextField`, hide the `GlassPane` and set the text of the `JTextField` as the title of the selected cell
+}}
 
 ----
 - [https://github.com/aterai/java-swing-tips/issues/34 Resizing the parent JFrame results in incorrect positioning of the list cell editor during editing · Issue #34 · aterai/java-swing-tips]
@@ -161,6 +131,13 @@ class EditableList<E extends ListItem> extends JList<E> {
 -- `JFileChooser`のリストエディタも同様に位置がずれるバグ？がある
 -- &ref(https://ateraimemo.com/swing/listeditor/screenshot2.png);
 -- [[JFileChooserのリサイズでファイル名編集をキャンセルする>Swing/CancelFilePaneCellEditor]]に、`ComponentListener`を追加してリサイズで編集をキャンセルすることで位置ズレを回避するサンプルを移動
+
+#en{{
+- [Resizing the parent JFrame results in incorrect positioning of the list cell editor during editing · Issue #34 · aterai/java-swing-tips](https://github.com/aterai/java-swing-tips/issues/34)
+    - Fixed a bug where the list editor was misplaced when the `JList` was resized while the editor was visible and the position of the cell being edited changed
+    - The list editor of `JFileChooser` seems to have the same misplacement bug
+    - A sample that avoids the misplacement by adding a `ComponentListener` that cancels the editing on resize has been moved to [Cancel the file name editing when a JFileChooser is resized](CancelFilePaneCellEditor.html)
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブタイトルを変更>Swing/EditTabTitle]]

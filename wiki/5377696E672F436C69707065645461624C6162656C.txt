@@ -2,10 +2,13 @@
 category: swing
 folder: ClippedTabLabel
 title: JTabbedPaneのタイトルをクリップ
+title-en: Clip the tab titles of a JTabbedPane
 tags: [JTabbedPane, JLabel]
 author: aterai
 pubdate: 2007-10-08T22:56:05+09:00
 description: JDK 6で導入されたタブにコンポーネントを追加する機能を使って、長いタイトルのタブは文字列をクリップして表示します。
+summary-ja: JDK6で導入されたタブにコンポーネントを追加する機能を使って、長いタイトルのタブは文字列をクリップして表示します。
+summary-en: Using the tab component feature introduced in JDK 6, long tab titles are clipped when displayed.
 image: https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTJU-PNaRI/AAAAAAAAAUM/yAbkpSgRNVY/s800/ClippedTabLabel.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2008/03/horizontally-fill-tab-of-jtabbedpane.html
@@ -14,86 +17,67 @@ hreflang:
 * Summary [#summary]
 `JDK 6`で導入されたタブにコンポーネントを追加する機能を使って、長いタイトルのタブは文字列をクリップして表示します。
 
+#en{{
+Using the tab component feature introduced in `JDK 6`, long tab titles are clipped when displayed.
+}}
+
 #download(https://lh5.googleusercontent.com/_9Z4BYR88imo/TQTJU-PNaRI/AAAAAAAAAUM/yAbkpSgRNVY/s800/ClippedTabLabel.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class ClippedTitleTabbedPane extends JTabbedPane {
-  public ClippedTitleTabbedPane() {
-    super();
+  private Insets getSynthInsets(Region region) {
+    SynthStyle style = SynthLookAndFeel.getStyle(this, region);
+    SynthContext ctx = new SynthContext(this, region, style, SynthConstants.ENABLED);
+    return style.getInsets(ctx, null);
   }
 
-  public ClippedTitleTabbedPane(int tabPlacement) {
-    super(tabPlacement);
+  protected Insets getTabInsets() {
+    return Optional.ofNullable(UIManager.getInsets("TabbedPane.tabInsets"))
+        .orElseGet(() -> getSynthInsets(Region.TABBED_PANE_TAB));
   }
 
-  private Insets getTabInsets() {
-    Insets i = UIManager.getInsets("TabbedPane.tabInsets");
-    if (i != null) {
-      return i;
-    } else {
-      SynthStyle style = SynthLookAndFeel.getStyle(this, Region.TABBED_PANE_TAB);
-      SynthContext context = new SynthContext(
-        this, Region.TABBED_PANE_TAB, style, SynthConstants.ENABLED);
-      return style.getInsets(context, null);
-    }
-  }
-
-  private Insets getTabAreaInsets() {
-    Insets i = UIManager.getInsets("TabbedPane.tabAreaInsets");
-    if (i != null) {
-      return i;
-    } else {
-      SynthStyle style = SynthLookAndFeel.getStyle(this, Region.TABBED_PANE_TAB_AREA);
-      SynthContext context = new SynthContext(
-        this, Region.TABBED_PANE_TAB_AREA, style, SynthConstants.ENABLED);
-      return style.getInsets(context, null);
-    }
+  protected Insets getTabAreaInsets() {
+    return Optional.ofNullable(UIManager.getInsets("TabbedPane.tabAreaInsets"))
+        .orElseGet(() -> getSynthInsets(Region.TABBED_PANE_TAB_AREA));
   }
 
   @Override public void doLayout() {
-    int tabCount  = getTabCount();
-    if (tabCount == 0) return;
-    Insets tabInsets   = getTabInsets();
-    Insets tabAreaInsets = getTabAreaInsets();
-    Insets insets = getInsets();
-    int areaWidth = getWidth() - tabAreaInsets.left - tabAreaInsets.right
-                    - insets.left        - insets.right;
-    int tabWidth  = 0; // = tabInsets.left + tabInsets.right + 3;
-    int gap     = 0;
-
-    switch (getTabPlacement()) {
-    case LEFT:
-    case RIGHT:
-      tabWidth = areaWidth / 4;
-      gap = 0;
-      break;
-    case BOTTOM:
-    case TOP:
-    default:
-      tabWidth = areaWidth / tabCount;
-      gap = areaWidth - (tabWidth * tabCount);
-    }
-    // "3" is magic number @see BasicTabbedPaneUI#calculateTabWidth
-    tabWidth = tabWidth - tabInsets.left - tabInsets.right - 3;
-    for (int i = 0; i < tabCount; i++) {
-      JComponent l = (JComponent) getTabComponentAt(i);
-      if (l == null) break;
-      l.setPreferredSize(new Dimension(
-          tabWidth + (i < gap ? 1 : 0), l.getPreferredSize().height));
+    int tabCount = getTabCount();
+    if (tabCount > 0 && isVisible()) {
+      Insets tabAreaInsets = getTabAreaInsets();
+      Insets insets = getInsets();
+      int areaWidth = getWidth() - tabAreaInsets.left - tabAreaInsets.right
+          - insets.left - insets.right;
+      int tabPlacement = getTabPlacement();
+      boolean horizontal = tabPlacement == TOP || tabPlacement == BOTTOM;
+      int tabWidth = horizontal ? areaWidth / tabCount : areaWidth / 4;
+      int gap = horizontal ? areaWidth - tabWidth * tabCount : 0;
+      Insets tabInsets = getTabInsets();
+      // This 3 is the magic number defined in BasicTabbedPaneUI#calculateTabWidth(...)
+      tabWidth -= tabInsets.left + tabInsets.right + 3;
+      updateAllTabWidths(tabWidth, gap);
     }
     super.doLayout();
   }
 
   @Override public void insertTab(
       String title, Icon icon, Component component, String tip, int index) {
-    super.insertTab(title, icon, component, tip == null ? title : tip, index);
-    JLabel label = new JLabel(title, SwingConstants.CENTER);
-    Dimension dim = label.getPreferredSize();
-    Insets tabInsets = getTabInsets();
-    label.setPreferredSize(new Dimension(
-        0, dim.height + tabInsets.top + tabInsets.bottom));
-    setTabComponentAt(index, label);
+    super.insertTab(title, icon, component, Objects.toString(tip, title), index);
+    setTabComponentAt(index, new JLabel(title, icon, CENTER));
+  }
+
+  protected void updateAllTabWidths(int tabWidth, int gap) {
+    for (int i = 0; i < getTabCount(); i++) {
+      Component c = getTabComponentAt(i);
+      if (c instanceof JComponent) {
+        JComponent tab = (JComponent) c;
+        // Distribute the remainder (gap < tabCount) one pixel each to the leading tabs
+        int w = i < gap ? tabWidth + 1 : tabWidth;
+        // Each tab needs its own Dimension: setPreferredSize(...) keeps the reference
+        tab.setPreferredSize(new Dimension(w, tab.getPreferredSize().height));
+      }
+    }
   }
 }
 }}
@@ -104,6 +88,32 @@ class ClippedTitleTabbedPane extends JTabbedPane {
 - 機能は[[JTabbedPaneのタブを等幅にしてタイトルをクリップ>Swing/ClippedTitleTab]]とほぼ同等
 -- 文字列の長さに依存せず左右にタブを配置した場合は全体の`1/4`の幅に、上下にタブを配置した場合はすべてのタブ幅を均等になるよう設定
 -- [[JTabbedPaneのタブを等幅にしてタイトルをクリップ>Swing/ClippedTitleTab]]のように`TabbedPaneUI#paintText(...)`メソッドをオーバーライドして文字列の描画を上書きする必要がないためシンプルに実装可能
+- `JTabbedPane#doLayout()`をオーバーライドしてタブ領域の幅からタブ幅を計算し、各`JLabel`の推奨サイズの幅として設定
+-- `tabInsets`と`BasicTabbedPaneUI#calculateTabWidth(...)`で追加される`3px`分を差し引く必要がある
+-- 幅を等分した余りは先頭のタブから`1px`ずつ配分
+
+#en{{
+In the `JTabbedPane` above, a `JLabel` is added to each tab with the `JTabbedPane#setTabComponentAt(...)` method, and its clipping feature is used to truncate the trailing part of long title strings.
+
+- The functionality is almost the same as [[Make JTabbedPane tabs monospaced and clip the titles>Swing/ClippedTitleTab]]
+    - Regardless of the string length, tabs placed on the left or right are set to `1/4` of the total width, and tabs placed on the top or bottom are set to equal widths
+    - Unlike [[Make JTabbedPane tabs monospaced and clip the titles>Swing/ClippedTitleTab]], there is no need to override the `TabbedPaneUI#paintText(...)` method to replace the string painting, so the implementation is simpler
+- `JTabbedPane#doLayout()` is overridden to calculate the tab width from the width of the tab area and set it as the preferred width of each `JLabel`
+    - The `tabInsets` and the extra `3px` added by `BasicTabbedPaneUI#calculateTabWidth(...)` must be subtracted
+    - The remainder of dividing the width equally is distributed `1px` at a time starting from the first tab
+}}
+
+- 注: 親`JFrame`の幅をドラッグでリサイズすると、クリップされたタブのアイコンと文字列が左右に`0`〜`2px`ほど振動して見える
+-- `JLabel`の水平配置が`CENTER`のため、余った幅は左右に半分ずつ配分される
+-- クリップ後の文字列の幅は文字幅単位でしか変化しないので、タブ幅が`1px`ずつ変わると余りの幅が`0`〜`文字幅 - 1`の間で増減し、その半分だけアイコンと文字列の開始位置が往復する
+-- `new JLabel(title, icon, LEADING)`のように左揃えにすると先頭位置が固定され、末尾の`...`だけが変化するようになるが、短いタイトルも左揃えになる
+
+#en{{
+- Note: When the width of the parent `JFrame` is resized by dragging, the icon and text of the clipped tabs appear to vibrate horizontally by about `0` to `2px`
+    - Because the horizontal alignment of the `JLabel` is `CENTER`, the leftover width is split equally between the left and right sides
+    - The width of the clipped string only changes in units of character width, so as the tab width changes `1px` at a time, the leftover width goes back and forth between `0` and `character width - 1`, and the start position of the icon and text moves by half of that
+    - Left-aligning the label, such as `new JLabel(title, icon, LEADING)`, keeps the start position fixed and only the trailing `...` changes, but short titles are then left-aligned as well
+}}
 
 * Reference [#reference]
 - [[JTabbedPaneのタブを等幅にしてタイトルをクリップ>Swing/ClippedTitleTab]]

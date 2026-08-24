@@ -2,14 +2,21 @@
 category: swing
 folder: SelectFileNameWithoutExtension
 title: JFileChooserのセルエディタでリネームを開始したとき拡張子を除くファイル名を選択状態にする
+title-en: Select the file name without its extension when renaming starts in the JFileChooser cell editor
 tags: [JFileChooser, JTextField, JList, ContainerListener, JTable, FocusListener, DefaultCellEditor]
 author: aterai
 pubdate: 2023-10-01T00:44:38+09:00
 description: JFileChooserのListViewやDetailsViewでリネーム可能なセルエディタとして使用されるJTextFieldを取得し、ファイル名全体ではなく拡張子を除くファイル名が選択状態になるよう設定します。
+summary-ja: JFileChooserのListViewやDetailsViewでリネーム可能なセルエディタとして使用されるJTextFieldを取得し、ファイル名全体ではなく拡張子を除くファイル名が選択状態になるよう設定します。
+summary-en: Get the JTextField used as the cell editor for renaming in the ListView or DetailsView of a JFileChooser, and configure it so that the file name without its extension is selected instead of the entire file name.
 image: https://drive.google.com/uc?id=1Q83JplI4_5QHhy5qekG6vSDpBZmQYuQv
 ---
 * Summary [#summary]
 `JFileChooser`の`ListView`や`DetailsView`でリネーム可能なセルエディタとして使用される`JTextField`を取得し、ファイル名全体ではなく拡張子を除くファイル名が選択状態になるよう設定します。
+
+#en{{
+Get the `JTextField` used as the cell editor for renaming in the `ListView` or `DetailsView` of a `JFileChooser`, and configure it so that the file name without its extension is selected instead of the entire file name.
+}}
 
 #download(https://drive.google.com/uc?id=1Q83JplI4_5QHhy5qekG6vSDpBZmQYuQv)
 
@@ -65,6 +72,20 @@ private static void addCellEditorListener(JList<?> list) {
 -- 取得した`JTextField`に`FocusListener`を追加し、フォーカスが当たったら(`FocusListener#focusGained(FocusEvent)`)拡張子を除くファイル名が選択状態になるよう設定
 -- マウスでファイル名のセルを選択したあと、シングルクリックでリネーム開始するとセルエディタが表示されるまでに想定外のタイムラグが発生する？
 --- KBD{F2}でのリネーム開始は正常に動作している
+
+#en{{
+- `Default`
+    - In the default `JFileChooser` cell editor, the entire file name is selected with `JTextField#selectAll()` when editing starts
+- `ListView` (`JList`)
+    - The default `JList` has no editor for its cell items, so `JFileChooser` (`FilePane`) adds a `JTextField` named `Tree.cellEditor` to the `JList` and uses it as the cell editor
+        - It is unclear why the name is `Tree.cellEditor` rather than `FilePane.cellEditor` or `List.cellEditor`; perhaps `FilePane` used a `JTree` in the past or in another `LookAndFeel`
+    - The addition of the cell editor to the `JList` is detected with `ContainerListener#componentAdded(ContainerEvent)`, and `JTextField#setSelectionEnd(...)` is then executed on the cell editor so that the file name without its extension is selected
+- `DetailsView` (`JTable`)
+    - Gets the `JTextField` used as the cell editor with `TableColumn#getCellEditor()#getComponent()` from the `TableColumn` of column `0`, which displays the file names
+    - Adds a `FocusListener` to the obtained `JTextField` so that the file name without its extension is selected when the field gains focus (`FocusListener#focusGained(FocusEvent)`)
+    - When a file name cell is selected with the mouse and renaming is then started with a single click, there seems to be an unexpected delay before the cell editor appears
+        - Starting a rename with KBD{F2} works correctly
+}}
 
 #code{{
 JButton button3 = new JButton("DetailsView");

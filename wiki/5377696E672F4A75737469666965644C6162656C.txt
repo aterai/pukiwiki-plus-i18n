@@ -2,14 +2,21 @@
 category: swing
 folder: JustifiedLabel
 title: JLabelの文字揃え
+title-en: JLabel text alignment
 tags: [JLabel, Alignment, GlyphVector]
 author: aterai
 pubdate: 2008-03-31T00:41:18+09:00
 description: JLabelで、左右中央両端などの文字揃えをテストします。
+summary-ja: JLabelで、左右中央両端などの文字揃えをテストします。
+summary-en: Tests the text alignment of JLabel, such as left, right, center, and justified (aligned to both ends).
 image: https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTOwQzSk-I/AAAAAAAAAc4/bD-z_hTSHB8/s800/JustifiedLabel.png
 ---
 * Summary [#summary]
 `JLabel`で、左右中央両端などの文字揃えをテストします。
+
+#en{{
+Tests the text alignment of `JLabel`, such as left, right, center, and justified (aligned to both ends).
+}}
 
 #download(https://lh4.googleusercontent.com/_9Z4BYR88imo/TQTOwQzSk-I/AAAAAAAAAc4/bD-z_hTSHB8/s800/JustifiedLabel.png)
 
@@ -23,15 +30,11 @@ JLabel l4 = new JustifiedLabel("出塁率");
 JLabel l5 = new JustifiedLabel("チーム出塁率");
 // ...
 class JustifiedLabel extends JLabel {
-  private GlyphVector gvtext;
+  private transient GlyphVector justifiedText;
   private int prevWidth = -1;
 
-  public JustifiedLabel() {
-    this(null);
-  }
-
-  public JustifiedLabel(String str) {
-    super(str);
+  protected JustifiedLabel(String text) {
+    super(text);
   }
 
   @Override public void setText(String text) {
@@ -39,46 +42,63 @@ class JustifiedLabel extends JLabel {
     prevWidth = -1;
   }
 
+  @Override public void setFont(Font font) {
+    super.setFont(font);
+    prevWidth = -1;
+  }
+
   @Override protected void paintComponent(Graphics g) {
     Graphics2D g2 = (Graphics2D) g.create();
+    // Use the same text antialiasing as the default JLabel rendering
+    Object hints = Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints");
+    if (hints instanceof Map) {
+      g2.addRenderingHints((Map<?, ?>) hints);
+    }
     Insets ins = getInsets();
-    int w = getSize().width - ins.left - ins.right;
+    int w = getWidth() - ins.left - ins.right;
     if (w != prevWidth) {
-      gvtext = getJustifiedGlyphVector(
-          w, getText(), getFont(), g2.getFontRenderContext());
+      justifiedText = makeJustifiedGlyphVector(g2.getFontRenderContext(), w);
       prevWidth = w;
     }
-    if (Objects.nonNull(gvtext)) {
-      g2.setPaint(getBackground());
-      g2.fillRect(0, 0, getWidth(), getHeight());
-      g2.setPaint(getForeground());
-      g2.drawGlyphVector(gvtext, ins.left, ins.top + getFont().getSize());
-    } else {
+    int baseline = getBaseline(getWidth(), getHeight());
+    if (justifiedText == null || baseline < 0) {
+      // Not enough space: fall back to the default JLabel rendering (truncated with "...")
       super.paintComponent(g);
+    } else {
+      if (isOpaque()) {
+        g2.setPaint(getBackground());
+        g2.fillRect(0, 0, getWidth(), getHeight());
+      }
+      g2.setPaint(getForeground());
+      g2.drawGlyphVector(justifiedText, ins.left, baseline);
     }
     g2.dispose();
   }
 
-  private GlyphVector getJustifiedGlyphVector(
-      int width, String str, Font font, FontRenderContext frc) {
-    GlyphVector gv = font.createGlyphVector(frc, str);
-    Rectangle2D r = gv.getVisualBounds();
-    float jwidth = (float) width;
-    float vwidth = (float) r.getWidth();
-    if (jwidth > vwidth) {
-      int num = gv.getNumGlyphs();
-      float xx = (jwidth - vwidth) / (float) (num - 1);
-      float xpos = num == 1 ? (jwidth - vwidth) * .5f : 0f;
-      Point2D gmPos = new Point2D.Double(0d, 0d);
-      for (int i = 0; i < num; i++) {
-        GlyphMetrics gm = gv.getGlyphMetrics(i);
-        gmPos.setLocation(xpos, 0);
-        gv.setGlyphPosition(i, gmPos);
-        xpos += gm.getAdvance() + xx;
+  private GlyphVector makeJustifiedGlyphVector(FontRenderContext frc, float width) {
+    String text = getText();
+    GlyphVector justified = null;
+    if (text != null && !text.isEmpty()) {
+      GlyphVector gv = getFont().createGlyphVector(frc, text);
+      // Use the logical width (sum of the advances) so that the right edge
+      // of the last glyph lines up with the right edge of the label
+      float textWidth = (float) gv.getLogicalBounds().getWidth();
+      if (width > textWidth) {
+        int num = gv.getNumGlyphs();
+        float extra = width - textWidth;
+        // A single glyph is centered, otherwise the extra space is spread evenly between glyphs
+        float gap = num > 1 ? extra / (num - 1) : 0f;
+        float pos = num > 1 ? 0f : extra / 2f;
+        Point2D glyphPos = new Point2D.Float();
+        for (int i = 0; i < num; i++) {
+          glyphPos.setLocation(pos, 0f);
+          gv.setGlyphPosition(i, glyphPos);
+          pos += gv.getGlyphMetrics(i).getAdvance() + gap;
+        }
+        justified = gv;
       }
-      return gv;
     }
-    return null;
+    return justified;
   }
 }
 }}
@@ -86,10 +106,30 @@ class JustifiedLabel extends JLabel {
 * Description [#description]
 - `JLabel`の文字揃えは左揃え(デフォルトは`SwingConstants.LEADING`, `ComponentOrientation.LEFT_TO_RIGHT`で`SwingConstants.LEFT`)、右揃え(`SwingConstants.TRAILING`, `ComponentOrientation.LEFT_TO_RIGHT`で`SwingConstants.RIGHT`)、中央揃え(`SwingConstants.CENTER`)が設定可能
 - `JLabel`の文字揃えに両端揃え(文字の均等割り付け)は存在しないので、上記のサンプルでは`JustifiedLabel`を独自に作成
--- 幅が足りない場合は通常の`JLabel`と同様に`...`で省略
+-- `Font#createGlyphVector(...)`で取得した`GlyphVector`の論理幅(各文字の`advance`の合計)とラベルの内部幅の差分を文字間に均等に配分し、`GlyphVector#setGlyphPosition(...)`で各文字の位置を変更
+-- 一文字の場合は中央に配置
+-- 文字列のベースラインは`JLabel#getBaseline(...)`で取得し、隣接する通常の`JLabel`と揃える
+-- 文字のアンチエイリアスは`awt.font.desktophints`のデスクトップ設定を適用して通常の`JLabel`と揃える
+-- 生成した`GlyphVector`はラベルの幅、文字列、フォントが変更されるまでキャッシュする
+-- 幅が足りない場合は通常の`JLabel`の描画に切り替えて、`...`で省略
+
+#en{{
+- `JLabel` text can be aligned left (the default is `SwingConstants.LEADING`, which is `SwingConstants.LEFT` with `ComponentOrientation.LEFT_TO_RIGHT`), right (`SwingConstants.TRAILING`, which is `SwingConstants.RIGHT` with `ComponentOrientation.LEFT_TO_RIGHT`), or centered (`SwingConstants.CENTER`).
+- `JLabel` has no justified alignment (distributing characters evenly to both ends), so the sample above creates a custom `JustifiedLabel`.
+    - The difference between the inner width of the label and the logical width of the `GlyphVector` obtained from `Font#createGlyphVector(...)` (the sum of the glyph advances) is distributed evenly between the characters, and each glyph is repositioned with `GlyphVector#setGlyphPosition(...)`.
+    - A single character is centered.
+    - The baseline is obtained with `JLabel#getBaseline(...)` so that the text lines up with the adjacent plain `JLabel`s.
+    - The desktop text antialiasing settings (`awt.font.desktophints`) are applied so that the text is rendered like a plain `JLabel`.
+    - The generated `GlyphVector` is cached until the width, text, or font of the label changes.
+    - If the width is not sufficient, it falls back to the default `JLabel` rendering and the text is truncated with `...`.
+}}
 
 ----
 - `JTextPane`に挿入、一文字の場合などのテスト
+
+#en{{
+- A test that inserts the labels into a `JTextPane`, including the single-character case.
+}}
 
 #code{{
 import java.awt.*;
@@ -183,7 +223,6 @@ class JustifiedLabel extends JLabel {
     float xx = (width - viewWidth) / (float) (num - 1);
     float xpos = num == 1 ? (width - viewWidth) * .5f : 0f;
     Point2D gmPos = new Point2D.Double(0d, 0d);
-    if (num == 1) System.out.println(gmPos);
     for (int i = 0; i < num; i++) {
       GlyphMetrics gm = gv.getGlyphMetrics(i);
       gmPos.setLocation(xpos, 0);
@@ -197,7 +236,7 @@ class JustifiedLabel extends JLabel {
 
 * Reference [#reference]
 - [[JTableのセル内文字列を両端揃えにする>Swing/InterIdeographJustify]]
--- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/font/TextLayout.html#getJustifiedLayout-float- TextLayoutTextLayout#getJustifiedLayout(float) (Java Platform SE 8)]メソッドを使用して`JTable`のセルで両端揃えを行うサンプル
+-- [https://docs.oracle.com/javase/jp/8/docs/api/java/awt/font/TextLayout.html#getJustifiedLayout-float- TextLayout#getJustifiedLayout(float) (Java Platform SE 8)]メソッドを使用して`JTable`のセルで両端揃えを行うサンプル
 
 * Comment [#comment]
 #comment

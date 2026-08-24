@@ -2,10 +2,13 @@
 category: swing
 folder: DisableItemComboBox
 title: JComboBoxのアイテムを選択不可にする
+title-en: Make JComboBox items unselectable
 tags: [JComboBox, ListCellRenderer, ActionMap, InputMap]
 author: aterai
 pubdate: 2008-04-14T13:34:30+09:00
 description: JComboBoxのドロップダウンリストで、指定したアイテムを選択不可にします。
+summary-ja: JComboBoxのドロップダウンリストで、指定したアイテムを選択不可にします。
+summary-en: Makes specified items in the dropdown list of a JComboBox unselectable.
 image: https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTLHzjDYpI/AAAAAAAAAXE/M4bkzWJetUI/s800/DisableItemComboBox.png
 hreflang:
     href: https://java-swing-tips.blogspot.com/2010/03/non-selectable-jcombobox-items.html
@@ -14,99 +17,112 @@ hreflang:
 * Summary [#summary]
 `JComboBox`のドロップダウンリストで、指定したアイテムを選択不可にします。
 
+#en{{
+Makes specified items in the dropdown list of a `JComboBox` unselectable.
+}}
+
 #download(https://lh3.googleusercontent.com/_9Z4BYR88imo/TQTLHzjDYpI/AAAAAAAAAXE/M4bkzWJetUI/s800/DisableItemComboBox.png)
 
 * Source Code Examples [#sourcecode]
 #code(link){{
 class DisableItemComboBox<E> extends JComboBox<E> {
-  private final Set<Integer> disableIndexSet = new HashSet<>();
-  private boolean isDisableIndex;
-  private final Action up = new AbstractAction() {
-    @Override public void actionPerformed(ActionEvent e) {
-      int si = getSelectedIndex();
-      for (int i = si - 1; i >= 0; i--) {
-        if (!disableIndexSet.contains(i)) {
-          setSelectedIndex(i);
-          break;
-        }
-      }
-    }
-  };
-  private final Action down = new AbstractAction() {
-    @Override public void actionPerformed(ActionEvent e) {
-      int si = getSelectedIndex();
-      for (int i = si + 1; i < getModel().getSize(); i++) {
-        if (!disableIndexSet.contains(i)) {
-          setSelectedIndex(i);
-          break;
-        }
-      }
-    }
-  };
+  private final Set<Integer> disabledIndices = new HashSet<>();
+  private boolean selectionRejected;
 
-  public DisableItemComboBox() {
-    super();
-  }
-
-  public DisableItemComboBox(ComboBoxModel<E> aModel) {
-    super(aModel);
-  }
-
-  public DisableItemComboBox(E[] items) {
-    super(items);
+  protected DisableItemComboBox(ComboBoxModel<E> model) {
+    super(model);
+    initActions();
   }
 
   @Override public void updateUI() {
+    setRenderer(null);
     super.updateUI();
-    setRenderer(new DefaultListCellRenderer() {
-      @Override public Component getListCellRendererComponent(
-          JList list, Object value, int index,
-          boolean isSelected, boolean cellHasFocus) {
-        Component c;
-        if (disableIndexSet.contains(index)) {
-          c = super.getListCellRendererComponent(
-              list, value, index, false, false);
-          c.setEnabled(false);
-        } else {
-          c = super.getListCellRendererComponent(
-              list, value, index, isSelected, cellHasFocus);
-          c.setEnabled(true);
-        }
-        return c;
-      }
+    ListCellRenderer<? super E> r = getRenderer();
+    setRenderer((list, value, index, isSelected, cellHasFocus) -> {
+      boolean enabled = isEnabledIndex(index);
+      Component c = r.getListCellRendererComponent(
+          list, value, index, enabled && isSelected, enabled && cellHasFocus);
+      c.setEnabled(enabled);
+      return c;
     });
-    ActionMap am = getActionMap();
-    am.put("selectPrevious3", up);
-    am.put("selectNext3", down);
-    InputMap im = getInputMap();
-    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0), "selectPrevious3");
-    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_KP_UP, 0), "selectPrevious3");
-    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), "selectNext3");
-    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_KP_DOWN, 0), "selectNext3");
   }
 
-  public void setDisableIndex(Set<Integer> set) {
-    disableIndexSet.clear();
-    for (Integer i: set) {
-      disableIndexSet.add(i);
-    }
+  // The maps owned by the component survive a LookAndFeel change,
+  // so the key bindings need to be registered only once.
+  private void initActions() {
+    String selectPrev = "selectPrevious3";
+    String selectNext = "selectNext3";
+    ActionMap am = getActionMap();
+    am.put(selectPrev, makeSelectAction(-1));
+    am.put(selectNext, makeSelectAction(1));
+    InputMap im = getInputMap();
+    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0), selectPrev);
+    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_KP_UP, 0), selectPrev);
+    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), selectNext);
+    im.put(KeyStroke.getKeyStroke(KeyEvent.VK_KP_DOWN, 0), selectNext);
+  }
+
+  // Select the nearest enabled item in the direction of the step (-1 or 1)
+  private Action makeSelectAction(int step) {
+    return new AbstractAction() {
+      @Override public void actionPerformed(ActionEvent e) {
+        int i = getSelectedIndex() + step;
+        while (i >= 0 && i < getItemCount() && !isEnabledIndex(i)) {
+          i += step;
+        }
+        if (i >= 0 && i < getItemCount()) {
+          setSelectedIndex(i);
+        }
+      }
+    };
   }
 
   @Override public void setPopupVisible(boolean v) {
-    if (!v && isDisableIndex) {
-      isDisableIndex = false;
-    } else {
+    if (v || !selectionRejected) {
       super.setPopupVisible(v);
     }
   }
 
   @Override public void setSelectedIndex(int index) {
-    if (disableIndexSet.contains(index)) {
-      isDisableIndex = true;
-    } else {
-      // isDisableIndex = false;
+    if (isEnabledIndex(index)) {
       super.setSelectedIndex(index);
+    } else {
+      rejectSelection();
     }
+  }
+
+  // The Enter key selects the item highlighted in the popup
+  // via setSelectedItem(...) instead of setSelectedIndex(...).
+  @Override public void setSelectedItem(Object item) {
+    if (isEnabledIndex(indexOf(item))) {
+      super.setSelectedItem(item);
+    } else {
+      rejectSelection();
+    }
+  }
+
+  // Keep the popup open only during the current event. Otherwise, a selection
+  // rejected without closing the popup (e.g. by the End key) would cause
+  // a later, unrelated request to close the popup to be ignored.
+  private void rejectSelection() {
+    selectionRejected = true;
+    EventQueue.invokeLater(() -> selectionRejected = false);
+  }
+
+  private int indexOf(Object item) {
+    return IntStream.range(0, getItemCount())
+        .filter(i -> Objects.equals(getItemAt(i), item))
+        .findFirst()
+        .orElse(-1);
+  }
+
+  public boolean isEnabledIndex(int index) {
+    return !disabledIndices.contains(index);
+  }
+
+  public void setDisabledIndices(Set<Integer> indices) {
+    disabledIndices.clear();
+    disabledIndices.addAll(indices);
   }
 }
 }}
@@ -115,13 +131,30 @@ class DisableItemComboBox<E> extends JComboBox<E> {
 上記のサンプルでは、以下の方法でドロップダウンリストの特定のアイテムを選択できないように設定しています。
 
 - アイテムの表示
--- セルレンダラーで`setEnabled(false)`などを設定
+-- セルレンダラーで選択不可アイテムを選択状態、フォーカス状態なしで描画し、`setEnabled(false)`を設定
 - アイテムの選択不可
--- `setSelectedIndex(...)`メソッドをオーバーライド
+-- `setSelectedIndex(...)`メソッドをオーバーライドして、選択不可アイテムのインデックスが指定された場合は選択を変更しない
+-- ドロップダウンリストでハイライトされたアイテムをKBD{Enter}キーで確定すると`setSelectedItem(...)`メソッドが直接呼び出されるので、これも同様にオーバーライド
 - 選択不可アイテムのクリックを無視
--- `setPopupVisible(...)`メソッドをオーバーライドして、ポップアップを閉じないよう設定
+-- `setPopupVisible(...)`メソッドをオーバーライドして、選択が拒否された場合はポップアップを閉じないよう設定
+-- 選択を拒否したことを示すフラグは`EventQueue.invokeLater(...)`で現在のイベント処理後に解除し、以降の無関係なポップアップを閉じる操作が無視されないように設定
 - 選択不可アイテムのキー操作を無視
--- カーソルキーなどの操作で選択不可アイテムをスキップする`ActionMap`、`InputMap`を設定
+-- KBD{↑}、KBD{↓}キーの操作で選択不可アイテムをスキップする`ActionMap`、`InputMap`を設定
+
+#en{{
+In the example above, specific items in the dropdown list are made unselectable as follows.
+
+- Displaying the items
+    - The cell renderer paints unselectable items without the selected and focused states, and calls `setEnabled(false)` on them
+- Making the items unselectable
+    - Overrides the `setSelectedIndex(...)` method so that the selection does not change when the index of an unselectable item is specified
+    - Overrides the `setSelectedItem(...)` method in the same way, because it is called directly when the item highlighted in the dropdown list is confirmed with the <kbd>Enter</kbd> key
+- Ignoring clicks on unselectable items
+    - Overrides the `setPopupVisible(...)` method so that the popup does not close when a selection is rejected
+    - The flag indicating that a selection was rejected is cleared with `EventQueue.invokeLater(...)` after the current event has been processed, so that later, unrelated requests to close the popup are not ignored
+- Ignoring key operations on unselectable items
+    - Sets an `ActionMap` and an `InputMap` that skip unselectable items when the <kbd>Up</kbd> and <kbd>Down</kbd> keys are used
+}}
 
 * Reference [#reference]
 - [[JListの任意のItemを選択不可にする>Swing/DisabledItem]]

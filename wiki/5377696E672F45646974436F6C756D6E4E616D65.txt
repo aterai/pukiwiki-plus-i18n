@@ -2,14 +2,21 @@
 category: swing
 folder: EditColumnName
 title: JTableのColumn名を変更する
+title-en: Change a JTable Column name
 tags: [JTable, JTableHeader, TableColumn, DefaultTableModel, JPopupMenu]
 author: aterai
 pubdate: 2013-09-23T05:04:22+09:00
 description: JTableのColumn名をJPopupMenuを使用して変更します。
+summary-ja: JTableのColumn名をJPopupMenuを使用して変更します。
+summary-en: Changes a Column name of a JTable using a JPopupMenu.
 image: https://lh4.googleusercontent.com/-axnByzuSfvw/Uj9Bj3mhK0I/AAAAAAAAB2U/GgzDuKdOje8/s800/EditColumnName.png
 ---
 * Summary [#summary]
 `JTable`の`Column`名を`JPopupMenu`を使用して変更します。
+
+#en{{
+Changes a `Column` name of a `JTable` using a `JPopupMenu`.
+}}
 
 #download(https://lh4.googleusercontent.com/-axnByzuSfvw/Uj9Bj3mhK0I/AAAAAAAAB2U/GgzDuKdOje8/s800/EditColumnName.png)
 
@@ -46,6 +53,19 @@ private final JMenuItem editItem1 = new JMenuItem(
 -- ドラッグ中のカラムが存在する状態で`DefaultTableModel#setColumnIdentifiers(Object[])`を実行すると`ArrayIndexOutOfBoundsException: -1`が発生する
 --- このサンプルでは、`JTableHeader#setDraggedColumn(null)`でドラッグ中のカラムをクリアしている
 --- `DefaultTableModel#setColumnIdentifiers(Object[])`を使用する場合は、`table.getTableHeader().setReorderingAllowed(false)`でドラッグによる列の順序変更を禁止しておいた方が良さそう
+
+#en{{
+- `Edit: setHeaderValue`
+    - Gets the column name with `TableColumn#getHeaderValue()` and changes it with the `TableColumn#setHeaderValue(String)` method
+    - Changing the column name with this method does not change the `ColumnIdentifier` of the column model
+- `Edit: setColumnIdentifiers`
+    - Changes the column identifiers of the model with the `DefaultTableModel#setColumnIdentifiers(Object[])` method
+    - Since the `JTableHeader` is recreated, column reordering and so on are reset
+    - Calling `DefaultTableModel#setColumnIdentifiers(Object[])` while a column is being dragged throws `ArrayIndexOutOfBoundsException: -1`
+        - In this example, the dragged column is cleared with `JTableHeader#setDraggedColumn(null)`
+        - When using `DefaultTableModel#setColumnIdentifiers(Object[])`, it seems better to disable column reordering by dragging with `table.getTableHeader().setReorderingAllowed(false)`
+}}
+
 #code{{
 private final JMenuItem editItem2 = new JMenuItem(
         new AbstractAction("Edit: setColumnIdentifiers") {
