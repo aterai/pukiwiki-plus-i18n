@@ -219,6 +219,21 @@ function plugin_comment_convert()
     //$times = 0;
     return <<<EOD
     <br />
+    <script src="https://giscus.app/client.js"
+        data-repo="aterai/java-swing-tips"
+        data-repo-id="MDEwOlJlcG9zaXRvcnkyMzgyOTY4MQ=="
+        data-category="General"
+        data-category-id="MDE4OkRpc2N1c3Npb25DYXRlZ29yeTMyMTY0ODQ5"
+        data-mapping="pathname"
+        data-strict="0"
+        data-reactions-enabled="1"
+        data-emit-metadata="0"
+        data-input-position="bottom"
+        data-theme="preferred_color_scheme"
+        data-lang="en"
+        crossorigin="anonymous"
+        async>
+    </script>
     <!-- div id="livefyre-comments"></div -->
     <!--
     <div id="disqus_thread"></div>

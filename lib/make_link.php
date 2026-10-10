@@ -71,6 +71,7 @@ class InlineConverter
     {
         if ($converters === null) {
             $converters = array(
+                'code', // Inline code (`...`)
                 'plugin', // Inline plugins
                 'note', // Footnotes
                 'url', // URLs
@@ -317,6 +318,41 @@ class Link_plugin extends Link
             $body = ($body == '' ? '' : ('{' . $body . '}')) . ';';
             return make_line_rules(htmlspecialchars('&' . $this->plain, ENT_QUOTES, 'UTF-8') . $body);
         }
+    }
+}
+
+// Inline code: suppress other inline elements (footnotes, links, plugins) inside `...`
+class Link_code extends Link
+{
+    function __construct($start)
+    {
+        parent::__construct($start);
+    }
+
+    function get_pattern()
+    {
+        return <<<EOD
+        `
+         ([^`]+) # (1) code body
+        `
+        EOD;
+    }
+
+    function get_count()
+    {
+        return 1;
+    }
+
+    function set($arr, $page)
+    {
+        $this->splice($arr);
+        return parent::setParam($page, '', '', 'code');
+    }
+
+    function toString()
+    {
+        // `...` itself is converted into <code> by $line_rules
+        return make_line_rules(htmlspecialchars($this->text, ENT_NOQUOTES, 'UTF-8'));
     }
 }
 

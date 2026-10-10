@@ -240,11 +240,18 @@ function catbody($title, $page, $body)
         } else {
             $head_tags[] = '<link rel="canonical" href="' . $script . $title . '.html" />';
             $head_tags[] = '<meta property="og:url" content="' . $script . $title . '.html" />';
+            $has_hreflang = false;
+            foreach (get_alternate_links($title, $frontmatter) as $link) {
+                if ($link['head']) {
+                    $head_tags[] = '<link rel="alternate" hreflang="' . $link['lang'] . '" href="' . htmlsc($link['href']) . '" />';
+                    $has_hreflang = true;
+                }
+            }
+            if ($has_hreflang) {
+                $head_tags[] = '<link rel="alternate" hreflang="x-default" href="' . $script . $title . '.html" />';
+            }
         }
     }
-    //if ( isset($frontmatter['hreflang']) ) {
-    //    $head_tags[] = '<link rel="alternate" href="' . $frontmatter['hreflang']['href'] . '" hreflang="' . $frontmatter['hreflang']['lang'] . '" />';
-    //}
 
     $head_tags[] =
         '<link rel="alternate" href="' .
@@ -321,6 +328,34 @@ function catbody($title, $page, $body)
 }
 
 // Show 'edit' form
+// Links to the translated (en/ja) pages and the blogger page
+function get_alternate_links($page, $frontmatter)
+{
+    global $alternate_base;
+
+    $links = array();
+    if (isset($frontmatter['title-en'])) {
+        $path = str_replace('%2F', '/', rawurlencode($page)) . '.html';
+        foreach (array('en', 'ja') as $lang) {
+            $links[] = array(
+                'lang' => $lang,
+                'label' => $lang,
+                'href' => $alternate_base . $lang . '/' . $path,
+                'head' => true,
+            );
+        }
+    }
+    if (isset($frontmatter['hreflang']['href'])) {
+        $links[] = array(
+            'lang' => isset($frontmatter['hreflang']['lang']) ? $frontmatter['hreflang']['lang'] : 'en',
+            'label' => 'blogger',
+            'href' => preg_replace('/^https?:/', 'https:', $frontmatter['hreflang']['href']),
+            'head' => false,
+        );
+    }
+    return $links;
+}
+
 function edit_form($page, $postdata, $digest = false, $b_template = true)
 {
     global $script, $vars, $rows, $cols, $hr, $function_freeze;

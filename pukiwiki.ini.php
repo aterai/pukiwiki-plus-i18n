@@ -172,6 +172,9 @@ $page_title = 'AteraiMemo';
 //$script = './';
 $script = 'https:' . ROOT_URI;
 
+// Base URI of the translated (en/ja) pages. Fixed to production.
+$alternate_base = 'https://ateraimemo.com/';
+
 // Shorten $script: Cut its file name (default: not cut)
 //$script_directory_index = 'index.php';
 
