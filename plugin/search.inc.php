@@ -349,7 +349,7 @@ function plugin_search_do_search($word, $type = 'AND', $non_format = false)
         $session_value['word'] = $word;
         $ticktime = time();
 
-        $keys = get_search_words(preg_split('/\s+/', $word, -1, PREG_SPLIT_NO_EMPTY));
+        $keys = get_search_words(split_search_words($word));
 
         $_pages = get_existpages();
         $total_pages = count($_pages);

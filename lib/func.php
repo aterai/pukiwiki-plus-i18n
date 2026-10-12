@@ -162,6 +162,20 @@ function auto_template($page): array|string|null
     return $body;
 }
 
+// Split search words (supports "quoted phrase")
+function split_search_words($word): array
+{
+    preg_match_all('/"([^"]*)"|[^\s"]+/', (string) $word, $matches, PREG_SET_ORDER);
+    $words = array();
+    foreach ($matches as $m) {
+        // Collapse whitespace in a quoted phrase
+        $w = isset($m[1]) ? trim(preg_replace('/\s+/', ' ', $m[1])) : $m[0];
+        if ($w !== '')
+            $words[] = $w;
+    }
+    return array_values(array_unique($words));
+}
+
 // Expand search words
 function get_search_words($words, $do_escape = false): array
 {
@@ -214,6 +228,12 @@ function get_search_words($words, $do_escape = false): array
         for ($pos = 0; $pos < $nmlen; $pos++) {
             $char = mb_substr($word_nm, $pos, 1, SOURCE_ENCODING);
 
+            // A space in a phrase matches any whitespace sequence
+            if ($char === ' ') {
+                $chars[] = '(?:\s|&#32;|&#x20;)+';
+                continue;
+            }
+
             // Just normalized one? (ASCII char or Zenkaku-Katakana?)
             $or = array(preg_quote($do_escape ? htmlspecialchars($char, ENT_QUOTES, 'UTF-8') : $char, $quote));
             if (strlen($char) == 1) {
@@ -251,7 +271,7 @@ function do_search($word, $type = 'AND', $non_format = false, $base = ''): array
     $retval = array();
 
     $b_type = $type == 'AND'; // AND:TRUE OR:FALSE
-    $keys = get_search_words(preg_split('/\s+/', $word, -1, PREG_SPLIT_NO_EMPTY));
+    $keys = get_search_words(split_search_words($word));
     foreach ($keys as $key => $value)
         $keys[$key] = '/' . $value . '/S';
 

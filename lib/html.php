@@ -280,7 +280,7 @@ function catbody($title, $page, $body)
             $body;
 
         // BugTrack2/106: Only variables can be passed by reference from PHP 5.0.5
-        $words = preg_split('/\s+/', $vars['word'], -1, PREG_SPLIT_NO_EMPTY);
+        $words = split_search_words($vars['word']);
         $words = array_splice($words, 0, 10); // Max: 10 words
         $words = array_flip($words);
 
