@@ -17,6 +17,9 @@ define('PLUGIN_RECENT_DEFAULT_LINES', 10);
 // Limit number of executions
 define('PLUGIN_RECENT_EXEC_LIMIT', 3); // N times per one output
 
+// Number of page links shown before and after the current page
+define('PLUGIN_RECENT_PAGE_RANGE', 4);
+
 // ----
 
 define('PLUGIN_RECENT_USAGE', '#recent(number-to-show)');
@@ -130,6 +133,8 @@ function plugin_recent_action()
         }
     }
 
+    $total_page = 0;
+    $now_page = 0;
     $next_offset = 0;
     $next_lines = 0;
     if ($retval['count'] == $lines) {
@@ -156,22 +161,32 @@ function plugin_recent_action()
             "&amp;offset=$next_offset&amp;lines=$next_lines\" aria-label=\"Next\"><span aria-hidden=\"true\">»</span></a>";
     }
     if ($total_page > 1) {
-        for ($i = 0; $i < $total_page;) {
+        // 現在ページの前後 PLUGIN_RECENT_PAGE_RANGE ページと先頭・末尾のみ表示し、間は省略する
+        $page_start = max(0, $now_page - PLUGIN_RECENT_PAGE_RANGE);
+        $page_end = min($total_page - 1, $now_page + PLUGIN_RECENT_PAGE_RANGE);
+        $ellipsis = '<li class="page-item disabled"><span class="page-link">…</span></li>';
+        $pages = range($page_start, $page_end);
+        if ($page_start > 0) {
+            array_unshift($pages, 0);
+        }
+        if ($page_end < $total_page - 1) {
+            $pages[] = $total_page - 1;
+        }
+        $prev_i = -1;
+        foreach ($pages as $i) {
+            if ($i - $prev_i > 1) {
+                $page_link .= $ellipsis;
+            }
+            $prev_i = $i;
             $page_offset = $i * $lines;
             $page_num = $i + 1;
             if ($i != $now_page) {
                 $page_link .=
-                    "<li><a class=\"page-link\" href=\"$script?plugin=recent" .
+                    "<li class=\"page-item\"><a class=\"page-link\" href=\"$script?plugin=recent" .
                     "&amp;offset=$page_offset&amp;lines=$lines\">$page_num</a></li>";
             } else {
-                $page_link .= "<li class=\"page-item active\" aria-current=\"page\"><a class=\"page-link\" href=\"#\">$page_num <span class=\"sr-only\">(current)</span></a></li>";
+                $page_link .= "<li class=\"page-item active\" aria-current=\"page\"><a class=\"page-link\" href=\"#\">$page_num</a></li>";
             }
-            $i++;
-
-            // 			if($i<$total_page)
-            // 			{
-            // 				$page_link .= " / ";
-            // 			}
         }
     }
     $body .= <<<EOD

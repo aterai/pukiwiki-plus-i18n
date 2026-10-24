@@ -291,11 +291,11 @@ function plugin_search_makelink($id, $word, $start, $len, $label, $title, $now =
 
     if ($now !== '' && $start == $now) {
         $body =
-            '<li class="page-item active"><a class="page-link" href="#"><span title="' .
+            '<li class="page-item active" aria-current="page"><a class="page-link" href="#"><span title="' .
             $title .
             '"><strong>' .
             $s_label .
-            '</strong></span> <span class="sr-only">(current)</span></a></li>';
+            '</strong></span></a></li>';
     } else {
         $body =
             '<li class="page-item"><a class="page-link" href="' .
