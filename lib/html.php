@@ -439,13 +439,14 @@ function edit_form($page, $postdata, $digest = false, $b_template = true)
           <input type="checkbox" name="notimestamp" id="_edit_form_notimestamp" value="true"$checked_time />
           <label for="_edit_form_notimestamp"><span class="small">{$_button['notchangetimestamp']}</span></label>
         EOD;
-        if ($notimeupdate == 2 && auth::check_role('role_adm_contents')) {
-            // enable only administrator
-            $add_notimestamp .= <<<EOD
-              <input type="password" name="pass" size="12" />
-            EOD;
-        }
         $add_notimestamp .= '&nbsp;';
+    }
+    $add_password = '';
+    if (auth::check_role('role_adm_contents')) {
+        // plugin_edit_write() requires the administrator password
+        $add_password =
+            '<label for="_edit_form_pass"><span class="small">Password</span></label> ' .
+            '<input type="password" name="pass" id="_edit_form_pass" size="12" />&nbsp;';
     }
     $refpage = isset($vars['refpage']) ? htmlspecialchars($vars['refpage'], ENT_QUOTES, 'UTF-8') : '';
     $add_assistant = ''; //edit_form_assistant();
@@ -469,6 +470,7 @@ function edit_form($page, $postdata, $digest = false, $b_template = true)
       $add_top
       $add_ajax
       $add_notimestamp
+      $add_password
       <input type="submit" id="cancel" name="cancel"  value="{$_button['cancel']}" accesskey="c" />
       <textarea id="original" name="original" rows="1" cols="1" style="display:none">$s_original</textarea>
      </div>

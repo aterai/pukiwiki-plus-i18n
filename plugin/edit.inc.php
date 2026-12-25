@@ -244,6 +244,18 @@ function plugin_edit_write()
     // 		}
     // 	}
 
+    // Require the administrator password to create, update or delete a page
+    if (auth::check_role('role_adm_contents') && !pkwk_login($vars['pass'] ?? '')) {
+        return array(
+            'msg' => _('Edit of  $1'),
+            'body' =>
+                '<p><strong>' .
+                $_msg_invalidpass .
+                "</strong></p>\n" .
+                edit_form($page, $vars['msg'] ?? '', $digest, false),
+        );
+    }
+
     // Delete "#freeze" command for form edit.
     $vars['msg'] = preg_replace('/^#freeze\s*$/im', '', $vars['msg']);
     $msg = &$vars['msg']; // Reference
