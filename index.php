@@ -31,8 +31,7 @@ const SITE_HOME = '';
 // define('DATA_HOME',     '../../wiki-data/contents/');
 const DATA_HOME = '';
 
-const ROOT_URI = '//localhost/www/';
-
+const ROOT_URI = '//ateraimemo.com/';
 const WWW_HOME = '';
 
 const LIB_DIR = SITE_HOME . 'lib/';
