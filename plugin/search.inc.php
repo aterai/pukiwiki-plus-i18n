@@ -27,7 +27,13 @@ function plugin_search_init()
     global $session;
 
     // for SESSION Variables
-    if (ini_get('session.auto_start') != 1) {
+    if (function_exists('session_status')) {
+        $session_active = session_status() === PHP_SESSION_ACTIVE;
+    } else {
+        $session_active = session_id() !== '';
+    }
+
+    if (!$session_active) {
         session_name('pukiwiki');
         session_start();
     }
@@ -285,11 +291,11 @@ function plugin_search_makelink($id, $word, $start, $len, $label, $title, $now =
 
     if ($now !== '' && $start == $now) {
         $body =
-            '<li class="page-item active"><a class="page-link" href="#"><span title="' .
+            '<li class="page-item active" aria-current="page"><a class="page-link" href="#"><span title="' .
             $title .
             '"><strong>' .
             $s_label .
-            '</strong></span> <span class="sr-only">(current)</span></a></li>';
+            '</strong></span></a></li>';
     } else {
         $body =
             '<li class="page-item"><a class="page-link" href="' .
@@ -343,7 +349,7 @@ function plugin_search_do_search($word, $type = 'AND', $non_format = false)
         $session_value['word'] = $word;
         $ticktime = time();
 
-        $keys = get_search_words(preg_split('/\s+/', $word, -1, PREG_SPLIT_NO_EMPTY));
+        $keys = get_search_words(split_search_words($word));
 
         $_pages = get_existpages();
         $total_pages = count($_pages);

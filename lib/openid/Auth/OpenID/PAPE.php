@@ -32,7 +32,7 @@ class Auth_OpenID_PAPE_Request extends Auth_OpenID_Extension
     var $ns_alias = 'pape';
     var $ns_uri = Auth_OpenID_PAPE_NS_URI;
 
-    function Auth_OpenID_PAPE_Request($preferred_auth_policies = null, $max_auth_age = null)
+    function __construct($preferred_auth_policies = null, $max_auth_age = null)
     {
         if ($preferred_auth_policies === null) {
             $preferred_auth_policies = array();
@@ -154,7 +154,7 @@ class Auth_OpenID_PAPE_Response extends Auth_OpenID_Extension
     var $ns_alias = 'pape';
     var $ns_uri = Auth_OpenID_PAPE_NS_URI;
 
-    function Auth_OpenID_PAPE_Response($auth_policies = null, $auth_time = null, $nist_auth_level = null)
+    function __construct($auth_policies = null, $auth_time = null, $nist_auth_level = null)
     {
         if ($auth_policies) {
             $this->auth_policies = $auth_policies;
@@ -254,7 +254,7 @@ class Auth_OpenID_PAPE_Response extends Auth_OpenID_Extension
 
         $auth_time = Auth_OpenID::arrayGet($args, 'auth_time');
         if ($auth_time !== null) {
-            if (ereg(PAPE_TIME_VALIDATOR, $auth_time)) {
+            if (preg_match('/' . PAPE_TIME_VALIDATOR . '/', $auth_time)) {
                 $this->auth_time = $auth_time;
             } else if ($strict) {
                 return false;
@@ -279,7 +279,7 @@ class Auth_OpenID_PAPE_Response extends Auth_OpenID_Extension
         }
 
         if ($this->auth_time !== null) {
-            if (!ereg(PAPE_TIME_VALIDATOR, $this->auth_time)) {
+            if (!preg_match('/' . PAPE_TIME_VALIDATOR . '/', $this->auth_time)) {
                 return false;
             }
 

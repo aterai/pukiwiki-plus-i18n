@@ -31,6 +31,7 @@ class InlineConverter
     var $pattern;
     var $pos;
     var $result;
+    var $page; // Page name being converted
 
     function get_clone($obj)
     {
@@ -70,6 +71,7 @@ class InlineConverter
     {
         if ($converters === null) {
             $converters = array(
+                'code', // Inline code (`...`)
                 'plugin', // Inline plugins
                 'note', // Footnotes
                 'url', // URLs
@@ -316,6 +318,41 @@ class Link_plugin extends Link
             $body = ($body == '' ? '' : ('{' . $body . '}')) . ';';
             return make_line_rules(htmlspecialchars('&' . $this->plain, ENT_QUOTES, 'UTF-8') . $body);
         }
+    }
+}
+
+// Inline code: suppress other inline elements (footnotes, links, plugins) inside `...`
+class Link_code extends Link
+{
+    function __construct($start)
+    {
+        parent::__construct($start);
+    }
+
+    function get_pattern()
+    {
+        return <<<EOD
+        `
+         ([^`]+) # (1) code body
+        `
+        EOD;
+    }
+
+    function get_count()
+    {
+        return 1;
+    }
+
+    function set($arr, $page)
+    {
+        $this->splice($arr);
+        return parent::setParam($page, '', '', 'code');
+    }
+
+    function toString()
+    {
+        // `...` itself is converted into <code> by $line_rules
+        return make_line_rules(htmlspecialchars($this->text, ENT_NOQUOTES, 'UTF-8'));
     }
 }
 
@@ -926,11 +963,11 @@ class Link_glossary extends Link
     var $auto;
     var $auto_a; // alphabet only
 
-    function Link_glossary($start)
+    function __construct($start)
     {
         global $autoglossary;
 
-        parent::Link($start);
+        parent::__construct($start);
 
         if (!$autoglossary || !file_exists(CACHE_DIR . PKWK_GLOSSARY_REGEX_CACHE)) {
             return;
@@ -972,9 +1009,9 @@ class Link_glossary extends Link
 
 class Link_glossary_a extends Link_glossary
 {
-    function Link_glossary_a($start)
+    function __construct($start)
     {
-        parent::Link_glossary($start);
+        parent::__construct($start);
     }
 
     function get_pattern()

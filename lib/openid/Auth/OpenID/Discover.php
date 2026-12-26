@@ -38,7 +38,7 @@ function Auth_OpenID_getOpenIDTypeURIs()
  */
 class Auth_OpenID_ServiceEndpoint
 {
-    function Auth_OpenID_ServiceEndpoint()
+    function __construct()
     {
         $this->claimed_id = null;
         $this->server_url = null;
@@ -123,7 +123,7 @@ class Auth_OpenID_ServiceEndpoint
         return in_array(Auth_OpenID_TYPE_2_0_IDP, $this->type_uris);
     }
 
-    function fromOPEndpointURL($op_endpoint_url)
+    static function fromOPEndpointURL($op_endpoint_url)
     {
         // Construct an OP-Identifier OpenIDServiceEndpoint object for
         // a given OP Endpoint URL
@@ -174,7 +174,7 @@ class Auth_OpenID_ServiceEndpoint
      * @return array of Auth_OpenID_ServiceEndpoint or null if the
      * document cannot be parsed.
      */
-    function fromXRDS($uri, $xrds_text)
+    static function fromXRDS($uri, $xrds_text)
     {
         $xrds = &Auth_Yadis_XRDS::parseXRDS($xrds_text);
 
@@ -208,7 +208,7 @@ class Auth_OpenID_ServiceEndpoint
         }
     }
 
-    function fromHTML($uri, $html)
+    static function fromHTML($uri, $html)
     {
         $discovery_types = array(
             array(Auth_OpenID_TYPE_2_0, 'openid2.provider', 'openid2.local_id'),

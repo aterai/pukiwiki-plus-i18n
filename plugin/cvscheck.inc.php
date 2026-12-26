@@ -406,7 +406,7 @@ function plugin_cvscheck_localversions()
         while ($file = $dir->read()) {
             if (!preg_match('/\.\w+$/', $file))
                 continue;
-            $data = join('', file($sdir . $file));
+            $data = join('', pkwk_file($sdir . $file));
             if (preg_match('/\$' . 'Id: (.+),v ([\d\.]+) (\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})/', $data, $matches)) {
                 $file = htmlspecialchars($matches[1]);
                 $ver = htmlspecialchars($matches[2]);

@@ -17,7 +17,7 @@ $language = '';
  * set_language
  *
  */
-function set_language()
+function set_language(): void
 {
     global $language_considering_setting_level;
     global $language;
@@ -80,7 +80,7 @@ function set_language()
  * set_mbstring
  *
  */
-function set_mbstring($lang)
+function set_mbstring($lang): void
 {
     //        	// Internal content encoding = Output content charset (for skin)
     // 	define('CONTENT_CHARSET', get_content_charset($lang) ); // 'UTF-8', 'iso-8859-1', 'EUC-JP' or ...
@@ -92,7 +92,9 @@ function set_mbstring($lang)
     mb_language(get_mb_language($lang));
 
     mb_internal_encoding(SOURCE_ENCODING);
-    ini_set('mbstring.http_input', 'pass');
+    // mbstring.http_input is deprecated since PHP 8.0. Input is never converted
+    // unless mbstring.encoding_translation is On, which is Off by default,
+    // so 'pass' is what we already get.
     mb_http_output('pass');
     mb_detect_order('auto');
 }

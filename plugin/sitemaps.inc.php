@@ -72,7 +72,9 @@ function plugin_sitemaps_action()
 
     $non_list_pattern = '/' . $non_list . '|' . implode('|', $array) . '/S';
 
-    foreach (array_splice(file($recent), 0, $sitemaps_max) as $line) {
+    $recent_pages = pkwk_file($recent);
+
+    foreach (array_splice($recent_pages, 0, $sitemaps_max) as $line) {
         list($time, $page) = explode("\t", rtrim($line));
         $r_page = rawurlencode($page);
         if (preg_match($non_list_pattern, $r_page)) {

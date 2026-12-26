@@ -38,7 +38,7 @@ class Auth_OpenID_AX
      * @return bool true if $thing is an Auth_OpenID_AX_Error; false
      * if not.
      */
-    function isError($thing)
+    static function isError($thing)
     {
         return is_a($thing, 'Auth_OpenID_AX_Error');
     }
@@ -68,7 +68,7 @@ function Auth_OpenID_AX_checkAlias($alias)
  */
 class Auth_OpenID_AX_Error
 {
-    function Auth_OpenID_AX_Error($message = null)
+    function __construct($message = null)
     {
         $this->message = $message;
     }
@@ -149,7 +149,7 @@ class Auth_OpenID_AX_AttrInfo
      * @param string $alias The name that should be given to this
      * attribute in the request.
      */
-    function Auth_OpenID_AX_AttrInfo($type_uri, $count, $required, $alias)
+    function __construct($type_uri, $count, $required, $alias)
     {
         /**
          * required: Whether the attribute will be marked as required
@@ -188,7 +188,7 @@ class Auth_OpenID_AX_AttrInfo
      * Construct an attribute information object.  For parameter
      * details, see the constructor.
      */
-    function make($type_uri, $count = 1, $required = false, $alias = null)
+    static function make($type_uri, $count = 1, $required = false, $alias = null)
     {
         if ($alias !== null) {
             $result = Auth_OpenID_AX_checkAlias($alias);
@@ -261,7 +261,7 @@ class Auth_OpenID_AX_FetchRequest extends Auth_OpenID_AX_Message
 {
     var $mode = 'fetch_request';
 
-    function Auth_OpenID_AX_FetchRequest($update_url = null)
+    function __construct($update_url = null)
     {
         /**
          * requested_attributes: The attributes that have been
@@ -527,7 +527,7 @@ class Auth_OpenID_AX_FetchRequest extends Auth_OpenID_AX_Message
  */
 class Auth_OpenID_AX_KeyValueMessage extends Auth_OpenID_AX_Message
 {
-    function Auth_OpenID_AX_KeyValueMessage()
+    function __construct()
     {
         $this->data = array();
     }
@@ -763,9 +763,9 @@ class Auth_OpenID_AX_FetchResponse extends Auth_OpenID_AX_KeyValueMessage
 {
     var $mode = 'fetch_response';
 
-    function Auth_OpenID_AX_FetchResponse($update_url = null)
+    function __construct($update_url = null)
     {
-        $this->Auth_OpenID_AX_KeyValueMessage();
+        $this->__construct();
         $this->update_url = $update_url;
     }
 
@@ -856,7 +856,7 @@ class Auth_OpenID_AX_FetchResponse extends Auth_OpenID_AX_KeyValueMessage
             $ax_args['update_url'] = $update_url;
         }
 
-        Auth_OpenID::update(&$ax_args, $kv_args);
+        Auth_OpenID::update($ax_args, $kv_args);
 
         return $ax_args;
     }
@@ -928,7 +928,7 @@ class Auth_OpenID_AX_StoreRequest extends Auth_OpenID_AX_KeyValueMessage
     {
         $ax_args = $this->_newArgs();
         $kv_args = $this->_getExtensionKVArgs($aliases);
-        Auth_OpenID::update(&$ax_args, $kv_args);
+        Auth_OpenID::update($ax_args, $kv_args);
         return $ax_args;
     }
 }
@@ -958,7 +958,7 @@ class Auth_OpenID_AX_StoreResponse extends Auth_OpenID_AX_Message
         return new Auth_OpenID_AX_StoreResponse($succeeded, $error_message);
     }
 
-    function Auth_OpenID_AX_StoreResponse($succeeded = true, $error_message = null)
+    function __construct($succeeded = true, $error_message = null)
     {
         if ($succeeded) {
             $this->mode = $this->SUCCESS_MODE;

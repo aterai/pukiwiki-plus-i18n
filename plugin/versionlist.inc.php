@@ -47,7 +47,7 @@ function plugin_versionlist_convert()
             if (!preg_match("/\.(php|lng|css|js)$/i", $file)) {
                 continue;
             }
-            $data = join('', file($sdir . $file));
+            $data = join('', pkwk_file($sdir . $file));
             $comment = array('file' => htmlspecialchars($sdir . $file), 'rev' => '', 'date' => '');
             if (
                 preg_match(

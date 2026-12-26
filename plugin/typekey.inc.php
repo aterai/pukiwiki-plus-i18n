@@ -23,7 +23,7 @@ class auth_typekey extends auth_api
 {
     var $siteToken, $need_email, $regkeys, $version;
 
-    function auth_typekey()
+    function __construct()
     {
         global $auth_api;
         $this->auth_name = 'typekey';
@@ -152,7 +152,7 @@ class auth_typekey extends auth_api
         return $rc . '&amp;_return=' . $return;
     }
 
-    function typekey_logout_url($return = '')
+    static function typekey_logout_url($return = '')
     {
         if (empty($return)) {
             $return = get_script_absuri();

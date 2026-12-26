@@ -31,7 +31,7 @@ function do_search_fuzzy($word, $type = 'AND', $non_format = false, $non_fuzzy =
     $retval = array();
 
     $b_type = $type == 'AND'; // AND:TRUE OR:FALSE
-    $keys = get_search_words(preg_split('/\s+/', $word, -1, PREG_SPLIT_NO_EMPTY));
+    $keys = get_search_words(split_search_words($word));
 
     $_pages = get_existpages();
     $pages = array();
@@ -64,7 +64,7 @@ function do_search_fuzzy($word, $type = 'AND', $non_format = false, $non_fuzzy =
         } else {
             $fuzzy_from = array_keys($fuzzypattern);
             $fuzzy_to = array_values($fuzzypattern);
-            $words = preg_split('/\s+/', $word, -1, PREG_SPLIT_NO_EMPTY);
+            $words = split_search_words($word);
             $_source = mb_strtolower(mb_convert_kana(join("\n", $source), 'KVCas'));
             for ($i = 0; $i < count($fuzzy_from); $i++) {
                 $_source = mb_ereg_replace($fuzzy_from[$i], $fuzzy_to[$i], $_source);

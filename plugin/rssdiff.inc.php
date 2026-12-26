@@ -40,7 +40,7 @@ function plugin_rssdiff_action()
     $item = array(); // 各エントリの情報が入る配列
 
     // caache から最近のエントリを $max_rss の数だけチェック
-    $recent = file(CACHE_DIR . 'recent.dat');
+    $recent = pkwk_file(CACHE_DIR . 'recent.dat');
     $recent = array_slice($recent, 0, $rss_max);
     // 個々のエントリでインスタンスを生成して配列に
     foreach ($recent as $line) {
@@ -310,7 +310,7 @@ class plugin_rssdiff_item
      * @param   str $pagename ページの名前
      * @version 1.0
      */
-    function plugin_rssdiff_item($unixtime, $pagename)
+    function __construct($unixtime, $pagename)
     {
         $this->set_date($unixtime);
         $this->set_title($pagename);
@@ -389,7 +389,9 @@ class plugin_rssdiff_item
      */
     function make_content()
     {
-        $all = file($this->filename);
+        $content = '';
+        $last = 0;
+        $all = pkwk_file($this->filename);
         $diff = preg_grep('/^(\+|\-)/', array_map('chop', $all));
         foreach ($diff as $num => $line) {
             // diff の行番号が飛ぶまでをひとかたまりとする
@@ -421,7 +423,9 @@ class plugin_rssdiff_item
         if (!$this->content) {
             return false;
         }
-        $all = file($this->filename);
+        $description = '';
+        $last = 0;
+        $all = pkwk_file($this->filename);
         $diff = preg_grep('/^(\+|\-)/', array_map('chop', $all));
         foreach ($diff as $num => $line) {
             // diff の行番号が飛ぶまでをひとかたまりとする

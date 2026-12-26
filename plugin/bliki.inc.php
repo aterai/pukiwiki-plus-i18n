@@ -229,11 +229,12 @@ function bliki_get_cache($cache_name)
 {
     $cache_file = CACHE_DIR . encode($cache_name) . '.blc';
 
-    if (file_exists($cache_file)) {
-        return unserialize(join('', file($cache_file)));
-    } else {
+    $data = join('', pkwk_file($cache_file));
+    if ($data === '') {
         return null;
     }
+
+    return unserialize($data);
 }
 
 function bliki_write_cache($cache_name, $entries)

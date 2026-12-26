@@ -518,7 +518,17 @@ function plugin_minicalendar_viewer_isValidDate($aStr, $aSepList = '-/ .')
     }
 
     $matches = array();
-    if (ereg("^([0-9]{2,4})[$aSepList]([0-9]{1,2})[$aSepList]([0-9]{1,2})$", $aStr, $matches)) {
+    if (
+        preg_match(
+            '#^([0-9]{2,4})[' .
+                preg_quote($aSepList, '#') .
+                ']([0-9]{1,2})[' .
+                preg_quote($aSepList, '#') .
+                ']([0-9]{1,2})$#',
+            $aStr,
+            $matches,
+        )
+    ) {
         return checkdate($matches[2], $matches[3], $matches[1]);
     }
 

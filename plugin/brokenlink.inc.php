@@ -55,7 +55,7 @@ function plugin_brokenlink_action()
             case 200: // Ok
             case 301: // Moved Permanently
             case 401: // Unauthorized
-                continue;
+                break;
             default:
                 $data .= '-[[' . $aname . '>' . $href . ']] (' . $rc['rc'] . ")\n";
         }

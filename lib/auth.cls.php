@@ -59,11 +59,7 @@ class auth
                 break;
         }
 
-        if (!empty($login))
-            return $login;
-
-        // NTLM対応
-        list($domain, $login, $host, $pass) = auth::ntlm_decode();
+        // NOTE: ntlm_decode() はパスワードを検証しないため、そのユーザ名を認証済みとして扱わない
         return $login;
     }
 

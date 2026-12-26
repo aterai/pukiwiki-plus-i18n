@@ -21,8 +21,9 @@ require_once 'robots.cls.php';
 class user_agent
 {
     var $obj_flag, $obj_os, $obj_browsers, $obj_domain, $obj_robots;
+    var $path_flag, $path_os;
 
-    function user_agent($opt = '')
+    function __construct($opt = '')
     {
         $this->obj_flag = new ccTLD();
         $this->path_flag = IMAGE_DIR . 'icon/flags/';

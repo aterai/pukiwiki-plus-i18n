@@ -240,11 +240,18 @@ function catbody($title, $page, $body)
         } else {
             $head_tags[] = '<link rel="canonical" href="' . $script . $title . '.html" />';
             $head_tags[] = '<meta property="og:url" content="' . $script . $title . '.html" />';
+            $has_hreflang = false;
+            foreach (get_alternate_links($title, $frontmatter) as $link) {
+                if ($link['head']) {
+                    $head_tags[] = '<link rel="alternate" hreflang="' . $link['lang'] . '" href="' . htmlsc($link['href']) . '" />';
+                    $has_hreflang = true;
+                }
+            }
+            if ($has_hreflang) {
+                $head_tags[] = '<link rel="alternate" hreflang="x-default" href="' . $script . $title . '.html" />';
+            }
         }
     }
-    //if ( isset($frontmatter['hreflang']) ) {
-    //    $head_tags[] = '<link rel="alternate" href="' . $frontmatter['hreflang']['href'] . '" hreflang="' . $frontmatter['hreflang']['lang'] . '" />';
-    //}
 
     $head_tags[] =
         '<link rel="alternate" href="' .
@@ -273,7 +280,7 @@ function catbody($title, $page, $body)
             $body;
 
         // BugTrack2/106: Only variables can be passed by reference from PHP 5.0.5
-        $words = preg_split('/\s+/', $vars['word'], -1, PREG_SPLIT_NO_EMPTY);
+        $words = split_search_words($vars['word']);
         $words = array_splice($words, 0, 10); // Max: 10 words
         $words = array_flip($words);
 
@@ -285,8 +292,10 @@ function catbody($title, $page, $body)
         $id = 0;
         foreach ($keys as $key => $pattern) {
             $s_key = htmlspecialchars($key, ENT_QUOTES, 'UTF-8');
+            $delimiter = '~';
+            $pattern = str_replace($delimiter, '\\' . $delimiter, $pattern);
             $pattern =
-                '/' .
+                $delimiter .
                 '<textarea[^>]*>.*?</textarea>' .
                 // Ignore textareas
                 '|' .
@@ -300,7 +309,7 @@ function catbody($title, $page, $body)
                 $pattern .
                 ')' .
                 // $matches[1]: Regex for a search word
-                '/sS';
+                $delimiter . 'sS';
             $decorate_Nth_word = function ($matches) use ($id) {
                 return isset($matches[1])
                     ? ('<strong class="word' . $id . '">' . $matches[1] . '</strong>')
@@ -319,6 +328,34 @@ function catbody($title, $page, $body)
 }
 
 // Show 'edit' form
+// Links to the translated (en/ja) pages and the blogger page
+function get_alternate_links($page, $frontmatter)
+{
+    global $alternate_base;
+
+    $links = array();
+    if (isset($frontmatter['title-en'])) {
+        $path = str_replace('%2F', '/', rawurlencode($page)) . '.html';
+        foreach (array('en', 'ja') as $lang) {
+            $links[] = array(
+                'lang' => $lang,
+                'label' => $lang,
+                'href' => $alternate_base . $lang . '/' . $path,
+                'head' => true,
+            );
+        }
+    }
+    if (isset($frontmatter['hreflang']['href'])) {
+        $links[] = array(
+            'lang' => isset($frontmatter['hreflang']['lang']) ? $frontmatter['hreflang']['lang'] : 'en',
+            'label' => 'blogger',
+            'href' => preg_replace('/^https?:/', 'https:', $frontmatter['hreflang']['href']),
+            'head' => false,
+        );
+    }
+    return $links;
+}
+
 function edit_form($page, $postdata, $digest = false, $b_template = true)
 {
     global $script, $vars, $rows, $cols, $hr, $function_freeze;
@@ -402,13 +439,14 @@ function edit_form($page, $postdata, $digest = false, $b_template = true)
           <input type="checkbox" name="notimestamp" id="_edit_form_notimestamp" value="true"$checked_time />
           <label for="_edit_form_notimestamp"><span class="small">{$_button['notchangetimestamp']}</span></label>
         EOD;
-        if ($notimeupdate == 2 && auth::check_role('role_adm_contents')) {
-            // enable only administrator
-            $add_notimestamp .= <<<EOD
-              <input type="password" name="pass" size="12" />
-            EOD;
-        }
         $add_notimestamp .= '&nbsp;';
+    }
+    $add_password = '';
+    if (auth::check_role('role_adm_contents')) {
+        // plugin_edit_write() requires the administrator password
+        $add_password =
+            '<label for="_edit_form_pass"><span class="small">Password</span></label> ' .
+            '<input type="password" name="pass" id="_edit_form_pass" size="12" />&nbsp;';
     }
     $refpage = isset($vars['refpage']) ? htmlspecialchars($vars['refpage'], ENT_QUOTES, 'UTF-8') : '';
     $add_assistant = ''; //edit_form_assistant();
@@ -432,6 +470,7 @@ function edit_form($page, $postdata, $digest = false, $b_template = true)
       $add_top
       $add_ajax
       $add_notimestamp
+      $add_password
       <input type="submit" id="cancel" name="cancel"  value="{$_button['cancel']}" accesskey="c" />
       <textarea id="original" name="original" rows="1" cols="1" style="display:none">$s_original</textarea>
      </div>

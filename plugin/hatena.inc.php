@@ -18,7 +18,7 @@ class auth_hatena extends auth_api
 {
     var $sec_key, $api_key;
 
-    function auth_hatena()
+    function __construct()
     {
         global $auth_api;
         $this->auth_name = 'hatena';

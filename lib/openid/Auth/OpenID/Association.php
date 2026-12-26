@@ -94,7 +94,7 @@ class Auth_OpenID_Association
      * @return association An {@link Auth_OpenID_Association}
      * instance.
      */
-    function fromExpiresIn($expires_in, $handle, $secret, $assoc_type)
+    static function fromExpiresIn($expires_in, $handle, $secret, $assoc_type)
     {
         $issued = time();
         $lifetime = $expires_in;
@@ -127,7 +127,7 @@ class Auth_OpenID_Association
      * this time is 'HMAC-SHA1' and 'HMAC-SHA256', but new types may
      * be defined in the future.
      */
-    function Auth_OpenID_Association($handle, $secret, $issued, $lifetime, $assoc_type)
+    function __construct($handle, $secret, $issued, $lifetime, $assoc_type)
     {
         if (!in_array($assoc_type, Auth_OpenID_getSupportedAssociationTypes())) {
             $fmt = 'Unsupported association type (%s)';
@@ -205,7 +205,7 @@ class Auth_OpenID_Association
      * @param string $assoc_s Association as serialized by serialize()
      * @return Auth_OpenID_Association $result instance of this class
      */
-    function deserialize($class_name, $assoc_s)
+    static function deserialize($class_name, $assoc_s)
     {
         $pairs = Auth_OpenID_KVForm::toArray($assoc_s, $strict = true);
         $keys = array();
@@ -512,7 +512,7 @@ function &Auth_OpenID_getEncryptedNegotiator()
  */
 class Auth_OpenID_SessionNegotiator
 {
-    function Auth_OpenID_SessionNegotiator($allowed_types)
+    function __construct($allowed_types)
     {
         $this->allowed_types = array();
         $this->setAllowedTypes($allowed_types);

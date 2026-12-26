@@ -258,7 +258,7 @@ class Auth_OpenID_Consumer
      * when creating the internal consumer object.  This is used for
      * testing.
      */
-    function Auth_OpenID_Consumer(&$store, $session = null, $consumer_cls = null)
+    function __construct(&$store, $session = null, $consumer_cls = null)
     {
         if ($session === null) {
             $session = new Auth_Yadis_PHPSession();
@@ -267,9 +267,9 @@ class Auth_OpenID_Consumer
         $this->session = &$session;
 
         if ($consumer_cls !== null) {
-            $this->consumer = &new $consumer_cls($store);
+            $this->consumer = new $consumer_cls($store);
         } else {
-            $this->consumer = &new Auth_OpenID_GenericConsumer($store);
+            $this->consumer = new Auth_OpenID_GenericConsumer($store);
         }
 
         $this->_token_key = $this->session_key_prefix . $this->_token_suffix;
@@ -441,7 +441,7 @@ class Auth_OpenID_DiffieHellmanSHA1ConsumerSession
     var $secret_size = 20;
     var $allowed_assoc_types = array('HMAC-SHA1');
 
-    function Auth_OpenID_DiffieHellmanSHA1ConsumerSession($dh = null)
+    function __construct($dh = null)
     {
         if ($dh === null) {
             $dh = new Auth_OpenID_DiffieHellman();
@@ -593,7 +593,7 @@ class Auth_OpenID_GenericConsumer
      * in the module description.  The default value is False, which
      * disables immediate mode.
      */
-    function Auth_OpenID_GenericConsumer(&$store)
+    function __construct(&$store)
     {
         $this->store = &$store;
         $this->negotiator = &Auth_OpenID_getDefaultNegotiator();
@@ -1657,7 +1657,7 @@ class Auth_OpenID_AuthRequest
      * class.  Instances of this class are created by the library when
      * needed.
      */
-    function Auth_OpenID_AuthRequest(&$endpoint, $assoc)
+    function __construct(&$endpoint, $assoc)
     {
         $this->assoc = $assoc;
         $this->endpoint = &$endpoint;
@@ -1926,7 +1926,7 @@ class Auth_OpenID_SuccessResponse extends Auth_OpenID_ConsumerResponse
     /**
      * @access private
      */
-    function Auth_OpenID_SuccessResponse($endpoint, $message, $signed_args = null)
+    function __construct($endpoint, $message, $signed_args = null)
     {
         $this->endpoint = $endpoint;
         $this->identity_url = $endpoint->claimed_id;
@@ -2029,7 +2029,7 @@ class Auth_OpenID_FailureResponse extends Auth_OpenID_ConsumerResponse
 {
     var $status = Auth_OpenID_FAILURE;
 
-    function Auth_OpenID_FailureResponse($endpoint, $message = null, $contact = null, $reference = null)
+    function __construct($endpoint, $message = null, $contact = null, $reference = null)
     {
         $this->setEndpoint($endpoint);
         $this->message = $message;
@@ -2055,7 +2055,7 @@ class Auth_OpenID_TypeURIMismatch extends Auth_OpenID_FailureResponse
  */
 class Auth_OpenID_ServerErrorContainer
 {
-    function Auth_OpenID_ServerErrorContainer($error_text, $error_code, $message)
+    function __construct($error_text, $error_code, $message)
     {
         $this->error_text = $error_text;
         $this->error_code = $error_code;
@@ -2065,7 +2065,7 @@ class Auth_OpenID_ServerErrorContainer
     /**
      * @access private
      */
-    function fromMessage($message)
+    static function fromMessage($message)
     {
         $error_text = $message->getArg(Auth_OpenID_OPENID_NS, 'error', '<no error message supplied>');
         $error_code = $message->getArg(Auth_OpenID_OPENID_NS, 'error_code');
@@ -2089,7 +2089,7 @@ class Auth_OpenID_CancelResponse extends Auth_OpenID_ConsumerResponse
 {
     var $status = Auth_OpenID_CANCEL;
 
-    function Auth_OpenID_CancelResponse($endpoint)
+    function __construct($endpoint)
     {
         $this->setEndpoint($endpoint);
     }
@@ -2116,7 +2116,7 @@ class Auth_OpenID_SetupNeededResponse extends Auth_OpenID_ConsumerResponse
 {
     var $status = Auth_OpenID_SETUP_NEEDED;
 
-    function Auth_OpenID_SetupNeededResponse($endpoint, $setup_url = null)
+    function __construct($endpoint, $setup_url = null)
     {
         $this->setEndpoint($endpoint);
         $this->setup_url = $setup_url;

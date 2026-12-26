@@ -308,7 +308,7 @@ function plugin_csv2newpage_upload($refer)
         );
     }
 
-    $postdata_old = file($realfile);
+    $postdata_old = pkwk_file($realfile);
     $line = join('', $postdata_old);
     $code = mb_detect_encoding($line);
     $line = mb_convert_encoding($line, SOURCE_ENCODING, $code);

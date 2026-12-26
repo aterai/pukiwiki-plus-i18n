@@ -67,7 +67,8 @@ function ConvertToXmlAttribute($value)
     }
 
     if (strtoupper(substr($os, 0, 3)) === 'WIN' || FindBadUtf8($value)) {
-        return utf8_encode(htmlspecialchars($value));
+        // utf8_encode() is deprecated since PHP 8.2
+        return mb_convert_encoding(htmlspecialchars($value), 'UTF-8', 'ISO-8859-1');
     } else {
         return htmlspecialchars($value);
     }

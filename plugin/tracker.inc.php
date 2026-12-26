@@ -99,7 +99,7 @@ function plugin_tracker_convert()
     }
     unset($args, $argc, $arg);
 
-    $tracker_form = &new Tracker_form();
+    $tracker_form = new Tracker_form();
     if (!$tracker_form->init($base, $refer, $config, $rel)) {
         return '#tracker: ' . htmlspecialchars($tracker_form->error) . '<br />';
     }
@@ -217,7 +217,7 @@ function plugin_tracker_action()
 
     $from = $to = array();
 
-    $tracker_form = &new Tracker_form();
+    $tracker_form = new Tracker_form();
     if (!$tracker_form->init($base, $refer, $config)) {
         return array(
             'msg' => 'Cannot write',
@@ -482,7 +482,7 @@ class Tracker_form
             return false;
         }
 
-        $this->fields[$fieldname] = &new $class(
+        $this->fields[$fieldname] = new $class(
             $this,
             // Reference
             array(
@@ -518,7 +518,7 @@ class Tracker_field
 
     var $sort_type = PLUGIN_TRACKER_SORT_TYPE_REGULAR;
 
-    function Tracker_field(&$tracker_form, $field)
+    function __construct(&$tracker_form, $field)
     {
         global $post;
         static $id = 0;
@@ -707,9 +707,9 @@ class Tracker_field_format extends Tracker_field
     var $styles = array();
     var $formats = array();
 
-    function Tracker_field_format(&$tracker_form, $field)
+    function __construct(&$tracker_form, $field)
     {
-        parent::Tracker_field($tracker_form, $field);
+        parent::__construct($tracker_form, $field);
 
         foreach ($this->form->config->get($this->name) as $option) {
             list($key, $style, $format) = array_pad(array_map('trim', $option), 3, '');
@@ -762,7 +762,7 @@ class Tracker_field_file extends Tracker_field_format
         return '<input type="file" name="' . $s_name . '" size="' . $s_size . '" />';
     }
 
-    function format_value()
+    function format_value($value = '')
     {
         if (isset($_FILES[$this->name])) {
             require_once PLUGIN_DIR . 'attach.inc.php';
@@ -1068,7 +1068,7 @@ function plugin_tracker_list_render($base, $refer, $rel = '', $config = '', $ord
     $tracker_count++;
     //miko
 
-    $tracker_list = &new Tracker_list();
+    $tracker_list = new Tracker_list();
 
     if (!$tracker_list->init($base, $refer, $config, $rel) || !$tracker_list->setSortOrder($order)) {
         return '#tracker_list: ' . htmlspecialchars($tracker_list->error) . '<br />';
@@ -1086,26 +1086,40 @@ function plugin_tracker_list_render($base, $refer, $rel = '', $config = '', $ord
 
     //miko
     global $sortable_tracker;
+    $html = convert_html($result);
     if ($sortable_tracker) {
-        $trackerid = 'trackerlist' . $count;
-        $trackerso = join(',', array_fill(0, $cols, '"String"'));
-        $html = convert_html($result);
-        $html = preg_replace(
-            '/<table class="style_table"/',
-            '<table id="' . $trackerid . '" class="style_table"',
-            $html,
-        );
-        return $html . <<<EOD
-        <script type="text/javascript">
-        <!-- <![CDATA[
-        var st = new SortableTable(document.getElementById('{$trackerid}'),[{$trackerso}]);
-        //]]>-->
-        </script>
-        EOD;
+        // The list template decides the number of columns, so count the cells
+        // of the first row of the table we have just rendered.
+        $cols = plugin_tracker_list_count_columns($html);
+        if ($cols > 0) {
+            $trackerid = 'trackerlist' . $tracker_count;
+            $trackerso = join(',', array_fill(0, $cols, '"String"'));
+            $html = preg_replace(
+                '/<table class="style_table"/',
+                '<table id="' . $trackerid . '" class="style_table"',
+                $html,
+            );
+            return $html . <<<EOD
+            <script type="text/javascript">
+            <!-- <![CDATA[
+            var st = new SortableTable(document.getElementById('{$trackerid}'),[{$trackerso}]);
+            //]]>-->
+            </script>
+            EOD;
+        }
     }
     //miko
 
-    return convert_html($result);
+    return $html;
+}
+
+// Number of cells in the first row of the first table of $html
+function plugin_tracker_list_count_columns($html)
+{
+    if (!preg_match('#<tr[^>]*>(.*?)</tr>#is', $html, $matches))
+        return 0;
+
+    return preg_match_all('#<t[hd][\s>]#i', $matches[1]);
 }
 
 // Listing class
@@ -1135,7 +1149,7 @@ class Tracker_list
 
     function init($base, $refer, $config = null, $relative = '')
     {
-        $this->form = &new Tracker_form();
+        $this->form = new Tracker_form();
         return $this->form->init($base, $refer, $config, $relative);
     }
 
@@ -1691,6 +1705,30 @@ class Tracker_list
 
         return implode('', $source);
     }
+}
+
+/**
+ * Get every field (defined in $config plus the reserved ones) as
+ * array(fieldname => Tracker_field_* object).
+ *
+ * $config is an already read Config object, as built by csv2newpage.inc.php.
+ * Returns an empty array when the form cannot be initialized.
+ */
+function plugin_tracker_get_fields($base, $refer, $config)
+{
+    $tracker_form = new Tracker_form();
+
+    // Assigning it up front makes Tracker_form::loadConfig() a no-op,
+    // so the caller-supplied Config object is used as-is.
+    $tracker_form->config = $config;
+    $tracker_form->config_name = $config->config_name ?? '';
+
+    if (!$tracker_form->init($base, $refer))
+        return array();
+    if (!$tracker_form->initFields())
+        return array();
+
+    return $tracker_form->fields;
 }
 
 // Roughly checking listed fields from template

@@ -91,7 +91,10 @@ function plugin_popular_convert(): string
         )
             continue;
 
-        $array = file(COUNTER_DIR . $file);
+        $array = pkwk_file(COUNTER_DIR . $file);
+        if (count($array) < 4)
+            continue; // Empty or truncated .count file
+
         $count = rtrim($array[0]);
         $date = rtrim($array[1]);
         $today_count = rtrim($array[2]);

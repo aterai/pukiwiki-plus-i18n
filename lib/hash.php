@@ -15,7 +15,7 @@ if (!function_exists('hash_hmac')) {
         switch ($algo) {
             case 'sha1':
             case 'md5':
-                continue;
+                break;
             case 'sha256':
                 // for PHP4
                 // RFC 2104 HMAC implementation for php.
@@ -24,7 +24,7 @@ if (!function_exists('hash_hmac')) {
                 // Hacked by Lance Rushing
                 // modified by Ulrich Mierendorff to work with sha256 and raw output
                 require_once 'sha256.inc.php';
-                continue;
+                break;
             default:
                 return false;
         }

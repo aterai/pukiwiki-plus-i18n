@@ -253,7 +253,7 @@ function plugin_logview_action()
 
                 case 'local_id':
                     if ($is_role_adm)
-                        continue;
+                        break;
                 default:
                     $body .= ' <td class="style_td">' . htmlspecialchars($data[$field], ENT_QUOTES) . "</td>\n";
             }

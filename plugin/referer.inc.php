@@ -149,7 +149,15 @@ function plugin_referer_body($page, $sort)
             continue;
 
         // 非ASCIIキャラクタ(だけ)をURLエンコードしておく BugTrack/440
-        $e_url = htmlspecialchars(preg_replace('/([" \x80-\xff]+)/e', 'rawurlencode("$1")', $url));
+        $e_url = htmlspecialchars(
+            preg_replace_callback(
+                '/([" \x80-\xff]+)/',
+                function ($matches) {
+                    return rawurlencode($matches[1]);
+                },
+                $url,
+            ),
+        );
         $s_url = htmlspecialchars(mb_convert_encoding(rawurldecode($url), SOURCE_ENCODING, 'auto'));
         $s_url = mb_strimwidth($s_url, 0, REFERE_TITLE_LENGTH, '...');
 

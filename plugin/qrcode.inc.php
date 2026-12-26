@@ -222,7 +222,7 @@ function QRcode($qr)
     }
     $data_bits[$data_counter] = 4;
 
-    if (!ereg('[^0-9]', $qrcode_data_string)) {
+    if (!preg_match('/[^0-9]/', $qrcode_data_string)) {
         // numeric mode
         $codeword_num_plus = array(
             '',
@@ -290,7 +290,7 @@ function QRcode($qr)
             }
             $i++;
         }
-    } else if (!ereg("[^0-9A-Z \$\*\%\+\-\.\/\:]", $qrcode_data_string)) {
+    } else if (!preg_match('#[^0-9A-Z $%*+\-./:]#', $qrcode_data_string)) {
         // alphanum mode
         $codeword_num_plus = array(
             '',

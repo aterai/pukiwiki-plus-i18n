@@ -241,7 +241,7 @@ function GetCurrentFolder()
     if (strpos($sCurrentFolder, '..') || strpos($sCurrentFolder, "\\"))
         SendError(102, '');
 
-    if (preg_match(",(/\.)|[[:cntrl:]]|(//)|(\)|([:*?\"<>|])", $sCurrentFolder))
+    if (preg_match(",(/\.)|[[:cntrl:]]|(//)|(\\\\)|([\:\*\?\"\<\>\|]),", $sCurrentFolder))
         SendError(102, '');
 
     return $sCurrentFolder;
@@ -253,7 +253,7 @@ function SanitizeFolderName($sNewFolderName)
     $sNewFolderName = stripslashes($sNewFolderName);
 
     // Remove . \ / | : ? * " < >
-    $sNewFolderName = preg_replace('/\.|\\|\/|\||:|\?|\*|"|<|>|[[:cntrl:]]/', '_', $sNewFolderName);
+    $sNewFolderName = preg_replace('/\\.|\\\\|\\/|\\||\\:|\\?|\\*|"|<|>|[[:cntrl:]]/', '_', $sNewFolderName);
 
     return $sNewFolderName;
 }
@@ -270,28 +270,28 @@ function SanitizeFileName($sNewFileName)
         $sNewFileName = preg_replace('/\\.(?![^.]*$)/', '_', $sNewFileName);
 
     // Remove \ / | : ? * " < >
-    $sNewFileName = preg_replace('/\\|\/|\||:|\?|\*|"|<|>|[[:cntrl:]]/', '_', $sNewFileName);
+    $sNewFileName = preg_replace('/\\\\|\\/|\\||\\:|\\?|\\*|"|<|>|[[:cntrl:]]/', '_', $sNewFileName);
 
     return $sNewFileName;
 }
 
 // This is the function that sends the results of the uploading process.
-//function SendUploadResults($errorNumber, $fileUrl = '', $fileName = '', $customMsg = '')
-//{
-//    // Minified version of the document.domain automatic fix script (#1919).
-//    // The original script can be found at _dev/domain_fix_template.js
-//    echo <<<EOF
-//<script type="text/javascript">
-//(function(){ let d=document.domain;while (true){try{ const A=window.parent.document.domain;break;}catch(e) {}d=d.replace(/.*?(?:\.|$)/,'');if (d.length===0) break;try{document.domain=d;}catch (e){break;}}})();
-//EOF;
-//
-//    if ($errorNumber && $errorNumber != 201) {
-//        $fileUrl = "";
-//        $fileName = "";
-//    }
-//
-//    $rpl = array('\\' => '\\\\', '"' => '\\"');
-//    echo 'window.parent.OnUploadCompleted(' . $errorNumber . ',"' . strtr($fileUrl, $rpl) . '","' . strtr($fileName, $rpl) . '", "' . strtr($customMsg, $rpl) . '") ;';
-//    echo '</script>';
-//    exit;
-//}
+function SendUploadResults($errorNumber, $fileUrl = '', $fileName = '', $customMsg = '')
+{
+    // Minified version of the document.domain automatic fix script (#1919).
+    // The original script can be found at _dev/domain_fix_template.js
+    echo <<<EOF
+<script type="text/javascript">
+(function(){ let d=document.domain;while (true){try{ const A=window.parent.document.domain;break;}catch(e) {}d=d.replace(/.*?(?:\.|$)/,'');if (d.length===0) break;try{document.domain=d;}catch (e){break;}}})();
+EOF;
+
+    if ($errorNumber && $errorNumber != 201) {
+        $fileUrl = "";
+        $fileName = "";
+    }
+
+    $rpl = array('\\' => '\\\\', '"' => '\\"');
+    echo 'window.parent.OnUploadCompleted(' . $errorNumber . ',"' . strtr($fileUrl, $rpl) . '","' . strtr($fileName, $rpl) . '", "' . strtr($customMsg, $rpl) . '") ;';
+    echo '</script>';
+    exit;
+}

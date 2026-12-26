@@ -143,7 +143,17 @@ function plugin_mixirecent_isValidDate($aStr, $aSepList = '-/ .')
     if ($aSepList == '') {
         return checkdate(substr($aStr, 4, 2), substr($aStr, 6, 2), substr($aStr, 0, 4));
     }
-    if (ereg("^([0-9]{2,4})[$aSepList]([0-9]{1,2})[$aSepList]([0-9]{1,2})$", $aStr, $m)) {
+    if (
+        preg_match(
+            '#^([0-9]{2,4})[' .
+                preg_quote($aSepList, '#') .
+                ']([0-9]{1,2})[' .
+                preg_quote($aSepList, '#') .
+                ']([0-9]{1,2})$#',
+            $aStr,
+            $m,
+        )
+    ) {
         return checkdate($m[2], $m[3], $m[1]);
     }
     return false;

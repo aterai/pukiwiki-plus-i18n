@@ -87,7 +87,7 @@ function plugin_remoteip_jump_url()
 
 class auth_remoteip extends auth_api
 {
-    function auth_remoteip()
+    function __construct()
     {
         //global $auth_api;
         $this->auth_name = 'remoteip';

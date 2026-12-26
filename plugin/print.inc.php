@@ -238,7 +238,7 @@ function print_display()
                     if ($plugin_name == $cmd[1])
                         return false;
                 }
-                continue;
+                break;
         }
     }
 

@@ -31,22 +31,22 @@ function convert_html($lines): string
 // Block elements
 class Element
 {
-    var $parent;
+    var Element $parent;
     var array $elements; // References of childs
-    var $last; // Insert new one at the back of the $last
+    var Element $last; // Insert new one at the back of the $last
 
     function __construct()
     {
         $this->elements = array();
-        $this->last = &$this;
+        $this->last = $this;
     }
 
-    function setParent(&$parent): void
+    function setParent($parent): void
     {
-        $this->parent = &$parent;
+        $this->parent = $parent;
     }
 
-    function &add(&$obj)
+    function add($obj)
     {
         if ($this->canContain($obj)) {
             return $this->insert($obj);
@@ -55,12 +55,13 @@ class Element
         }
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $obj->setParent($this);
-        $this->elements[] = &$obj;
+        $this->elements[] = $obj;
 
-        return $this->last = &$obj->last;
+        // $tmp = $this->last = $obj->last;
+        return $this->last = $obj->last;
     }
 
     function canContain($obj): bool
@@ -95,7 +96,7 @@ class Element
 }
 
 // Returns inline-related object
-function &Factory_Inline($text): Paragraph|Inline
+function Factory_Inline($text): Paragraph|Inline
 {
     // Check the first letter of the line
     if (str_starts_with($text, '~')) {
@@ -105,7 +106,7 @@ function &Factory_Inline($text): Paragraph|Inline
     }
 }
 
-function &Factory_DList(&$root, $text): Paragraph|DList|Inline
+function Factory_DList($root, $text): Paragraph|DList|Inline
 {
     $out = explode('|', ltrim($text), 2);
     if (count($out) < 2) {
@@ -116,7 +117,7 @@ function &Factory_DList(&$root, $text): Paragraph|DList|Inline
 }
 
 // '|'-separated table
-function &Factory_Table(&$root, $text)
+function Factory_Table($root, $text): Paragraph|Table|Inline
 {
     if (!preg_match('/^\|(.+)\|([hHfFcC]?)$/', $text, $out)) {
         return Factory_Inline($text);
@@ -126,7 +127,7 @@ function &Factory_Table(&$root, $text)
 }
 
 // Comma-separated table
-function &Factory_YTable(&$root, $text)
+function Factory_YTable($root, $text): Paragraph|YTable|Inline
 {
     if ($text == ',') {
         return Factory_Inline($text);
@@ -135,7 +136,7 @@ function &Factory_YTable(&$root, $text)
     }
 }
 
-function &Factory_Div(&$root, $text)
+function Factory_Div($root, $text): Div|Paragraph
 {
     $matches = array();
 
@@ -152,7 +153,7 @@ function &Factory_Div(&$root, $text)
             $body = array();
             if ($len == 0) {
                 return new Div($matches); // Seems legacy block plugin
-            } else if (preg_match('/\{{' . $len . '}\s*\r(.*)\r\}{' . $len . '}/', $text, $body)) {
+            } else if (preg_match('/\{{' . $len . '}\s*\r(.*)\r}{' . $len . '}/', $text, $body)) {
                 $matches[2] .= "\r" . $body[1] . "\r";
                 return new Div($matches); // Seems multiline-enabled block plugin
             }
@@ -165,7 +166,7 @@ function &Factory_Div(&$root, $text)
 // Inline elements
 class Inline extends Element
 {
-    function Inline($text)
+    function Inline($text): void
     {
         $this->__construct($text);
     }
@@ -176,7 +177,7 @@ class Inline extends Element
         $this->elements[] = trim(str_starts_with($text, "\n") ? $text : make_link($text));
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         return $this;
@@ -193,7 +194,7 @@ class Inline extends Element
         return join($line_break ? ('<br />' . "\n") : "\n", $this->elements);
     }
 
-    function &toPara($class = ''): Paragraph
+    function toPara($class = ''): Paragraph
     {
         $obj = new Paragraph('', $class);
         $obj->insert($this);
@@ -245,12 +246,12 @@ class Heading extends Element
     var $msg_top;
     var $text;
 
-    function Heading(&$root, $text): void
+    function Heading($root, $text): void
     {
         $this->__construct($root, $text);
     }
 
-    function __construct(&$root, $text)
+    function __construct($root, $text)
     {
         parent::__construct();
 
@@ -261,10 +262,10 @@ class Heading extends Element
         $this->level++; // h2,h3,h4
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         parent::insert($obj);
-        return $this->last = &$this;
+        return $this->last = $this;
     }
 
     function canContain($obj): bool
@@ -282,12 +283,12 @@ class Heading extends Element
 // Horizontal Rule
 class HRule extends Element
 {
-    function HRule(&$root, $text): void
+    function HRule($root, $text): void
     {
         $this->__construct($root, $text);
     }
 
-    function __construct(&$root, $text)
+    function __construct($root, $text)
     {
         parent::__construct();
     }
@@ -326,9 +327,10 @@ class ListContainer extends Element
         $this->level = min(3, strspn($text, $head));
         $text = ltrim(substr($text, $this->level));
 
-        parent::insert(new ListElement($this->level, $tag2));
+        $o2 = new ListElement($this->level, $tag2);
+        parent::insert($o2);
         if ($text != '')
-            $this->last = &$this->last->insert(Factory_Inline($text));
+            $this->last = $this->last->insert(Factory_Inline($text));
     }
 
     function canContain($obj): bool
@@ -336,7 +338,7 @@ class ListContainer extends Element
         return !is_a($obj, 'ListContainer') || $this->tag == $obj->tag && $this->level == $obj->level;
     }
 
-    function setParent(&$parent): void
+    function setParent($parent): void
     {
         parent::setParent($parent);
 
@@ -347,10 +349,11 @@ class ListContainer extends Element
         $this->style = sprintf(pkwk_list_attrs_template(), $this->level, $step);
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
-        if (!is_a($obj, get_class($this)))
-            return $this->last = &$this->last->insert($obj);
+        if (!is_a($obj, get_class($this))) {
+            return $this->last = $this->last->insert($obj);
+        }
 
         // Break if no elements found (BugTrack/524)
         if (count($obj->elements) == 1 && empty($obj->elements[0]->elements))
@@ -400,12 +403,12 @@ class ListElement extends Element
 // - Three
 class UList extends ListContainer
 {
-    function UList(&$root, $text): void
+    function UList($root, $text): void
     {
         $this->__construct($root, $text);
     }
 
-    function __construct(&$root, $text)
+    function __construct($root, $text)
     {
         parent::__construct('ul', 'li', '-', $text);
     }
@@ -416,12 +419,12 @@ class UList extends ListContainer
 // + Three
 class OList extends ListContainer
 {
-    function OList(&$root, $text): void
+    function OList($root, $text): void
     {
         $this->__construct($root, $text);
     }
 
-    function __construct(&$root, $text)
+    function __construct($root, $text)
     {
         parent::__construct('ol', 'li', '+', $text);
     }
@@ -440,9 +443,10 @@ class DList extends ListContainer
     function __construct($out)
     {
         parent::__construct('dl', 'dt', ':', $out[0]);
-        $this->last = &Element::insert(new ListElement($this->level, 'dd'));
+        $o4 = new ListElement($this->level, 'dd');
+        $this->last = Element::insert($o4);
         if ($out[1] != '')
-            $this->last = &$this->last->insert(Factory_Inline($out[1]));
+            $this->last = $this->last->insert(Factory_Inline($out[1]));
     }
 }
 
@@ -452,12 +456,12 @@ class BQuote extends Element
 {
     var $level;
 
-    function BQuote(&$root, $text): void
+    function BQuote($root, $text): void
     {
         $this->__construct($root, $text);
     }
 
-    function __construct(&$root, $text)
+    function __construct($root, $text)
     {
         parent::__construct();
 
@@ -468,9 +472,9 @@ class BQuote extends Element
         if ($head == '<') { // Blockquote close
             $level = $this->level;
             $this->level = 0;
-            $this->last = &$this->end($root, $level);
+            $this->last = $this->end($root, $level);
             if ($text != '')
-                $this->last = &$this->last->insert(Factory_Inline($text));
+                $this->last = $this->last->insert(Factory_Inline($text));
         } else {
             $this->insert(Factory_Inline($text));
         }
@@ -481,16 +485,16 @@ class BQuote extends Element
         return !is_a($obj, get_class($this)) || $obj->level >= $this->level;
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         // BugTrack/521, BugTrack/545
         if (is_a($obj, 'inline'))
             return parent::insert($obj->toPara(' class="quotation"'));
 
         if (is_a($obj, 'BQuote') && $obj->level == $this->level && count($obj->elements)) {
-            $obj = &$obj->elements[0];
+            $obj = $obj->elements[0];
             if (is_a($this->last, 'Paragraph') && count($obj->elements))
-                $obj = &$obj->elements[0];
+                $obj = $obj->elements[0];
         }
         return parent::insert($obj);
     }
@@ -500,14 +504,14 @@ class BQuote extends Element
         return $this->wrap(parent::toString(), 'blockquote');
     }
 
-    function &end(&$root, $level)
+    function end($root, $level)
     {
-        $parent = &$root->last;
+        $parent = $root->last;
 
         while (is_object($parent)) {
             if (is_a($parent, 'BQuote') && $parent->level == $level)
                 return $parent->parent;
-            $parent = &$parent->parent;
+            $parent = $parent->parent;
         }
         return $this;
     }
@@ -566,17 +570,17 @@ class TableCell extends Element
 
         if ($text != '' && $text[0] == '#') {
             // Try using Div class for this $text
-            $obj = &Factory_Div($this, $text);
+            $obj = Factory_Div($this, $text);
             if (is_a($obj, 'Paragraph'))
-                $obj = &$obj->elements[0];
+                $obj = $obj->elements[0];
         } else {
-            $obj = &Factory_Inline($text);
+            $obj = Factory_Inline($text);
         }
 
         $this->insert($obj);
     }
 
-    function setStyle(&$style): void
+    function setStyle($style): void
     {
         foreach ($style as $key => $value)
             if (!isset($this->style[$key]))
@@ -636,7 +640,7 @@ class Table extends Element
         return is_a($obj, 'Table') && $obj->col == $this->col;
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         $this->types[] = $obj->type;
@@ -651,7 +655,7 @@ class Table extends Element
         for ($ncol = 0; $ncol < $this->col; $ncol++) {
             $rowspan = 1;
             foreach (array_reverse(array_keys($this->elements)) as $nrow) {
-                $row = &$this->elements[$nrow];
+                $row = $this->elements[$nrow];
                 if ($row[$ncol]->rowspan == 0) {
                     ++$rowspan;
                     continue;
@@ -667,9 +671,9 @@ class Table extends Element
         // Set colspan and style
         $stylerow = null;
         foreach (array_keys($this->elements) as $nrow) {
-            $row = &$this->elements[$nrow];
+            $row = $this->elements[$nrow];
             if ($this->types[$nrow] == 'c')
-                $stylerow = &$row;
+                $stylerow = $row;
             $colspan = 1;
             foreach (array_keys($row) as $ncol) {
                 if ($row[$ncol]->colspan == 0) {
@@ -694,7 +698,7 @@ class Table extends Element
             foreach (array_keys($this->elements) as $nrow) {
                 if ($this->types[$nrow] != $type)
                     continue;
-                $row = &$this->elements[$nrow];
+                $row = $this->elements[$nrow];
                 $row_string = '';
                 foreach (array_keys($row) as $ncol)
                     $row_string .= $row[$ncol]->toString();
@@ -777,7 +781,7 @@ class YTable extends Element
         return is_a($obj, 'YTable') && $obj->col == $this->col;
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         return $this;
@@ -795,16 +799,14 @@ class YTable extends Element
 }
 
 // ' 'Space-beginning sentence
-// ' 'Space-beginning sentence
-// ' 'Space-beginning sentence
 class Pre extends Element
 {
-    function Pre(&$root, $text): void
+    function Pre($root, $text): void
     {
         $this->__construct($root, $text);
     }
 
-    function __construct(&$root, $text)
+    function __construct($root, $text)
     {
         global $preformat_ltrim;
         parent::__construct();
@@ -816,7 +818,7 @@ class Pre extends Element
         return is_a($obj, 'Pre');
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         $this->elements[] = $obj->elements[0];
         return $this;
@@ -833,7 +835,7 @@ class Pre extends Element
 // // ' 'Space-beginning sentence with color
 // class CPre extends Element
 // {
-// 	function CPre(&$root,$text)
+// 	function CPre($root,$text)
 // 	{
 // 		global $preformat_ltrim;
 //
@@ -845,7 +847,7 @@ class Pre extends Element
 // 	{
 // 		return is_a($obj, 'CPre');
 // 	}
-// 	function &insert(&$obj)
+// 	function insert($obj)
 // 	{
 // 		$this->elements[] = $obj->elements[0];
 // 		return $this;
@@ -925,10 +927,10 @@ class Align extends Element
 class Body extends Element
 {
     var $id;
-    var $count = 0;
-    var $contents;
-    var $contents_last;
-    var $classes = array(
+    var int $count = 0;
+    var Element $contents;
+    var Element $contents_last;
+    var array $classes = array(
         '-' => 'UList',
         '+' => 'OList',
         '>' => 'BQuote',
@@ -950,13 +952,13 @@ class Body extends Element
     {
         $this->id = $id;
         $this->contents = new Element();
-        $this->contents_last = &$this->contents;
+        $this->contents_last = $this->contents;
         parent::__construct();
     }
 
-    function parse(&$lines): void
+    function parse($lines): void
     {
-        $this->last = &$this;
+        $this->last = $this;
         $matches = array();
 
         while (!empty($lines)) {
@@ -985,7 +987,8 @@ class Body extends Element
 
             if (preg_match('/^(LEFT|CENTER|RIGHT):(.*)$/', $line, $matches)) {
                 // <div style="text-align:...">
-                $this->last = &$this->last->add(new Align(strtolower($matches[1])));
+                $o5 = new Align(strtolower($matches[1]));
+                $this->last = $this->last->add($o5);
                 if ($matches[2] == '')
                     continue;
                 $line = $matches[2];
@@ -995,13 +998,14 @@ class Body extends Element
 
             // Empty
             if ($line == '') {
-                $this->last = &$this;
+                $this->last = $this;
                 continue;
             }
 
             // Horizontal Rule
             if (str_starts_with($line, '----')) {
-                $this->insert(new HRule($this, $line));
+                $o9 = new HRule($this, $line);
+                $this->insert($o9);
                 continue;
             }
 
@@ -1025,19 +1029,21 @@ class Body extends Element
 
             // Heading
             if ($head == '*') {
-                $this->insert(new Heading($this, $line));
+                $obj = new Heading($this, $line);
+                $this->insert($obj);
                 continue;
             }
 
             // Pre
             if ($head == ' ' || $head == "\t") {
-                $this->last = &$this->last->add(new Pre($this, $line));
+                $o8 = new Pre($this, $line);
+                $this->last = $this->last->add($o8);
                 continue;
             }
 
             // 			// CPre
             // 			if (substr($line,0,2) == '# ' or substr($line,0,2) == "#\t") {
-            // 				$this->last = &$this->last->add(new CPre($this,$line));
+            // 				$this->last = $this->last->add(new CPre($this,$line));
             // 				continue;
             // 			}
 
@@ -1048,19 +1054,20 @@ class Body extends Element
             // Other Character
             if (isset($this->classes[$head])) {
                 $classname = $this->classes[$head];
-                $this->last = &$this->last->add(new $classname($this, $line));
+                $o3 = new $classname($this, $line);
+                $this->last = $this->last->add($o3);
                 continue;
             }
 
             // Other Character
             if (isset($this->factories[$head])) {
                 $factoryname = 'Factory_' . $this->factories[$head];
-                $this->last = &$this->last->add($factoryname($this, $line));
+                $this->last = $this->last->add($factoryname($this, $line));
                 continue;
             }
 
             // Default
-            $this->last = &$this->last->add(Factory_Inline($line));
+            $this->last = $this->last->add(Factory_Inline($line));
         }
     }
 
@@ -1076,7 +1083,7 @@ class Body extends Element
         $id = make_heading($text, false); // Cut fixed-anchor from $text
         if ($id == '') {
             // Not specified
-            $id = &$autoid;
+            $id = $autoid;
             $anchor = '';
         } else {
             $anchor = '&aname(' . $id . ',super,full,nouserselect){' . $_symbol_anchor . '};';
@@ -1084,26 +1091,27 @@ class Body extends Element
         $text = trim($text);
 
         // Add 'page contents' link to its heading
-        $this->contents_last = &$this->contents_last->add(new Contents_UList($text, $level, $id));
+        $c3 = new Contents_UList($text, $level, $id);
+        $this->contents_last = $this->contents_last->add($c3);
         // Add heading
         return array($text . $anchor, $this->count > 1 ? ("\n" . $top) : '', $autoid);
     }
 
-    function &insert(&$obj)
+    function insert($obj)
     {
         if (is_a($obj, 'Inline'))
-            $obj = &$obj->toPara();
+            $obj = $obj->toPara();
         return parent::insert($obj);
     }
 
     function toString(): string
     {
-        global $vars;
+        // global $vars;
 
         $text = parent::toString();
 
         // #contents
-        $text = preg_replace_callback('/<#_contents_>/', array(&$this, 'replace_contents'), $text);
+        $text = preg_replace_callback('/<#_contents_>/', array($this, 'replace_contents'), $text);
 
         return $text . "\n";
     }
@@ -1142,7 +1150,7 @@ class Contents_UList extends ListContainer
         $this->insert(Factory_Inline($text));
     }
 
-    function setParent(&$parent): void
+    function setParent($parent): void
     {
         parent::setParent($parent);
         $step = $this->level;

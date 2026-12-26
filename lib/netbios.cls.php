@@ -51,7 +51,7 @@ class netbios
         array('BF', 1, 'Network Monitor Application'),
     );
 
-    function netbios($ip)
+    function __construct($ip)
     {
         $this->info = array();
         $this->domain = '';

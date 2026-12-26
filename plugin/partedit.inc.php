@@ -7,7 +7,7 @@
 //
 
 // 凍結時は強制的にオフにする
-define(PARTEDIT_FREEZE_OFF, true);
+const PARTEDIT_FREEZE_OFF = true;
 
 function plugin_partedit_inline()
 {

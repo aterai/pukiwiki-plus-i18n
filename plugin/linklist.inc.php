@@ -128,7 +128,7 @@ function linklist_analysis($data)
         $url = parse_url($x[3]);
         if (empty($url['host']))
             continue;
-        if (strpos($url['host'], '.') == '')
+        if (!str_contains($url['host'], '.'))
             continue; // ホスト名にピリオドが１つもない
         if (linklist_ignore_check($url['host']))
             continue;
@@ -150,7 +150,7 @@ function linklist_analysis($data)
         // queryストリングの解析
         $tok = strtok($url['query'], '&');
         while ($tok) {
-            list($key, $parm) = preg_split('=', $tok); // キーと値に分割
+            list($key, $parm) = array_pad(explode('=', $tok, 2), 2, ''); // キーと値に分割
             $tok = strtok('&'); // 次の処理の準備
 
             // 検索キーかの判定

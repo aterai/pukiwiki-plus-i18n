@@ -46,21 +46,6 @@ function plugin_header_convert()
         }
     }
 
-    $hreflang = '';
-    if (isset($frontmatter['hreflang'])) {
-        $lng = $frontmatter['hreflang']['lang'];
-        //$hrf = $frontmatter['hreflang']['href'];
-        $hrf = preg_replace('/^https?:/', '', $frontmatter['hreflang']['href']);
-        $hreflang =
-            '<ul class="tag_box inline"><li><a rel="alternate" hreflang="' .
-            $lng .
-            '" href="' .
-            $hrf .
-            '">' .
-            $lng .
-            '</a></li></ul>';
-    }
-
     $time = $is_read ? get_filetime($_page) : 0;
     $total = plugin_counter_inline();
     $today = plugin_counter_inline('today');
@@ -104,6 +89,18 @@ function plugin_header_convert()
         //$last_modified_str = '<br />Last-modified: <code><time itemprop="dateModified" datetime="' . $isotime . '">' . $lastmod . '</time></code>';
     }
 
+    $alternate_str = '';
+    if ($is_read && $defaultpage != $title) {
+        $alternates = array();
+        foreach (get_alternate_links($_page, $frontmatter) as $link) {
+            $alternates[] =
+                '<a hreflang="' . $link['lang'] . '" href="' . htmlsc($link['href']) . '">' . $link['label'] . '</a>';
+        }
+        if (!empty($alternates)) {
+            $alternate_str = '<br />alternate: ' . join(', ', $alternates);
+        }
+    }
+
     $posted_by_str = '';
     if (isset($frontmatter['pubdate']) && $defaultpage != $title) {
         $pubdate = $frontmatter['pubdate'];
@@ -137,13 +134,13 @@ function plugin_header_convert()
     <div class="col-md-7 col-xs-12">
     $navi
     $tags_buf
-    $hreflang
     </div><!-- col-md-7 -->
     <div class="col-md-5 col-xs-12">
     <p class="text-right" style="line-height:2em">
     $counter
     $posted_by_str
     $last_modified_str
+    $alternate_str
     </p>
     </div><!-- col-md-5 -->
     </div><!-- /row -->

@@ -250,7 +250,7 @@ function toc_convert_index($idx, $lvl): array
     $fixed_heading_edited = 0;
     $html = convert_html($lines);
     // $html = ereg_replace("\r|\n", '', $html); // \r \n の除去
-    $html = preg_replace("/[\r|\n]/", '', $html); // \r \n の除去
+    $html = preg_replace("/[\r\n]/", '', $html); // \r \n の除去
     $fixed_heading_edited = $bkup_fixed_heading_edited;
 
     $rc = $matches = array();

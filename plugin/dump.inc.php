@@ -207,7 +207,7 @@ function download_tarfile($tempnam, $arc_kind)
 {
     $size = filesize($tempnam);
 
-    $filename = strftime('tar%Y%m%d', time());
+    $filename = 'tar' . date('Ymd', time());
     if ($arc_kind == 'tgz') {
         $filename .= '.tar.gz';
     } else {
@@ -385,7 +385,7 @@ class tarlib
     var $dummydata;
 
     // コンストラクタ
-    function tarlib()
+    function __construct()
     {
         $this->filename = '';
         $this->fp = false;

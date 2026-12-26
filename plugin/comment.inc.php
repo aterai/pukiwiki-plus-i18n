@@ -39,6 +39,10 @@ function plugin_comment_action()
     if (auth::check_role('readonly'))
         die_message('PKWK_READONLY prohibits editing');
 
+    // コメントは giscus に移行済みのため、管理者以外の直接投稿を拒否する
+    if (auth::check_role('role_adm_contents'))
+        die_message('Posting comments is prohibited');
+
     if (!is_page($vars['refer']) && auth::is_check_role(PKWK_CREATE_PAGE)) {
         die_message(_('PKWK_CREATE_PAGE prohibits editing'));
     }
@@ -219,6 +223,21 @@ function plugin_comment_convert()
     //$times = 0;
     return <<<EOD
     <br />
+    <script src="https://giscus.app/client.js"
+        data-repo="aterai/java-swing-tips"
+        data-repo-id="MDEwOlJlcG9zaXRvcnkyMzgyOTY4MQ=="
+        data-category="General"
+        data-category-id="MDE4OkRpc2N1c3Npb25DYXRlZ29yeTMyMTY0ODQ5"
+        data-mapping="pathname"
+        data-strict="0"
+        data-reactions-enabled="1"
+        data-emit-metadata="0"
+        data-input-position="bottom"
+        data-theme="preferred_color_scheme"
+        data-lang="en"
+        crossorigin="anonymous"
+        async>
+    </script>
     <!-- div id="livefyre-comments"></div -->
     <!--
     <div id="disqus_thread"></div>

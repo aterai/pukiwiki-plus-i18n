@@ -147,19 +147,19 @@ function plugin_vote2_inline()
         switch ($opt) {
             case '':
             case $str_notimestamp:
-                continue;
+                continue 2;
             case $str_nonumber:
                 $nonumber = true;
-                continue;
+                continue 2;
             case $str_nolabel:
                 $nolabel = true;
-                continue;
+                continue 2;
             case $str_notitle:
                 $notitle = true;
-                continue;
+                continue 2;
             case $str_barchart:
                 $barchart = true;
-                continue;
+                continue 2;
         }
 
         if (preg_match('/^(.+(?==))=([+-]?\d+)([ibr]?)$/', $opt, $match)) {
@@ -282,19 +282,19 @@ function plugin_vote2_convert()
         $arg = trim($arg);
         switch ($arg) {
             case $str_notimestamp:
-                continue;
+                break;
             case $str_nonumber:
                 $nonumber = true;
-                continue;
+                break;
             case $str_nolabel:
                 $nolabel = true;
-                continue;
+                break;
             case $str_notitle:
                 $notitle = true;
-                continue;
+                break;
             case $str_barchart:
                 $barchart = true;
-                continue;
+                break;
             default:
                 $options[] = $arg;
         }
@@ -447,7 +447,7 @@ function plugin_vote2_action_inline($vote_no)
 
     $str_plugin = 'vote2';
     $len_plugin = strlen($str_plugin) + 1;
-    $title = $body = $postdata = '';
+    $title = $body = $postdata = $postdata_input = '';
     $vote_ct = $skipflag = 0;
     $page = $vars['page'];
     $postdata_old = get_source($vars['refer']);
@@ -562,7 +562,7 @@ function plugin_vote2_action_block($vote_no)
 
     $postdata_old = get_source($vars['refer']);
     $vote_ct = 0;
-    $title = $body = $postdata = '';
+    $title = $body = $postdata = $postdata_input = '';
 
     foreach ($postdata_old as $line) {
         if (!preg_match("/^#vote2\((.*)\)\s*$/", $line, $arg)) {

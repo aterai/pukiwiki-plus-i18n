@@ -58,7 +58,7 @@ function plugin_skype_convert()
 
 class skype
 {
-    function is_function($func)
+    static function is_function($func)
     {
         if (empty($func))
             return false;
@@ -67,7 +67,7 @@ class skype
         return $no === null || $no === false ? false : true;
     }
 
-    function size_info($size)
+    static function size_info($size)
     {
         $size = empty($size) ? 0 : $size;
         if ($size > 4)
